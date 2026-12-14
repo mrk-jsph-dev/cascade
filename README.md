@@ -15,7 +15,7 @@ sign-in, no telemetry.
 |---|---|
 | Simulation kernel (C#): future-event list with stable tie-break, PCG32 per-entity streams, deterministic `log`, columnar event log with fingerprint | Implemented and unit-tested |
 | Benchmark pipeline model (traffic → service → broker → consumer with ack/nack/DLQ) | Implemented; used for performance and determinism tests |
-| .NET 10 WebAssembly engine in a Web Worker; binary event batches; sliced cancellation | Working in Chromium and WebKit; results bit-identical to the native build |
+| .NET 10 WebAssembly engine in a Web Worker; binary event batches; sliced cancellation | Working in Chromium, Firefox and WebKit; results bit-identical to the native build |
 | Deterministic ZIP packaging, path sanitization, Scriban templating | Implemented and unit-tested |
 | Static hosting config with strict CSP (per-build script hashes) | Generated per build; not yet verified on Azure |
 | Design studio, simulation lab, generation UI, persistence | **Not started** |
