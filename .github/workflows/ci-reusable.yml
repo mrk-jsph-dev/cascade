@@ -3,6 +3,10 @@
 # satisfies its required check. Other events (ci-cd dispatch) run every job.
 # The web job uploads the production static site as the "static-site" artifact,
 # which ci-cd deploys unchanged.
+#
+# browser-tests selects the slow web stages: browser installation, Playwright tests in three
+# engines and visual regression. Pull requests skip them (fast feedback: lint, types, unit
+# tests, builds); the ci-cd deploy run enables them, so nothing is deployed untested.
 name: ci-reusable
 
 on:
@@ -10,6 +14,10 @@ on:
     inputs:
       upload-codeql:
         description: Upload CodeQL results (needs security-events write).
+        type: boolean
+        default: true
+      browser-tests:
+        description: Run Playwright browser tests and visual regression.
         type: boolean
         default: true
 
@@ -123,23 +131,27 @@ jobs:
           path: apps/web/.output/public/
           retention-days: 7
       - name: Install browsers
+        if: inputs.browser-tests
         run: pnpm --filter @cascade/web exec playwright install --with-deps chromium firefox webkit
       - name: Generate static site with /dev benchmark pages
+        if: inputs.browser-tests
         run: pnpm --filter @cascade/web generate
         env:
           CASCADE_DEV_PAGES: '1'
       - name: Upload development build for visual regression
+        if: inputs.browser-tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dev-site
           path: apps/web/.output/public/
           retention-days: 3
       - name: Browser tests (Chromium, Firefox, WebKit)
+        if: inputs.browser-tests
         run: pnpm --filter @cascade/web test:e2e
         env:
           CI: 'true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && inputs.browser-tests
         with:
           name: browser-test-results
           path: apps/web/test-results/
@@ -151,7 +163,7 @@ jobs:
   visual:
     name: Visual regression
     needs: [changes, web]
-    if: needs.changes.outputs.web == 'true'
+    if: inputs.browser-tests && needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
