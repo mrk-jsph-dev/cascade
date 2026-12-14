@@ -128,14 +128,53 @@ jobs:
         run: pnpm --filter @cascade/web generate
         env:
           CASCADE_DEV_PAGES: '1'
-      - name: Browser benchmarks (Chromium, Firefox, WebKit)
+      - name: Upload development build for visual regression
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-site
+          path: apps/web/.output/public/
+          retention-days: 3
+      - name: Browser tests (Chromium, Firefox, WebKit)
         run: pnpm --filter @cascade/web test:e2e
         env:
           CI: 'true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: benchmark-results
+          name: browser-test-results
+          path: apps/web/test-results/
+          retention-days: 7
+
+  # Screenshot baselines are only valid in the environment that produced them, so this job runs in
+  # the same Playwright Linux image as scripts/update-visual-baselines.sh (pinned by digest; keep the
+  # tag in the comment and @playwright/test in apps/web/package.json on the same version).
+  visual:
+    name: Visual regression
+    needs: [changes, web]
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
+      options: --ipc=host
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dev-site
+          path: apps/web/.output/public
+      - name: Compare screenshots with baselines
+        run: pnpm --filter @cascade/web test:visual
+        env:
+          CI: 'true'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: visual-diffs
           path: apps/web/test-results/
           retention-days: 7
 
