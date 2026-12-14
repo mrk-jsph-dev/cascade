@@ -4,3 +4,13 @@ packages:
 allowBuilds:
   esbuild: true
   vue-demi: false
+# Security overrides for transitive build-time dependencies whose parents have no patched release.
+# Remove each entry once the parent declares a non-vulnerable range.
+overrides:
+  # nuxt → nitropack → @vercel/nft → @mapbox/node-pre-gyp@2.0.3 pins tar ^7 (GHSA advisories fixed
+  # in tar 8.0.2). nft only loads node-pre-gyp's versioning/napi helpers; tar is used solely by
+  # node-pre-gyp's install/package commands, which the build never runs. tar 8 keeps the CommonJS entry.
+  '@mapbox/node-pre-gyp>tar': ^8.0.2
+  # nitropack → archiver → readdir-glob@3 uses minimatch ^10 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4,
+  # fixed in 11.0.8). readdir-glob@4 itself moved to minimatch ^11 with the same API usage.
+  'readdir-glob>minimatch': ^11.0.8

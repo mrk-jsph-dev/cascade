@@ -1,0 +1,4 @@
+# Every change needs the owner's review; pipelines and the engine especially.
+*               @mrk-jsph-dev
+/.github/       @mrk-jsph-dev
+/engine/        @mrk-jsph-dev
