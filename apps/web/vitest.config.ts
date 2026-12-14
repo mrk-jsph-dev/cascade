@@ -1,14 +1,20 @@
 import { fileURLToPath } from 'node:url'
+import { defineVitestProject } from '@nuxt/test-utils/config'
 import { defineConfig } from 'vitest/config'
 
-// Unit tests for framework-independent modules (engine protocol, decoders). They run in Node
-// without a Nuxt context; anything needing Nuxt auto-imports belongs in Playwright tests.
+// Two projects:
+//   unit  framework-independent modules (engine protocol, decoders, shortcut parsing) in plain Node
+//   nuxt  Vue components and composables inside a Nuxt runtime (auto-imports, plugins) on happy-dom
 export default defineConfig({
-  resolve: {
-    alias: { '~': fileURLToPath(new URL('./app', import.meta.url)) },
-  },
   test: {
-    include: ['tests/unit/**/*.test.ts'],
-    environment: 'node',
+    projects: [
+      {
+        resolve: { alias: { '~': fileURLToPath(new URL('./app', import.meta.url)) } },
+        test: { name: 'unit', include: ['tests/unit/**/*.test.ts'], environment: 'node' },
+      },
+      await defineVitestProject({
+        test: { name: 'nuxt', include: ['tests/nuxt/**/*.test.ts'], environment: 'nuxt' },
+      }),
+    ],
   },
 })

@@ -18,12 +18,15 @@ sign-in, no telemetry.
 | .NET 10 WebAssembly engine in a Web Worker; binary event batches; sliced cancellation | Working in Chromium, Firefox and WebKit; results bit-identical to the native build |
 | Deterministic ZIP packaging, path sanitization, Scriban templating | Implemented and unit-tested |
 | Static hosting config with strict CSP (per-build script hashes) | Generated per build; not yet verified on Azure |
-| Design studio, simulation lab, generation UI, persistence | **Not started** |
+| Design system: tokens (WCAG AA verified), restyled shadcn-vue primitives, studio shell (header, mode tabs, project bar, resizable/drawer panels), shortcuts, reduced motion | Implemented; axe-clean, keyboard-tested, visual baselines |
+| Landing page | Prerendered; studio entry points disabled until the studio exists |
+| Design studio canvas, simulation lab, generation UI, persistence | **Not started** |
 | Cloud deployment targets (Azure/AWS/GCP) | **Roadmap** |
 
 ## Repository layout
 ```
-apps/web/           Nuxt 4 app (static). Engine worker in app/engine/; benchmark pages in app/pages/dev/ (dev builds only)
+apps/web/           Nuxt 4 app (static). app/components/{ui,common,shell,brand}, app/engine (worker),
+                    app/pages/dev (component gallery, shell preview, benchmarks: dev builds only)
 engine/             .NET 10 solution (Cascade.slnx): Simulation, Generation, Wasm host, CLI, tests
 catalog/ examples/ packages/ verification/   (reserved for the model, catalog and generated-project checks)
 ```
@@ -44,7 +47,8 @@ pnpm --filter @cascade/web typecheck                  # vue-tsc
 pnpm --filter @cascade/web test                       # Vitest unit tests
 pnpm --filter @cascade/web generate                   # production static site + staticwebapp.config.json
 CASCADE_DEV_PAGES=1 pnpm --filter @cascade/web generate && \
-  pnpm --filter @cascade/web test:e2e                 # browser benchmarks (Chromium, Firefox, WebKit)
+  pnpm --filter @cascade/web test:e2e                 # browser tests: a11y, keyboard, benchmarks
+pnpm --filter @cascade/web test:visual:update         # regenerate screenshot baselines (Docker, Linux image)
 dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run
 ```
 
