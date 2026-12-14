@@ -1,0 +1,148 @@
+import { computed, onScopeDispose, shallowReactive } from 'vue'
+
+/**
+ * Application-wide keyboard shortcut registry.
+ *
+ * Shortcuts are declared as strings such as `mod+z`, `shift+mod+z`, `?` or `delete`. `mod` is
+ * ⌘ on Apple platforms and Ctrl elsewhere. A single capture-phase `keydown` listener on
+ * `window` resolves the pressed combination against the registry; the most recently registered
+ * matching shortcut wins, so a dialog can temporarily shadow a page-level binding.
+ *
+ * While focus is in a text field (input, textarea, select, contenteditable) shortcuts are skipped
+ * unless declared with `allowInInputs`, so typing never triggers commands.
+ */
+export interface ShortcutDefinition {
+  /** Stable id; registering an existing id replaces the previous definition. */
+  id: string
+  /** Key combination, e.g. `mod+shift+z`. Modifiers: mod, ctrl, meta, alt, shift. */
+  keys: string
+  /** Shown in the shortcut sheet. */
+  description: string
+  /** Heading the shortcut is listed under in the shortcut sheet. */
+  group: string
+  handler: (event: KeyboardEvent) => void
+  allowInInputs?: boolean
+}
+
+interface ParsedKeys {
+  key: string
+  mod: boolean
+  ctrl: boolean
+  meta: boolean
+  alt: boolean
+  shift: boolean
+}
+
+const registry = shallowReactive(new Map<string, ShortcutDefinition>())
+let listenerInstalled = false
+
+export const isApplePlatform = (): boolean =>
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)
+
+export function parseKeys(keys: string): ParsedKeys {
+  const parts = keys.toLowerCase().split('+').map(part => part.trim())
+  // "shift++" style input is not supported; the final segment is always the key itself.
+  const key = parts.pop() ?? ''
+  const has = (name: string) => parts.includes(name)
+  return { key, mod: has('mod'), ctrl: has('ctrl'), meta: has('meta'), alt: has('alt'), shift: has('shift') }
+}
+
+/**
+ * True when `event` is exactly the combination in `keys` on the given platform. Modifiers not
+ * listed must be released. Shift is ignored for printable symbols such as `?`, which already
+ * require Shift on most layouts, so `?` matches regardless of how the layout produces it.
+ */
+export function matchesShortcut(event: KeyboardEvent, keys: string, apple = isApplePlatform()): boolean {
+  const parsed = parseKeys(keys)
+  const wantMeta = parsed.meta || (parsed.mod && apple)
+  const wantCtrl = parsed.ctrl || (parsed.mod && !apple)
+  const isSymbol = parsed.key.length === 1 && !/[a-z0-9]/.test(parsed.key)
+  return event.key.toLowerCase() === parsed.key
+    && event.metaKey === wantMeta
+    && event.ctrlKey === wantCtrl
+    && event.altKey === parsed.alt
+    && (isSymbol || event.shiftKey === parsed.shift)
+}
+
+/** Formats a key string for display, e.g. `mod+shift+z` → `⌘ ⇧ Z` on macOS, `Ctrl Shift Z` elsewhere. */
+export function formatKeys(keys: string, apple = isApplePlatform()): string[] {
+  const parsed = parseKeys(keys)
+  const labels: string[] = []
+  if (parsed.ctrl || (parsed.mod && !apple)) labels.push(apple ? '⌃' : 'Ctrl')
+  if (parsed.alt) labels.push(apple ? '⌥' : 'Alt')
+  if (parsed.shift) labels.push(apple ? '⇧' : 'Shift')
+  if (parsed.meta || (parsed.mod && apple)) labels.push(apple ? '⌘' : 'Meta')
+  const named: Record<string, string> = { 'escape': 'Esc', 'delete': 'Del', 'backspace': '⌫', 'enter': '↵', 'arrowup': '↑', 'arrowdown': '↓', 'arrowleft': '←', 'arrowright': '→', ' ': 'Space' }
+  labels.push(named[parsed.key] ?? parsed.key.toUpperCase())
+  return labels
+}
+
+function isTextEntry(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  const tag = target.tagName
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true
+  if (tag !== 'INPUT') return false
+  const type = (target as HTMLInputElement).type
+  return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file'].includes(type)
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return
+  const typing = isTextEntry(event.target)
+  const candidates = [...registry.values()].reverse()
+  const match = candidates.find(s => (!typing || s.allowInInputs) && matchesShortcut(event, s.keys))
+  if (!match) return
+  event.preventDefault()
+  match.handler(event)
+}
+
+function ensureListener(): void {
+  if (listenerInstalled || typeof window === 'undefined') return
+  window.addEventListener('keydown', handleKeydown, { capture: true })
+  listenerInstalled = true
+}
+
+export function registerShortcut(definition: ShortcutDefinition): () => void {
+  ensureListener()
+  registry.delete(definition.id) // re-insert so the newest registration takes precedence
+  registry.set(definition.id, definition)
+  return () => {
+    if (registry.get(definition.id) === definition) registry.delete(definition.id)
+  }
+}
+
+/** Registers a shortcut for the lifetime of the calling component (or effect scope). */
+export function useShortcut(definition: ShortcutDefinition): void {
+  const unregister = registerShortcut(definition)
+  onScopeDispose(unregister)
+}
+
+/** Read-only view of registered shortcuts, grouped for display. */
+export function useShortcutList() {
+  return computed(() => {
+    const groups = new Map<string, ShortcutDefinition[]>()
+    for (const shortcut of registry.values()) {
+      const list = groups.get(shortcut.group) ?? []
+      list.push(shortcut)
+      groups.set(shortcut.group, list)
+    }
+    return [...groups.entries()].map(([group, shortcuts]) => ({ group, shortcuts }))
+  })
+}
+
+/**
+ * Converts a key string to the `aria-keyshortcuts` syntax (ARIA 1.2), which uses DOM key names:
+ * `mod+shift+z` → `Meta+Shift+Z` on Apple platforms and `Control+Shift+Z` elsewhere.
+ */
+export function toAriaKeyShortcuts(keys: string, apple = isApplePlatform()): string {
+  const parsed = parseKeys(keys)
+  const parts: string[] = []
+  if (parsed.ctrl || (parsed.mod && !apple)) parts.push('Control')
+  if (parsed.alt) parts.push('Alt')
+  if (parsed.shift) parts.push('Shift')
+  if (parsed.meta || (parsed.mod && apple)) parts.push('Meta')
+  const named: Record<string, string> = { 'escape': 'Escape', 'delete': 'Delete', 'backspace': 'Backspace', 'enter': 'Enter', ' ': 'Space' }
+  parts.push(named[parsed.key] ?? (parsed.key.length === 1 ? parsed.key.toUpperCase() : parsed.key))
+  return parts.join('+')
+}
