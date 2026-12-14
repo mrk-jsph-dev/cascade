@@ -1,0 +1,877 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 1,
+  "id": "example-ecommerce",
+  "name": "E-commerce Platform",
+  "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
+  "style": "event-driven",
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-shoppers",
+      "name": "Shoppers",
+      "slug": "shoppers",
+      "spec": {
+        "operationId": "op-place-order"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gateway",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 500,
+          "burst": 100
+        }
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 800,
+          "p99Us": 4000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-orders",
+      "name": "Order Service",
+      "slug": "order-service",
+      "spec": {
+        "replicas": 3,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-place-order",
+            "name": "PlaceOrder",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/orders",
+              "requestContractId": "c-place-order",
+              "responseContractId": "c-order"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-orders-db",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-orders-publish",
+                "contractId": "c-order-placed",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-get-order",
+            "name": "GetOrder",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/orders/{orderId}",
+              "responseContractId": "c-order"
+            },
+            "steps": [
+              {
+                "type": "cacheGet",
+                "edgeId": "e-orders-cache"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-orders-db",
+                "mode": "read"
+              },
+              {
+                "type": "cacheSet",
+                "edgeId": "e-orders-cache"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-orders-db",
+      "name": "Orders DB",
+      "slug": "orders-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "n-orders-cache",
+      "name": "Order Cache",
+      "slug": "order-cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-broker",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "per-key",
+        "channels": [
+          {
+            "id": "ch-order-placed",
+            "name": "orders.placed",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          },
+          {
+            "id": "ch-payment-completed",
+            "name": "payments.completed",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-payments",
+      "name": "Payment Service",
+      "slug": "payment-service",
+      "groupId": "g-payments",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-handle-order-placed",
+            "name": "HandleOrderPlaced",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-payments-consume",
+              "contractId": "c-order-placed"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-payments-provider"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-payments-db",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-payments-publish",
+                "contractId": "c-payment-completed",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-payments-db",
+      "name": "Payments DB",
+      "slug": "payments-db",
+      "groupId": "g-payments",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "n-provider",
+      "name": "Payment Provider",
+      "slug": "payment-provider",
+      "groupId": "g-payments",
+      "spec": {
+        "baseUrlEnvVar": "PAYMENT_PROVIDER_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-inventory",
+      "name": "Inventory Service",
+      "slug": "inventory-service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-reserve-stock",
+            "name": "ReserveStock",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-inventory-consume",
+              "contractId": "c-order-placed"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-inventory-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-inventory-db",
+      "name": "Inventory DB",
+      "slug": "inventory-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-shoppers-gateway",
+      "source": {
+        "nodeId": "n-shoppers"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-gateway-orders",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-orders"
+      },
+      "spec": {
+        "timeoutMs": 3000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-orders-db",
+      "source": {
+        "nodeId": "n-orders"
+      },
+      "target": {
+        "nodeId": "n-orders-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "e-orders-cache",
+      "source": {
+        "nodeId": "n-orders"
+      },
+      "target": {
+        "nodeId": "n-orders-cache"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-orders-publish",
+      "source": {
+        "nodeId": "n-orders"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "ch-order-placed"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-payments-consume",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "ch-order-placed"
+      },
+      "target": {
+        "nodeId": "n-payments"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-inventory-consume",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "ch-order-placed"
+      },
+      "target": {
+        "nodeId": "n-inventory"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-payments-provider",
+      "source": {
+        "nodeId": "n-payments"
+      },
+      "target": {
+        "nodeId": "n-provider"
+      },
+      "spec": {
+        "timeoutMs": 5000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 5000,
+          "maxUs": 20000
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-payments-db",
+      "source": {
+        "nodeId": "n-payments"
+      },
+      "target": {
+        "nodeId": "n-payments-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-payments-publish",
+      "source": {
+        "nodeId": "n-payments"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "ch-payment-completed"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-inventory-db",
+      "source": {
+        "nodeId": "n-inventory"
+      },
+      "target": {
+        "nodeId": "n-inventory-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-payments",
+      "name": "Payments"
+    }
+  ],
+  "contracts": [
+    {
+      "id": "c-order-line",
+      "name": "OrderLine",
+      "kind": "entity",
+      "version": 1,
+      "fields": [
+        {
+          "name": "productId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "int",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "unitPrice",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-place-order",
+      "name": "PlaceOrderRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "customerId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "lines",
+          "type": "ref",
+          "refContractId": "c-order-line",
+          "list": true,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-order",
+      "name": "OrderResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "total",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "createdAt",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-order-placed",
+      "name": "OrderPlaced",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "customerId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "total",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "lines",
+          "type": "ref",
+          "refContractId": "c-order-line",
+          "list": true,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-payment-completed",
+      "name": "PaymentCompleted",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "paymentId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-charge",
+      "name": "ChargeRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "orderId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "nodes": [
+      {
+        "nodeId": "n-shoppers",
+        "x": 0,
+        "y": 240
+      },
+      {
+        "nodeId": "n-gateway",
+        "x": 260,
+        "y": 240
+      },
+      {
+        "nodeId": "n-orders",
+        "x": 520,
+        "y": 240
+      },
+      {
+        "nodeId": "n-orders-db",
+        "x": 520,
+        "y": 420
+      },
+      {
+        "nodeId": "n-orders-cache",
+        "x": 520,
+        "y": 60
+      },
+      {
+        "nodeId": "n-broker",
+        "x": 800,
+        "y": 240
+      },
+      {
+        "nodeId": "n-payments",
+        "x": 1080,
+        "y": 120
+      },
+      {
+        "nodeId": "n-payments-db",
+        "x": 1340,
+        "y": 120
+      },
+      {
+        "nodeId": "n-provider",
+        "x": 1340,
+        "y": 0
+      },
+      {
+        "nodeId": "n-inventory",
+        "x": 1080,
+        "y": 380
+      },
+      {
+        "nodeId": "n-inventory-db",
+        "x": 1340,
+        "y": 380
+      }
+    ],
+    "groups": [
+      {
+        "groupId": "g-payments",
+        "x": 1040,
+        "y": -40,
+        "width": 560,
+        "height": 260
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "s-steady",
+        "name": "Steady load",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "t-steady",
+            "sourceNodeId": "n-shoppers",
+            "pattern": {
+              "type": "poisson",
+              "meanRps": 120
+            }
+          }
+        ],
+        "faults": []
+      },
+      {
+        "id": "s-provider-outage",
+        "name": "Payment provider outage",
+        "seed": 7,
+        "durationMs": 120000,
+        "traffic": [
+          {
+            "id": "t-outage",
+            "sourceNodeId": "n-shoppers",
+            "pattern": {
+              "type": "constant",
+              "rps": 150
+            }
+          }
+        ],
+        "faults": [
+          {
+            "type": "errorRate",
+            "id": "f-provider-errors",
+            "target": {
+              "nodeId": "n-provider"
+            },
+            "startMs": 30000,
+            "durationMs": 45000,
+            "probability": 0.6
+          }
+        ]
+      }
+    ],
+    "activeScenarioId": "s-steady"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  }
+}

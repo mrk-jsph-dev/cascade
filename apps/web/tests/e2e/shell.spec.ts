@@ -16,13 +16,13 @@ test.describe('landing page', () => {
     await expect(skip).toBeVisible()
   })
 
-  test('disabled studio entry explains why, reachable by keyboard', async ({ page }) => {
+  test('the studio and templates entries lead to the workspace and the template gallery', async ({ page }) => {
     await page.goto('/')
-    const button = page.getByRole('main').getByRole('button', { name: 'Open studio' })
-    await expect(button).toBeDisabled()
-    await expect(button).toHaveAccessibleDescription('The studio is still being built.')
-    await page.locator('main [data-disabled-reason]').first().focus()
-    await expect(page.getByRole('tooltip')).toContainText('The studio is still being built.')
+    await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
+    await page.goto('/')
+    await page.getByRole('main').getByRole('link', { name: 'Open studio' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
   })
 })
 

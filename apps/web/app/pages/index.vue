@@ -1,13 +1,11 @@
 <script setup lang="ts">
 // Public landing page, prerendered to static HTML at build time. Statements about the product
-// describe what exists; anything not usable yet is labelled "In development" and its entry
-// points are disabled with a reason.
+// describe what exists; capabilities not usable yet are labelled "In development".
 import { Code, Cpu, EyeOff, HardDrive, Play, PencilRuler, ShieldCheck, TriangleAlert } from '@lucide/vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
-const STUDIO_UNAVAILABLE = 'The studio is still being built.'
 
 useSeoMeta({
   title: 'Cascade: design, simulate and generate distributed systems',
@@ -48,16 +46,11 @@ const pillars = [
           class="text-sm text-text-muted hover:text-text"
           rel="noopener"
         >Source code</a>
-        <DisabledReason :reason="STUDIO_UNAVAILABLE">
-          <template #default="{ describedBy }">
-            <Button
-              disabled
-              :aria-describedby="describedBy"
-            >
-              Open studio
-            </Button>
-          </template>
-        </DisabledReason>
+        <Button as-child>
+          <NuxtLink to="/app">
+            Open studio
+          </NuxtLink>
+        </Button>
       </div>
     </header>
 
@@ -81,29 +74,23 @@ const pillars = [
             a runnable project. No account, no server and no tracking.
           </p>
           <div class="flex flex-wrap gap-3">
-            <DisabledReason :reason="STUDIO_UNAVAILABLE">
-              <template #default="{ describedBy }">
-                <Button
-                  size="lg"
-                  disabled
-                  :aria-describedby="describedBy"
-                >
-                  Open studio
-                </Button>
-              </template>
-            </DisabledReason>
-            <DisabledReason reason="Templates arrive with the studio.">
-              <template #default="{ describedBy }">
-                <Button
-                  size="lg"
-                  variant="outline"
-                  disabled
-                  :aria-describedby="describedBy"
-                >
-                  Explore templates
-                </Button>
-              </template>
-            </DisabledReason>
+            <Button
+              size="lg"
+              as-child
+            >
+              <NuxtLink to="/app">
+                Open studio
+              </NuxtLink>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              as-child
+            >
+              <NuxtLink to="/templates">
+                Explore templates
+              </NuxtLink>
+            </Button>
           </div>
         </div>
         <ArchitectureIllustration />

@@ -1,0 +1,109 @@
+// Document migrations. Each step upgrades a plain JSON value from version n to n + 1 and runs
+// before schema validation, so steps must tolerate malformed input: anything they do not recognise
+// is left unchanged for the schema validator to report.
+import { CURRENT_SCHEMA_VERSION } from './limits'
+
+type JsonObject = Record<string, unknown>
+
+export type Migration = (document: JsonObject) => JsonObject
+
+export interface MigrationResult {
+  document: unknown
+  fromVersion: number
+  toVersion: number
+}
+
+export class UnsupportedVersionError extends Error {
+  constructor(readonly version: unknown) {
+    super(typeof version === 'number' && version > CURRENT_SCHEMA_VERSION
+      ? `This document was saved by a newer version of Cascade (schema ${version}). Update the app to open it.`
+      : `Unknown schema version: ${JSON.stringify(version)}.`)
+    this.name = 'UnsupportedVersionError'
+  }
+}
+
+function isObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Orders keyed entries by the position of their key in `order`, then by key for keys that `order`
+ * does not contain. Object key order is insertion order in JavaScript but not a property of the
+ * data, so the result depends only on `order` and the key set.
+ */
+function entriesInOrder(map: JsonObject, order: string[]): Array<[string, unknown]> {
+  const rank = new Map(order.map((key, index) => [key, index]))
+  return Object.entries(map).sort(([a], [b]) => {
+    const ra = rank.get(a) ?? Number.POSITIVE_INFINITY
+    const rb = rank.get(b) ?? Number.POSITIVE_INFINITY
+    if (ra !== rb) return ra - rb
+    return a < b ? -1 : a > b ? 1 : 0
+  })
+}
+
+function idsOf(items: unknown): string[] {
+  if (!Array.isArray(items)) return []
+  return items.flatMap(item => (isObject(item) && typeof item.id === 'string' ? [item.id] : []))
+}
+
+const round = (value: unknown): unknown => (typeof value === 'number' ? Math.round(value) : value)
+
+/**
+ * Version 0 stored layout positions and per-node implementation overrides as objects keyed by id,
+ * with fractional coordinates. Version 1 stores ordered arrays of records with integer coordinates,
+ * so serialization order comes from the document rather than from map enumeration, which differs
+ * between JavaScript and .NET.
+ */
+const v0ToV1: Migration = (document) => {
+  const nodeOrder = idsOf(document.nodes)
+  const groupOrder = idsOf(document.groups)
+  const result: JsonObject = { ...document, schemaVersion: 1 }
+
+  if (isObject(document.layout)) {
+    const layout: JsonObject = { ...document.layout }
+    if (isObject(layout.nodes)) {
+      layout.nodes = entriesInOrder(layout.nodes, nodeOrder).map(([nodeId, position]) =>
+        isObject(position) ? { nodeId, x: round(position.x), y: round(position.y) } : { nodeId })
+    }
+    if (isObject(layout.groups)) {
+      layout.groups = entriesInOrder(layout.groups, groupOrder).map(([groupId, bounds]) =>
+        isObject(bounds)
+          ? { groupId, x: round(bounds.x), y: round(bounds.y), width: round(bounds.width), height: round(bounds.height) }
+          : { groupId })
+    }
+    if (isObject(layout.viewport)) {
+      layout.viewport = { ...layout.viewport, x: round(layout.viewport.x), y: round(layout.viewport.y) }
+    }
+    result.layout = layout
+  }
+
+  if (isObject(document.implementation) && isObject(document.implementation.overrides)) {
+    result.implementation = {
+      ...document.implementation,
+      overrides: entriesInOrder(document.implementation.overrides, nodeOrder).map(([nodeId, override]) =>
+        isObject(override)
+          ? { nodeId, options: override.options ?? [], packageVersions: override.packageVersions ?? [] }
+          : { nodeId }),
+    }
+  }
+  return result
+}
+
+/** migrations[n] upgrades a version-n document to version n + 1. */
+export const MIGRATIONS: readonly Migration[] = [v0ToV1]
+
+/**
+ * Upgrades `document` to the current schema version. The input is not modified. Throws
+ * UnsupportedVersionError when the version is missing, newer than this build, or not an integer.
+ */
+export function migrateDocument(document: unknown, migrations: readonly Migration[] = MIGRATIONS): MigrationResult {
+  const target = migrations.length
+  if (!isObject(document)) return { document, fromVersion: target, toVersion: target }
+  const version = document.schemaVersion
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0 || version > target) {
+    throw new UnsupportedVersionError(version)
+  }
+  let current: JsonObject = document
+  for (let v = version; v < target; v++) current = migrations[v]!(current)
+  return { document: current, fromVersion: version, toVersion: target }
+}
