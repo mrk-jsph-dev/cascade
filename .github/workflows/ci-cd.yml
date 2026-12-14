@@ -18,6 +18,8 @@ concurrency:
 jobs:
   ci:
     uses: ./.github/workflows/ci-reusable.yml
+    with:
+      browser-tests: true
     permissions:
       contents: read
       security-events: write
