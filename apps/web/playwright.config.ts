@@ -5,6 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 180_000,
+  // CI runners have 2 vCPUs. Parallel browsers would compete for CPU and distort the frame-time and
+  // throughput measurements, so tests run one at a time there.
+  workers: process.env.CI ? 1 : undefined,
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4173' },
   webServer: {
