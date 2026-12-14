@@ -101,6 +101,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check for vulnerable npm packages
+        run: pnpm audit --audit-level high
       - run: pnpm --filter @cascade/web lint
       - run: pnpm --filter @cascade/web typecheck
       - run: pnpm --filter @cascade/web test
