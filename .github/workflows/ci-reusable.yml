@@ -55,7 +55,8 @@ jobs:
           grep -q '^\.github/workflows/' <<<"$files" && all=true
           match() { if [ "$all" = true ] || grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           {
-            echo "engine=$(match '^(engine/|global\.json$|\.editorconfig$)')"
+            # The engine's model tests read the shared documents in packages/model.
+            echo "engine=$(match '^(engine/|packages/model/(schema|fixtures|examples)/|global\.json$|\.editorconfig$)')"
             # The web build embeds the WebAssembly engine, so engine changes rerun it too.
             echo "web=$(match '^(apps/|packages/|engine/|package\.json$|pnpm-|\.nvmrc$|global\.json$)')"
             echo "actions=$(match '^\.github/')"
@@ -111,6 +112,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Check for vulnerable npm packages
         run: pnpm audit --audit-level high
+      - name: Model package (generated files, lint, types, tests)
+        run: |
+          pnpm --filter @cascade/model check:generated
+          pnpm --filter @cascade/model lint
+          pnpm --filter @cascade/model typecheck
+          pnpm --filter @cascade/model test
       - run: pnpm --filter @cascade/web lint
       - run: pnpm --filter @cascade/web typecheck
       - run: pnpm --filter @cascade/web test

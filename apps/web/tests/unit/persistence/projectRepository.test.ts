@@ -1,0 +1,208 @@
+import 'fake-indexeddb/auto'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createBlankDocument, serializeDocument, type CascadeDocument } from '@cascade/model'
+import { openDatabase, type CascadeDatabase } from '~/persistence/db'
+import {
+  AUTOSAVE_REVISION_INTERVAL_MS, MAX_AUTOSAVE_REVISIONS, MAX_BACKUP_REVISIONS, ProjectRepository, suffixedName,
+} from '~/persistence/projectRepository'
+
+const require = createRequire(import.meta.url)
+const readShared = (path: string) => readFileSync(require.resolve(`@cascade/model/${path}`), 'utf8')
+
+const provenance = { app: '0.1.0', engine: '0.1.0' }
+let db: CascadeDatabase
+let clock: number
+let repo: ProjectRepository
+let counter = 0
+
+beforeEach(async () => {
+  db = openDatabase(`test-${++counter}`)
+  await db.open()
+  clock = Date.parse('2026-12-15T10:00:00Z')
+  repo = new ProjectRepository(db, { provenance, now: () => new Date(clock) })
+})
+
+afterEach(async () => {
+  db.close()
+  await db.delete()
+})
+
+function blank(name = 'Shop', id = `p${counter}-${name}`): CascadeDocument {
+  return createBlankDocument({ id, name, style: 'microservices', provenance, now: new Date(clock) })
+}
+
+describe('ProjectRepository', () => {
+  it('creates, lists and opens a project', async () => {
+    const doc = blank()
+    const project = await repo.create(doc)
+    expect(project).toMatchObject({ id: doc.id, name: 'Shop', nodeCount: 0, schemaVersion: 1 })
+    expect(project.sizeBytes).toBe(serializeDocument(doc).length)
+    expect(await repo.list()).toEqual([project])
+    expect(await repo.open(doc.id)).toEqual({ status: 'ok', project, document: doc, migratedFrom: null })
+  })
+
+  it('refuses to create a project whose id exists', async () => {
+    await repo.create(blank())
+    await expect(repo.create(blank())).rejects.toThrow(/already exists/)
+  })
+
+  it('lists projects by last save, newest first', async () => {
+    const a = blank('A')
+    const b = blank('B')
+    await repo.create(a)
+    await repo.create(b)
+    clock += 1000
+    await repo.save({ ...a, updatedAt: new Date(clock).toISOString() })
+    expect((await repo.list()).map(p => p.name)).toEqual(['A', 'B'])
+  })
+
+  it('reports a missing project', async () => {
+    expect(await repo.open('nope')).toEqual({ status: 'missing' })
+  })
+
+  it('keeps autosave revisions spaced and bounded', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.save(doc)
+    await repo.save(doc)
+    expect(await repo.revisions(doc.id)).toHaveLength(1)
+    for (let i = 0; i < MAX_AUTOSAVE_REVISIONS + 5; i++) {
+      clock += AUTOSAVE_REVISION_INTERVAL_MS
+      await repo.save({ ...doc, name: `v${i}` })
+    }
+    const revisions = await repo.revisions(doc.id)
+    expect(revisions).toHaveLength(MAX_AUTOSAVE_REVISIONS)
+    expect(JSON.parse(revisions[0]!.text).name).toBe(`v${MAX_AUTOSAVE_REVISIONS + 4}`)
+  })
+
+  it('keeps checkpoints regardless of the autosave limit', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    const checkpoint = await repo.checkpoint(doc.id, '  Before refactor  ')
+    for (let i = 0; i < MAX_AUTOSAVE_REVISIONS + 2; i++) {
+      clock += AUTOSAVE_REVISION_INTERVAL_MS
+      await repo.save(doc)
+    }
+    expect((await repo.revisions(doc.id)).filter(r => r.kind === 'checkpoint')).toEqual([checkpoint])
+    expect(checkpoint.label).toBe('Before refactor')
+  })
+
+  it('migrates an older stored document and keeps the original as a backup', async () => {
+    const v0 = readShared('fixtures/full.v0.cascade.json')
+    const current = readShared('fixtures/full.cascade.json')
+    const doc = JSON.parse(current) as CascadeDocument
+    await repo.create(doc)
+    await db.documents.update(doc.id, { text: v0 })
+
+    const opened = await repo.open(doc.id)
+    expect(opened).toMatchObject({ status: 'ok', migratedFrom: 0 })
+    expect((await db.documents.get(doc.id))!.text).toBe(current)
+    const [backup] = await repo.revisions(doc.id)
+    expect(backup).toMatchObject({ kind: 'backup', schemaVersion: 0, text: v0 })
+    expect((await repo.open(doc.id))).toMatchObject({ status: 'ok', migratedFrom: null })
+  })
+
+  it('offers the newest valid revision when the stored document is damaged', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.save({ ...doc, name: 'Good' })
+    await db.documents.update(doc.id, { text: '{"format":"cascade.architecture","schemaVersion":1}' })
+
+    const opened = await repo.open(doc.id)
+    expect(opened.status).toBe('damaged')
+    if (opened.status !== 'damaged') return
+    expect(opened.error.code).toBe('schema')
+    expect(JSON.parse(opened.recoverable!.text).name).toBe('Good')
+
+    const restored = await repo.restore(opened.recoverable!.id!)
+    expect(restored).toMatchObject({ ok: true })
+    expect(await repo.open(doc.id)).toMatchObject({ status: 'ok', document: { name: 'Good' } })
+    const backups = (await repo.revisions(doc.id)).filter(r => r.kind === 'backup')
+    expect(backups[0]!.text).toContain('"schemaVersion":1}')
+  })
+
+  it('bounds the number of backups', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    const checkpoint = await repo.checkpoint(doc.id, 'c')
+    for (let i = 0; i < MAX_BACKUP_REVISIONS + 3; i++) await repo.restore(checkpoint.id!)
+    expect((await repo.revisions(doc.id)).filter(r => r.kind === 'backup')).toHaveLength(MAX_BACKUP_REVISIONS)
+  })
+
+  it('duplicates a project under a new id', async () => {
+    const doc = JSON.parse(readShared('examples/ecommerce.cascade.json')) as CascadeDocument
+    await repo.create(doc)
+    const copy = await repo.duplicate(doc.id)
+    expect(copy.id).not.toBe(doc.id)
+    expect(copy.name).toBe('E-commerce Platform (copy)')
+    expect(copy.nodeCount).toBe(doc.nodes.length)
+    expect(await repo.count()).toBe(2)
+  })
+
+  it('imports a document, keeping its id unless it is taken', async () => {
+    const text = readShared('examples/wallet.cascade.json')
+    const first = await repo.import(text)
+    expect(first).toMatchObject({ ok: true, idChanged: false, migratedFrom: null, project: { id: 'example-wallet' } })
+    const second = await repo.import(text)
+    expect(second).toMatchObject({ ok: true, idChanged: true })
+    if (second.ok) expect(second.project.id).toMatch(/^[0-9A-Z]{26}$/)
+    expect(await repo.count()).toBe(2)
+  })
+
+  it('rejects invalid imports without storing anything', async () => {
+    expect(await repo.import('{"nope":1}')).toMatchObject({ ok: false, error: { code: 'not-cascade' } })
+    expect(await repo.count()).toBe(0)
+  })
+
+  it('exports the stored text with a file name', async () => {
+    const doc = blank('Orders: v2')
+    await repo.create(doc)
+    expect(await repo.export(doc.id)).toEqual({ fileName: 'orders-v2.cascade.json', text: serializeDocument(doc) })
+  })
+
+  it('deletes a project and everything it owns', async () => {
+    const doc = blank()
+    const other = blank('Other')
+    await repo.create(doc)
+    await repo.create(other)
+    await repo.checkpoint(doc.id, 'c')
+    await db.runs.add({ id: 'r1', projectId: doc.id, createdAt: '', pinned: false, sizeBytes: 0 })
+    await db.runChunks.add({ runId: 'r1', projectId: doc.id, kind: 'metrics', seq: 0, data: new ArrayBuffer(4) })
+
+    await repo.delete(doc.id)
+
+    expect((await repo.list()).map(p => p.id)).toEqual([other.id])
+    expect(await db.documents.count()).toBe(1)
+    expect(await db.revisions.count()).toBe(0)
+    expect(await db.runs.count()).toBe(0)
+    expect(await db.runChunks.count()).toBe(0)
+  })
+
+  it('deletes all projects but keeps settings', async () => {
+    await repo.create(blank('A'))
+    await repo.create(blank('B'))
+    await db.settings.put({ key: 'persistenceRequested', value: true })
+    await repo.deleteAll()
+    expect(await repo.count()).toBe(0)
+    expect(await db.settings.count()).toBe(1)
+  })
+
+  it('rolls back a failed save', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await expect(repo.save({ ...doc, id: 'unknown' })).rejects.toThrow(/does not exist/)
+    expect(await db.documents.count()).toBe(1)
+    expect(await db.projects.get('unknown')).toBeUndefined()
+  })
+})
+
+describe('suffixedName', () => {
+  it('keeps names within the 80-character limit', () => {
+    expect(suffixedName('Shop', ' (copy)')).toBe('Shop (copy)')
+    const long = suffixedName('x'.repeat(80), ' (copy)')
+    expect(long).toHaveLength(80)
+    expect(long.endsWith('… (copy)')).toBe(true)
+  })
+})

@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { describe, expect, it } from 'vitest'
+import { createBlankDocument, type CascadeDocument } from '@cascade/model'
+import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
+
+const require = createRequire(import.meta.url)
+const example = JSON.parse(readFileSync(require.resolve('@cascade/model/examples/ecommerce.cascade.json'), 'utf8')) as CascadeDocument
+
+describe('previewGeometry', () => {
+  it('places every node at its layout position and draws every edge', () => {
+    const geometry = previewGeometry(example)
+    expect(geometry.nodes).toHaveLength(example.nodes.length)
+    expect(geometry.edges).toHaveLength(example.edges.length)
+    const gateway = geometry.nodes.find(n => n.id === 'n-gateway')!
+    expect(gateway).toMatchObject({ x: 260, y: 240, tone: 'neutral' })
+    expect(geometry.nodes.find(n => n.kind === 'database')!.tone).toBe('storage')
+  })
+
+  it('ends edges on box borders and dashes messaging edges', () => {
+    const geometry = previewGeometry(example)
+    const http = geometry.edges.find(e => e.id === 'e-shoppers-gateway')!
+    // Shoppers at x 0 and the gateway at x 260 share a row: the edge runs between facing sides.
+    expect(http).toMatchObject({ x1: PREVIEW_NODE_WIDTH, y1: 240 + PREVIEW_NODE_HEIGHT / 2, x2: 260, dashed: false })
+    expect(geometry.edges.find(e => e.id === 'e-orders-publish')!.dashed).toBe(true)
+  })
+
+  it('frames all nodes in the view box with padding', () => {
+    const [x, y, width, height] = previewGeometry(example).viewBox.split(' ').map(Number)
+    expect(x).toBe(-40)
+    expect(y).toBe(-40)
+    expect(x! + width!).toBe(1340 + PREVIEW_NODE_WIDTH + 40)
+    expect(y! + height!).toBe(420 + PREVIEW_NODE_HEIGHT + 40)
+  })
+
+  it('lays out nodes without stored positions below the others', () => {
+    const doc = { ...example, layout: { ...example.layout, nodes: example.layout.nodes.slice(1) } }
+    const first = previewGeometry(doc).nodes[0]!
+    expect(first.y).toBe(420 + 160)
+  })
+
+  it('handles an empty document', () => {
+    const geometry = previewGeometry(createBlankDocument({ name: 'x', style: 'microservices', provenance: { app: '0', engine: '0' } }))
+    expect(geometry).toMatchObject({ nodes: [], edges: [] })
+  })
+})

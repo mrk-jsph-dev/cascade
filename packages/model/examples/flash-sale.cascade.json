@@ -1,0 +1,738 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 1,
+  "id": "example-flash-sale",
+  "name": "Flash Sale",
+  "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue.",
+  "style": "microservices",
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-buyers",
+      "name": "Flash-sale buyers",
+      "slug": "flash-sale-buyers",
+      "spec": {
+        "operationId": "op-checkout"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gateway",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 2000,
+          "burst": 500
+        }
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 800,
+          "p99Us": 4000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-checkout",
+      "name": "Checkout Service",
+      "slug": "checkout-service",
+      "spec": {
+        "replicas": 4,
+        "concurrency": 32,
+        "queueCapacity": 400,
+        "operations": [
+          {
+            "id": "op-checkout",
+            "name": "Checkout",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/checkout",
+              "requestContractId": "c-checkout",
+              "responseContractId": "c-checkout-result"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-checkout-inventory",
+                "operationId": "op-reserve"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-checkout-db",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-checkout-publish",
+                "contractId": "c-reserved",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 800,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 2,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-checkout-db",
+      "name": "Checkout DB",
+      "slug": "checkout-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-inventory",
+      "name": "Inventory Service",
+      "slug": "inventory-service",
+      "spec": {
+        "replicas": 3,
+        "concurrency": 24,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-reserve",
+            "name": "ReserveStock",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/reservations",
+              "requestContractId": "c-reserve",
+              "responseContractId": "c-reserve-result"
+            },
+            "steps": [
+              {
+                "type": "cacheGet",
+                "edgeId": "e-inventory-cache"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-inventory-db",
+                "mode": "write"
+              },
+              {
+                "type": "cacheSet",
+                "edgeId": "e-inventory-cache"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 4000,
+          "p99Us": 30000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "n-stock-cache",
+      "name": "Stock Cache",
+      "slug": "stock-cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 5000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.7
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-inventory-db",
+      "name": "Inventory DB",
+      "slug": "inventory-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 40
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-broker",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "per-key",
+        "channels": [
+          {
+            "id": "ch-reserved",
+            "name": "stock.reserved",
+            "type": "queue",
+            "capacity": 50000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "n-fulfillment",
+      "name": "Fulfillment Worker",
+      "slug": "fulfillment-worker",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [
+          {
+            "id": "op-fulfil",
+            "name": "FulfilReservation",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-fulfillment-consume",
+              "contractId": "c-reserved"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-fulfillment-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 15000,
+          "p99Us": 120000
+        },
+        "errorProbability": 0.01
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-fulfillment-db",
+      "name": "Fulfillment DB",
+      "slug": "fulfillment-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-buyers-gateway",
+      "source": {
+        "nodeId": "n-buyers"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-gateway-checkout",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-checkout"
+      },
+      "spec": {
+        "timeoutMs": 1500
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-checkout-inventory",
+      "source": {
+        "nodeId": "n-checkout"
+      },
+      "target": {
+        "nodeId": "n-inventory"
+      },
+      "spec": {
+        "timeoutMs": 500
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-checkout-db",
+      "source": {
+        "nodeId": "n-checkout"
+      },
+      "target": {
+        "nodeId": "n-checkout-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-checkout-publish",
+      "source": {
+        "nodeId": "n-checkout"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "ch-reserved"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "e-inventory-cache",
+      "source": {
+        "nodeId": "n-inventory"
+      },
+      "target": {
+        "nodeId": "n-stock-cache"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-inventory-db",
+      "source": {
+        "nodeId": "n-inventory"
+      },
+      "target": {
+        "nodeId": "n-inventory-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-fulfillment-consume",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "ch-reserved"
+      },
+      "target": {
+        "nodeId": "n-fulfillment"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-fulfillment-db",
+      "source": {
+        "nodeId": "n-fulfillment"
+      },
+      "target": {
+        "nodeId": "n-fulfillment-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [
+    {
+      "id": "c-checkout",
+      "name": "CheckoutRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "customerId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "productId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-checkout-result",
+      "name": "CheckoutResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "reservationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "accepted",
+          "type": "bool",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-reserve",
+      "name": "ReserveRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "productId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-reserve-result",
+      "name": "ReserveResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "reservationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "remaining",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-reserved",
+      "name": "StockReserved",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "reservationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "customerId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "productId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "nodes": [
+      {
+        "nodeId": "n-buyers",
+        "x": 0,
+        "y": 200
+      },
+      {
+        "nodeId": "n-gateway",
+        "x": 260,
+        "y": 200
+      },
+      {
+        "nodeId": "n-checkout",
+        "x": 520,
+        "y": 200
+      },
+      {
+        "nodeId": "n-checkout-db",
+        "x": 520,
+        "y": 380
+      },
+      {
+        "nodeId": "n-inventory",
+        "x": 800,
+        "y": 60
+      },
+      {
+        "nodeId": "n-stock-cache",
+        "x": 1060,
+        "y": -60
+      },
+      {
+        "nodeId": "n-inventory-db",
+        "x": 1060,
+        "y": 120
+      },
+      {
+        "nodeId": "n-broker",
+        "x": 800,
+        "y": 320
+      },
+      {
+        "nodeId": "n-fulfillment",
+        "x": 1060,
+        "y": 320
+      },
+      {
+        "nodeId": "n-fulfillment-db",
+        "x": 1320,
+        "y": 320
+      }
+    ],
+    "groups": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "s-sale-opens",
+        "name": "Sale opens",
+        "seed": 2024,
+        "durationMs": 120000,
+        "traffic": [
+          {
+            "id": "t-burst",
+            "sourceNodeId": "n-buyers",
+            "pattern": {
+              "type": "burst",
+              "baseRps": 100,
+              "burstRps": 1800,
+              "periodMs": 30000,
+              "burstMs": 5000
+            }
+          }
+        ],
+        "faults": []
+      },
+      {
+        "id": "s-slow-inventory",
+        "name": "Inventory database slowdown",
+        "seed": 99,
+        "durationMs": 90000,
+        "traffic": [
+          {
+            "id": "t-step",
+            "sourceNodeId": "n-buyers",
+            "pattern": {
+              "type": "step",
+              "fromRps": 200,
+              "toRps": 900,
+              "atMs": 20000
+            }
+          }
+        ],
+        "faults": [
+          {
+            "type": "dbSlowdown",
+            "id": "f-db-slow",
+            "nodeId": "n-inventory-db",
+            "startMs": 30000,
+            "durationMs": 30000,
+            "factor": 8
+          }
+        ]
+      }
+    ],
+    "activeScenarioId": "s-sale-opens"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  }
+}
