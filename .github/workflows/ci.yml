@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine (.NET)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Verify formatting and code style
+        run: dotnet format engine/Cascade.slnx --verify-no-changes
+      - name: Test
+        run: dotnet test --solution engine/Cascade.slnx -c Release
+      - name: Native determinism reference
+        run: |
+          dotnet run --project engine/src/Cascade.Cli -c Release -- bench-sim --seed 42 | tee sim.json
+          grep -q '"fingerprint":"7eca3c497d03e89c"' sim.json
+
+  web:
+    name: Web lint, tests, build and browser benchmarks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install wasm-tools workload
+        run: dotnet workload install wasm-tools
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm --filter @cascade/web lint
+      - name: Typecheck
+        run: pnpm --filter @cascade/web typecheck
+      - name: Unit tests
+        run: pnpm --filter @cascade/web test
+      - name: Build engine (WASM)
+        run: pnpm --filter @cascade/web build:engine
+      - name: Generate static site (production)
+        run: pnpm --filter @cascade/web generate
+      - name: Check production output excludes /dev pages
+        run: test ! -e apps/web/.output/public/dev
+      - name: Check static output size (SWA Free limit 250 MB)
+        run: |
+          size=$(du -sm apps/web/.output/public | cut -f1)
+          echo "static output: ${size} MB"
+          test "$size" -lt 200
+      - name: Upload production static site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: static-site
+          path: apps/web/.output/public/
+          retention-days: 7
+      - name: Install browsers
+        run: pnpm --filter @cascade/web exec playwright install --with-deps chromium firefox webkit
+      - name: Generate static site with /dev benchmark pages
+        run: pnpm --filter @cascade/web generate
+        env:
+          CASCADE_DEV_PAGES: '1'
+      - name: Browser benchmarks (Chromium, Firefox, WebKit)
+        run: pnpm --filter @cascade/web test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmark-results
+          path: apps/web/test-results/

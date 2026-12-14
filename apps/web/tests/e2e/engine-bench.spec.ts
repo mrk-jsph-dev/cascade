@@ -1,0 +1,33 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import type { EngineBenchmarkResults } from '../../app/types/benchmarks'
+
+// Reference values produced by the native host from the same engine code:
+//   dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   → fingerprint
+//   dotnet run --project engine/src/Cascade.Cli -- bench-gen              → sha256
+// Equality proves the WebAssembly build reproduces native results bit-for-bit.
+const NATIVE_FINGERPRINT = '7eca3c497d03e89c'
+const NATIVE_ARCHIVE_SHA256 = '11e2aedf134d2c72a29d84c59f75fda57216c271c208953191155fd897a53f92'
+const MAX_MESSAGE_BYTES = 1024 * 1024
+
+test('engine runs in a worker, matches native results, and meets budgets', async ({ page, browserName }) => {
+  const foreignRequests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).origin !== 'http://localhost:4173') foreignRequests.push(request.url())
+  })
+
+  await page.goto('/dev/engine-bench')
+  await page.waitForFunction(() => window.__engineBench?.complete === true, null, { timeout: 170_000 })
+  const results = await page.evaluate(() => window.__engineBench) as EngineBenchmarkResults
+
+  mkdirSync('test-results/benchmarks', { recursive: true })
+  writeFileSync(`test-results/benchmarks/engine-${browserName}.json`, JSON.stringify(results, null, 2))
+
+  expect(results.error).toBeUndefined()
+  expect(foreignRequests).toEqual([])
+  expect(results.binary?.fingerprint).toBe(NATIVE_FINGERPRINT)
+  expect(results.json?.fingerprint).toBe(NATIVE_FINGERPRINT)
+  expect(results.generation?.sha256).toBe(NATIVE_ARCHIVE_SHA256)
+  expect(results.binary?.maxBatchBytes).toBeLessThanOrEqual(MAX_MESSAGE_BYTES)
+  expect(results.cancelLatencyMs).toBeLessThan(200)
+})

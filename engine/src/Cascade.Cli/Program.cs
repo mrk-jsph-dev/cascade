@@ -1,0 +1,133 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Cascade.Generation.Samples;
+using Cascade.Simulation.Benchmarks;
+
+// Native host for the engine libraries. It runs exactly the same code as the browser build, so
+// its fingerprints and archive hashes serve as reference values for cross-runtime comparisons.
+//
+//   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
+//   cascade bench-gen [--endpoints N] [--out file.zip]
+//
+// Exit codes: 0 success, 1 runtime failure, 2 usage error.
+try
+{
+    return args.FirstOrDefault() switch
+    {
+        "bench-sim" => RunBenchmark(new CliOptions(args[1..])),
+        "bench-gen" => GenerateSample(new CliOptions(args[1..])),
+        _ => Usage(),
+    };
+}
+catch (UsageException ex)
+{
+    Console.Error.WriteLine($"error: {ex.Message}");
+    return Usage();
+}
+catch (ArgumentException ex)
+{
+    Console.Error.WriteLine($"error: {ex.Message}");
+    return 2;
+}
+
+static int RunBenchmark(CliOptions options)
+{
+    var scenario = new PipelineBenchmarkScenario
+    {
+        Seed = options.GetUInt32("--seed", 42),
+        ArrivalsPerSecond = options.GetDouble("--rate", 500),
+        MaxEvents = options.GetInt64("--events", 500_000),
+        DurationMicros = checked(options.GetInt64("--duration-s", 300) * 1_000_000),
+    };
+
+    long started = Stopwatch.GetTimestamp();
+    var benchmark = new PipelineBenchmark(scenario);
+    while (benchmark.RunSlice(10_000) == RunStatus.Running)
+    {
+    }
+
+    double wallMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    var summary = new BenchmarkRunSummary(
+        benchmark.Status.ToString(),
+        benchmark.ProcessedEvents,
+        benchmark.Log.Count,
+        benchmark.VirtualTimeMicros,
+        benchmark.Log.Fingerprint.ToString("x16", CultureInfo.InvariantCulture),
+        Math.Round(wallMs, 1),
+        Math.Round(benchmark.ProcessedEvents / (wallMs / 1000.0)));
+    Console.WriteLine(JsonSerializer.Serialize(summary, BenchmarkJsonContext.Default.BenchmarkRunSummary));
+    return 0;
+}
+
+static int GenerateSample(CliOptions options)
+{
+    byte[] archive = SampleServiceScaffold.CreateArchive(options.GetInt32("--endpoints", 3));
+    string sha256 = Convert.ToHexStringLower(SHA256.HashData(archive));
+    if (options.GetString("--out") is { } path)
+    {
+        File.WriteAllBytes(path, archive);
+    }
+
+    Console.WriteLine($$"""{"bytes":{{archive.Length}},"sha256":"{{sha256}}"}""");
+    return 0;
+}
+
+static int Usage()
+{
+    Console.Error.WriteLine(
+        "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
+        "       cascade bench-gen [--endpoints N] [--out file.zip]");
+    return 2;
+}
+
+/// <summary>Parses <c>--name value</c> pairs and converts values with invariant culture.</summary>
+internal sealed class CliOptions
+{
+    private readonly Dictionary<string, string> _values = new(StringComparer.Ordinal);
+
+    public CliOptions(string[] args)
+    {
+        for (int i = 0; i < args.Length; i += 2)
+        {
+            if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length)
+            {
+                throw new UsageException($"expected '--option value' pairs, got '{args[i]}'");
+            }
+
+            _values[args[i]] = args[i + 1];
+        }
+    }
+
+    public string? GetString(string name) => _values.GetValueOrDefault(name);
+
+    public int GetInt32(string name, int fallback) =>
+        Parse(name, fallback, static (string s, out int v) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v));
+
+    public long GetInt64(string name, long fallback) =>
+        Parse(name, fallback, static (string s, out long v) => long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v));
+
+    public uint GetUInt32(string name, uint fallback) =>
+        Parse(name, fallback, static (string s, out uint v) => uint.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v));
+
+    public double GetDouble(string name, double fallback) =>
+        Parse(name, fallback, static (string s, out double v) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && double.IsFinite(v));
+
+    private T Parse<T>(string name, T fallback, TryParser<T> tryParse)
+    {
+        if (!_values.TryGetValue(name, out string? raw))
+        {
+            return fallback;
+        }
+
+        return tryParse(raw, out T value)
+            ? value
+            : throw new UsageException($"invalid value '{raw}' for {name}");
+    }
+
+    private delegate bool TryParser<T>(string text, out T value);
+}
+
+/// <summary>Raised for malformed command-line input; reported with usage text and exit code 2.</summary>
+internal sealed class UsageException(string message) : Exception(message);

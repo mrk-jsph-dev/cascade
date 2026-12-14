@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Cascade.Cli/Cascade.Cli.csproj" />
+    <Project Path="src/Cascade.Generation/Cascade.Generation.csproj" />
+    <Project Path="src/Cascade.Simulation/Cascade.Simulation.csproj" />
+    <Project Path="src/Cascade.Wasm/Cascade.Wasm.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cascade.Generation.Tests/Cascade.Generation.Tests.csproj" />
+    <Project Path="tests/Cascade.Simulation.Tests/Cascade.Simulation.Tests.csproj" />
+  </Folder>
+</Solution>

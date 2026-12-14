@@ -1,0 +1,138 @@
+/// <reference lib="webworker" />
+// Dedicated module worker that hosts the single-threaded .NET WebAssembly runtime.
+//
+// A .NET export runs to completion on this thread, so long runs are driven as repeated
+// time-boxed RunFor calls. After each call the loop awaits a MessageChannel round trip, which
+// lets queued `cancel` messages be dispatched before the next slice. (setTimeout(0) would also
+// yield, but browsers clamp nested timers to ≥ 4 ms.)
+import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse } from './protocol'
+
+declare const self: DedicatedWorkerGlobalScope
+
+interface EngineExports {
+  Version(): string
+  StartBenchmark(scenarioJson: string): void
+  RunFor(budgetMs: number): string
+  DrainBinaryBatch(): Uint8Array
+  DrainJsonBatch(): string
+  Fingerprint(): string
+  Cancel(): void
+  GenerateSampleArchive(endpoints: number): Uint8Array
+}
+
+let engine: EngineExports | undefined
+let activeRunId: number | undefined
+const cancelRequested = new Set<number>()
+
+function post(message: EngineResponse, transfer: Transferable[] = []): void {
+  self.postMessage(message, transfer)
+}
+
+const yieldChannel = new MessageChannel()
+const yieldWaiters: Array<() => void> = []
+yieldChannel.port1.addEventListener('message', () => yieldWaiters.shift()?.())
+yieldChannel.port1.start()
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    yieldWaiters.push(resolve)
+    yieldChannel.port2.postMessage(null)
+  })
+}
+
+/** Copies a marshalled Uint8Array into a standalone ArrayBuffer that can be transferred. */
+function toTransferable(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+}
+
+function requireEngine(): EngineExports {
+  if (!engine) throw new Error('Engine is not initialized.')
+  return engine
+}
+
+async function init(frameworkUrl: string): Promise<void> {
+  const started = performance.now()
+  // The runtime ships as static files outside the Vite module graph, so it is loaded by URL.
+  const { dotnet } = await import(/* @vite-ignore */ `${frameworkUrl}/dotnet.js`)
+  const runtime = await dotnet.create()
+  const exports = await runtime.getAssemblyExports('Cascade.Wasm.dll')
+  engine = exports.Cascade.Wasm.EngineExports as EngineExports
+  post({ type: 'ready', protocol: PROTOCOL_VERSION, engineVersion: engine.Version(), initMs: performance.now() - started })
+}
+
+async function simulate(request: Extract<EngineRequest, { type: 'bench.simulate' }>): Promise<void> {
+  const api = requireEngine()
+  activeRunId = request.runId
+  const started = performance.now()
+  let computeMs = 0
+  let slices = 0
+  api.StartBenchmark(JSON.stringify(request.scenario))
+
+  try {
+    for (;;) {
+      const sliceStart = performance.now()
+      const slice = parseSliceStatus(api.RunFor(request.sliceBudgetMs))
+      slices++
+
+      const binary = request.format === 'binary' ? toTransferable(api.DrainBinaryBatch()) : undefined
+      const json = request.format === 'json' ? api.DrainJsonBatch() : undefined
+      const sliceMs = performance.now() - sliceStart
+      computeMs += sliceMs
+      post({ type: 'batch', runId: request.runId, slice, binary, json, sliceMs }, binary ? [binary] : [])
+
+      if (slice.status !== 'Running') {
+        post({ type: 'done', runId: request.runId, slice, fingerprint: api.Fingerprint(), computeMs, wallMs: performance.now() - started, slices })
+        return
+      }
+
+      await yieldToEventLoop()
+      if (cancelRequested.delete(request.runId)) {
+        api.Cancel()
+        post({ type: 'cancelled', runId: request.runId })
+        return
+      }
+    }
+  }
+  finally {
+    activeRunId = undefined
+  }
+}
+
+async function generate(endpoints: number): Promise<void> {
+  const started = performance.now()
+  const archive = toTransferable(requireEngine().GenerateSampleArchive(endpoints))
+  const digest = await crypto.subtle.digest('SHA-256', archive)
+  const sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  post({ type: 'generated', archive, sha256, ms: performance.now() - started }, [archive])
+}
+
+// The handler must be registered with addEventListener, never by assigning `self.onmessage`.
+// When dotnet.js is evaluated inside a worker, it flags itself as a "sidecar" runtime
+// (`globalThis.dotnetSidecar = true`) only if `onmessage` is unset. With a handler assigned, the
+// flag is not set, the runtime takes a different startup path, and dotnet.create() never resolves.
+self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
+  const request = event.data
+  try {
+    switch (request.type) {
+      case 'init':
+        await init(request.frameworkUrl)
+        break
+      case 'bench.simulate':
+        await simulate(request)
+        break
+      case 'cancel':
+        if (request.runId === activeRunId) cancelRequested.add(request.runId)
+        break
+      case 'bench.generate':
+        await generate(request.endpoints)
+        break
+    }
+  }
+  catch (error) {
+    post({
+      type: 'error',
+      runId: 'runId' in request ? request.runId : undefined,
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+})

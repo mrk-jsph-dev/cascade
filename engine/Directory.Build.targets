@@ -1,0 +1,15 @@
+<Project>
+  <!-- Conditions on OutputType/IsTestProject must live here: .targets files are imported after
+       the project file sets those properties, whereas Directory.Build.props is imported before. -->
+
+  <!-- Libraries: public API must be documented (CS1591) and trim-compatible. -->
+  <PropertyGroup Condition="'$(IsTestProject)' != 'true' And '$(OutputType)' != 'Exe'">
+    <IsTrimmable>true</IsTrimmable>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+  </PropertyGroup>
+
+  <!-- Applications and tests: no public API surface, so missing XML docs are not reported. -->
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true' Or '$(OutputType)' == 'Exe'">
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

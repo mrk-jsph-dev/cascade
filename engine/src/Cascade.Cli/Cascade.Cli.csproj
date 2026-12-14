@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Cascade.Cli</RootNamespace>
+    <AssemblyName>cascade</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Simulation/Cascade.Simulation.csproj" />
+    <ProjectReference Include="../Cascade.Generation/Cascade.Generation.csproj" />
+  </ItemGroup>
+</Project>

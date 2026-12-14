@@ -1,0 +1,13 @@
+{
+  "name": "cascade",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "pnpm --filter @cascade/web dev",
+    "build:engine": "dotnet publish engine/src/Cascade.Wasm -c Release -o apps/web/public/_engine-build",
+    "generate": "pnpm --filter @cascade/web generate",
+    "test": "pnpm -r test",
+    "test:engine": "dotnet test engine/Cascade.slnx"
+  }
+}

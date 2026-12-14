@@ -1,0 +1,25 @@
+{
+  "$comment": "Input to scripts/finalize-static.mjs, which substitutes the inline-script hashes into the CSP and writes .output/public/staticwebapp.config.json.",
+  "routes": [
+    { "route": "/_framework/dotnet.js", "headers": { "Cache-Control": "no-cache" } },
+    { "route": "/_framework/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
+    { "route": "/_nuxt/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
+    { "route": "/app/*", "rewrite": "/200.html" },
+    { "route": "/*.html", "headers": { "Cache-Control": "no-cache" } }
+  ],
+  "responseOverrides": {
+    "404": { "rewrite": "/404.html", "statusCode": 404 }
+  },
+  "mimeTypes": {
+    ".wasm": "application/wasm",
+    ".dat": "application/octet-stream",
+    ".webmanifest": "application/manifest+json"
+  },
+  "globalHeaders": {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' {{SCRIPT_HASHES}}; worker-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+  }
+}

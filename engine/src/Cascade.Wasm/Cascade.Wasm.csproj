@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Cascade.Wasm</RootNamespace>
+    <!-- Required by the JSExport/JSImport source generators. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <WasmEnableThreads>false</WasmEnableThreads>
+    <!-- Interpreter by default. -p:RunAOTCompilation=true compiles IL to WebAssembly ahead of time:
+         about 10x faster execution, but more than double the download size. -->
+    <RunAOTCompilation Condition="'$(RunAOTCompilation)' == ''">false</RunAOTCompilation>
+    <WasmEnableSIMD>true</WasmEnableSIMD>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Simulation/Cascade.Simulation.csproj" />
+    <ProjectReference Include="../Cascade.Generation/Cascade.Generation.csproj" />
+  </ItemGroup>
+</Project>
