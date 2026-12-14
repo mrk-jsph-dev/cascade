@@ -24,5 +24,7 @@ jobs:
       contents: read
       security-events: write
     with:
+      # Browser tests and visual regression run in the ci-cd deploy run instead (slow).
+      browser-tests: false
       # Fork PRs get a read-only token, so they can't upload scan results.
       upload-codeql: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}

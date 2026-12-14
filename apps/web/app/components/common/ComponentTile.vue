@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import type { Component } from 'vue'
+
+/**
+ * Card for an architecture component type: a colored icon tile, a title and a one-line
+ * description. The tone encodes the component family (compute, messaging, storage, neutral);
+ * the title always names it, so color is never the only cue.
+ */
+export type ComponentTone = 'compute' | 'messaging' | 'storage' | 'neutral'
+
+const props = defineProps<{
+  title: string
+  description: string
+  icon: Component
+  tone: ComponentTone
+}>()
+
+const TONE_CLASS: Record<ComponentTone, string> = {
+  compute: 'text-mint',
+  messaging: 'text-messaging',
+  storage: 'text-storage',
+  neutral: 'text-text-muted',
+}
+</script>
+
+<template>
+  <div class="flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-elevated">
+    <component
+      :is="props.icon"
+      class="size-7 shrink-0"
+      :class="TONE_CLASS[props.tone]"
+      aria-hidden="true"
+    />
+    <div class="min-w-0">
+      <p class="truncate text-sm font-semibold text-text">
+        {{ props.title }}
+      </p>
+      <p class="truncate text-2xs text-text-muted">
+        {{ props.description }}
+      </p>
+    </div>
+  </div>
+</template>

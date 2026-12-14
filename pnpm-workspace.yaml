@@ -14,3 +14,10 @@ overrides:
   # nitropack → archiver → readdir-glob@3 uses minimatch ^10 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4,
   # fixed in 11.0.8). readdir-glob@4 itself moved to minimatch ^11 with the same API usage.
   'readdir-glob>minimatch': ^11.0.8
+  # @vue/test-utils → js-beautify@2.0.3 declares glob ^13, a deprecated major. js-beautify uses glob
+  # only in its CLI (globSync, hasMagic), both still exported by glob 15's CommonJS entry; test
+  # utilities call js-beautify's formatter, which does not touch glob.
+  'js-beautify>glob': ^15.0.3
+  # js-beautify → editorconfig@3 pins minimatch ~10.2.4 (same advisories as above). editorconfig@4
+  # moved to minimatch ~11.0.10; the Minimatch class and escape() it uses are unchanged in v11.
+  'editorconfig>minimatch': ~11.0.10

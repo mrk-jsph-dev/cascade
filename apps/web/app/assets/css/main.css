@@ -1,0 +1,207 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * Design tokens.
+ *
+ * Raw palette values live in :root as --cascade-* custom properties. The `@theme inline` block
+ * maps them onto Tailwind's namespaces (--color-*, --font-*, --radius-*), which generates the
+ * utility classes (bg-panel, text-mint, border-line, …). `inline` makes each utility reference
+ * the variable itself rather than a resolved value, so a token changed at runtime (for example
+ * the motion durations below) propagates to every utility without rebuilding.
+ *
+ * The shadcn-vue primitives read semantic variables (--background, --primary, --ring, …); those
+ * are defined in terms of the same palette so restyled primitives and custom components agree.
+ * Cascade has a single dark theme; `color-scheme: dark` makes native controls and scrollbars match.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from darkest to lightest. */
+  --cascade-canvas: #14191d;
+  --cascade-panel: #1b2126;
+  --cascade-elevated: #252d32;
+  --cascade-node: #20282d;
+  --cascade-line: #343c42;
+  --cascade-line-strong: #435058;
+  --cascade-grid-dot: #38434a;
+  /* Outline of interactive form controls: ≥ 3:1 against canvas, panel and elevated (WCAG 1.4.11).
+     --cascade-line (1.45:1) is reserved for decorative dividers, which have no contrast requirement. */
+  --cascade-control-border: #647884;
+
+  /* Text. Lowest ratio of any text token on any surface is 5.2:1 (failure on elevated); WCAG AA needs 4.5:1. */
+  --cascade-text: #f1f5f9;
+  --cascade-text-muted: #a6adb4;
+
+  /* Brand accent and the dark ink used for text placed on it (12.3:1 on mint). */
+  --cascade-mint: #91f5cf;
+  --cascade-mint-ink: #14251e;
+  --cascade-mint-soft: rgb(145 245 207 / 0.12);
+
+  /* Semantic categories: component families and runtime states. */
+  --cascade-storage: #7cbce5;
+  --cascade-messaging: #f0b66a;
+  --cascade-failure: #f47777;
+  --cascade-recovery: #b9a6f7;
+  --cascade-healthy: #4fd99b;
+
+  /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
+  --cascade-duration-fast: 120ms;
+  --cascade-duration-base: 200ms;
+  --cascade-ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /* shadcn-vue semantic variables. */
+  --background: var(--cascade-canvas);
+  --foreground: var(--cascade-text);
+  --card: var(--cascade-panel);
+  --card-foreground: var(--cascade-text);
+  --popover: var(--cascade-elevated);
+  --popover-foreground: var(--cascade-text);
+  --primary: var(--cascade-mint);
+  --primary-foreground: var(--cascade-mint-ink);
+  --secondary: var(--cascade-elevated);
+  --secondary-foreground: var(--cascade-text);
+  --muted: var(--cascade-elevated);
+  --muted-foreground: var(--cascade-text-muted);
+  --accent: var(--cascade-elevated);
+  --accent-foreground: var(--cascade-text);
+  --destructive: var(--cascade-failure);
+  --destructive-foreground: var(--cascade-canvas);
+  --border: var(--cascade-line);
+  --input: var(--cascade-control-border);
+  --ring: var(--cascade-mint);
+  --radius: 0.5rem;
+}
+
+/* Reduced motion: honour the OS setting unless the user explicitly re-enabled motion in Cascade. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) {
+    --cascade-duration-fast: 0ms;
+    --cascade-duration-base: 0ms;
+  }
+}
+
+:root[data-motion="reduced"] {
+  --cascade-duration-fast: 0ms;
+  --cascade-duration-base: 0ms;
+}
+
+/* With motion reduced, keyframe animations (spinners, tw-animate-css enter/exit) stop as well. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+
+  /* Dense IDE type scale (px): 12 / 13 / 14 / 16 / 20 / 24. */
+  --text-2xs: 0.75rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 2rem;
+
+  --color-canvas: var(--cascade-canvas);
+  --color-panel: var(--cascade-panel);
+  --color-elevated: var(--cascade-elevated);
+  --color-node: var(--cascade-node);
+  --color-line: var(--cascade-line);
+  --color-line-strong: var(--cascade-line-strong);
+  --color-grid-dot: var(--cascade-grid-dot);
+  --color-control-border: var(--cascade-control-border);
+  --color-text: var(--cascade-text);
+  --color-text-muted: var(--cascade-text-muted);
+  --color-mint: var(--cascade-mint);
+  --color-mint-ink: var(--cascade-mint-ink);
+  --color-mint-soft: var(--cascade-mint-soft);
+  --color-storage: var(--cascade-storage);
+  --color-messaging: var(--cascade-messaging);
+  --color-failure: var(--cascade-failure);
+  --color-recovery: var(--cascade-recovery);
+  --color-healthy: var(--cascade-healthy);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --ease-out: var(--cascade-ease-out);
+  --default-transition-duration: var(--cascade-duration-fast);
+  --default-transition-timing-function: var(--cascade-ease-out);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply bg-canvas font-sans text-sm text-text antialiased;
+    font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits for dense numeric UI */
+  }
+
+  /* One visible focus style for keyboard users across all custom controls. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-mint;
+  }
+
+  ::selection {
+    @apply bg-mint text-mint-ink;
+  }
+}
+
+@layer utilities {
+  /* Dotted canvas background: a 1px dot every 18px, as in the approved design. */
+  .bg-dot-grid {
+    background-image: radial-gradient(var(--cascade-grid-dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .tabular-nums-mono {
+    @apply font-mono tabular-nums;
+  }
+}
