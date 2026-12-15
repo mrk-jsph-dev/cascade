@@ -1,0 +1,16 @@
+namespace {{ solution.name }}.ServiceDefaults;
+
+/// <summary>Builds HttpClient base addresses from configured URLs.</summary>
+public static class HttpClientBaseAddress
+{
+    /// <summary>
+    /// Parses <paramref name="url"/> and ensures a trailing slash. Relative request URIs resolve
+    /// against the base address like file paths, so without the slash the last path segment of
+    /// the base would be replaced.
+    /// </summary>
+    public static Uri From(string url)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(url);
+        return new Uri(url.EndsWith('/') ? url : $"{url}/", UriKind.Absolute);
+    }
+}

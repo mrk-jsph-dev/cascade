@@ -1,0 +1,59 @@
+{{~ if project.rate_limit ~}}
+using Microsoft.AspNetCore.RateLimiting;
+{{~ end ~}}
+{{~ if project.logging == "serilog" ~}}
+using Serilog;
+using Serilog.Formatting.Compact;
+{{~ end ~}}
+using {{ solution.name }}.ServiceDefaults;
+
+if (HealthProbe.IsRequested(args))
+{
+    return await HealthProbe.RunAsync();
+}
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults();
+{{~ if project.logging == "serilog" ~}}
+builder.Services.AddSerilog(
+    (services, configuration) => configuration
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(new RenderedCompactJsonFormatter()),
+    writeToProviders: true);
+{{~ else ~}}
+builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+{{~ end ~}}
+
+// Routes and destinations come from the ReverseProxy section of appsettings.json: one route per
+// operation of each service the gateway connects to.
+builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+{{~ if project.rate_limit ~}}
+
+// One token bucket shared by all routes: {{ project.rate_limit.permits_per_second }} permits per second, bursts of up to
+// {{ project.rate_limit.burst }}. Requests beyond it are rejected with 429 instead of queueing.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddTokenBucketLimiter("gateway", limiter =>
+    {
+        limiter.TokenLimit = {{ project.rate_limit.burst }};
+        limiter.TokensPerPeriod = {{ project.rate_limit.permits_per_second }};
+        limiter.ReplenishmentPeriod = TimeSpan.FromSeconds(1);
+        limiter.QueueLimit = 0;
+        limiter.AutoReplenishment = true;
+    });
+});
+{{~ end ~}}
+
+WebApplication app = builder.Build();
+app.UseExceptionHandler();
+{{~ if project.rate_limit ~}}
+app.UseRateLimiter();
+{{~ end ~}}
+app.MapDefaultEndpoints();
+app.MapReverseProxy();
+
+await app.RunAsync();
+return 0;

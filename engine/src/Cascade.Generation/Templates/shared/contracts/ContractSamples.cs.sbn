@@ -1,0 +1,24 @@
+namespace {{ solution.name }}.Contracts;
+
+/// <summary>
+/// SAMPLE: placeholder contract instances for the generated operations and tests. The
+/// <c>id</c> argument becomes each contract's first required Guid field, so a response, the record
+/// it describes and the messages it causes share one resource id.
+/// </summary>
+public static class ContractSamples
+{
+{{~ for c in solution.contracts ~}}
+    /// <summary>A sample <see cref="{{ c.name }}"/>.</summary>
+    public static {{ c.name }} {{ c.name }}(Guid id, DateTimeOffset now) => new()
+    {
+{{~ for field in c.fields ~}}
+{{~ if field.required ~}}
+        {{ field.property }} = {{ field.sample_expression }},
+{{~ end ~}}
+{{~ end ~}}
+    };
+{{~ if !for.last ~}}
+
+{{~ end ~}}
+{{~ end ~}}
+}

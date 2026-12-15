@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The dependency catalog, deployment-target mappings and practices baseline, compiled into the
+       engine so the browser never fetches them. -->
+  <PropertyGroup>
+    <RootNamespace>Cascade.Catalog</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../../catalog/catalog.json" LogicalName="Cascade.Catalog.catalog.json" />
+    <EmbeddedResource Include="../../../catalog/providers.json" LogicalName="Cascade.Catalog.providers.json" />
+    <EmbeddedResource Include="../../../catalog/practices.json" LogicalName="Cascade.Catalog.practices.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Catalog.Tests" />
+  </ItemGroup>
+</Project>

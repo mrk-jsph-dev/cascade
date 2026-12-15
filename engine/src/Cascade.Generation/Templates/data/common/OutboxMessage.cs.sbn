@@ -1,0 +1,39 @@
+using System.Text.Json;
+using {{ solution.name }}.Contracts;
+using {{ solution.name }}.Messaging;
+
+namespace {{ project.name }}.Data;
+
+/// <summary>A message stored with the writes that caused it, waiting for the outbox dispatcher.</summary>
+internal sealed class OutboxMessage
+{
+    /// <summary>Insertion order; the dispatcher publishes in this order.</summary>
+    public long Id { get; set; }
+
+    public Guid MessageId { get; set; }
+
+    public string Exchange { get; set; } = string.Empty;
+
+    public string RoutingKey { get; set; } = string.Empty;
+
+    public string MessageType { get; set; } = string.Empty;
+
+    public string Payload { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When the broker confirmed the message; null while it is pending.</summary>
+    public DateTimeOffset? DispatchedAt { get; set; }
+
+    public static OutboxMessage Create<T>(ExchangeTopology topology, T message, DateTimeOffset now) => new()
+    {
+        MessageId = Guid.CreateVersion7(now),
+        Exchange = topology.Exchange,
+        RoutingKey = topology.RoutingKey,
+        MessageType = typeof(T).Name,
+        Payload = JsonSerializer.Serialize(message, ContractJson.Options),
+        CreatedAt = now,
+    };
+
+    public OutgoingMessage ToOutgoing() => new(MessageId.ToString(), MessageType, Payload);
+}

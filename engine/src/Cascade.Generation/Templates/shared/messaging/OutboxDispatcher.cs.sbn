@@ -1,0 +1,72 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>
+/// Relays committed outbox rows to the broker. It polls every second, drains full batches without
+/// waiting, and backs off for one interval after a failure. Several replicas can run it at once:
+/// the store's claim query skips rows another replica has locked.
+/// </summary>
+public sealed partial class OutboxDispatcher<TStore>(
+    IServiceScopeFactory scopeFactory,
+    IMessagePublisher publisher,
+    ExchangeRegistry exchanges,
+    TimeProvider timeProvider,
+    ILogger<OutboxDispatcher<TStore>> logger) : BackgroundService
+    where TStore : IOutboxStore
+{
+    private const int BatchSize = 50;
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+
+    /// <inheritdoc/>
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval, timeProvider);
+        do
+        {
+            try
+            {
+                int dispatched;
+                do
+                {
+                    await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+                    TStore store = scope.ServiceProvider.GetRequiredService<TStore>();
+                    dispatched = await store.DispatchAsync(
+                        (exchange, message, cancellationToken) => publisher.PublishAsync(exchanges.Get(exchange), message, cancellationToken),
+                        BatchSize,
+                        stoppingToken);
+                    if (dispatched > 0)
+                    {
+                        LogDispatched(dispatched);
+                    }
+                }
+                while (dispatched == BatchSize);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+            {
+                LogFailed(ex);
+            }
+        }
+        while (await WaitAsync(timer, stoppingToken));
+    }
+
+    private static async Task<bool> WaitAsync(PeriodicTimer timer, CancellationToken stoppingToken)
+    {
+        try
+        {
+            return await timer.WaitForNextTickAsync(stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Dispatched {Count} outbox messages")]
+    private partial void LogDispatched(int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Dispatching outbox messages failed; retrying in one interval")]
+    private partial void LogFailed(Exception exception);
+}

@@ -1,0 +1,155 @@
+{{~ for u in project.program_usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+if (HealthProbe.IsRequested(args))
+{
+    return await HealthProbe.RunAsync();
+}
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.AddServiceDefaults();
+{{~ if project.logging == "serilog" ~}}
+builder.Services.AddSerilog(
+    (services, configuration) => configuration
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(new RenderedCompactJsonFormatter()),
+    // Keeps the other logging providers{{ if solution.include.open_telemetry }}, including the OpenTelemetry exporter,{{ end }} receiving events.
+    writeToProviders: true);
+{{~ else ~}}
+builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+{{~ end ~}}
+{{~ if project.kind == "service" ~}}
+builder.Services.AddOpenApi();
+{{~ if project.api == "controllers" ~}}
+builder.Services.AddControllers();
+{{~ else if project.validation == "data-annotations" ~}}
+builder.Services.AddValidation();
+{{~ end ~}}
+{{~ end ~}}
+{{~ for contract in project.validated_contracts ~}}
+{{~ if project.validation == "fluentvalidation" ~}}
+builder.Services.AddScoped<IValidator<{{ contract.name }}>, {{ contract.name }}Validator>();
+{{~ end ~}}
+{{~ end ~}}
+{{~ for source in project.data_sources ~}}
+
+string {{ source.variable }}Connection = builder.Configuration.GetConnectionString("{{ source.connection_name }}")
+    ?? throw new InvalidOperationException("ConnectionStrings:{{ source.connection_name }} is not configured.");
+{{~ if project.persistence == "efcore" ~}}
+builder.Services.AddDbContext<{{ source.class_name }}>(options => {{ source.class_name }}.Configure(options, {{ source.variable }}Connection));
+builder.Services.AddHealthChecks().AddDbContextCheck<{{ source.class_name }}>("{{ source.database.slug }}", tags: [ServiceDefaultsExtensions.ReadyTag]);
+{{~ else ~}}
+builder.Services.AddSingleton(_ => new {{ source.class_name }}({{ source.data_source_factory }}({{ source.variable }}Connection)));
+builder.Services.AddHealthChecks().Add(new HealthCheckRegistration(
+    "{{ source.database.slug }}",
+    services => new DbDataSourceHealthCheck(services.GetRequiredService<{{ source.class_name }}>().DataSource),
+    failureStatus: null,
+    tags: [ServiceDefaultsExtensions.ReadyTag]));
+{{~ end ~}}
+{{~ end ~}}
+{{~ if project.caches.size > 0 ~}}
+
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration.GetConnectionString("{{ project.caches[0].cache.connection_name }}");
+    options.InstanceName = "{{ project.caches[0].key_prefix }}";
+});
+{{~ end ~}}
+{{~ for client in project.clients ~}}
+
+builder.Services.AddOptions<{{ client.class_name }}Options>()
+    .Configure<IConfiguration>((options, configuration) => options.BaseUrl = configuration["{{ client.config_key }}"] ?? string.Empty)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+builder.Services.AddHttpClient<{{ client.class_name }}>((services, client) =>
+        client.BaseAddress = HttpClientBaseAddress.From(services.GetRequiredService<IOptions<{{ client.class_name }}Options>>().Value.BaseUrl))
+    .AddResilienceHandler("{{ client.target_slug }}", pipeline =>
+    {
+        // Outermost first: total timeout, retry, circuit breaker, per-attempt timeout; the same
+        // order as the simulation applies {{ project.title | xml }}'s resilience policy.
+        pipeline.AddTimeout(TimeSpan.FromMilliseconds({{ client.resilience.total_timeout_ms }}));
+{{~ if client.resilience.retry ~}}
+        // Retries apply to every method, as the architecture models them. For calls that are not
+        // idempotent, call DisableForUnsafeHttpMethods() unless the target deduplicates requests.
+        pipeline.AddRetry(new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = {{ client.resilience.retry_attempts }},
+            BackoffType = DelayBackoffType.{{ client.resilience.backoff_type }},
+            Delay = TimeSpan.FromMilliseconds({{ client.resilience.retry_delay_ms }}),
+            MaxDelay = TimeSpan.FromMilliseconds({{ client.resilience.retry_max_delay_ms }}),
+            UseJitter = {{ client.resilience.jitter }},
+        });
+{{~ end ~}}
+{{~ if client.resilience.circuit_breaker ~}}
+        pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
+        {
+            FailureRatio = {{ client.resilience.failure_ratio }},
+            MinimumThroughput = {{ client.resilience.minimum_throughput }},
+            SamplingDuration = TimeSpan.FromMilliseconds({{ client.resilience.sampling_duration_ms }}),
+            BreakDuration = TimeSpan.FromMilliseconds({{ client.resilience.break_duration_ms }}),
+        });
+{{~ end ~}}
+        pipeline.AddTimeout(TimeSpan.FromMilliseconds({{ client.resilience.attempt_timeout_ms }}));
+    });
+{{~ end ~}}
+{{~ if project.uses_messaging ~}}
+
+builder.AddRabbitMqMessaging("{{ project.broker_connection }}", Topology.Exchanges);
+{{~ for op in project.message_operations ~}}
+builder.Services.AddMessageConsumer<{{ op.message.contract }}, {{ op.name }}Handler>(Topology.{{ op.message.topology.field }});
+{{~ end ~}}
+{{~ for source in project.data_sources ~}}
+{{~ if source.has_outbox ~}}
+builder.Services.AddOutboxDispatcher<{{ source.name }}OutboxStore>();
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ if project.http_operations.size > 0 ~}}
+
+{{~ for op in project.http_operations ~}}
+builder.Services.AddScoped<{{ op.name }}Handler>();
+{{~ end ~}}
+{{~ end ~}}
+
+WebApplication app = builder.Build();
+{{~ if project.data_sources.size > 0 ~}}
+
+// "migrate" runs as a one-off job before the component starts (see docker-compose.yml): schema
+// changes are applied once, explicitly, instead of racing between replicas at startup.
+if (args is ["migrate"])
+{
+    await DatabaseMigrations.ApplyAsync(app.Services, app.Lifetime.ApplicationStopping);
+    return 0;
+}
+{{~ end ~}}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+{{~ if project.kind == "service" ~}}
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+{{~ end ~}}
+app.MapDefaultEndpoints();
+{{~ if project.has_inbox ~}}
+if (app.Environment.IsDevelopment())
+{
+    // SAMPLE: lists recently processed message ids; the smoke tests poll it.
+    app.MapDevInbox();
+}
+{{~ end ~}}
+{{~ if project.kind == "service" && project.http_operations.size > 0 ~}}
+{{~ if project.api == "controllers" ~}}
+app.MapControllers();
+{{~ else ~}}
+app.Map{{ project.name }}Endpoints();
+{{~ end ~}}
+{{~ end ~}}
+
+await app.RunAsync();
+return 0;

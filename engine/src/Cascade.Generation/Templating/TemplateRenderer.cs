@@ -22,6 +22,7 @@ namespace Cascade.Generation.Templating;
 public sealed class TemplateRenderer
 {
     private readonly Dictionary<string, Template> _cache = new(StringComparer.Ordinal);
+    private readonly ScriptObject _functions = TemplateFunctions.Create();
 
     /// <summary>Renders a template, parsing and caching it on first use.</summary>
     /// <param name="templateId">Cache key and name reported in parse errors.</param>
@@ -51,7 +52,12 @@ public sealed class TemplateRenderer
             RecursiveLimit = 32,
             NewLine = "\n",
         };
+        context.PushGlobal(_functions);
         context.PushGlobal(model);
         return template.Render(context);
     }
+
+    /// <summary>Renders an embedded template by id.</summary>
+    internal string RenderEmbedded(string templateId, ScriptObject model) =>
+        Render(templateId, TemplateLibrary.Get(templateId), model);
 }

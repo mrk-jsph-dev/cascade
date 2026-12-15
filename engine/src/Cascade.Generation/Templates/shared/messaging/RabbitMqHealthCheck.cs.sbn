@@ -1,0 +1,21 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>Readiness check that the broker connection can be opened.</summary>
+public sealed class RabbitMqHealthCheck(RabbitMqConnection connection) : IHealthCheck
+{
+    /// <inheritdoc/>
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await connection.GetAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
+        catch (Exception ex) when (ex is RabbitMQ.Client.Exceptions.BrokerUnreachableException or RabbitMQ.Client.Exceptions.OperationInterruptedException or IOException)
+        {
+            return HealthCheckResult.Unhealthy("The message broker is not reachable.", ex);
+        }
+    }
+}

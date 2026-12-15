@@ -258,3 +258,18 @@ test('the design studio has no WCAG 2.2 AA violations', async ({ page }) => {
     .analyze()
   expect(results.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
 })
+
+test('the minimap is off by default and its toggle is remembered', async ({ page }) => {
+  await openTemplate(page, 'E-commerce Platform')
+  const minimap = page.getByRole('img', { name: 'Minimap' })
+  await expect(minimap).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Show minimap' }).click()
+  await expect(minimap).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide minimap' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+  await expect(minimap).toBeVisible()
+  await page.getByRole('button', { name: 'Hide minimap' }).click()
+  await expect(minimap).toHaveCount(0)
+})

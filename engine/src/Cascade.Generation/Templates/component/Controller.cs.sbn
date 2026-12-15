@@ -1,0 +1,61 @@
+{{~ for u in project.endpoint_usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+namespace {{ project.name }}.Controllers;
+
+/// <summary>
+/// HTTP operations of {{ project.title | xml }}. MVC discovers only public controllers, while handlers
+/// stay internal to the project, so actions resolve their handler from the request's services
+/// instead of taking it as a parameter.
+/// </summary>
+[ApiController]
+[Produces("application/json")]
+public sealed class {{ project.name }}Controller : ControllerBase
+{
+{{~ for op in project.http_operations ~}}
+    /// <summary>{{ op.http.verb }} {{ op.http.path }}.</summary>
+    [Http{{ op.http.verb_pascal }}("{{ op.http.path }}", Name = "{{ op.name }}")]
+{{~ if op.response_contract ~}}
+    [ProducesResponseType<{{ op.response_contract }}>(StatusCodes.Status200OK)]
+{{~ else ~}}
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+{{~ end ~}}
+{{~ if op.can_be_not_found ~}}
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+{{~ end ~}}
+    public async Task<{{ op.response_contract ? ("ActionResult<" + op.response_contract + ">") : "IActionResult" }}> {{ op.name }}Async({{ op.controller_parameters }})
+    {
+{{~ if op.fluent_validated ~}}
+        FluentValidation.Results.ValidationResult validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            foreach (FluentValidation.Results.ValidationFailure failure in validation.Errors)
+            {
+                ModelState.AddModelError(failure.PropertyName, failure.ErrorMessage);
+            }
+
+            return ValidationProblem(ModelState);
+        }
+
+{{~ end ~}}
+        {{ op.name }}Handler handler = HttpContext.RequestServices.GetRequiredService<{{ op.name }}Handler>();
+        {{ op.result_type }} result = await handler.HandleAsync({{ op.handler_arguments }});
+{{~ if op.can_be_not_found ~}}
+        if (!result.IsFound)
+        {
+            return NotFound();
+        }
+
+{{~ end ~}}
+{{~ if op.response_contract ~}}
+        return Ok(result.Value);
+{{~ else ~}}
+        return NoContent();
+{{~ end ~}}
+    }
+{{~ if !for.last ~}}
+
+{{~ end ~}}
+{{~ end ~}}
+}

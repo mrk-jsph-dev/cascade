@@ -1,0 +1,55 @@
+# Verifies what Cascade generates: every curated example on every tested profile is generated,
+# scanned against the practices baseline, built with warnings as errors, tested, checked for
+# vulnerable or deprecated packages, linted (hadolint, actionlint), started with Docker Compose
+# and smoke-tested end to end (engine/scripts/verify-generated.sh).
+#
+# Runs on pull requests that touch generation, weekly (base images and package advisories change
+# without commits), and on demand. A profile's catalog "verifiedOn" date is set from a passing run.
+name: generated-projects
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - catalog/**
+      - engine/src/Cascade.Catalog/**
+      - engine/src/Cascade.Generation/**
+      - engine/src/Cascade.Cli/**
+      - engine/scripts/verify-generated.sh
+      - packages/model/examples/**
+      - .github/workflows/generated-projects.yml
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generated-projects-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: ${{ matrix.example }} · ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [ecommerce, flash-sale, notifications, wallet]
+        profile: [recommended, controllers-dapper, minimal-dapper, controllers-efcore]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the generator
+        run: dotnet build engine/src/Cascade.Cli -c Release
+      - name: Generate, build, test, lint, run and smoke-test
+        env:
+          EXAMPLE: ${{ matrix.example }}
+          PROFILE: ${{ matrix.profile }}
+        run: engine/scripts/verify-generated.sh "$EXAMPLE" "$PROFILE" "$RUNNER_TEMP/generated"

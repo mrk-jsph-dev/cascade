@@ -1,0 +1,118 @@
+using Microsoft.EntityFrameworkCore.Migrations;
+{{~ for u in ef.migration_usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+#nullable disable
+
+namespace {{ project.name }}.Migrations.{{ source.name }}
+{
+    /// <summary>
+    /// Initial schema of {{ source.database.title | xml }} for {{ project.title | xml }}. The model snapshot
+    /// next to it lets dotnet ef add later migrations as differences from this one.
+    /// </summary>
+    public partial class InitialCreate : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.EnsureSchema(
+                name: "{{ source.schema }}");
+{{~ if source.has_inbox ~}}
+
+            migrationBuilder.CreateTable(
+                name: "{{ source.tables.inbox }}",
+                schema: "{{ source.schema }}",
+                columns: table => new
+                {
+                    {{ source.tables.message_id }} = table.Column<string>(type: "{{ ef.varchar100 }}", maxLength: 100, nullable: false),
+                    {{ source.tables.consumer }} = table.Column<string>(type: "{{ ef.varchar200 }}", maxLength: 200, nullable: false),
+                    {{ source.tables.processed_at }} = table.Column<DateTimeOffset>(type: "{{ ef.time }}", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_{{ source.tables.inbox }}", x => new { x.{{ source.tables.message_id }}, x.{{ source.tables.consumer }} });
+                });
+{{~ end ~}}
+{{~ if source.has_outbox ~}}
+
+            migrationBuilder.CreateTable(
+                name: "{{ source.tables.outbox }}",
+                schema: "{{ source.schema }}",
+                columns: table => new
+                {
+                    {{ source.tables.id }} = table.Column<long>(type: "bigint", nullable: false)
+                        {{ ef.identity_annotation }},
+                    {{ source.tables.message_id }} = table.Column<Guid>(type: "{{ ef.guid }}", nullable: false),
+                    {{ source.tables.exchange }} = table.Column<string>(type: "{{ ef.varchar255 }}", maxLength: 255, nullable: false),
+                    {{ source.tables.routing_key }} = table.Column<string>(type: "{{ ef.varchar255 }}", maxLength: 255, nullable: false),
+                    {{ source.tables.message_type }} = table.Column<string>(type: "{{ ef.varchar200 }}", maxLength: 200, nullable: false),
+                    {{ source.tables.payload }} = table.Column<string>(type: "{{ ef.text }}", nullable: false),
+                    {{ source.tables.created_at }} = table.Column<DateTimeOffset>(type: "{{ ef.time }}", nullable: false),
+                    {{ source.tables.dispatched_at }} = table.Column<DateTimeOffset>(type: "{{ ef.time }}", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_{{ source.tables.outbox }}", x => x.{{ source.tables.id }});
+                });
+{{~ end ~}}
+
+            migrationBuilder.CreateTable(
+                name: "{{ source.tables.records }}",
+                schema: "{{ source.schema }}",
+                columns: table => new
+                {
+                    {{ source.tables.id }} = table.Column<Guid>(type: "{{ ef.guid }}", nullable: false),
+                    {{ source.tables.key }} = table.Column<Guid>(type: "{{ ef.guid }}", nullable: false),
+                    {{ source.tables.operation }} = table.Column<string>(type: "{{ ef.varchar100 }}", maxLength: 100, nullable: false),
+                    {{ source.tables.payload }} = table.Column<string>(type: "{{ ef.text }}", nullable: false),
+                    {{ source.tables.created_at }} = table.Column<DateTimeOffset>(type: "{{ ef.time }}", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_{{ source.tables.records }}", x => x.{{ source.tables.id }});
+                });
+{{~ if source.has_outbox ~}}
+
+            migrationBuilder.CreateIndex(
+                name: "IX_{{ source.tables.outbox }}_{{ source.tables.dispatched_at }}",
+                schema: "{{ source.schema }}",
+                table: "{{ source.tables.outbox }}",
+                column: "{{ source.tables.dispatched_at }}");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_{{ source.tables.outbox }}_{{ source.tables.message_id }}",
+                schema: "{{ source.schema }}",
+                table: "{{ source.tables.outbox }}",
+                column: "{{ source.tables.message_id }}",
+                unique: true);
+{{~ end ~}}
+
+            migrationBuilder.CreateIndex(
+                name: "IX_{{ source.tables.records }}_{{ source.tables.key }}",
+                schema: "{{ source.schema }}",
+                table: "{{ source.tables.records }}",
+                column: "{{ source.tables.key }}");
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+{{~ if source.has_inbox ~}}
+            migrationBuilder.DropTable(
+                name: "{{ source.tables.inbox }}",
+                schema: "{{ source.schema }}");
+
+{{~ end ~}}
+{{~ if source.has_outbox ~}}
+            migrationBuilder.DropTable(
+                name: "{{ source.tables.outbox }}",
+                schema: "{{ source.schema }}");
+
+{{~ end ~}}
+            migrationBuilder.DropTable(
+                name: "{{ source.tables.records }}",
+                schema: "{{ source.schema }}");
+        }
+    }
+}

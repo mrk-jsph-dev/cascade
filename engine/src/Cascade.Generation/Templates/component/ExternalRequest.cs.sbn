@@ -1,0 +1,4 @@
+namespace {{ project.name }}.Clients;
+
+/// <summary>SAMPLE: body sent to external APIs.</summary>
+internal sealed record ExternalRequest(string Operation, Guid Reference);

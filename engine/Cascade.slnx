@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Cascade.Catalog/Cascade.Catalog.csproj" />
     <Project Path="src/Cascade.Cli/Cascade.Cli.csproj" />
     <Project Path="src/Cascade.Generation/Cascade.Generation.csproj" />
     <Project Path="src/Cascade.Model/Cascade.Model.csproj" />
@@ -8,6 +9,7 @@
     <Project Path="src/Cascade.Wasm/Cascade.Wasm.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Cascade.Catalog.Tests/Cascade.Catalog.Tests.csproj" />
     <Project Path="tests/Cascade.Generation.Tests/Cascade.Generation.Tests.csproj" />
     <Project Path="tests/Cascade.Model.Tests/Cascade.Model.Tests.csproj" />
     <Project Path="tests/Cascade.Simulation.Tests/Cascade.Simulation.Tests.csproj" />

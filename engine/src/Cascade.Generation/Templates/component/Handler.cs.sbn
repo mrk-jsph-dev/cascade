@@ -1,0 +1,191 @@
+{{~ for u in op.usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+namespace {{ project.name }}.Operations;
+
+/// <summary>
+/// {{ op.summary | xml }}. SAMPLE: each block below mirrors one step of the operation in the
+/// architecture, in order; replace the placeholder data with business logic.
+/// </summary>
+internal sealed partial class {{ op.name }}Handler({{ op.constructor }}){{ if op.message }} : IMessageHandler<{{ op.message.contract }}>{{ end }}
+{
+{{~ if op.message && op.message.inbox ~}}
+    // Inbox rows are keyed by message id and consumer, so operations consuming the same message
+    // deduplicate independently.
+    private const string Consumer = "{{ project.slug }}.{{ op.name }}";
+
+{{~ end ~}}
+{{~ if op.cache_ttl_ms > 0 ~}}
+    private static readonly DistributedCacheEntryOptions CacheEntry = new()
+    {
+        AbsoluteExpirationRelativeToNow = TimeSpan.FromMilliseconds({{ op.cache_ttl_ms }}),
+    };
+
+{{~ end ~}}
+    /// <summary>Runs the operation.</summary>
+    public async {{ op.return_type }} HandleAsync({{ op.parameters }})
+    {
+        DateTimeOffset now = timeProvider.GetUtcNow();
+{{~ if op.key_parameter ~}}
+        if (!Guid.TryParse({{ op.key_parameter }}, out Guid id))
+        {
+            return {{ op.not_found }};
+        }
+{{~ else if op.message && op.message.key_property ~}}
+        Guid id = message.{{ op.message.key_property }};
+{{~ else ~}}
+        Guid id = Guid.CreateVersion7(now);
+{{~ end ~}}
+{{~ if dapper ~}}
+{{~ for s in op.sources ~}}
+        await using DbConnection {{ s.variable }}Connection = await {{ s.variable }}.OpenConnectionAsync(cancellationToken);
+{{~ if s.written ~}}
+        await using DbTransaction {{ s.variable }}Transaction = await {{ s.variable }}Connection.BeginTransactionAsync(cancellationToken);
+{{~ end ~}}
+{{~ end ~}}
+{{~ end ~}}
+{{~ pending = false; committed = false; declared = false ~}}
+{{~ if op.message && op.message.inbox ~}}
+{{~ src = op.message.inbox_source ~}}
+
+        // Inbox: a redelivered message was already applied, so it is acknowledged without running
+        // the steps again. Two concurrent deliveries of one message both pass this check, but the
+        // second insert violates the inbox key, fails, and is redelivered; then the check stops it.
+{{~ if dapper ~}}
+        if (await {{ op.message.inbox_class }}.InboxContainsAsync({{ src }}Connection, {{ src }}Transaction, context.MessageId, Consumer, cancellationToken))
+        {
+            LogDuplicate(context.MessageId);
+            return;
+        }
+
+        await {{ op.message.inbox_class }}.InsertInboxAsync({{ src }}Connection, {{ src }}Transaction, new InboxMessage { MessageId = context.MessageId, Consumer = Consumer, ProcessedAt = now }, cancellationToken);
+{{~ else ~}}
+        if (await {{ src }}.InboxMessages.AnyAsync(m => m.MessageId == context.MessageId && m.Consumer == Consumer, cancellationToken))
+        {
+            LogDuplicate(context.MessageId);
+            return;
+        }
+
+        {{ src }}.InboxMessages.Add(new InboxMessage { MessageId = context.MessageId, Consumer = Consumer, ProcessedAt = now });
+{{~ end ~}}
+{{~ pending = true ~}}
+{{~ end ~}}
+{{~ for step in op.steps ~}}
+{{~ i = for.index + 1 ~}}
+{{~ tx = committed ? "null" : (step.source + "Transaction") ~}}
+
+        // Step {{ i }}: {{ step.description | xml }}.
+{{~ if step.kind == "read" ~}}
+{{~ if dapper ~}}
+        SampleRecordRow? record{{ i }} = await {{ step.source_class }}.{{ op.key_parameter ? "FindRecordAsync" : "FindLatestRecordAsync" }}({{ step.source }}Connection, {{ step.source_written ? tx : "null" }}, {{ if op.key_parameter }}id, {{ end }}cancellationToken);
+{{~ else ~}}
+        SampleRecord? record{{ i }} = await {{ step.source }}.SampleRecords
+            .AsNoTracking()
+{{~ if op.key_parameter ~}}
+            .Where(record => record.Key == id)
+{{~ end ~}}
+            .OrderByDescending(record => record.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+{{~ end ~}}
+{{~ if op.key_parameter ~}}
+        if (record{{ i }} is null)
+        {
+            return {{ op.not_found }};
+        }
+{{~ else ~}}
+        _ = record{{ i }};
+{{~ end ~}}
+{{~ else if step.kind == "write" ~}}
+{{~ if dapper ~}}
+        await {{ step.source_class }}.InsertRecordAsync({{ step.source }}Connection, {{ tx }}, SampleRecord.Create(id, "{{ op.name }}", {{ op.payload }}, now), cancellationToken);
+{{~ else ~}}
+        {{ step.source }}.SampleRecords.Add(SampleRecord.Create(id, "{{ op.name }}", {{ op.payload }}, now));
+{{~ pending = true ~}}
+{{~ end ~}}
+{{~ else if step.kind == "call" ~}}
+{{~ if step.client.external ~}}
+        await {{ step.client.variable }}.SendAsync("{{ op.kebab }}", id, cancellationToken);
+{{~ else if step.called ~}}
+        {{ if step.called.response_contract }}{{ step.called.response_contract }} response{{ i }} = {{ end }}await {{ step.client.variable }}.{{ step.called.name }}Async({{ if step.called.has_route_parameters }}id, {{ end }}{{ if step.called.request_contract }}ContractSamples.{{ step.called.request_contract }}(id, now), {{ end }}cancellationToken);
+{{~ if step.called.response_contract ~}}
+        _ = response{{ i }};
+{{~ end ~}}
+{{~ end ~}}
+{{~ else if step.kind == "publish" ~}}
+{{~ if step.outbox ~}}
+        // Transactional outbox: the message row commits with this operation's writes and the
+        // outbox dispatcher publishes it afterwards, so neither can happen without the other.
+{{~ if dapper ~}}
+        await {{ step.source_class }}.InsertOutboxAsync({{ step.source }}Connection, {{ tx }}, OutboxMessage.Create(Topology.{{ step.publish.field }}, ContractSamples.{{ step.contract }}(id, now), now), cancellationToken);
+{{~ else ~}}
+        {{ step.source }}.OutboxMessages.Add(OutboxMessage.Create(Topology.{{ step.publish.field }}, ContractSamples.{{ step.contract }}(id, now), now));
+{{~ pending = true ~}}
+{{~ end ~}}
+{{~ else ~}}
+{{~ if step.flush_before && !committed ~}}
+        // Direct publish: the writes above commit first, so a published message never describes
+        // data that was rolled back. If publishing then fails, the data stays without its message.
+{{~ for s in op.written_sources ~}}
+{{~ if dapper ~}}
+        await {{ s }}Transaction.CommitAsync(cancellationToken);
+{{~ else ~}}
+        await {{ s }}.SaveChangesAsync(cancellationToken);
+{{~ end ~}}
+{{~ end ~}}
+{{~ pending = false; committed = dapper ~}}
+{{~ end ~}}
+        await publisher.PublishAsync(Topology.{{ step.publish.field }}, ContractSamples.{{ step.contract }}(id, now), cancellationToken);
+{{~ end ~}}
+{{~ else if step.kind == "cache-get" ~}}
+        string? cached{{ i }} = await cache.GetStringAsync(CacheKey(id), cancellationToken);
+{{~ if step.returns_cached ~}}
+        if (cached{{ i }} is not null)
+        {
+            return OperationResult.Found(JsonSerializer.Deserialize<{{ op.response_contract }}>(cached{{ i }}, ContractJson.Options)!);
+        }
+{{~ else ~}}
+        _ = cached{{ i }};
+{{~ end ~}}
+{{~ else if step.kind == "cache-set" ~}}
+{{~ if op.response_contract && !declared ~}}
+        {{ op.response_contract }} response = ContractSamples.{{ op.response_contract }}(id, now);
+{{~ declared = true ~}}
+{{~ end ~}}
+        await cache.SetStringAsync(CacheKey(id), JsonSerializer.Serialize({{ op.response_contract ? "response" : "id" }}, ContractJson.Options), CacheEntry, cancellationToken);
+{{~ end ~}}
+{{~ end ~}}
+{{~ if dapper && !committed && op.written_sources.size > 0 ~}}
+
+{{~ for s in op.written_sources ~}}
+        await {{ s }}Transaction.CommitAsync(cancellationToken);
+{{~ end ~}}
+{{~ else if pending ~}}
+
+{{~ for s in op.written_sources ~}}
+        await {{ s }}.SaveChangesAsync(cancellationToken);
+{{~ end ~}}
+{{~ end ~}}
+
+        LogCompleted(id);
+{{~ if op.http ~}}
+{{~ if op.response_contract ~}}
+        return OperationResult.Found({{ declared ? "response" : ("ContractSamples." + op.response_contract + "(id, now)") }});
+{{~ else ~}}
+        return OperationResult.Found();
+{{~ end ~}}
+{{~ end ~}}
+    }
+{{~ if op.cache_used ~}}
+
+    private static string CacheKey(Guid id) => $"{{ op.name }}:{id}";
+{{~ end ~}}
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{{ op.name }} completed for {Id}")]
+    private partial void LogCompleted(Guid id);
+{{~ if op.message && op.message.inbox ~}}
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Message {MessageId} was already processed by {{ op.name }}; skipped")]
+    private partial void LogDuplicate(string messageId);
+{{~ end ~}}
+}
