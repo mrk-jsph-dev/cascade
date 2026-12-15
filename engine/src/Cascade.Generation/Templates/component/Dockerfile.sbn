@@ -22,7 +22,7 @@ RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
 # Chiseled: no shell or package manager. 1654 is the image's non-root "app" user (its APP_UID);
 # written as a number, since runtimes such as Kubernetes can only verify a numeric user is not
 # root, and linters cannot expand $APP_UID.
-FROM {{ solution.image_aspnet }} AS runtime
+FROM {{ project.runtime_image }} AS runtime
 WORKDIR /app
 COPY --from=build /app .
 USER 1654

@@ -35,6 +35,8 @@ internal sealed partial class ScriptModel
             ["uses_messaging"] = project.UsesMessaging,
             ["has_inbox"] = project.HasInbox,
             ["has_outbox"] = project.HasOutbox,
+            ["needs_icu"] = project.NeedsIcu,
+            ["runtime_image"] = _solution.Images.First(i => i.Id == (project.NeedsIcu ? "dotnet-aspnet-extra" : "dotnet-aspnet")).Reference,
             ["broker_connection"] = project.BrokerConnection,
             ["dapper_scripts"] = Array(dapper
                 ? project.DataSources.Select(s => new ScriptObject

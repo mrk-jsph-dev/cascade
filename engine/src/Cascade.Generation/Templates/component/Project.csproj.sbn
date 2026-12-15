@@ -3,6 +3,10 @@
   <PropertyGroup>
     <RootNamespace>{{ project.name }}</RootNamespace>
     <UserSecretsId>{{ solution.slug }}-{{ project.slug }}</UserSecretsId>
+{{~ if project.needs_icu ~}}
+    <!-- Microsoft.Data.SqlClient needs culture data (ICU); it fails in globalization-invariant mode. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+{{~ end ~}}
   </PropertyGroup>
 {{~ if project.package_references.size > 0 ~}}
   <ItemGroup>
