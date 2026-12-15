@@ -78,6 +78,9 @@ describe('exportFileName', () => {
     const doc = createBlankDocument({ name: 'Café / Orders: v2 ', style: 'microservices', provenance })
     expect(exportFileName(doc)).toBe('cafe-orders-v2.cascade.json')
     expect(exportFileName({ ...doc, name: '✓✓' })).toBe('architecture.cascade.json')
+    expect(exportFileName({ name: '--Orders--' })).toBe('orders.cascade.json')
+    // Runs in linear time on hostile input.
+    expect(exportFileName({ name: `a${'-'.repeat(100_000)}b` })).toBe('a-b.cascade.json')
   })
 })
 
