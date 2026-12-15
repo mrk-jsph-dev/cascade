@@ -103,7 +103,14 @@ export function serializeDocument(doc: CascadeDocument): string {
 
 /** File name for an exported document, derived from its name. */
 export function exportFileName(doc: Pick<CascadeDocument, 'name'>): string {
-  const base = doc.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+  const dashed = doc.name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+  // Trimmed with index scans rather than /^-+|-+$/, whose second branch is retried from every
+  // position and takes quadratic time on long runs of hyphens.
+  let start = 0
+  let end = dashed.length
+  while (start < end && dashed[start] === '-') start++
+  while (end > start && dashed[end - 1] === '-') end--
+  const base = dashed.slice(start, end).slice(0, 60)
   return `${base || 'architecture'}.cascade.json`
 }
 
