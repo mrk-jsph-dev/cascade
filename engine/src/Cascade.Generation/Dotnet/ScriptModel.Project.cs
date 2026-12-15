@@ -129,6 +129,9 @@ internal sealed partial class ScriptModel
             ["processed_at"] = Column(t.ProcessedAt),
             ["script_name"] = Column(t.ScriptName),
             ["applied_at"] = Column(t.AppliedAt),
+            // KEY is a reserved word in T-SQL, so its alias is bracketed there; Dapper matches the
+            // alias to the Key property ignoring case.
+            ["key_alias"] = postgres ? "Key" : "[Key]",
             ["top1"] = postgres ? string.Empty : "TOP (1) ",
             ["limit1"] = postgres ? " LIMIT 1" : string.Empty,
             ["top_n"] = postgres ? string.Empty : "TOP (@Count) ",

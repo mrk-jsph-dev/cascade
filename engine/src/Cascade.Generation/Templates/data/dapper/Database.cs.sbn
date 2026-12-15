@@ -13,10 +13,10 @@ internal sealed class {{ source.class_name }}(DbDataSource dataSource) : IAsyncD
         "INSERT INTO {{ q.records }} ({{ q.id }}, {{ q.key }}, {{ q.operation }}, {{ q.payload }}, {{ q.created_at }}) VALUES (@Id, @Key, @Operation, @Payload, @CreatedAt)";
 
     private const string FindRecordSql =
-        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS Key, {{ q.operation }} AS Operation FROM {{ q.records }} WHERE {{ q.key }} = @Key ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
+        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS {{ q.key_alias }}, {{ q.operation }} AS Operation FROM {{ q.records }} WHERE {{ q.key }} = @Key ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
 
     private const string FindLatestRecordSql =
-        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS Key, {{ q.operation }} AS Operation FROM {{ q.records }} ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
+        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS {{ q.key_alias }}, {{ q.operation }} AS Operation FROM {{ q.records }} ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
 {{~ if source.has_outbox ~}}
 
     private const string InsertOutboxSql =
