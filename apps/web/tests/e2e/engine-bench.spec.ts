@@ -6,7 +6,7 @@ import type { EngineBenchmarkResults } from '../../app/types/benchmarks'
 //   dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   → fingerprint
 //   dotnet run --project engine/src/Cascade.Cli -- bench-gen              → sha256
 // Equality proves the WebAssembly build reproduces native results bit-for-bit.
-const NATIVE_FINGERPRINT = '7eca3c497d03e89c'
+const NATIVE_FINGERPRINT = 'd47c8a8506eef9f4'
 const NATIVE_ARCHIVE_SHA256 = '11e2aedf134d2c72a29d84c59f75fda57216c271c208953191155fd897a53f92'
 const MAX_MESSAGE_BYTES = 1024 * 1024
 

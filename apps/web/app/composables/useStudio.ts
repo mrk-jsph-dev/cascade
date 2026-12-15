@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner'
 import { AutosaveController, type AutosaveStatus } from '~/persistence/autosave'
 import type { Command } from '~/studio/commands'
 import { DocumentStore } from '~/studio/documentStore'
+import { registerSession, releaseSession, retainSession, type StudioSession } from '~/studio/sessions'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 import { useLayoutTier } from './useLayoutTier'
 import { useOpenProject } from './useOpenProject'
@@ -36,12 +37,12 @@ export function useStudio(projectId: string) {
   const tier = useLayoutTier()
   const store = shallowRef<DocumentStore | null>(null)
   const document = computed<CascadeDocument | undefined>(() => store.value?.document.value)
-  const saveStatus = shallowRef<AutosaveStatus>({ state: 'saved', savedAt: null, error: null })
+  const session = shallowRef<StudioSession | null>(null)
+  const saveStatus = computed<AutosaveStatus>(() => session.value?.saveStatus.value ?? { state: 'saved', savedAt: null, error: null })
   const selection = shallowRef<StudioSelection>(EMPTY_SELECTION)
   const reveal = shallowRef<RevealRequest | null>(null)
   /** Component whose connect dialog is open (keyboard alternative to dragging a connection). */
   const connectFrom = shallowRef<string | null>(null)
-  let autosave: AutosaveController | null = null
 
   /** Editing needs the project lock and a screen wide enough for the full studio. */
   const lockedElsewhere = computed(() => open.readOnly.value)
@@ -53,31 +54,47 @@ export function useStudio(projectId: string) {
   })
 
   async function load(): Promise<void> {
+    if (session.value) {
+      releaseSession(projectId, session.value)
+      session.value = null
+    }
+    const live = retainSession(projectId)
+    if (live) {
+      // Another page of this project in this tab has the document open: continue with it.
+      await open.adopt(live.project, live.store.document.value)
+      attach(live)
+      return
+    }
+
     const [validateSchema] = await Promise.all([loadDocumentSchemaValidator(), open.load()])
     const state = open.state.value
     if (state.status !== 'ready') return
     const storage = await loadProjectStorage(versions)
-    autosave?.dispose()
-    autosave = new AutosaveController({
+    const status = shallowRef<AutosaveStatus>({ state: 'saved', savedAt: new Date(state.project.updatedAt), error: null })
+    const autosave = new AutosaveController({
       // The stored document records when its content last changed; the in-memory document and
       // the undo history keep their own timestamps, so restamping here never creates history.
       save: doc => storage.repository.save({ ...doc, updatedAt: timestamp(new Date()) }),
-      onStatus: (status) => {
-        saveStatus.value = status
-        if (status.state === 'error') {
-          toast.error(status.error?.quota
+      onStatus: (next) => {
+        status.value = next
+        if (next.state === 'error') {
+          toast.error(next.error?.quota
             ? 'Browser storage is full. Your changes are kept in this tab; export the project or free up space.'
-            : `Saving failed: ${status.error?.message ?? 'unknown error'}. Your changes are kept in this tab.`)
+            : `Saving failed: ${next.error?.message ?? 'unknown error'}. Your changes are kept in this tab.`)
         }
       },
     })
-    saveStatus.value = { state: 'saved', savedAt: new Date(state.project.updatedAt), error: null }
     const created = new DocumentStore(state.document, {
       validateSchema,
-      onChange: doc => autosave?.schedule(doc),
+      onChange: doc => autosave.schedule(doc),
     })
-    created.readOnly.value = lockedElsewhere.value || narrow.value
-    store.value = created
+    attach(registerSession(projectId, { store: created, autosave, project: state.project, saveStatus: status }))
+  }
+
+  function attach(live: StudioSession): void {
+    session.value = live
+    live.store.readOnly.value = lockedElsewhere.value || narrow.value
+    store.value = live.store
     selection.value = EMPTY_SELECTION
   }
 
@@ -102,7 +119,7 @@ export function useStudio(projectId: string) {
   }
 
   async function flush(): Promise<void> {
-    await autosave?.flush().catch(() => {})
+    await session.value?.autosave.flush().catch(() => {})
   }
 
   // Pending edits are written when the tab is hidden (the last moment a page reliably runs code on
@@ -112,7 +129,7 @@ export function useStudio(projectId: string) {
   })
   useEventListener(globalThis.window, 'pagehide', () => void flush())
   onBeforeUnmount(() => {
-    void flush().then(() => autosave?.dispose())
+    if (session.value) releaseSession(projectId, session.value)
   })
 
   const validation = useValidation(document)

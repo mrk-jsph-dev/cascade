@@ -3,6 +3,7 @@
 // removes everything it owns in one transaction.
 import Dexie, { type EntityTable } from 'dexie'
 import type { ArchitectureStyle } from '@cascade/model'
+import type { SimulationSummary } from '~/engine/protocol'
 
 export const DATABASE_NAME = 'cascade'
 
@@ -50,12 +51,26 @@ export interface RevisionRecord {
   text: string
 }
 
+/**
+ * A finished simulation run. The document it ran is stored with it, so replaying the run
+ * re-executes exactly the same input; its per-second metrics are stored as chunks. The event log
+ * is not stored: a replay regenerates it.
+ */
 export interface RunRecord {
   id: string
   projectId: string
   createdAt: string
   pinned: boolean
+  /** Bytes of the document text and metric chunks. */
   sizeBytes: number
+  scenarioId: string
+  scenarioName: string
+  seed: number
+  engineVersion: string
+  /** Serialized document the run simulated. */
+  document: string
+  /** SimulationSummary as returned by the engine. */
+  summary: SimulationSummary
 }
 
 export interface RunChunkRecord {

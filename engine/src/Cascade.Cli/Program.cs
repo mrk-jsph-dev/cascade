@@ -6,6 +6,8 @@ using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
 using Cascade.Simulation.Benchmarks;
+using Cascade.Simulation.Kernel;
+using Cascade.Simulation.Runtime;
 using Cascade.Validation;
 
 // Native host for the engine libraries. It runs exactly the same code as the browser build, so
@@ -14,6 +16,7 @@ using Cascade.Validation;
 //   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
 //   cascade bench-gen [--endpoints N] [--out file.zip]
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
+//   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //
 // Exit codes: 0 success, 1 runtime failure or validation failure, 2 usage error.
 try
@@ -23,6 +26,7 @@ try
         "bench-sim" => RunBenchmark(new CliOptions(args[1..])),
         "bench-gen" => GenerateSample(new CliOptions(args[1..])),
         "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
+        "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
         _ => Usage(),
     };
 }
@@ -31,7 +35,7 @@ catch (UsageException ex)
     Console.Error.WriteLine($"error: {ex.Message}");
     return Usage();
 }
-catch (DocumentFormatException ex)
+catch (Exception ex) when (ex is DocumentFormatException or SimulationSetupException)
 {
     Console.Error.WriteLine($"error: {ex.Message}");
     return 1;
@@ -101,12 +105,28 @@ static int ValidateDocument(string path, CliOptions options)
     return failed ? 1 : 0;
 }
 
+// Runs one scenario to the end and prints its summary, whose fingerprints are the reference values
+// for the browser's determinism checks.
+static int SimulateDocument(string path, CliOptions options)
+{
+    CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
+    var settings = new SimulationOptions { MaxEvents = options.GetInt64("--events", new SimulationOptions().MaxEvents) };
+    var run = new SimulationRun(document, options.GetString("--scenario"), settings);
+    while (run.RunSlice(10_000) == RunStatus.Running)
+    {
+    }
+
+    Console.WriteLine(JsonSerializer.Serialize(run.BuildSummary(), SimulationJsonContext.Default.SimulationSummary));
+    return 0;
+}
+
 static int Usage()
 {
     Console.Error.WriteLine(
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
         "       cascade bench-gen [--endpoints N] [--out file.zip]\n" +
-        "       cascade validate <document.cascade.json> [--fail-on error|warning]");
+        "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
+        "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]");
     return 2;
 }
 

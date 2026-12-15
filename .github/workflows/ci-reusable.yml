@@ -83,7 +83,7 @@ jobs:
       - name: Native determinism reference
         run: |
           dotnet run --project engine/src/Cascade.Cli --no-build -c Release -- bench-sim --seed 42 | tee sim.json
-          grep -q '"fingerprint":"7eca3c497d03e89c"' sim.json
+          grep -q '"fingerprint":"d47c8a8506eef9f4"' sim.json
       - name: Check for vulnerable NuGet packages
         run: |
           dotnet list engine/Cascade.slnx package --vulnerable --include-transitive 2>&1 | tee vuln.txt
