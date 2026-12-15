@@ -1,0 +1,9 @@
+{
+  "sdk": {
+    "version": "{{ solution.framework.sdk_version }}",
+    "rollForward": "{{ solution.framework.sdk_roll_forward }}"
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}

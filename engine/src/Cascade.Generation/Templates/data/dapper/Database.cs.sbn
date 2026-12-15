@@ -1,0 +1,78 @@
+using System.Data.Common;
+using Dapper;
+
+namespace {{ project.name }}.Data;
+
+/// <summary>
+/// {{ source.database.title | xml }} as seen by {{ project.title | xml }}: a pooled data source and
+/// the parameterized statements the operations run. Tables live in the {{ source.schema }} schema.
+/// </summary>
+internal sealed class {{ source.class_name }}(DbDataSource dataSource) : IAsyncDisposable
+{
+    private const string InsertRecordSql =
+        "INSERT INTO {{ q.records }} ({{ q.id }}, {{ q.key }}, {{ q.operation }}, {{ q.payload }}, {{ q.created_at }}) VALUES (@Id, @Key, @Operation, @Payload, @CreatedAt)";
+
+    private const string FindRecordSql =
+        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS {{ q.key_alias }}, {{ q.operation }} AS Operation FROM {{ q.records }} WHERE {{ q.key }} = @Key ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
+
+    private const string FindLatestRecordSql =
+        "SELECT {{ q.top1 }}{{ q.id }} AS Id, {{ q.key }} AS {{ q.key_alias }}, {{ q.operation }} AS Operation FROM {{ q.records }} ORDER BY {{ q.created_at }} DESC{{ q.limit1 }}";
+{{~ if source.has_outbox ~}}
+
+    private const string InsertOutboxSql =
+        "INSERT INTO {{ q.outbox }} ({{ q.message_id }}, {{ q.exchange }}, {{ q.routing_key }}, {{ q.message_type }}, {{ q.payload }}, {{ q.created_at }}) VALUES (@MessageId, @Exchange, @RoutingKey, @MessageType, @Payload, @CreatedAt)";
+{{~ end ~}}
+{{~ if source.has_inbox ~}}
+
+    private const string InboxContainsSql =
+        "SELECT COUNT(*) FROM {{ q.inbox }} WHERE {{ q.message_id }} = @MessageId AND {{ q.consumer }} = @Consumer";
+
+    private const string InsertInboxSql =
+        "INSERT INTO {{ q.inbox }} ({{ q.message_id }}, {{ q.consumer }}, {{ q.processed_at }}) VALUES (@MessageId, @Consumer, @ProcessedAt)";
+
+    private const string RecentInboxSql =
+        "SELECT {{ q.top_n }}{{ q.message_id }} FROM {{ q.inbox }} ORDER BY {{ q.processed_at }} DESC{{ q.limit_n }}";
+{{~ end ~}}
+
+    /// <summary>The underlying data source, for health checks and migrations.</summary>
+    public DbDataSource DataSource => dataSource;
+
+    // Statements take the caller's connection and transaction, so one operation's writes, outbox
+    // row and inbox row commit together.
+
+    public ValueTask<DbConnection> OpenConnectionAsync(CancellationToken cancellationToken) => dataSource.OpenConnectionAsync(cancellationToken);
+
+    public static Task InsertRecordAsync(DbConnection connection, DbTransaction? transaction, SampleRecord record, CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(InsertRecordSql, record, transaction, cancellationToken: cancellationToken));
+
+    public static Task<SampleRecordRow?> FindRecordAsync(DbConnection connection, DbTransaction? transaction, Guid key, CancellationToken cancellationToken) =>
+        connection.QuerySingleOrDefaultAsync<SampleRecordRow>(new CommandDefinition(FindRecordSql, new { Key = key }, transaction, cancellationToken: cancellationToken));
+
+    public static Task<SampleRecordRow?> FindLatestRecordAsync(DbConnection connection, DbTransaction? transaction, CancellationToken cancellationToken) =>
+        connection.QuerySingleOrDefaultAsync<SampleRecordRow>(new CommandDefinition(FindLatestRecordSql, transaction: transaction, cancellationToken: cancellationToken));
+{{~ if source.has_outbox ~}}
+
+    public static Task InsertOutboxAsync(DbConnection connection, DbTransaction? transaction, OutboxMessage message, CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(InsertOutboxSql, message, transaction, cancellationToken: cancellationToken));
+{{~ end ~}}
+{{~ if source.has_inbox ~}}
+
+    public static async Task<bool> InboxContainsAsync(DbConnection connection, DbTransaction? transaction, string messageId, string consumer, CancellationToken cancellationToken) =>
+        await connection.ExecuteScalarAsync<long>(new CommandDefinition(InboxContainsSql, new { MessageId = messageId, Consumer = consumer }, transaction, cancellationToken: cancellationToken)) > 0;
+
+    public static Task InsertInboxAsync(DbConnection connection, DbTransaction? transaction, InboxMessage message, CancellationToken cancellationToken) =>
+        connection.ExecuteAsync(new CommandDefinition(InsertInboxSql, message, transaction, cancellationToken: cancellationToken));
+
+    public async Task<IReadOnlyList<string>> RecentInboxAsync(int count, CancellationToken cancellationToken)
+    {
+        await using DbConnection connection = await OpenConnectionAsync(cancellationToken);
+        IEnumerable<string> ids = await connection.QueryAsync<string>(new CommandDefinition(RecentInboxSql, new { Count = count }, cancellationToken: cancellationToken));
+        return [.. ids];
+    }
+{{~ end ~}}
+
+    public ValueTask DisposeAsync() => dataSource.DisposeAsync();
+}
+
+/// <summary>Columns a read step selects.</summary>
+internal sealed record SampleRecordRow(Guid Id, Guid Key, string Operation);

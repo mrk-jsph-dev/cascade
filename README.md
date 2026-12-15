@@ -7,8 +7,9 @@ architecture on a canvas, run it through a deterministic simulation with failure
 and generate a runnable project from it. Everything runs in the browser: no backend, no
 sign-in, no telemetry.
 
-> **Status: design and simulation work; generation is next.** Projects can be created, edited,
-> validated and simulated in the browser. Code generation and cloud deployment targets are not built yet.
+> **Status: design, simulation and .NET generation work.** Projects can be created, edited,
+> validated, simulated and turned into a runnable .NET 10 solution with Docker Compose, all in the
+> browser. Cloud deployment targets are not built yet.
 
 ## What exists today
 | Area | State |
@@ -21,7 +22,10 @@ sign-in, no telemetry.
 | Simulation Lab: scenario, traffic, chaos and resilience settings; graph with live status and traffic-driven flow; playback with pause, step and speed; timeline; throughput, latency and worker metrics; event log; deterministic replay; saved runs | Implemented |
 | .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium, Firefox and WebKit |
 | Static hosting config with strict CSP (per-build script hashes) | Generated per build; not yet verified on Azure |
-| Code generation UI, catalog and compatibility | **Not started** |
+| Dependency catalog (dated package, image and advisory snapshot), tested profiles, practices baseline | Implemented; compiled into the engine |
+| Compatibility checks: tested combinations, versions and advisories, dependency ranges, central package management, licenses, with fixes | Implemented |
+| .NET generation: solution with central package management, one ASP.NET Core project per gateway/service/worker, YARP gateway, typed HTTP clients with resilience pipelines, RabbitMQ quorum queues with dead-lettering, transactional outbox and inbox, EF Core (migrations) or Dapper (SQL scripts) on PostgreSQL or SQL Server, health checks, OpenTelemetry, chiseled images, Compose stack, CI workflow, xUnit v3 contract and smoke tests | Implemented; byte-identical archives in the browser and the CLI; every example on every tested profile is built, run and smoke-tested in CI |
+| Generate views: Scaffold, Dependencies, Compatibility, Code Blueprint (Monaco, loaded on demand), Export (ZIP and architecture JSON) | Implemented |
 | Cloud deployment targets (Azure/AWS/GCP) | **Roadmap** |
 
 ## Repository layout
@@ -30,8 +34,10 @@ apps/web/           Nuxt 4 app (static). app/components, app/engine (worker), ap
                     commands), app/simulation (run buffer, playback), app/persistence (IndexedDB),
                     app/pages/dev (component gallery, shell preview, benchmarks: dev builds only)
 packages/model/     Document schema, generated types, migrations, import, examples
-engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Generation, Wasm host, CLI, tests
-catalog/ examples/ verification/   (reserved for the catalog and generated-project checks)
+engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Catalog, Generation, Wasm host, CLI, tests
+engine/scripts/     verify-generated.sh: generate, build, test, lint, run and smoke-test one example on one profile
+catalog/            catalog.json (packages, options, tested profiles, images), providers.json (deployment targets),
+                    practices.json (Modern Practices Baseline with machine-checked patterns)
 ```
 
 ## Prerequisites
@@ -55,6 +61,10 @@ pnpm --filter @cascade/web test:visual:update         # regenerate screenshot ba
 dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run (kernel benchmark)
 dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
                                                       # native reference run of a document's scenario
+dotnet run --project engine/src/Cascade.Cli -- generate packages/model/examples/ecommerce.cascade.json --out out.zip [--profile recommended]
+                                                      # generate a solution (directory or ZIP)
+dotnet run --project engine/src/Cascade.Cli -- scan-practices <generated-dir>   # check output against the practices baseline
+engine/scripts/verify-generated.sh ecommerce recommended /tmp/verify          # full check of one generated project (Docker)
 ```
 
 ## Principles (non-negotiable)

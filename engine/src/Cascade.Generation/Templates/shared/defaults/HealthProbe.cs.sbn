@@ -1,0 +1,36 @@
+namespace {{ solution.name }}.ServiceDefaults;
+
+/// <summary>
+/// <c>dotnet App.dll probe</c> requests <c>/health/ready</c> from the running process and exits 0
+/// when it answers with success. Chiseled runtime images contain no shell or curl, so container
+/// healthchecks run the application itself.
+/// </summary>
+public static class HealthProbe
+{
+    /// <summary>Command-line argument that selects the probe.</summary>
+    public const string Command = "probe";
+
+    /// <summary>Whether the process was started as a probe.</summary>
+    public static bool IsRequested(string[] args) => args is [Command];
+
+    /// <summary>Runs the probe and returns the process exit code.</summary>
+    public static async Task<int> RunAsync()
+    {
+        // ASP.NET Core images set ASPNETCORE_HTTP_PORTS (8080); the first port is the one to probe.
+        string port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")?.Split(';', ',')[0] ?? "8080";
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        try
+        {
+            using HttpResponseMessage response = await client.GetAsync(new Uri($"http://localhost:{port}/health/ready"));
+            return response.IsSuccessStatusCode ? 0 : 1;
+        }
+        catch (HttpRequestException)
+        {
+            return 1;
+        }
+        catch (TaskCanceledException)
+        {
+            return 1;
+        }
+    }
+}

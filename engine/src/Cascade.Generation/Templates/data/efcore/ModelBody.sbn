@@ -1,0 +1,117 @@
+            modelBuilder
+                .HasDefaultSchema("{{ source.schema }}")
+                .HasAnnotation("ProductVersion", "{{ ef.product_version }}")
+                .HasAnnotation("Relational:MaxIdentifierLength", {{ ef.max_identifier }});
+
+            {{ ef.use_identity_columns }}(modelBuilder);
+{{~ if source.has_inbox ~}}
+
+            modelBuilder.Entity("{{ project.name }}.Data.InboxMessage", b =>
+                {
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(100)
+                        .HasColumnType("{{ ef.varchar100 }}")
+                        .HasColumnName("{{ source.tables.message_id }}");
+
+                    b.Property<string>("Consumer")
+                        .HasMaxLength(200)
+                        .HasColumnType("{{ ef.varchar200 }}")
+                        .HasColumnName("{{ source.tables.consumer }}");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("{{ ef.time }}")
+                        .HasColumnName("{{ source.tables.processed_at }}");
+
+                    b.HasKey("MessageId", "Consumer");
+
+                    b.ToTable("{{ source.tables.inbox }}", "{{ source.schema }}");
+                });
+{{~ end ~}}
+{{~ if source.has_outbox ~}}
+
+            modelBuilder.Entity("{{ project.name }}.Data.OutboxMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("{{ source.tables.id }}");
+
+                    {{ ef.use_identity_column }}(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("{{ ef.time }}")
+                        .HasColumnName("{{ source.tables.created_at }}");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("{{ ef.time }}")
+                        .HasColumnName("{{ source.tables.dispatched_at }}");
+
+                    b.Property<string>("Exchange")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("{{ ef.varchar255 }}")
+                        .HasColumnName("{{ source.tables.exchange }}");
+
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("{{ ef.guid }}")
+                        .HasColumnName("{{ source.tables.message_id }}");
+
+                    b.Property<string>("MessageType")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("{{ ef.varchar200 }}")
+                        .HasColumnName("{{ source.tables.message_type }}");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("{{ ef.text }}")
+                        .HasColumnName("{{ source.tables.payload }}");
+
+                    b.Property<string>("RoutingKey")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("{{ ef.varchar255 }}")
+                        .HasColumnName("{{ source.tables.routing_key }}");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DispatchedAt");
+
+                    b.HasIndex("MessageId")
+                        .IsUnique();
+
+                    b.ToTable("{{ source.tables.outbox }}", "{{ source.schema }}");
+                });
+{{~ end ~}}
+
+            modelBuilder.Entity("{{ project.name }}.Data.SampleRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("{{ ef.guid }}")
+                        .HasColumnName("{{ source.tables.id }}");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("{{ ef.time }}")
+                        .HasColumnName("{{ source.tables.created_at }}");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("{{ ef.guid }}")
+                        .HasColumnName("{{ source.tables.key }}");
+
+                    b.Property<string>("Operation")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("{{ ef.varchar100 }}")
+                        .HasColumnName("{{ source.tables.operation }}");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("{{ ef.text }}")
+                        .HasColumnName("{{ source.tables.payload }}");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key");
+
+                    b.ToTable("{{ source.tables.records }}", "{{ source.schema }}");
+                });

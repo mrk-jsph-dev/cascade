@@ -14,6 +14,34 @@ import { Switch } from '~/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { type MotionSetting, useMotionPreference } from '~/composables/useMotionPreference'
 import { useShortcut } from '~/composables/useShortcuts'
+import type { GenerateIssue } from '~/components/generate/GenerateIssueList.vue'
+
+const SAMPLE_ISSUES: GenerateIssue[] = [
+  {
+    key: 'combination',
+    code: 'CAS-E306',
+    severity: 'error',
+    message: 'Order Service combines Minimal APIs, EF Core, Data annotations and Serilog, which no tested profile covers.',
+    subject: 'Order Service',
+    fix: { label: 'Apply Recommended', command: 'applyProfile', arguments: { profileId: 'recommended', scope: 'global' } },
+  },
+  {
+    key: 'patch',
+    code: 'CAS-W303',
+    severity: 'warning',
+    message: 'Npgsql 10.0.3 (globally) is an untested patch of a tested release.',
+    subject: 'Npgsql',
+    fix: { label: 'Use 10.0.4', command: 'removePackagePin', arguments: { scope: 'global', packageId: 'Npgsql' } },
+    fixDisabledReason: 'This project is open in another tab; change settings there.',
+  },
+  {
+    key: 'tested',
+    code: 'CAS-I301',
+    severity: 'info',
+    message: 'Dapper 2.1.66 (globally) is tested; 2.1.100 is recommended.',
+    subject: 'Dapper',
+  },
+]
 
 const swatches = [
   ['canvas', 'bg-canvas'], ['panel', 'bg-panel'], ['elevated', 'bg-elevated'], ['line', 'bg-line'],
@@ -246,6 +274,26 @@ useShortcut({
         <SaveStatus state="saving" />
         <SaveStatus state="unsaved" />
         <SaveStatus state="error" />
+      </div>
+    </section>
+
+    <section aria-labelledby="generation-checks">
+      <h2
+        id="generation-checks"
+        class="mb-4 text-lg font-semibold"
+      >
+        Generation checks
+      </h2>
+      <div class="grid gap-6 md:grid-cols-2">
+        <GenerateIssueList
+          :issues="[]"
+          empty-text="Ready to generate."
+        />
+        <GenerateIssueList
+          :issues="SAMPLE_ISSUES"
+          empty-text="Ready to generate."
+          @fix="toast.success(`Applied: ${$event.fix?.label}`)"
+        />
       </div>
     </section>
 

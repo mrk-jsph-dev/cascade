@@ -1,0 +1,15 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>Broker connection settings, validated when the host starts.</summary>
+public sealed class RabbitMqOptions
+{
+    /// <summary>AMQP URI, for example amqp://user:password@message-broker:5672/.</summary>
+    [Required]
+    public string ConnectionString { get; set; } = string.Empty;
+
+    /// <summary>Name the connection reports to the broker's management UI.</summary>
+    [Required]
+    public string ClientName { get; set; } = string.Empty;
+}

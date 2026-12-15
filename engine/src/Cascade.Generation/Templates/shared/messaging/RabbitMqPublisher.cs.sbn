@@ -1,0 +1,92 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
+using RabbitMQ.Client;
+using {{ solution.name }}.Contracts;
+
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>
+/// Publishes on one channel with publisher confirmations: each publish completes only when the
+/// broker has taken responsibility for the message, and throws when it refuses it (for example a
+/// full queue with reject-publish overflow), so callers never assume delivery that did not happen.
+/// </summary>
+public sealed class RabbitMqPublisher(RabbitMqConnection connection, TimeProvider timeProvider) : IMessagePublisher, IAsyncDisposable
+{
+    // A channel must not be used for concurrent publishes; the gate serializes them.
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly ConcurrentDictionary<string, bool> _declared = new(StringComparer.Ordinal);
+    private IChannel? _channel;
+
+    /// <inheritdoc/>
+    public Task PublishAsync<T>(ExchangeTopology topology, T message, CancellationToken cancellationToken)
+    {
+        string payload = JsonSerializer.Serialize(message, ContractJson.Options);
+        return PublishAsync(topology, new OutgoingMessage(Guid.CreateVersion7(timeProvider.GetUtcNow()).ToString(), typeof(T).Name, payload), cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task PublishAsync(ExchangeTopology topology, OutgoingMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(topology);
+        ArgumentNullException.ThrowIfNull(message);
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            IChannel channel = await ChannelAsync(cancellationToken);
+            if (_declared.TryAdd(topology.Exchange, true))
+            {
+                await TopologyDeclarer.DeclareExchangeAsync(channel, topology, cancellationToken);
+            }
+
+            var properties = new BasicProperties
+            {
+                MessageId = message.MessageId,
+                Type = message.MessageType,
+                ContentType = "application/json",
+                DeliveryMode = DeliveryModes.Persistent,
+                Timestamp = new AmqpTimestamp(timeProvider.GetUtcNow().ToUnixTimeSeconds()),
+            };
+            await channel.BasicPublishAsync(
+                topology.Exchange,
+                topology.RoutingKey,
+                mandatory: false,
+                properties,
+                Encoding.UTF8.GetBytes(message.Payload),
+                cancellationToken);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        if (_channel is not null)
+        {
+            await _channel.DisposeAsync();
+        }
+
+        _gate.Dispose();
+    }
+
+    private async Task<IChannel> ChannelAsync(CancellationToken cancellationToken)
+    {
+        if (_channel is { IsOpen: true } open)
+        {
+            return open;
+        }
+
+        IConnection current = await connection.GetAsync(cancellationToken);
+
+        // With confirmation tracking, BasicPublishAsync awaits the broker's ack and throws
+        // PublishException on a nack or a returned message.
+        _channel = await current.CreateChannelAsync(
+            new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
+            cancellationToken);
+        _declared.Clear();
+        return _channel;
+    }
+}

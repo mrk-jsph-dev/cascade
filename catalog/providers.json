@@ -1,0 +1,76 @@
+{
+  "$schema": "./schema/providers.schema.json",
+  "catalogVersion": "1.0.0",
+  "snapshotDate": "2026-12-15",
+  "targets": [
+    {
+      "id": "local",
+      "label": "Local (Docker Compose)",
+      "status": "supported",
+      "reason": null,
+      "requiredTransports": ["rabbitmq"],
+      "mappings": [
+        { "semantics": "service", "mappingId": "compose-container", "label": "Compose container" },
+        { "semantics": "worker", "mappingId": "compose-container", "label": "Compose container" },
+        { "semantics": "gateway", "mappingId": "compose-yarp", "label": "YARP container" },
+        { "semantics": "broker", "mappingId": "compose-rabbitmq", "label": "RabbitMQ container" },
+        { "semantics": "database:postgresql", "mappingId": "compose-postgres", "label": "PostgreSQL container" },
+        { "semantics": "database:sqlserver", "mappingId": "compose-sqlserver", "label": "SQL Server container" },
+        { "semantics": "cache:redis-compatible", "mappingId": "compose-valkey", "label": "Valkey container" },
+        { "semantics": "external", "mappingId": "compose-stub", "label": "Local stub" },
+        { "semantics": "telemetry", "mappingId": "compose-aspire-dashboard", "label": "Aspire Dashboard container" }
+      ]
+    },
+    {
+      "id": "azure",
+      "label": "Azure",
+      "status": "roadmap",
+      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "requiredTransports": ["azure-service-bus"],
+      "mappings": [
+        { "semantics": "service", "mappingId": "azure-container-apps", "label": "Container Apps" },
+        { "semantics": "worker", "mappingId": "azure-container-apps", "label": "Container Apps" },
+        { "semantics": "gateway", "mappingId": "azure-container-apps-yarp", "label": "YARP on Container Apps" },
+        { "semantics": "broker", "mappingId": "azure-service-bus", "label": "Service Bus" },
+        { "semantics": "database:postgresql", "mappingId": "azure-postgresql-flexible", "label": "Azure Database for PostgreSQL Flexible Server" },
+        { "semantics": "database:sqlserver", "mappingId": "azure-sql-database", "label": "Azure SQL Database" },
+        { "semantics": "cache:redis-compatible", "mappingId": "azure-managed-redis", "label": "Azure Managed Redis" },
+        { "semantics": "telemetry", "mappingId": "azure-monitor", "label": "Azure Monitor (OpenTelemetry)" }
+      ]
+    },
+    {
+      "id": "aws",
+      "label": "AWS",
+      "status": "roadmap",
+      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "requiredTransports": ["rabbitmq"],
+      "mappings": [
+        { "semantics": "service", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
+        { "semantics": "worker", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
+        { "semantics": "gateway", "mappingId": "aws-ecs-yarp-alb", "label": "YARP on ECS behind ALB" },
+        { "semantics": "broker", "mappingId": "aws-amazon-mq-rabbitmq", "label": "Amazon MQ for RabbitMQ" },
+        { "semantics": "database:postgresql", "mappingId": "aws-rds-postgresql", "label": "RDS for PostgreSQL" },
+        { "semantics": "database:sqlserver", "mappingId": "aws-rds-sqlserver", "label": "RDS for SQL Server" },
+        { "semantics": "cache:redis-compatible", "mappingId": "aws-elasticache-valkey", "label": "ElastiCache (Valkey)" },
+        { "semantics": "telemetry", "mappingId": "aws-adot", "label": "CloudWatch and X-Ray via ADOT" }
+      ]
+    },
+    {
+      "id": "gcp",
+      "label": "Google Cloud",
+      "status": "roadmap",
+      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "requiredTransports": ["gcp-pubsub"],
+      "mappings": [
+        { "semantics": "service", "mappingId": "gcp-cloud-run", "label": "Cloud Run service" },
+        { "semantics": "worker", "mappingId": "gcp-cloud-run-worker-pool", "label": "Cloud Run worker pool" },
+        { "semantics": "gateway", "mappingId": "gcp-cloud-run-yarp", "label": "YARP on Cloud Run" },
+        { "semantics": "broker", "mappingId": "gcp-pubsub", "label": "Pub/Sub" },
+        { "semantics": "database:postgresql", "mappingId": "gcp-cloud-sql-postgresql", "label": "Cloud SQL for PostgreSQL" },
+        { "semantics": "database:sqlserver", "mappingId": "gcp-cloud-sql-sqlserver", "label": "Cloud SQL for SQL Server" },
+        { "semantics": "cache:redis-compatible", "mappingId": "gcp-memorystore", "label": "Memorystore" },
+        { "semantics": "telemetry", "mappingId": "gcp-cloud-observability", "label": "Cloud Trace and Monitoring" }
+      ]
+    }
+  ]
+}

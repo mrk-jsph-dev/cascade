@@ -2,6 +2,12 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cascade.Catalog;
+using Cascade.Catalog.Practices;
+using Cascade.Catalog.Resolution;
+using Cascade.Generation.Compatibility;
+using Cascade.Generation.Packaging;
+using Cascade.Generation.Pipeline;
 using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
@@ -17,6 +23,8 @@ using Cascade.Validation;
 //   cascade bench-gen [--endpoints N] [--out file.zip]
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
+//   cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]
+//   cascade scan-practices <dir>
 //
 // Exit codes: 0 success, 1 runtime failure or validation failure, 2 usage error.
 try
@@ -27,6 +35,8 @@ try
         "bench-gen" => GenerateSample(new CliOptions(args[1..])),
         "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
         "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
+        "generate" when args.Length >= 2 => GenerateDocument(args[1], new CliOptions(args[2..])),
+        "scan-practices" when args.Length == 2 => ScanPractices(args[1]),
         _ => Usage(),
     };
 }
@@ -35,7 +45,7 @@ catch (UsageException ex)
     Console.Error.WriteLine($"error: {ex.Message}");
     return Usage();
 }
-catch (Exception ex) when (ex is DocumentFormatException or SimulationSetupException)
+catch (Exception ex) when (ex is DocumentFormatException or SimulationSetupException or KeyNotFoundException)
 {
     Console.Error.WriteLine($"error: {ex.Message}");
     return 1;
@@ -120,13 +130,85 @@ static int SimulateDocument(string path, CliOptions options)
     return 0;
 }
 
+// Generates a solution into a directory (files under its root folder) or a ZIP archive, and prints
+// a summary with the archive hash. A blocked generation prints the issues and fails.
+static int GenerateDocument(string path, CliOptions options)
+{
+    string output = options.GetString("--out") ?? throw new UsageException("--out is required");
+    CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
+    if (options.GetString("--profile") is { } profileId)
+    {
+        document = ProfileApplication.Apply(document, CatalogSet.Embedded.Dependencies, profileId);
+    }
+
+    GenerationResult result = GenerationPipeline.Generate(document, EngineVersion());
+    if (result.Blocked)
+    {
+        foreach (ValidationIssue issue in result.Validation.Issues.Where(i => i.Severity == IssueSeverity.Error))
+        {
+            Console.Error.WriteLine($"{issue.Code}: {issue.Message}");
+        }
+
+        foreach (CompatibilityIssue issue in result.Compatibility.Issues.Where(i => i.Severity == IssueSeverity.Error))
+        {
+            Console.Error.WriteLine($"{issue.Code}: {issue.Message}");
+        }
+
+        return 1;
+    }
+
+    byte[] archive = GenerationPipeline.CreateArchive(result);
+    if (output.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+    {
+        File.WriteAllBytes(output, archive);
+    }
+    else
+    {
+        foreach (GeneratedFile file in result.Files)
+        {
+            string target = Path.Combine(output, file.Path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, file.Content, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+    }
+
+    string sha256 = Convert.ToHexStringLower(SHA256.HashData(archive));
+    Console.WriteLine($$"""{"root":"{{result.Manifest!.Root}}","files":{{result.Files.Count}},"bytes":{{archive.Length}},"sha256":"{{sha256}}","notes":{{result.Manifest.Notes.Count}}}""");
+    return 0;
+}
+
+// Checks a generated directory against the practices baseline; prints findings and fails on any.
+static int ScanPractices(string directory)
+{
+    string root = Path.GetFullPath(directory);
+    IEnumerable<(string, string)> files = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj" or ".git"))
+        .Select(f => (Path.GetRelativePath(root, f).Replace(Path.DirectorySeparatorChar, '/'), File.ReadAllText(f)));
+    IReadOnlyList<PracticeFinding> findings = PracticeScanner.Scan(CatalogSet.Embedded.Practices, files);
+    foreach (PracticeFinding finding in findings)
+    {
+        Console.Error.WriteLine(finding.Path is null ? $"{finding.PracticeId}: {finding.Message}" : $"{finding.Path}:{finding.Line}: {finding.PracticeId}: {finding.Message}");
+    }
+
+    Console.WriteLine($$"""{"findings":{{findings.Count}}}""");
+    return findings.Count == 0 ? 0 : 1;
+}
+
+static string EngineVersion()
+{
+    Version? version = typeof(GenerationPipeline).Assembly.GetName().Version;
+    return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
+}
+
 static int Usage()
 {
     Console.Error.WriteLine(
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
         "       cascade bench-gen [--endpoints N] [--out file.zip]\n" +
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
-        "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]");
+        "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
+        "       cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]\n" +
+        "       cascade scan-practices <dir>");
     return 2;
 }
 

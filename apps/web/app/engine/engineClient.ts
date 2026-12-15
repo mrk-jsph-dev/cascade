@@ -3,6 +3,7 @@
 // the runtime. Requests carry ids and their responses are matched by id, so several callers can
 // have requests in flight. At most one simulation runs at a time: starting one cancels the other.
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
+import type { CatalogBundle, GeneratedArchive, GenerationPreview } from './generation'
 import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type SimulationSummary, type SliceStatus, type ValidationReport } from './protocol'
 
 export class EngineUnavailableError extends Error {}
@@ -44,8 +45,9 @@ export interface RunHandle {
   cancel: () => Promise<void>
 }
 
-interface PendingValidation {
-  resolve: (report: ValidationReport) => void
+/** A request answered by one response message carrying the same requestId. */
+interface PendingRequest {
+  resolve: (value: unknown) => void
   reject: (error: Error) => void
 }
 
@@ -60,7 +62,7 @@ interface ActiveRun {
 class EngineClient {
   private worker: Worker | null = null
   private ready: Promise<void> | null = null
-  private readonly pending = new Map<number, PendingValidation>()
+  private readonly pending = new Map<number, PendingRequest>()
   private run: ActiveRun | null = null
   private nextRequestId = 1
   private nextRunId = 1
@@ -74,13 +76,37 @@ class EngineClient {
     return this.ready
   }
 
-  async validate(doc: CascadeDocument): Promise<ValidationReport> {
+  validate(doc: CascadeDocument): Promise<ValidationReport> {
+    return this.request<ValidationReport>(requestId => ({ type: 'validate', requestId, document: serializeDocument(doc) }))
+  }
+
+  /** The catalog compiled into the engine. */
+  catalog(): Promise<CatalogBundle> {
+    return this.request<CatalogBundle>(requestId => ({ type: 'catalog', requestId }))
+  }
+
+  /** Reports, profiles, manifest and file contents of the project `doc` generates. */
+  generatePreview(doc: CascadeDocument): Promise<GenerationPreview> {
+    return this.request<GenerationPreview>(requestId => ({ type: 'generate.preview', requestId, document: serializeDocument(doc) }))
+  }
+
+  /** The deterministic ZIP archive of the project `doc` generates. Rejects when generation is blocked. */
+  generateArchive(doc: CascadeDocument): Promise<GeneratedArchive> {
+    return this.request<GeneratedArchive>(requestId => ({ type: 'generate.archive', requestId, document: serializeDocument(doc) }))
+  }
+
+  private async request<T>(build: (requestId: number) => EngineRequest): Promise<T> {
     await this.start()
     const requestId = this.nextRequestId++
-    return new Promise((resolve, reject) => {
-      this.pending.set(requestId, { resolve, reject })
-      this.send({ type: 'validate', requestId, document: serializeDocument(doc) })
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(requestId, { resolve: value => resolve(value as T), reject })
+      this.send(build(requestId))
     })
+  }
+
+  private settle(requestId: number, value: unknown): void {
+    this.pending.get(requestId)?.resolve(value)
+    this.pending.delete(requestId)
   }
 
   /** Runs one scenario of `doc`, streaming its output to `options.onBatch`. */
@@ -158,8 +184,16 @@ class EngineClient {
     const run = this.run
     switch (message.type) {
       case 'validated':
-        this.pending.get(message.requestId)?.resolve(message.report)
-        this.pending.delete(message.requestId)
+        this.settle(message.requestId, message.report)
+        break
+      case 'catalog':
+        this.settle(message.requestId, message.catalog)
+        break
+      case 'generate.preview':
+        this.settle(message.requestId, message.preview)
+        break
+      case 'generate.archive':
+        this.settle(message.requestId, { bytes: message.archive, sha256: message.sha256 } satisfies GeneratedArchive)
         break
       case 'sim.batch':
         if (run?.runId !== message.runId) return

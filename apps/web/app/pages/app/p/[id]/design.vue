@@ -2,8 +2,8 @@
 // Design mode of an open project: palette, canvas (or outline), inspector, and the summary and
 // validation dock. The studio context (useStudio) owns the document, its history, autosave and
 // live validation; the components here only build commands from user input.
-import { useTimeAgo } from '@vueuse/core'
-import { Box, Download, ListTree, PanelLeft, PanelRight, Redo2, Undo2 } from '@lucide/vue'
+import { useLocalStorage, useTimeAgo } from '@vueuse/core'
+import { Box, Download, ListTree, Map as MapIcon, PanelLeft, PanelRight, Redo2, Undo2 } from '@lucide/vue'
 import { ARCHITECTURE_STYLES, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
@@ -41,6 +41,8 @@ const views = [
   { value: 'outline', label: 'Outline', icon: ListTree },
 ]
 const zoom = ref(1)
+/** The minimap covers part of the canvas, so it is off until asked for; the choice is remembered. */
+const minimap = useLocalStorage('cascade:studio:minimap', false)
 const canvas = useTemplateRef<{ add: (kind: NodeKind) => void }>('canvas')
 
 const paletteOpen = ref(false)
@@ -253,6 +255,15 @@ async function exportProject(): Promise<void> {
             v-model="view"
             :views="views"
           />
+          <IconButton
+            :label="minimap ? 'Hide minimap' : 'Show minimap'"
+            :icon="MapIcon"
+            variant="outline"
+            size="icon-lg"
+            :pressed="minimap"
+            :disabled-reason="view === 'studio' ? undefined : 'The minimap belongs to the canvas view.'"
+            @click="minimap = !minimap"
+          />
           <ZoomControl
             v-model="zoom"
             :min="0.1"
@@ -301,6 +312,7 @@ async function exportProject(): Promise<void> {
                 v-if="view === 'studio'"
                 ref="canvas"
                 v-model:zoom="zoom"
+                :minimap="minimap"
                 @announce="announce"
               />
               <OutlineView v-else />

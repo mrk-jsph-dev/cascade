@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1
+# Build context: the solution root (see docker-compose.yml).
+FROM {{ solution.image_sdk }} AS build
+WORKDIR /src
+
+# Restore first, from project files only, so the restore layer is cached until a project or
+# package version changes.
+COPY global.json Directory.Build.props Directory.Packages.props ./
+{{~ for p in project.dockerfile_projects ~}}
+COPY {{ p.file }} {{ p.directory }}
+{{~ end ~}}
+# The NuGet folder is a BuildKit cache mount shared by every image of the solution, so packages
+# download once per machine instead of once per image and build. sharing=locked gives one build
+# at a time access: NuGet's extraction locks do not reach across concurrently building containers.
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet restore src/{{ project.name }}/{{ project.name }}.csproj
+
+COPY src/ src/
+RUN --mount=type=cache,id=nuget,target=/root/.nuget/packages,sharing=locked \
+    dotnet publish src/{{ project.name }}/{{ project.name }}.csproj --no-restore -c Release -o /app
+
+# Chiseled: no shell or package manager. 1654 is the image's non-root "app" user (its APP_UID);
+# written as a number, since runtimes such as Kubernetes can only verify a numeric user is not
+# root, and linters cannot expand $APP_UID.
+FROM {{ project.runtime_image }} AS runtime
+WORKDIR /app
+COPY --from=build /app .
+USER 1654
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "{{ project.name }}.dll"]

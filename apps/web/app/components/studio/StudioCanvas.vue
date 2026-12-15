@@ -25,6 +25,7 @@ import GroupNode from './GroupNode.vue'
  * rebuilt from the new document.
  */
 const zoom = defineModel<number>('zoom', { default: 1 })
+const props = withDefaults(defineProps<{ minimap?: boolean }>(), { minimap: false })
 const emit = defineEmits<{ announce: [message: string] }>()
 
 const studio = useStudioContext()
@@ -234,6 +235,7 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
       :snap-to-grid="true"
       :snap-grid="[10, 10]"
       color-mode="dark"
+      attribution-position="bottom-left"
       aria-label="Architecture canvas"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"
@@ -249,6 +251,7 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
         pattern-color="var(--color-grid-dot)"
       />
       <MiniMap
+        v-if="props.minimap"
         pannable
         zoomable
         :node-color="'var(--color-elevated)'"
@@ -290,6 +293,12 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
 
 .studio-canvas :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) {
   stroke: var(--color-mint);
+}
+
+/* Compact, so it hides as little of the architecture as possible; the SVG scales to its viewBox. */
+.studio-minimap :deep(.vue-flow__minimap-svg) {
+  width: 10rem;
+  height: 7rem;
 }
 
 .studio-minimap {

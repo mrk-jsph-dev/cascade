@@ -1,0 +1,30 @@
+using {{ solution.name }}.Messaging;
+
+namespace {{ project.name }}.Messaging;
+
+/// <summary>Exchanges and queues of {{ project.title | xml }}, from the broker channels it is connected to.</summary>
+internal static class Topology
+{
+{{~ for p in project.publishers ~}}
+    /// <summary>Publishes to {{ p.exchange }}.</summary>
+    public static readonly ExchangeTopology {{ p.field }} = new("{{ p.exchange }}", "{{ p.exchange_type }}", "{{ p.routing_key }}");
+
+{{~ end ~}}
+{{~ for op in project.message_operations ~}}
+{{~ t = op.message.topology ~}}
+    /// <summary>Queue {{ op.name }} consumes.</summary>
+    public static readonly QueueTopology {{ t.field }} = new(
+        new ExchangeTopology("{{ t.exchange }}", "{{ t.exchange_type }}", "{{ t.routing_key }}"),
+        Queue: "{{ t.queue }}",
+        DeliveryLimit: {{ t.delivery_limit }},
+        DeadLetter: {{ t.dead_letter }},
+        DeadLetterExchange: "{{ t.dead_letter_exchange }}",
+        DeadLetterQueue: "{{ t.dead_letter_queue }}",
+        MaxLength: {{ t.max_length }},
+        Overflow: "{{ t.overflow }}",
+        Prefetch: {{ t.prefetch }});
+
+{{~ end ~}}
+    /// <summary>Every exchange the component publishes to.</summary>
+    public static readonly IReadOnlyList<ExchangeTopology> Exchanges = [{{ for p in project.publishers }}{{ p.field }}{{ if !for.last }}, {{ end }}{{ end }}];
+}

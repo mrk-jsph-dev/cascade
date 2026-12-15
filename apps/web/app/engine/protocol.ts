@@ -4,7 +4,9 @@
 // ArrayBuffers passed in postMessage's transfer list, so ownership moves to the receiver without
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
-export const PROTOCOL_VERSION = 3
+import type { CatalogBundle, GenerationPreview } from './generation'
+
+export const PROTOCOL_VERSION = 4
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -130,6 +132,9 @@ export type EngineRequest
     | { type: 'ack', runId: number, seq: number }
     | { type: 'cancel', runId: number }
     | { type: 'bench.generate', endpoints: number }
+    | { type: 'catalog', requestId: number }
+    | { type: 'generate.preview', requestId: number, document: string }
+    | { type: 'generate.archive', requestId: number, document: string }
 
 export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }
@@ -140,6 +145,9 @@ export type EngineResponse
     | { type: 'cancelled', runId: number }
     | { type: 'generated', archive: ArrayBuffer, sha256: string, ms: number }
     | { type: 'validated', requestId: number, report: ValidationReport, ms: number }
+    | { type: 'catalog', requestId: number, catalog: CatalogBundle }
+    | { type: 'generate.preview', requestId: number, preview: GenerationPreview, ms: number }
+    | { type: 'generate.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
     | { type: 'error', runId?: number, requestId?: number, message: string }
 
 const SLICE_STATUSES = new Set<SliceStatus['status']>(['Running', 'Completed', 'EventLimitReached', 'PendingLimitReached'])

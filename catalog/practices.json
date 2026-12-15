@@ -1,0 +1,197 @@
+{
+  "$schema": "./schema/practices.schema.json",
+  "catalogVersion": "1.0.0",
+  "baselineVersion": "2026.4",
+  "reviewedOn": "2026-12-15",
+  "practices": [
+    {
+      "id": "runtime-lts",
+      "area": "Runtime",
+      "kind": "required",
+      "text": "Projects target the current .NET LTS and pin the SDK band in global.json.",
+      "check": { "type": "required-pattern", "files": ["*.csproj", "Directory.Build.props"], "pattern": "<TargetFramework>net10\\.0</TargetFramework>" }
+    },
+    {
+      "id": "runtime-strict-build",
+      "area": "Runtime",
+      "kind": "required",
+      "text": "Nullable reference types, warnings as errors, latest-recommended analyzers, and obsolete APIs (CS0618) as errors.",
+      "check": { "type": "required-pattern", "files": ["Directory.Build.props"], "pattern": "<TreatWarningsAsErrors>true</TreatWarningsAsErrors>" }
+    },
+    {
+      "id": "runtime-eol-tfm",
+      "area": "Runtime",
+      "kind": "forbidden",
+      "text": "End-of-life target frameworks.",
+      "check": { "type": "forbidden-pattern", "files": ["*.csproj", "*.props"], "pattern": "<TargetFrameworks?>[^<]*(net[5-9]\\.0|netcoreapp|net4\\d)" }
+    },
+    {
+      "id": "runtime-startup-class",
+      "area": "Runtime",
+      "kind": "forbidden",
+      "text": "Startup.cs hosting model and the WebHost builder.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs"], "pattern": "\\bUseStartup<|\\bWebHost\\.CreateDefaultBuilder|\\bIWebHostBuilder\\b" }
+    },
+    {
+      "id": "api-openapi-builtin",
+      "area": "APIs",
+      "kind": "required",
+      "text": "Built-in Microsoft.AspNetCore.OpenApi document generation.",
+      "check": { "type": "ci", "description": "Services reference Microsoft.AspNetCore.OpenApi; verified by the generated-project build." }
+    },
+    {
+      "id": "api-swashbuckle",
+      "area": "APIs",
+      "kind": "forbidden",
+      "text": "Swashbuckle as the default OpenAPI generator.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs", "*.csproj", "*.props"], "pattern": "Swashbuckle" }
+    },
+    {
+      "id": "api-problem-details",
+      "area": "APIs",
+      "kind": "required",
+      "text": "Errors are returned as ProblemDetails (RFC 9457).",
+      "check": { "type": "required-pattern", "files": ["*.cs"], "pattern": "AddProblemDetails\\(" }
+    },
+    {
+      "id": "http-resilience",
+      "area": "HTTP resilience",
+      "kind": "forbidden",
+      "text": "Microsoft.Extensions.Http.Polly and Polly v7 policies; use Microsoft.Extensions.Http.Resilience.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs", "*.csproj", "*.props"], "pattern": "Microsoft\\.Extensions\\.Http\\.Polly|\\bPolicy\\.Handle<|AddPolicyHandler\\(" }
+    },
+    {
+      "id": "messaging-async-channel",
+      "area": "Messaging",
+      "kind": "forbidden",
+      "text": "The synchronous RabbitMQ IModel API.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs"], "pattern": "\\bIModel\\b|\\.CreateModel\\(" }
+    },
+    {
+      "id": "messaging-publisher-confirms",
+      "area": "Messaging",
+      "kind": "required",
+      "text": "Publishers wait for broker confirms.",
+      "check": { "type": "required-pattern", "files": ["*.cs"], "pattern": "publisherConfirmationsEnabled: true" }
+    },
+    {
+      "id": "data-ensure-created",
+      "area": "Data",
+      "kind": "forbidden",
+      "text": "EnsureCreated() outside tests; schemas are applied by versioned migrations.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs"], "pattern": "\\.EnsureCreated(Async)?\\(" }
+    },
+    {
+      "id": "data-concatenated-sql",
+      "area": "Data",
+      "kind": "forbidden",
+      "text": "SQL built by string concatenation or interpolation.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs"], "pattern": "\\$\"\\s*(SELECT|INSERT|UPDATE|DELETE)\\b|\"\\s*(SELECT|INSERT|UPDATE|DELETE)\\b[^\"]*\"\\s*\\+" }
+    },
+    {
+      "id": "data-legacy-sqlclient",
+      "area": "Data",
+      "kind": "forbidden",
+      "text": "System.Data.SqlClient; use Microsoft.Data.SqlClient.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs", "*.csproj", "*.props"], "pattern": "System\\.Data\\.SqlClient" }
+    },
+    {
+      "id": "observability-health",
+      "area": "Observability",
+      "kind": "required",
+      "text": "Liveness and readiness health endpoints.",
+      "check": { "type": "required-pattern", "files": ["*.cs"], "pattern": "/health/ready" }
+    },
+    {
+      "id": "observability-legacy-appinsights",
+      "area": "Observability",
+      "kind": "forbidden",
+      "text": "The legacy Application Insights SDK as the default telemetry pipeline.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs", "*.csproj", "*.props"], "pattern": "Microsoft\\.ApplicationInsights" }
+    },
+    {
+      "id": "config-no-secrets",
+      "area": "Config and secrets",
+      "kind": "forbidden",
+      "text": "Secrets in appsettings files or images.",
+      "check": { "type": "forbidden-pattern", "files": ["appsettings*.json", "Dockerfile"], "pattern": "(?i)(password|pwd)\\s*=" }
+    },
+    {
+      "id": "config-options-validation",
+      "area": "Config and secrets",
+      "kind": "required",
+      "text": "Options are validated on start.",
+      "check": { "type": "required-pattern", "files": ["*.cs"], "pattern": "ValidateOnStart\\(\\)" }
+    },
+    {
+      "id": "containers-pinned-tags",
+      "area": "Containers",
+      "kind": "forbidden",
+      "text": "Unpinned or latest image tags.",
+      "check": { "type": "forbidden-pattern", "files": ["Dockerfile", "docker-compose.yml"], "pattern": "(?m)(^FROM\\s+[^\\s:]+(\\s|$)|image:\\s*[^\\s:]+\\s*$|:latest\\b)" }
+    },
+    {
+      "id": "containers-root-user",
+      "area": "Containers",
+      "kind": "forbidden",
+      "text": "Containers running as root.",
+      "check": { "type": "forbidden-pattern", "files": ["Dockerfile"], "pattern": "(?m)^USER\\s+(root|0)\\b" }
+    },
+    {
+      "id": "containers-sdk-runtime",
+      "area": "Containers",
+      "kind": "required",
+      "text": "Multi-stage builds on chiseled, non-root runtime images.",
+      "check": { "type": "required-pattern", "files": ["Dockerfile"], "pattern": "-chiseled" }
+    },
+    {
+      "id": "compose-spec",
+      "area": "Compose",
+      "kind": "forbidden",
+      "text": "The legacy version: key and links:.",
+      "check": { "type": "forbidden-pattern", "files": ["docker-compose.yml"], "pattern": "(?m)^version:|^\\s+links:" }
+    },
+    {
+      "id": "compose-healthy-dependencies",
+      "area": "Compose",
+      "kind": "required",
+      "text": "Services wait for healthy dependencies.",
+      "check": { "type": "required-pattern", "files": ["docker-compose.yml"], "pattern": "condition: service_healthy" }
+    },
+    {
+      "id": "ci-pinned-actions",
+      "area": "CI/CD",
+      "kind": "forbidden",
+      "text": "GitHub Actions referenced by tag instead of commit SHA.",
+      "check": { "type": "forbidden-pattern", "files": ["*.yml"], "pattern": "uses:\\s*[\\w.-]+/[\\w.-]+@(?![0-9a-f]{40}\\b)" }
+    },
+    {
+      "id": "ci-least-privilege",
+      "area": "CI/CD",
+      "kind": "required",
+      "text": "Workflows declare least-privilege permissions.",
+      "check": { "type": "required-pattern", "files": ["*.yml"], "pattern": "(?m)^permissions:" }
+    },
+    {
+      "id": "tests-xunit-v3",
+      "area": "Tests",
+      "kind": "forbidden",
+      "text": "FluentAssertions (commercial since v8) and xUnit v2.",
+      "check": { "type": "forbidden-pattern", "files": ["*.cs", "*.csproj", "*.props"], "pattern": "FluentAssertions|Include=\"xunit\"" }
+    },
+    {
+      "id": "packages-no-deprecated",
+      "area": "Dependencies",
+      "kind": "required",
+      "text": "No deprecated or vulnerable packages.",
+      "check": { "type": "ci", "description": "dotnet list package --deprecated --vulnerable --include-transitive reports nothing." }
+    },
+    {
+      "id": "lint-dockerfiles",
+      "area": "Containers",
+      "kind": "required",
+      "text": "Dockerfiles pass hadolint; workflows pass actionlint; the Compose file passes docker compose config.",
+      "check": { "type": "ci", "description": "hadolint, actionlint and docker compose config run in the generated-project matrix." }
+    }
+  ]
+}
