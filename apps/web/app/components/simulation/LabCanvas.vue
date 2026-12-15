@@ -1,0 +1,200 @@
+<script setup lang="ts">
+import type { CascadeDocument } from '@cascade/model'
+import { Background, ConnectionMode, MarkerType, VueFlow, type VueFlowInstance } from '@xyflow/vue'
+import '@xyflow/vue/style.css'
+import { useElementSize } from '@vueuse/core'
+import { computed, markRaw, shallowRef, useTemplateRef, watch } from 'vue'
+import ArchNode from '~/components/studio/ArchNode.vue'
+import GroupNode from '~/components/studio/GroupNode.vue'
+import { EdgeField, NodeField, type RunBuffer } from '~/simulation/runBuffer'
+import { nodeRunStatus } from '~/simulation/nodeStatus'
+import { projectEdges, projectNodes, type ArchFlowNode, type FlowNode } from '~/studio/projection'
+import LabEdge, { type LabEdgeData, type LabFlowEdge } from './LabEdge.vue'
+
+/**
+ * The simulated architecture, read-only. Node statuses, subtitles and edge flow are taken from
+ * the metric rows of the displayed second; before a run they show the design as it is.
+ */
+const props = defineProps<{
+  doc: CascadeDocument
+  buffer: RunBuffer | null
+  /** Displayed virtual time, µs. */
+  cursor: number
+  /** Changes whenever the buffer received data. */
+  version: number
+  animate: boolean
+}>()
+const zoom = defineModel<number>('zoom', { default: 1 })
+const emit = defineEmits<{ selectNode: [nodeId: string | null] }>()
+
+const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode) }
+const edgeTypes = { lab: markRaw(LabEdge) }
+const BREAKER = ['none', 'closed', 'open', 'halfOpen'] as const
+const BREAKER_LABEL = { none: '', closed: '', open: ', circuit breaker open', halfOpen: ', circuit breaker half-open' } as const
+
+const baseNodes = computed(() => projectNodes({ doc: props.doc, issues: [], validated: false, editable: false, previousNodes: new Map(), previousEdges: new Map() }))
+const baseEdges = computed(() => projectEdges({ doc: props.doc, issues: [], validated: false, editable: false, previousNodes: new Map(), previousEdges: new Map() }))
+
+const second = computed(() => Math.floor(props.cursor / 1_000_000))
+
+function subtitle(index: number, s: number, buffer: RunBuffer): string | null {
+  const node = props.doc.nodes[index]!
+  const value = (field: number) => buffer.node(s, index, field)
+  switch (node.kind) {
+    case 'service':
+    case 'worker': {
+      const capacity = value(NodeField.Capacity)
+      return capacity === 0 ? 'No workers available' : `${(value(NodeField.BusyAverageMilli) / 1000).toFixed(1)} / ${capacity} workers busy`
+    }
+    case 'database':
+      return `${(value(NodeField.BusyAverageMilli) / 1000).toFixed(1)} / ${value(NodeField.Capacity)} connections`
+    case 'broker':
+      return `${(value(NodeField.QueueAverageMilli) / 1000).toFixed(0)} messages waiting`
+    case 'trafficSource':
+      return `${value(NodeField.Arrivals)} requests/s`
+    default:
+      return `${value(NodeField.Arrivals)} requests/s`
+  }
+}
+
+const nodes = computed<FlowNode[]>(() => {
+  void props.version
+  const buffer = props.buffer
+  if (!buffer || buffer.secondsReceived === 0) return baseNodes.value
+  const s = Math.min(second.value, buffer.secondsReceived - 1)
+  const index = new Map(props.doc.nodes.map((n, i) => [n.id, i]))
+  const breakerOpenAt = new Set<number>()
+  props.doc.edges.forEach((edge, e) => {
+    if (buffer.edge(s, e, EdgeField.Breaker) === 2) breakerOpenAt.add(index.get(edge.source.nodeId)!)
+  })
+  return baseNodes.value.map((flowNode) => {
+    if (flowNode.type !== 'arch') return flowNode
+    const i = index.get(flowNode.id)!
+    const status = nodeRunStatus(buffer, s, i, breakerOpenAt.has(i), false)
+    const node: ArchFlowNode = { ...flowNode, data: { ...flowNode.data, status, subtitle: subtitle(i, s, buffer) ?? flowNode.data.subtitle } }
+    node.ariaLabel = `${flowNode.data.name}, ${status.label}, ${node.data.subtitle}`
+    return node
+  })
+})
+
+const edges = computed<LabFlowEdge[]>(() => {
+  void props.version
+  const buffer = props.buffer
+  const active = !!buffer && buffer.secondsReceived > 0
+  const s = buffer ? Math.min(second.value, buffer.secondsReceived - 1) : 0
+  return baseEdges.value.map((edge, e): LabFlowEdge => {
+    const data: LabEdgeData = {
+      kind: edge.data!.kind,
+      label: edge.data!.label,
+      count: active ? buffer.edge(s, e, EdgeField.Count) : 0,
+      errors: active ? buffer.edge(s, e, EdgeField.Errors) : 0,
+      breaker: active ? BREAKER[buffer.edge(s, e, EdgeField.Breaker)] ?? 'none' : 'none',
+      faulted: active && (buffer.edge(s, e, EdgeField.Flags) & 1) !== 0,
+      animate: props.animate,
+      active,
+    }
+    return {
+      id: edge.id,
+      type: 'lab',
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle,
+      targetHandle: edge.targetHandle,
+      data,
+      markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
+      ariaLabel: active
+        ? `${edge.ariaLabel}, ${data.count} per second${data.errors ? `, ${data.errors} failed` : ''}${BREAKER_LABEL[data.breaker]}`
+        : edge.ariaLabel,
+    }
+  })
+})
+
+// The flow is bound two-way, as in the design canvas. Component cards expose only source-type
+// handles (one per side); loose connection mode lets an edge end at one, as in the design canvas.
+const flowNodes = shallowRef<FlowNode[]>([])
+const flowEdges = shallowRef<LabFlowEdge[]>([])
+watch(nodes, (value) => {
+  flowNodes.value = value
+}, { immediate: true })
+watch(edges, (value) => {
+  flowEdges.value = value
+}, { immediate: true })
+
+let flow: VueFlowInstance | null = null
+const container = useTemplateRef<HTMLElement>('container')
+const { width, height } = useElementSize(container)
+const nodesReady = shallowRef(false)
+let fittedFor = ''
+
+function onInit(instance: VueFlowInstance): void {
+  flow = instance
+}
+
+// Fit once per displayed document, after the nodes are initialized and the pane has a size. The
+// resizable panels lay out after mount, so the pane is briefly zero-sized, and a fit computed
+// then clamps to the minimum zoom; the extra frame lets the flow's own measurement catch up.
+watch([nodesReady, width, height, () => `${props.doc.id}:${props.doc.nodes.length}`], ([ready, w, h, key]) => {
+  if (fittedFor === key || !ready || !flow || w === 0 || h === 0 || props.doc.nodes.length === 0) return
+  fittedFor = key
+  requestAnimationFrame(() => void flow?.fitView({ padding: 0.15, maxZoom: 1 }))
+})
+
+watch(zoom, (value) => {
+  if (flow && Math.abs(flow.getViewport().zoom - value) > 0.001) void flow.zoomTo(value, { duration: 120 })
+})
+
+function onViewportChange(viewport: { zoom: number }): void {
+  const rounded = Math.round(viewport.zoom * 100) / 100
+  if (rounded !== zoom.value) zoom.value = rounded
+}
+</script>
+
+<template>
+  <div
+    ref="container"
+    class="lab-canvas size-full"
+  >
+    <VueFlow
+      v-model:nodes="flowNodes"
+      v-model:edges="flowEdges"
+      :node-types="nodeTypes"
+      :edge-types="edgeTypes"
+      :connection-mode="ConnectionMode.Loose"
+      :nodes-draggable="false"
+      :nodes-connectable="false"
+      :elements-selectable="true"
+      :delete-key-code="null"
+      :min-zoom="0.1"
+      :max-zoom="2"
+      color-mode="dark"
+      aria-label="Simulated architecture"
+      @init="onInit"
+      @nodes-initialized="nodesReady = true"
+      @viewport-change="onViewportChange"
+      @node-click="emit('selectNode', $event.node.type === 'arch' ? $event.node.id : null)"
+      @pane-click="emit('selectNode', null)"
+    >
+      <Background
+        :gap="20"
+        :size="1.5"
+        pattern-color="var(--color-grid-dot)"
+      />
+    </VueFlow>
+  </div>
+</template>
+
+<style scoped>
+.lab-canvas :deep(.vue-flow) {
+  background: transparent;
+}
+
+.lab-canvas :deep(.vue-flow__node-arch),
+.lab-canvas :deep(.vue-flow__node-group) {
+  border-radius: 0.5rem;
+}
+
+.lab-canvas :deep(.vue-flow__node:focus-visible) {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 4px;
+}
+</style>

@@ -2,4 +2,10 @@
   <PropertyGroup>
     <RootNamespace>Cascade.Simulation</RootNamespace>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Simulation.Tests" />
+  </ItemGroup>
 </Project>

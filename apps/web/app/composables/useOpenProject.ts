@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import type { ProjectRecord, RevisionRecord } from '~/persistence/db'
 import { isStorageUnavailable } from '~/persistence/errors'
-import { acquireProjectLock, type ProjectLock } from '~/persistence/locks'
+import { retainProjectLock } from '~/persistence/locks'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 import { storageErrorMessage } from './useWorkspace'
 
@@ -23,13 +23,13 @@ export function useOpenProject(projectId: string) {
   const versions = useVersions()
   const state = shallowRef<OpenProjectState>({ status: 'loading' })
   const readOnly = ref(false)
-  let lock: ProjectLock | null = null
+  // Retained during setup, before a previous page of the same project unmounts (see retainProjectLock).
+  const lock = typeof navigator === 'undefined' ? null : retainProjectLock(projectId)
 
   async function load(): Promise<void> {
     state.value = { status: 'loading' }
     try {
-      lock ??= await acquireProjectLock(projectId)
-      readOnly.value = !lock.acquired
+      readOnly.value = lock ? !(await lock.lock).acquired : false
       const result = await (await loadProjectStorage(versions)).repository.open(projectId)
       switch (result.status) {
         case 'ok':
@@ -51,6 +51,12 @@ export function useOpenProject(projectId: string) {
     }
   }
 
+  /** Uses a document another page of this tab already has open, instead of reading storage. */
+  async function adopt(project: ProjectRecord, document: CascadeDocument): Promise<void> {
+    readOnly.value = lock ? !(await lock.lock).acquired : false
+    state.value = { status: 'ready', project, document }
+  }
+
   async function restore(revision: RevisionRecord): Promise<void> {
     try {
       const result = await (await loadProjectStorage(versions)).repository.restore(revision.id!)
@@ -68,5 +74,5 @@ export function useOpenProject(projectId: string) {
 
   onBeforeUnmount(() => lock?.release())
 
-  return { state, readOnly, load, restore }
+  return { state, readOnly, load, adopt, restore }
 }

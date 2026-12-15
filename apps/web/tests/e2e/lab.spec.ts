@@ -1,0 +1,160 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+// Simulation Lab flows against the static build, with the real engine in its worker.
+//
+// Reference fingerprints come from the native host running the same engine code:
+//   dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/<name>.cascade.json --scenario <id>
+// Equality in every browser proves the WebAssembly runs reproduce native results event for event.
+const NATIVE = {
+  ecommerceSteady: '5ffad31ec71620eb',
+  ecommerceOutage: '9bf2b5476ea71e0e',
+  flashSaleOpens: '566e999b94a6f051',
+}
+
+const settings = (page: Page) => page.getByRole('complementary', { name: 'Simulation settings' })
+const events = (page: Page) => page.getByRole('complementary', { name: 'Events' })
+const clock = (page: Page) => page.getByTestId('lab-clock')
+const transport = (page: Page, name: string) => page.getByRole('toolbar', { name: 'Playback' }).getByRole('button', { name, exact: true })
+
+function forbidThirdPartyRequests(page: Page): string[] {
+  const foreign: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (!['http:', 'https:'].includes(url.protocol)) return
+    if (url.origin !== 'http://localhost:4173') foreign.push(request.url())
+  })
+  return foreign
+}
+
+async function openLab(page: Page, template: string): Promise<void> {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await page.goto('/templates')
+  await page.getByRole('article', { name: template }).getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page).toHaveURL(/\/design$/)
+  await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
+  await expect(page).toHaveURL(/\/simulate$/)
+  await expect(page.getByRole('heading', { level: 1, name: `${template} (Simulation)` })).toBeVisible()
+  await expect(settings(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled({ timeout: 30_000 })
+}
+
+async function choose(page: Page, label: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: label }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+async function run(page: Page): Promise<void> {
+  await settings(page).getByRole('button', { name: 'Run simulation' }).click()
+}
+
+async function seekTo(page: Page, seconds: number): Promise<void> {
+  const timeline = page.getByRole('slider', { name: 'Timeline' })
+  await timeline.focus()
+  await timeline.press('Home')
+  for (let i = 0; i < Math.floor(seconds / 10); i++) await timeline.press('PageUp')
+  for (let i = 0; i < seconds % 10; i++) await timeline.press('ArrowRight')
+}
+
+const clockMs = async (page: Page) => {
+  const [minutes, rest] = (await clock(page).textContent())!.split(':')
+  return Number(minutes) * 60_000 + Number(rest) * 1000
+}
+
+test('the payment provider outage reproduces the native run: retries, breaker opens, recovery', async ({ page }) => {
+  const foreign = forbidThirdPartyRequests(page)
+  await openLab(page, 'E-commerce Platform')
+  await choose(page, 'Active scenario', 'Payment provider outage')
+  await choose(page, 'Playback speed', '50×')
+  await run(page)
+
+  await expect(page.getByTestId('run-fingerprint')).toHaveText(NATIVE.ecommerceOutage, { timeout: 90_000 })
+  await expect(page.getByTestId('run-status')).toContainText('Simulation completed')
+  await expect(page.getByTestId('run-status')).toContainText('dead-lettered')
+  await expect(clock(page)).toHaveText('02:00.000')
+
+  // During the outage the payment service's breaker on its provider connection is open.
+  await seekTo(page, 50)
+  await expect(clock(page)).toHaveText('00:50.000')
+  await expect(page.locator('.vue-flow__edge[aria-label*="circuit breaker open"]')).toHaveCount(1)
+  await expect(page.getByRole('group', { name: /^Payment Service, (Failing|Breaker open)/ })).toBeVisible()
+
+  // After the fault ends and a probe succeeds, it is closed again.
+  await seekTo(page, 110)
+  await expect(page.locator('.vue-flow__edge[aria-label*="circuit breaker"]')).toHaveCount(0)
+
+  // The fault's start and end are in the event log.
+  await choose(page, 'Event type', 'Faults')
+  const log = events(page).getByRole('region', { name: 'Event log' })
+  await expect(log.getByRole('row').filter({ hasText: 'Fault started: error rate' })).toBeVisible()
+  await expect(log.getByRole('row').filter({ hasText: 'Fault ended: error rate' })).toBeVisible()
+  await choose(page, 'Event type', 'Retries and breakers')
+  await seekTo(page, 38)
+  await expect(log.getByRole('row').filter({ hasText: 'Retry scheduled' }).first()).toBeVisible()
+
+  expect(foreign).toEqual([])
+})
+
+test('pause freezes the virtual clock, play resumes it, and stop cancels a long run', async ({ page }) => {
+  const foreign = forbidThirdPartyRequests(page)
+  await openLab(page, 'E-commerce Platform')
+  const duration = settings(page).getByRole('spinbutton', { name: 'Duration' })
+  await duration.fill('3600')
+  await duration.press('Enter')
+  await expect(page.getByText('/ 60:00.000')).toBeVisible()
+  await run(page)
+
+  await expect.poll(() => clockMs(page)).toBeGreaterThan(300)
+  await transport(page, 'Pause').click()
+  const paused = await clockMs(page)
+  await page.waitForTimeout(800)
+  expect(await clockMs(page)).toBe(paused)
+
+  await transport(page, 'Play').click()
+  await expect.poll(() => clockMs(page)).toBeGreaterThan(paused + 200)
+
+  const stoppedAt = Date.now()
+  await settings(page).getByRole('button', { name: 'Stop simulation' }).click()
+  await expect(page.getByTestId('run-status')).toContainText('Simulation stopped')
+  expect(Date.now() - stoppedAt).toBeLessThan(2500)
+  await expect(settings(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled()
+  expect(foreign).toEqual([])
+})
+
+test('replaying a run reproduces it, and saved runs keep their metrics', async ({ page }) => {
+  await openLab(page, 'E-commerce Platform')
+  await choose(page, 'Playback speed', '50×')
+  await run(page)
+  await expect(page.getByTestId('run-fingerprint')).toHaveText(NATIVE.ecommerceSteady, { timeout: 60_000 })
+  const firstRun = await page.getByTestId('run-id').textContent()
+
+  await events(page).getByRole('button', { name: 'Replay simulation' }).click()
+  await expect(page.getByTestId('replay-verdict')).toContainText('Identical to the original run', { timeout: 60_000 })
+  await expect(page.getByTestId('run-id')).not.toHaveText(firstRun!)
+
+  const saved = events(page).getByRole('list', { name: 'Saved runs' })
+  await expect(saved.getByRole('listitem')).toHaveCount(2)
+  await saved.getByRole('button', { name: /^Open saved run Steady load/ }).last().click()
+  await expect(page.getByTestId('run-status')).toContainText('Showing a saved run')
+  await expect(page.getByTestId('run-id')).toHaveText(firstRun!)
+  await expect(events(page).getByText('Saved runs keep their metrics, not their events.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Throughput' }).getByRole('img')).toBeVisible()
+})
+
+test('a run of over a million events completes within the limits and matches native', async ({ page }) => {
+  await openLab(page, 'Flash Sale')
+  await choose(page, 'Active scenario', 'Sale opens')
+  const started = Date.now()
+  await run(page)
+  await expect(page.getByTestId('run-fingerprint')).toHaveText(NATIVE.flashSaleOpens, { timeout: 120_000 })
+  expect(Date.now() - started).toBeLessThan(60_000)
+  await expect(page.getByTestId('run-status')).toContainText('Simulation completed')
+})
+
+test('the Simulation Lab has no WCAG 2.2 AA violations', async ({ page }) => {
+  await openLab(page, 'Digital Wallet')
+  await choose(page, 'Playback speed', '50×')
+  await run(page)
+  await expect(page.getByTestId('run-fingerprint')).toHaveText(/^[0-9a-f]{16}$/, { timeout: 60_000 })
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
+})

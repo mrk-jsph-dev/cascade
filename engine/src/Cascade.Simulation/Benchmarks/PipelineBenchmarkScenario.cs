@@ -1,3 +1,5 @@
+using Cascade.Simulation.Kernel;
+
 namespace Cascade.Simulation.Benchmarks;
 
 /// <summary>Parameters of a <see cref="PipelineBenchmark"/> run. Durations are in microseconds.</summary>

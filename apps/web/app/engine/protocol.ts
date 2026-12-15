@@ -4,10 +4,16 @@
 // ArrayBuffers passed in postMessage's transfer list, so ownership moves to the receiver without
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
-export const PROTOCOL_VERSION = 2
+export const PROTOCOL_VERSION = 3
 
-/** Bytes per event record: int64 time, uint8 kind, int32 node, int32 correlation, int32 attribute (little-endian). */
-export const EVENT_RECORD_SIZE = 21
+/** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
+export const EVENT_RECORD_SIZE = 29
+
+/** int32 fields per node metric row (layout: Cascade.Simulation.Runtime.MetricsRecorder). */
+export const NODE_ROW_FIELDS = 16
+
+/** int32 fields per edge metric row. */
+export const EDGE_ROW_FIELDS = 6
 
 export type BatchFormat = 'binary' | 'json'
 
@@ -29,7 +35,7 @@ export interface PipelineBenchmarkScenario {
   maxPendingEvents: number
 }
 
-/** Mirrors Cascade.Simulation.Benchmarks.SliceResult. */
+/** Mirrors Cascade.Wasm.SliceResult. */
 export interface SliceStatus {
   status: 'Running' | 'Completed' | 'EventLimitReached' | 'PendingLimitReached'
   processedEvents: number
@@ -49,6 +55,61 @@ export interface ValidationReport {
   }
 }
 
+/** Mirrors Cascade.Simulation.Runtime.SimulationSummary (camel-case JSON). */
+export interface SimulationSummary {
+  status: SliceStatus['status']
+  scenarioId: string
+  seed: number
+  durationMicros: number
+  virtualTimeMicros: number
+  processedEvents: number
+  loggedEvents: number
+  fingerprint: string
+  metricsFingerprint: string
+  requests: {
+    sent: number
+    succeeded: number
+    failed: number
+    failuresByReason: Array<{ reason: number, count: number }>
+    p50Micros: number
+    p95Micros: number
+    p99Micros: number
+    maxMicros: number
+  }
+  messages: {
+    published: number
+    delivered: number
+    acked: number
+    nacked: number
+    deadLettered: number
+    dropped: number
+    duplicatesProcessed: number
+    duplicatesSkipped: number
+    outboxStored: number
+    outboxPending: number
+  }
+  resilience: {
+    callAttempts: number
+    callFailures: number
+    retries: number
+    circuitOpenRejections: number
+    breakerOpened: number
+    breakerHalfOpened: number
+    breakerClosed: number
+  }
+  nodes: Array<{
+    index: number
+    id: string
+    arrivals: number
+    completions: number
+    errors: number
+    rejected: number
+    p50Micros: number
+    p95Micros: number
+    p99Micros: number
+  }>
+}
+
 export type IssueSeverity = 'error' | 'warning' | 'info'
 export type RuleScope = 'model' | 'simulation' | 'generation' | 'practice'
 
@@ -65,6 +126,8 @@ export type EngineRequest
   = | { type: 'init', frameworkUrl: string }
     | { type: 'validate', requestId: number, document: string }
     | { type: 'bench.simulate', runId: number, scenario: PipelineBenchmarkScenario, sliceBudgetMs: number, format: BatchFormat }
+    | { type: 'simulate', runId: number, document: string, scenarioId: string, maxEvents: number, sliceBudgetMs: number }
+    | { type: 'ack', runId: number, seq: number }
     | { type: 'cancel', runId: number }
     | { type: 'bench.generate', endpoints: number }
 
@@ -72,6 +135,8 @@ export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }
     | { type: 'batch', runId: number, slice: SliceStatus, binary?: ArrayBuffer, json?: string, sliceMs: number }
     | { type: 'done', runId: number, slice: SliceStatus, fingerprint: string, computeMs: number, wallMs: number, slices: number }
+    | { type: 'sim.batch', runId: number, seq: number, slice: SliceStatus, events: ArrayBuffer[], nodeMetrics: ArrayBuffer[], edgeMetrics: ArrayBuffer[] }
+    | { type: 'sim.done', runId: number, slice: SliceStatus, summary: SimulationSummary, computeMs: number }
     | { type: 'cancelled', runId: number }
     | { type: 'generated', archive: ArrayBuffer, sha256: string, ms: number }
     | { type: 'validated', requestId: number, report: ValidationReport, ms: number }

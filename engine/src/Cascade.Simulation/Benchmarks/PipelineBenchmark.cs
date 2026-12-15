@@ -22,7 +22,7 @@ namespace Cascade.Simulation.Benchmarks;
 /// <see cref="EventLog.Fingerprint"/> values on every runtime and for every slice size.
 /// </para>
 /// </remarks>
-public sealed class PipelineBenchmark
+public sealed class PipelineBenchmark : ISimulationRun
 {
     /// <summary>Node index of the traffic source.</summary>
     public const int SourceNode = 0;
@@ -141,7 +141,7 @@ public sealed class PipelineBenchmark
     private void OnArrival(long now)
     {
         int correlation = _nextCorrelation++;
-        Log.Append(now, EventKind.RequestReceived, ServiceNode, correlation);
+        Log.Append(now, EventKind.RequestReceived, ServiceNode, -1, correlation);
 
         int replica = _nextReplica;
         _nextReplica = (_nextReplica + 1) % _scenario.Replicas;
@@ -156,7 +156,7 @@ public sealed class PipelineBenchmark
         }
         else
         {
-            Log.Append(now, EventKind.Rejected, ServiceNode, correlation, replica);
+            Log.Append(now, EventKind.Rejected, ServiceNode, -1, correlation, replica);
         }
 
         ScheduleNextArrival(now);
@@ -165,7 +165,7 @@ public sealed class PipelineBenchmark
     private void StartService(long now, int replica, int correlation)
     {
         _busyWorkers[replica]++;
-        Log.Append(now, EventKind.ProcessingStarted, ServiceNode, correlation, replica);
+        Log.Append(now, EventKind.ProcessingStarted, ServiceNode, -1, correlation, replica);
         long duration = _service.NextExponentialMicros(_scenario.ServiceMeanMicros);
         Schedule(now + duration, new PipelineEvent(PipelineEventType.ServiceDone, replica, correlation, 0));
     }
@@ -175,12 +175,12 @@ public sealed class PipelineBenchmark
         _busyWorkers[done.Replica]--;
         if (_service.NextBernoulli(_scenario.ServiceFailureProbability))
         {
-            Log.Append(now, EventKind.ProcessingFailed, ServiceNode, done.Correlation, done.Replica);
+            Log.Append(now, EventKind.ProcessingFailed, ServiceNode, -1, done.Correlation, done.Replica);
         }
         else
         {
-            Log.Append(now, EventKind.ProcessingCompleted, ServiceNode, done.Correlation, done.Replica);
-            Log.Append(now, EventKind.Published, BrokerNode, done.Correlation);
+            Log.Append(now, EventKind.ProcessingCompleted, ServiceNode, -1, done.Correlation, done.Replica);
+            Log.Append(now, EventKind.Published, BrokerNode, -1, done.Correlation);
             Schedule(now + PublishLatencyMicros, new PipelineEvent(PipelineEventType.BrokerEnqueue, 0, done.Correlation, 1));
         }
 
@@ -193,7 +193,7 @@ public sealed class PipelineBenchmark
 
     private void OnBrokerEnqueue(long now, in PipelineEvent message)
     {
-        Log.Append(now, EventKind.Enqueued, BrokerNode, message.Correlation, message.Attempt);
+        Log.Append(now, EventKind.Enqueued, BrokerNode, -1, message.Correlation, message.Attempt);
         _brokerQueue.Enqueue((message.Correlation, message.Attempt));
         DispatchToConsumers(now);
     }
@@ -203,7 +203,7 @@ public sealed class PipelineBenchmark
         while (_consumerBusy < _scenario.ConsumerWorkers && _brokerQueue.TryDequeue(out var message))
         {
             _consumerBusy++;
-            Log.Append(now, EventKind.Consumed, ConsumerNode, message.Correlation, message.Attempt);
+            Log.Append(now, EventKind.Consumed, ConsumerNode, -1, message.Correlation, message.Attempt);
             long duration = _consumer.NextExponentialMicros(_scenario.ConsumerMeanMicros);
             Schedule(now + duration, new PipelineEvent(PipelineEventType.ConsumerDone, 0, message.Correlation, message.Attempt));
         }
@@ -214,10 +214,10 @@ public sealed class PipelineBenchmark
         _consumerBusy--;
         if (_consumer.NextBernoulli(_scenario.ConsumerFailureProbability))
         {
-            Log.Append(now, EventKind.Nacked, ConsumerNode, done.Correlation, done.Attempt);
+            Log.Append(now, EventKind.Nacked, ConsumerNode, -1, done.Correlation, done.Attempt);
             if (done.Attempt >= _scenario.MaxDeliveries)
             {
-                Log.Append(now, EventKind.DeadLettered, BrokerNode, done.Correlation, done.Attempt);
+                Log.Append(now, EventKind.DeadLettered, BrokerNode, -1, done.Correlation, done.Attempt);
             }
             else
             {
@@ -228,7 +228,7 @@ public sealed class PipelineBenchmark
         }
         else
         {
-            Log.Append(now, EventKind.Acked, ConsumerNode, done.Correlation, done.Attempt);
+            Log.Append(now, EventKind.Acked, ConsumerNode, -1, done.Correlation, done.Attempt);
         }
 
         DispatchToConsumers(now);

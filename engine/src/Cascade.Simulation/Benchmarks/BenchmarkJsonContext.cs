@@ -10,5 +10,4 @@ namespace Cascade.Simulation.Benchmarks;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(PipelineBenchmarkScenario))]
 [JsonSerializable(typeof(BenchmarkRunSummary))]
-[JsonSerializable(typeof(SliceResult))]
 public sealed partial class BenchmarkJsonContext : JsonSerializerContext;
