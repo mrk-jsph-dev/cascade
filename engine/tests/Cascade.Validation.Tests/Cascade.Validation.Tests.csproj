@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cascade.Validation/Cascade.Validation.csproj" />
+  </ItemGroup>
+  <!-- Curated examples shared with the web app; copied next to the test assembly. -->
+  <ItemGroup>
+    <None Include="../../../packages/model/examples/*.json" LinkBase="documents/examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/connection-rules.json" LinkBase="documents/fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Cascade.Model" />
+  </ItemGroup>
+</Project>

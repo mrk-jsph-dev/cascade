@@ -37,8 +37,20 @@ export function describeSchemaError(error: ErrorObject): IntegrityIssue {
   return { path: error.instancePath, message }
 }
 
-export async function validateDocumentSchema(value: unknown): Promise<SchemaValidationResult> {
+export type DocumentSchemaValidator = (value: unknown) => SchemaValidationResult
+
+/**
+ * Loads the validator and returns a synchronous checker, for callers that validate on every
+ * change (the editor checks each command's result before applying it).
+ */
+export async function loadDocumentSchemaValidator(): Promise<DocumentSchemaValidator> {
   const { default: validate } = await import('./generated/validateDocument.js')
-  if (validate(value)) return { valid: true, document: value as CascadeDocument }
-  return { valid: false, issues: (validate.errors ?? []).map(describeSchemaError) }
+  return (value) => {
+    if (validate(value)) return { valid: true, document: value as CascadeDocument }
+    return { valid: false, issues: (validate.errors ?? []).map(describeSchemaError) }
+  }
+}
+
+export async function validateDocumentSchema(value: unknown): Promise<SchemaValidationResult> {
+  return (await loadDocumentSchemaValidator())(value)
 }

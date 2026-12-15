@@ -1,24 +1,32 @@
 <script setup lang="ts">
-// Design mode of an open project. The editable canvas replaces the read-only preview in the
-// centre; the shell around it (header, project bar, export) already works on the stored project.
+// Design mode of an open project: palette, canvas (or outline), inspector, and the summary and
+// validation dock. The studio context (useStudio) owns the document, its history, autosave and
+// live validation; the components here only build commands from user input.
 import { useTimeAgo } from '@vueuse/core'
-import { Code, Download, Play, PencilRuler } from '@lucide/vue'
+import { Box, Code, Download, ListTree, PanelLeft, PanelRight, Play, PencilRuler, Redo2, Undo2 } from '@lucide/vue'
 import { ARCHITECTURE_STYLES, type NodeKind } from '@cascade/model'
-import { computed, onMounted } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
+import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
+import { useLayoutTier } from '~/composables/useLayoutTier'
 import { formatBytes } from '~/persistence/quota'
-import { NODE_KIND_LABEL } from '~/utils/architecturePreview'
+import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/commands'
+import { NODE_KIND_INFO } from '~/studio/nodeKinds'
+import { findEdge, findNode } from '~/studio/documentEdits'
 import { downloadText } from '~/utils/download'
 
 const route = useRoute()
 const projectId = String(route.params.id)
 const versions = useVersions()
-const { state, readOnly, load, restore } = useOpenProject(projectId)
+const studio = useStudio(projectId)
+provideStudio(studio)
+const { state, store, document: doc, selection, editable } = studio
+const tier = useLayoutTier()
 
-onMounted(load)
+onMounted(studio.load)
 
-const ready = computed(() => (state.value.status === 'ready' ? state.value : null))
-useSeoMeta({ title: () => `${ready.value?.document.name ?? 'Project'} · Cascade` })
+const ready = computed(() => (state.value.status === 'ready' && doc.value ? { project: state.value.project, document: doc.value } : null))
+useSeoMeta({ title: () => `${doc.value?.name ?? 'Project'} · Cascade` })
 
 const base = `/app/p/${encodeURIComponent(projectId)}`
 const UNAVAILABLE_MODE = 'This mode is not available yet.'
@@ -28,18 +36,124 @@ const modes = [
   { id: 'generate', label: 'Generate', icon: Code, to: `${base}/generate`, disabledReason: UNAVAILABLE_MODE },
 ]
 
-const savedAt = computed(() => (ready.value ? new Date(ready.value.project.updatedAt) : undefined))
-const createdAgo = useTimeAgo(() => (ready.value ? new Date(ready.value.document.createdAt) : new Date()))
-const styleLabel = computed(() => ARCHITECTURE_STYLES.find(s => s.value === ready.value?.document.style)?.label)
+const saveState = computed(() => (ready.value ? studio.saveStatus.value.state : undefined))
+const savedAt = computed(() => studio.saveStatus.value.savedAt ?? undefined)
+const createdAgo = useTimeAgo(() => (doc.value ? new Date(doc.value.createdAt) : new Date()))
+const styleLabel = computed(() => ARCHITECTURE_STYLES.find(s => s.value === doc.value?.style)?.label)
 
-const kindCounts = computed(() => {
-  if (!ready.value) return []
-  const counts = new Map<NodeKind, number>()
-  for (const node of ready.value.document.nodes) counts.set(node.kind, (counts.get(node.kind) ?? 0) + 1)
-  return [...counts].map(([kind, count]) => ({ kind, label: NODE_KIND_LABEL[kind], count }))
+const view = ref<'studio' | 'outline'>('studio')
+const views = [
+  { value: 'studio', label: 'Architecture Studio', icon: Box },
+  { value: 'outline', label: 'Outline', icon: ListTree },
+]
+const zoom = ref(1)
+const canvas = useTemplateRef<{ add: (kind: NodeKind) => void }>('canvas')
+
+const paletteOpen = ref(false)
+const inspectorOpen = ref(true)
+const inspectorTab = ref<string | undefined>()
+const announcement = ref('')
+
+function announce(message: string): void {
+  // Clearing first makes a repeated message (e.g. "Connected." twice) announce again.
+  announcement.value = ''
+  void nextTick(() => {
+    announcement.value = message
+  })
+}
+
+const history = computed(() => store.value?.historyState.value ?? {})
+const disabledEdit = computed(() => (editable.value ? undefined : 'Editing is unavailable here.'))
+
+function undo(): void {
+  const label = history.value.undo
+  if (store.value?.undo() && label) announce(`Undid ${label}.`)
+}
+
+function redo(): void {
+  const label = history.value.redo
+  if (store.value?.redo() && label) announce(`Redid ${label}.`)
+}
+
+function addFromPalette(kind: NodeKind): void {
+  if (view.value === 'studio' && canvas.value) {
+    canvas.value.add(kind)
+  }
+  else if (doc.value) {
+    // Without a visible canvas the component goes right of the existing ones.
+    const { command, nodeId } = addNode(kind, nextFreePosition(doc.value))
+    if (studio.execute(command)) {
+      studio.select({ nodeIds: [nodeId], edgeIds: [] })
+      announce(`Added ${NODE_KIND_INFO[kind].label}.`)
+    }
+  }
+  if (tier.value !== 'wide') paletteOpen.value = false
+}
+
+function deleteSelection(): void {
+  const { nodeIds, edgeIds } = selection.value
+  if (nodeIds.length + edgeIds.length === 0) return
+  if (studio.execute(deleteElements({ nodeIds, edgeIds }))) {
+    studio.select(EMPTY_SELECTION)
+    announce('Deleted.')
+  }
+}
+
+function groupSelection(): void {
+  if (selection.value.nodeIds.length === 0) return
+  const { command, groupId } = groupNodes(selection.value.nodeIds)
+  if (studio.execute(command)) studio.select({ nodeIds: [], edgeIds: [], groupId })
+}
+
+const selectedNode = computed(() => (doc.value && selection.value.nodeIds.length === 1 && selection.value.edgeIds.length === 0 ? findNode(doc.value, selection.value.nodeIds[0]!) : undefined))
+const selectedEdge = computed(() => (doc.value && selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0 ? findEdge(doc.value, selection.value.edgeIds[0]!) : undefined))
+const multiple = computed(() => selection.value.groupId !== undefined || selection.value.nodeIds.length + selection.value.edgeIds.length > 1)
+
+// Selecting something in the wide layout brings the inspector back if it was closed.
+watch(selection, (next) => {
+  if (tier.value === 'wide' && (next.nodeIds.length || next.edgeIds.length || next.groupId)) inspectorOpen.value = true
 })
 
+// Selections that refer to deleted items (after undo, for example) are dropped.
+watch(doc, (current) => {
+  if (!current) return
+  const { nodeIds, edgeIds, groupId } = selection.value
+  const nodes = nodeIds.filter(id => findNode(current, id))
+  const edges = edgeIds.filter(id => findEdge(current, id))
+  const group = groupId && current.groups.some(g => g.id === groupId) ? groupId : undefined
+  if (nodes.length !== nodeIds.length || edges.length !== edgeIds.length || group !== groupId) studio.select({ nodeIds: nodes, edgeIds: edges, groupId: group })
+})
+
+const inspectorToggle = useTemplateRef<{ focus: () => void }>('inspectorToggle')
+const showInspectorToggle = computed(() => tier.value !== 'wide' || !inspectorOpen.value)
+
+async function closeInspector(): Promise<void> {
+  inspectorOpen.value = false
+  await nextTick()
+  inspectorToggle.value?.focus()
+}
+
+async function showContracts(): Promise<void> {
+  studio.select(EMPTY_SELECTION)
+  inspectorTab.value = undefined
+  await nextTick()
+  inspectorTab.value = 'contracts'
+  inspectorOpen.value = true
+}
+
+useShortcut({ id: 'studio.undo', keys: 'mod+z', description: 'Undo', group: 'Editing', handler: undo })
+useShortcut({ id: 'studio.redo', keys: 'shift+mod+z', description: 'Redo', group: 'Editing', handler: redo })
+useShortcut({ id: 'studio.redo-alt', keys: 'mod+y', description: 'Redo', group: 'Editing', handler: redo })
+useShortcut({ id: 'studio.delete', keys: 'delete', description: 'Delete selection', group: 'Editing', handler: deleteSelection })
+useShortcut({ id: 'studio.delete-alt', keys: 'backspace', description: 'Delete selection', group: 'Editing', handler: deleteSelection })
+useShortcut({ id: 'studio.group', keys: 'mod+g', description: 'Group selected components', group: 'Editing', handler: groupSelection })
+useShortcut({ id: 'studio.connect', keys: 'c', description: 'Connect the selected component', group: 'Editing', handler: () => {
+  if (selectedNode.value && editable.value) studio.connectFrom.value = selectedNode.value.id
+} })
+useShortcut({ id: 'studio.deselect', keys: 'escape', description: 'Clear selection', group: 'Canvas', handler: () => studio.select(EMPTY_SELECTION) })
+
 async function exportProject(): Promise<void> {
+  await studio.flush()
   const { fileName, text } = await (await loadProjectStorage(versions)).repository.export(projectId)
   downloadText(fileName, text)
 }
@@ -50,10 +164,28 @@ async function exportProject(): Promise<void> {
     <AppHeader
       :tabs="modes"
       active-mode="design"
-      :save-state="ready ? 'saved' : undefined"
+      :save-state="saveState"
       :saved-at="savedAt"
     >
       <template #actions>
+        <IconButton
+          label="Undo"
+          :icon="Undo2"
+          variant="outline"
+          size="icon-lg"
+          shortcut="mod+z"
+          :disabled-reason="disabledEdit ?? (history.undo ? undefined : 'Nothing to undo.')"
+          @click="undo"
+        />
+        <IconButton
+          label="Redo"
+          :icon="Redo2"
+          variant="outline"
+          size="icon-lg"
+          shortcut="shift+mod+z"
+          :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
+          @click="redo"
+        />
         <IconButton
           label="Export project"
           :icon="Download"
@@ -103,76 +235,126 @@ async function exportProject(): Promise<void> {
             Stored locally in this browser. Nothing is uploaded.
           </p>
         </template>
+        <template #controls>
+          <IconButton
+            v-if="tier !== 'wide'"
+            label="Show components"
+            :icon="PanelLeft"
+            variant="outline"
+            size="icon-lg"
+            :expanded="paletteOpen"
+            @click="paletteOpen = true"
+          />
+          <IconButton
+            v-if="showInspectorToggle"
+            ref="inspectorToggle"
+            label="Show inspector"
+            :icon="PanelRight"
+            variant="outline"
+            size="icon-lg"
+            :expanded="inspectorOpen"
+            @click="inspectorOpen = true"
+          />
+          <ViewSwitcher
+            v-model="view"
+            :views="views"
+          />
+          <ZoomControl
+            v-model="zoom"
+            :min="0.1"
+            :max="2"
+          />
+          <FullscreenToggle />
+        </template>
       </ProjectBar>
 
-      <main
-        id="main"
-        class="flex min-h-0 flex-1 flex-col"
+      <p
+        v-if="studio.lockedElsewhere.value"
+        role="status"
+        class="border-b border-messaging/50 bg-messaging/10 px-5 py-2 text-sm text-text"
       >
-        <p
-          v-if="readOnly"
-          role="status"
-          class="border-b border-messaging/50 bg-messaging/10 px-5 py-2 text-sm text-text"
-        >
-          This project is open in another tab. Changes can only be made there; close it to edit here.
-        </p>
-        <div class="relative min-h-0 flex-1 bg-dot-grid p-6">
-          <h2 class="sr-only">
-            Architecture
-          </h2>
-          <ArchitecturePreview
-            v-if="ready.document.nodes.length > 0"
-            :document="ready.document"
-          />
-          <StateMessage
-            v-else
-            kind="empty"
-            class="h-full"
-            title="This architecture is empty"
-            description="Components you add will appear here."
-          />
-        </div>
-        <section
-          aria-labelledby="summary-title"
-          class="mx-4 mb-4 rounded-lg border border-line bg-panel px-5 py-4"
-        >
-          <h2
-            id="summary-title"
-            class="mb-3 text-sm font-semibold text-text"
+        This project is open in another tab. Changes can only be made there; close it to edit here.
+      </p>
+      <p
+        v-else-if="studio.narrow.value"
+        role="status"
+        class="border-b border-line bg-panel px-5 py-2 text-sm text-text"
+      >
+        Editing needs a wider window (at least 1024 px). You can browse the architecture and its validation here.
+      </p>
+
+      <PanelLayout
+        v-model:left-open="paletteOpen"
+        v-model:right-open="inspectorOpen"
+        auto-save-id="cascade:layout:design"
+        left-label="Components"
+        right-label="Inspector"
+      >
+        <template #left>
+          <ComponentPalette @add="addFromPalette" />
+        </template>
+
+        <template #center>
+          <main
+            id="main"
+            class="flex min-h-0 flex-1 flex-col"
           >
-            Architecture Summary
-          </h2>
-          <dl class="flex flex-wrap gap-x-8 gap-y-2 text-xs">
-            <div>
-              <dt class="text-text-muted">
-                Components
-              </dt>
-              <dd class="font-mono text-base text-text">
-                {{ ready.document.nodes.length }}
-              </dd>
+            <h2 class="sr-only">
+              Architecture
+            </h2>
+            <div class="relative min-h-0 flex-1 bg-dot-grid">
+              <StudioCanvas
+                v-if="view === 'studio'"
+                ref="canvas"
+                v-model:zoom="zoom"
+                @announce="announce"
+              />
+              <OutlineView v-else />
             </div>
-            <div>
-              <dt class="text-text-muted">
-                Connections
-              </dt>
-              <dd class="font-mono text-base text-text">
-                {{ ready.document.edges.length }}
-              </dd>
+            <div class="mx-4 mb-4 grid max-h-64 grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-6 rounded-lg border border-line bg-panel px-5 py-4">
+              <ArchitectureSummary />
+              <div class="flex min-h-0 border-l border-line pl-6">
+                <ValidationPanel
+                  class="min-w-0 flex-1"
+                  @show-contracts="showContracts"
+                />
+              </div>
             </div>
-            <div
-              v-for="item in kindCounts"
-              :key="item.kind"
-            >
-              <dt class="text-text-muted">
-                {{ item.label }}
-              </dt>
-              <dd class="font-mono text-base text-text">
-                {{ item.count }}
-              </dd>
-            </div>
-          </dl>
-        </section>
-      </main>
+          </main>
+        </template>
+
+        <template #right>
+          <NodeInspector
+            v-if="selectedNode"
+            :node="selectedNode"
+            @close="closeInspector"
+          />
+          <EdgeInspector
+            v-else-if="selectedEdge"
+            :edge="selectedEdge"
+            @close="closeInspector"
+          />
+          <SelectionInspector
+            v-else-if="multiple"
+            :selection="selection"
+            @close="closeInspector"
+          />
+          <DocumentInspector
+            v-else
+            :key="inspectorTab ?? 'overview'"
+            :tab="inspectorTab"
+            @close="closeInspector"
+          />
+        </template>
+      </PanelLayout>
+      <ConnectDialog />
+      <p
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+      >
+        {{ announcement }}
+      </p>
     </template>
 
     <main
@@ -181,7 +363,7 @@ async function exportProject(): Promise<void> {
       class="grid flex-1 place-items-center p-6"
     >
       <StateMessage
-        v-if="state.status === 'loading'"
+        v-if="state.status === 'loading' || state.status === 'ready'"
         kind="loading"
         title="Opening project…"
       />
@@ -216,7 +398,7 @@ async function exportProject(): Promise<void> {
         <template #actions>
           <Button
             v-if="state.recoverable"
-            @click="restore(state.recoverable)"
+            @click="studio.restore(state.recoverable).then(studio.load)"
           >
             Restore that revision
           </Button>

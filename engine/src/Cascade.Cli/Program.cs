@@ -3,21 +3,26 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Cascade.Generation.Samples;
+using Cascade.Model;
+using Cascade.Model.Serialization;
 using Cascade.Simulation.Benchmarks;
+using Cascade.Validation;
 
 // Native host for the engine libraries. It runs exactly the same code as the browser build, so
 // its fingerprints and archive hashes serve as reference values for cross-runtime comparisons.
 //
 //   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
 //   cascade bench-gen [--endpoints N] [--out file.zip]
+//   cascade validate <document.cascade.json> [--fail-on error|warning]
 //
-// Exit codes: 0 success, 1 runtime failure, 2 usage error.
+// Exit codes: 0 success, 1 runtime failure or validation failure, 2 usage error.
 try
 {
     return args.FirstOrDefault() switch
     {
         "bench-sim" => RunBenchmark(new CliOptions(args[1..])),
         "bench-gen" => GenerateSample(new CliOptions(args[1..])),
+        "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
         _ => Usage(),
     };
 }
@@ -25,6 +30,11 @@ catch (UsageException ex)
 {
     Console.Error.WriteLine($"error: {ex.Message}");
     return Usage();
+}
+catch (DocumentFormatException ex)
+{
+    Console.Error.WriteLine($"error: {ex.Message}");
+    return 1;
 }
 catch (ArgumentException ex)
 {
@@ -74,11 +84,29 @@ static int GenerateSample(CliOptions options)
     return 0;
 }
 
+// Prints the validation report as JSON. Fails (exit 1) when the report has errors, or with
+// --fail-on warning also when it has warnings, so CI can gate on curated documents.
+static int ValidateDocument(string path, CliOptions options)
+{
+    string failOn = options.GetString("--fail-on") ?? "error";
+    if (failOn is not ("error" or "warning"))
+    {
+        throw new UsageException($"invalid value '{failOn}' for --fail-on");
+    }
+
+    CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
+    ValidationReport report = ArchitectureValidator.Validate(document);
+    Console.WriteLine(JsonSerializer.Serialize(report, ValidationJsonContext.Default.ValidationReport));
+    bool failed = report.Counts.Errors > 0 || (failOn == "warning" && report.Counts.Warnings > 0);
+    return failed ? 1 : 0;
+}
+
 static int Usage()
 {
     Console.Error.WriteLine(
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
-        "       cascade bench-gen [--endpoints N] [--out file.zip]");
+        "       cascade bench-gen [--endpoints N] [--out file.zip]\n" +
+        "       cascade validate <document.cascade.json> [--fail-on error|warning]");
     return 2;
 }
 
