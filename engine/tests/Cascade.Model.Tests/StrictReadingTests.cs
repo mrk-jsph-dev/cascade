@@ -1,0 +1,79 @@
+using System.Text.RegularExpressions;
+using Cascade.Model.Serialization;
+
+namespace Cascade.Model.Tests;
+
+public sealed class StrictReadingTests
+{
+    private static readonly string Minimal = SharedDocuments.Read("fixtures/minimal.cascade.json");
+    private static readonly string Full = SharedDocuments.Read("fixtures/full.cascade.json");
+
+    private static string ReplaceOnce(string text, string oldValue, string newValue)
+    {
+        int index = text.IndexOf(oldValue, StringComparison.Ordinal);
+        Assert.True(index >= 0, $"'{oldValue}' not found");
+        return string.Concat(text.AsSpan(0, index), newValue, text.AsSpan(index + oldValue.Length));
+    }
+
+    public static TheoryData<string, string, string> InvalidEdits => new()
+    {
+        { "unknown property", "\"style\": \"modular-monolith\",", "\"style\": \"modular-monolith\", \"extra\": 1," },
+        { "missing required property", "\"description\": \"\",", string.Empty },
+        { "null in a non-nullable property", "\"name\": \"Blank\"", "\"name\": null" },
+        { "numeric enum value", "\"style\": \"modular-monolith\"", "\"style\": 2" },
+        { "unknown enum value", "\"style\": \"modular-monolith\"", "\"style\": \"monolith\"" },
+        { "string for a number", "\"zoom\": 1", "\"zoom\": \"1\"" },
+        { "trailing comma", "\"nodes\": [],", "\"nodes\": [,]," },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidEdits))]
+    public void Rejects_documents_that_violate_the_schema(string description, string oldValue, string newValue)
+    {
+        string text = ReplaceOnce(Minimal, oldValue, newValue);
+
+        var exception = Assert.Throws<DocumentFormatException>(() => CascadeDocumentSerializer.Deserialize(text));
+        Assert.StartsWith("Invalid Cascade document", exception.Message, StringComparison.Ordinal);
+        Assert.False(string.IsNullOrEmpty(description));
+    }
+
+    [Fact]
+    public void Rejects_unknown_discriminator_values()
+    {
+        string text = ReplaceOnce(Full, "\"kind\": \"cache\",", "\"kind\": \"mainframe\",");
+
+        Assert.Throws<DocumentFormatException>(() => CascadeDocumentSerializer.Deserialize(text));
+    }
+
+    [Fact]
+    public void Rejects_other_schema_versions_with_a_migration_hint()
+    {
+        var exception = Assert.Throws<DocumentFormatException>(
+            () => CascadeDocumentSerializer.Deserialize(SharedDocuments.Read("fixtures/full.v0.cascade.json")));
+
+        Assert.Contains("Open the document in the app to migrate it", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Rejects_other_formats()
+    {
+        string text = ReplaceOnce(Minimal, "\"cascade.architecture\"", "\"something.else\"");
+
+        Assert.Throws<DocumentFormatException>(() => CascadeDocumentSerializer.Deserialize(text));
+    }
+
+    [Fact]
+    public void Rejects_json_null()
+    {
+        Assert.Throws<DocumentFormatException>(() => CascadeDocumentSerializer.Deserialize("null"));
+    }
+
+    [Fact]
+    public void Omits_absent_optional_properties_when_writing()
+    {
+        string text = CascadeDocumentSerializer.Serialize(CascadeDocumentSerializer.Deserialize(Minimal));
+
+        Assert.DoesNotMatch(new Regex(": null"), text);
+        Assert.DoesNotContain("activeScenarioId", text, StringComparison.Ordinal);
+    }
+}
