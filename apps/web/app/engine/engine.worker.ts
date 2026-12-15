@@ -5,7 +5,7 @@
 // time-boxed RunFor calls. After each call the loop awaits a MessageChannel round trip, which
 // lets queued `cancel` messages be dispatched before the next slice. (setTimeout(0) would also
 // yield, but browsers clamp nested timers to ≥ 4 ms.)
-import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse } from './protocol'
+import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type ValidationReport } from './protocol'
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -18,6 +18,7 @@ interface EngineExports {
   Fingerprint(): string
   Cancel(): void
   GenerateSampleArchive(endpoints: number): Uint8Array
+  Validate(documentJson: string): string
 }
 
 let engine: EngineExports | undefined
@@ -106,6 +107,12 @@ async function generate(endpoints: number): Promise<void> {
   post({ type: 'generated', archive, sha256, ms: performance.now() - started }, [archive])
 }
 
+function validate(request: Extract<EngineRequest, { type: 'validate' }>): void {
+  const started = performance.now()
+  const report = JSON.parse(requireEngine().Validate(request.document)) as ValidationReport
+  post({ type: 'validated', requestId: request.requestId, report, ms: performance.now() - started })
+}
+
 // The handler must be registered with addEventListener, never by assigning `self.onmessage`.
 // When dotnet.js is evaluated inside a worker, it flags itself as a "sidecar" runtime
 // (`globalThis.dotnetSidecar = true`) only if `onmessage` is unset. With a handler assigned, the
@@ -126,12 +133,16 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       case 'bench.generate':
         await generate(request.endpoints)
         break
+      case 'validate':
+        validate(request)
+        break
     }
   }
   catch (error) {
     post({
       type: 'error',
       runId: 'runId' in request ? request.runId : undefined,
+      requestId: 'requestId' in request ? request.requestId : undefined,
       message: error instanceof Error ? error.message : String(error),
     })
   }

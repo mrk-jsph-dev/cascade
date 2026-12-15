@@ -1,0 +1,164 @@
+using System.Text.Json.Nodes;
+
+namespace Cascade.Validation.Tests;
+
+/// <summary>
+/// One document per rule code, each derived from the e-commerce example (which has no issues)
+/// by introducing exactly the defect the rule detects.
+/// </summary>
+internal static class Violations
+{
+    public static readonly IReadOnlyDictionary<string, Func<CascadeDocument>> ByCode = new SortedDictionary<string, Func<CascadeDocument>>(StringComparer.Ordinal)
+    {
+        // Model
+        ["CAS-E001"] = () => Examples.Ecommerce_(d => d.EdgeById("e-orders-cache")["id"] = "e-orders-db"),
+        ["CAS-E002"] = () => Examples.Ecommerce_(d => d.NodeById("n-inventory")["groupId"] = "g-missing"),
+        ["CAS-E003"] = () => Examples.Ecommerce_(d => d.Edges().Add(Http("e-bad", "n-orders-db", "n-orders"))),
+        ["CAS-E004"] = () => Examples.Ecommerce_(d => d.NodeById("n-inventory")["slug"] = "order-service"),
+        ["CAS-E005"] = () => Examples.Ecommerce_(d =>
+        {
+            d.Edges().Add(Http("e-orders-inventory", "n-orders", "n-inventory"));
+            d.Edges().Add(Http("e-inventory-orders", "n-inventory", "n-orders"));
+            d.NodeById("n-inventory")["spec"]!["operations"]!.AsArray().Add(HttpOperation("op-check", "CheckStock", "GET", "/stock", CallStep("e-inventory-orders", "op-get-order")));
+            d.Operation("n-orders", "op-get-order")["steps"]!.AsArray().Add(CallStep("e-orders-inventory", "op-check"));
+        }),
+        ["CAS-E006"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-place-order")["steps"]![0]!["edgeId"] = "e-orders-cache"),
+        ["CAS-E007"] = () => Examples.Ecommerce_(d => d.Operation("n-payments", "op-handle-order-placed")["trigger"]!["edgeId"] = "e-inventory-consume"),
+        ["CAS-E008"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-place-order")["steps"]![1]!["contractId"] = "c-order"),
+        ["CAS-E009"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders")["spec"]!["operations"]!.AsArray().Add(HttpOperation("op-place-order-2", "PlaceOrderAgain", "POST", "/orders/"))),
+        ["CAS-E010"] = () => Examples.Ecommerce_(d => d.Operation("n-payments", "op-handle-order-placed")["steps"]![0]!["operationId"] = "op-place-order"),
+        ["CAS-E011"] = () => Examples.Ecommerce_(d => d.NodeById("n-shoppers")["spec"]!["operationId"] = "op-reserve-stock"),
+        ["CAS-E012"] = () => Examples.Ecommerce_(d =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                d.Nodes().Add(Cache($"n-extra-{i}", $"extra-{i}", 300_000));
+            }
+        }),
+        ["CAS-E013"] = () => Examples.Ecommerce_(d =>
+        {
+            JsonObject copy = d.EdgeById("e-orders-db").Clone();
+            copy["id"] = "e-orders-db-2";
+            d.Edges().Add(copy);
+        }),
+        ["CAS-W001"] = () => Examples.Ecommerce_(d =>
+        {
+            d.NodeById("n-broker")["spec"]!["channels"]!.AsArray().Add(Channel("ch-orphan", "orphan", "queue"));
+            d.Edges().Add(Consume("e-orphan", "ch-orphan", "n-inventory"));
+        }),
+        ["CAS-W002"] = () => Examples.Ecommerce_(d => d.Edges().Add(Consume("e-inventory-payments", "ch-payment-completed", "n-inventory"))),
+        ["CAS-W003"] = () => Examples.Ecommerce_(d =>
+        {
+            d.NodeById("n-broker")["spec"]!["channels"]!.AsArray().Add(Channel("ch-audit", "audit", "queue"));
+            d.Edges().Add(JsonNode.Parse("""{"kind":"publish","id":"e-audit","source":{"nodeId":"n-orders"},"target":{"nodeId":"n-broker","channelId":"ch-audit"},"spec":{},"sim":{}}""")!);
+        }),
+        ["CAS-W004"] = () => Examples.Ecommerce_(d => d.NodeById("n-inventory")["spec"]!["operations"] = new JsonArray()),
+        ["CAS-W005"] = () => Examples.Ecommerce_(d => d.Edges().Add(JsonNode.Parse("""{"kind":"cache","id":"e-payments-cache","source":{"nodeId":"n-payments"},"target":{"nodeId":"n-orders-cache"},"spec":{},"sim":{}}""")!)),
+        ["CAS-W006"] = () => Examples.Ecommerce_(d => d.Nodes().Add(Cache("n-lonely", "lonely-cache", 300_000))),
+        ["CAS-W007"] = () => Examples.Ecommerce_(d =>
+        {
+            d.Edges().Remove(d.EdgeById("e-gateway-orders"));
+            d.NodeById("n-shoppers")["spec"] = new JsonObject();
+        }),
+        ["CAS-W008"] = () => Examples.Ecommerce_(d => d.NodeById("n-shoppers")["spec"] = new JsonObject()),
+
+        // Simulation
+        ["CAS-E101"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"] = new JsonArray()),
+        ["CAS-E102"] = () => Examples.Ecommerce_(d => d.NodeById("n-gateway")["sim"]!["latency"] = JsonNode.Parse("""{"type":"lognormal","p50Us":5000,"p99Us":1000}""")),
+        ["CAS-E103"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders")["sim"]!["errorProbability"] = 1.5),
+        ["CAS-E104"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]![0]!["startMs"] = 200_000),
+        ["CAS-E105"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]!.AsArray().Add(
+            JsonNode.Parse("""{"type":"brokerDelay","id":"f-wrong","nodeId":"n-orders-db","startMs":1000,"durationMs":1000,"addedUs":5000}"""))),
+        ["CAS-W101"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]![0]!["startMs"] = 100_000),
+        ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
+
+        // Generation
+        ["CAS-E201"] = () => Examples.Ecommerce_(d => d["contracts"]![5]!["name"] = "Task"),
+        ["CAS-E202"] = () => Examples.Ecommerce_(d => d["contracts"]![5]!["name"] = "orderLine"),
+        ["CAS-E203"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-get-order")["name"] = "placeOrder"),
+        ["CAS-E204"] = () => Examples.Ecommerce_(d => d["contracts"]![2]!["fields"]![2]!["name"] = "Status"),
+        ["CAS-E205"] = () => Examples.Ecommerce_(d => d.NodeById("n-inventory")["slug"] = "orderservice"),
+        ["CAS-W201"] = () => Examples.Ecommerce_(d =>
+        {
+            JsonObject copy = d.NodeById("n-provider").Clone();
+            copy["id"] = "n-provider-2";
+            copy["slug"] = "payment-provider-backup";
+            d.Nodes().Add(copy);
+        }),
+
+        // Practice
+        ["CAS-P001"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-place-order")["steps"]![1]!["delivery"] = "direct"),
+        ["CAS-P002"] = () => Examples.Ecommerce_(d => d.EdgeById("e-payments-consume")["spec"]!["idempotency"] = "none"),
+        ["CAS-P003"] = () => Examples.Ecommerce_(d => d.NodeById("n-broker")["spec"]!["channels"]![0]!["deadLetter"] = false),
+        ["CAS-P004"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders")["spec"]!["resilience"]!["retry"]!["backoff"] = "fixed"),
+        ["CAS-P005"] = () => Examples.Ecommerce_(d => d.EdgeById("e-gateway-orders")["spec"] = new JsonObject()),
+        ["CAS-P006"] = () => Examples.Ecommerce_(d =>
+        {
+            d.Edges().Add(Http("e-orders-inventory", "n-orders", "n-inventory"));
+            d.Edges().Add(Http("e-inventory-provider", "n-inventory", "n-provider", timeoutMs: 1000));
+            d.NodeById("n-inventory")["spec"]!["operations"]!.AsArray().Add(HttpOperation("op-check", "CheckStock", "GET", "/stock", CallStep("e-inventory-provider", null)));
+            d.Operation("n-orders", "op-place-order")["steps"]!.AsArray().Add(CallStep("e-orders-inventory", "op-check"));
+        }),
+        ["CAS-P007"] = () => Examples.Ecommerce_(d => d.NodeById("n-payments")["spec"]!["resilience"]!["circuitBreaker"]!["enabled"] = false),
+        ["CAS-P008"] = () => Examples.Ecommerce_(d => d.Edges().Add(JsonNode.Parse("""{"kind":"persistence","id":"e-inventory-orders-db","source":{"nodeId":"n-inventory"},"target":{"nodeId":"n-orders-db"},"spec":{},"sim":{}}""")!)),
+        ["CAS-P009"] = () => Examples.Ecommerce_(d =>
+        {
+            JsonArray steps = d.Operation("n-payments", "op-handle-order-placed")["steps"]!.AsArray();
+            for (int i = 0; i < 5; i++)
+            {
+                steps.Add(CallStep("e-payments-provider", null));
+            }
+        }),
+        ["CAS-P010"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders")["spec"]!["replicas"] = 1),
+        ["CAS-P011"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders")["spec"]!["queueCapacity"] = 100_000),
+        ["CAS-P012"] = () => Examples.Ecommerce_(d => d.Operation("n-inventory", "op-reserve-stock")["trigger"]!["contractId"] = "c-payment-completed"),
+        ["CAS-P013"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders-cache")["spec"]!["ttlMs"] = 90_000_000),
+    };
+
+    public static JsonNode Http(string id, string source, string target, int? timeoutMs = null)
+    {
+        var spec = new JsonObject();
+        if (timeoutMs is { } timeout)
+        {
+            spec["timeoutMs"] = timeout;
+        }
+
+        return new JsonObject
+        {
+            ["kind"] = "http",
+            ["id"] = id,
+            ["source"] = new JsonObject { ["nodeId"] = source },
+            ["target"] = new JsonObject { ["nodeId"] = target },
+            ["spec"] = spec,
+            ["sim"] = new JsonObject(),
+        };
+    }
+
+    public static JsonNode Consume(string id, string channelId, string target) => JsonNode.Parse(
+        $$$"""{"kind":"consume","id":"{{{id}}}","source":{"nodeId":"n-broker","channelId":"{{{channelId}}}"},"target":{"nodeId":"{{{target}}}"},"spec":{"idempotency":"inbox"},"sim":{}}""")!;
+
+    public static JsonNode Channel(string id, string name, string type) => JsonNode.Parse(
+        $$$"""{"id":"{{{id}}}","name":"{{{name}}}","type":"{{{type}}}","capacity":1000,"overflow":"reject","maxDeliveries":5,"deadLetter":true}""")!;
+
+    public static JsonNode Cache(string id, string slug, int ttlMs) => JsonNode.Parse(
+        $$$"""{"kind":"cache","id":"{{{id}}}","name":"{{{slug}}}","slug":"{{{slug}}}","spec":{"family":"redis-compatible","ttlMs":{{{ttlMs}}}},"sim":{"latency":{"type":"fixed","valueUs":500},"hitProbability":0.8}}""")!;
+
+    public static JsonNode CallStep(string edgeId, string? operationId)
+    {
+        var step = new JsonObject { ["type"] = "call", ["edgeId"] = edgeId };
+        if (operationId is not null)
+        {
+            step["operationId"] = operationId;
+        }
+
+        return step;
+    }
+
+    public static JsonNode HttpOperation(string id, string name, string method, string path, params JsonNode[] steps) => new JsonObject
+    {
+        ["id"] = id,
+        ["name"] = name,
+        ["trigger"] = new JsonObject { ["type"] = "http", ["method"] = method, ["path"] = path },
+        ["steps"] = new JsonArray(steps),
+    };
+}
