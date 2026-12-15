@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Semantic rules for architecture documents, shared by the browser engine and the CLI. -->
+  <PropertyGroup>
+    <RootNamespace>Cascade.Validation</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Cascade.Model" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Validation.Tests" />
+  </ItemGroup>
+</Project>

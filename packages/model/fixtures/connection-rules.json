@@ -1,0 +1,20 @@
+{
+  "description": "Every allowed (edge kind, source kind, target kind) triple. Anything not listed is rejected. Checked against the studio (apps/web/app/studio/connectionRules.ts) and the engine (Cascade.Validation ConnectionRules).",
+  "allowed": [
+    { "kind": "http", "source": "trafficSource", "target": "gateway" },
+    { "kind": "http", "source": "trafficSource", "target": "service" },
+    { "kind": "http", "source": "gateway", "target": "service" },
+    { "kind": "http", "source": "service", "target": "service" },
+    { "kind": "http", "source": "service", "target": "external" },
+    { "kind": "http", "source": "worker", "target": "service" },
+    { "kind": "http", "source": "worker", "target": "external" },
+    { "kind": "publish", "source": "service", "target": "broker" },
+    { "kind": "publish", "source": "worker", "target": "broker" },
+    { "kind": "consume", "source": "broker", "target": "service" },
+    { "kind": "consume", "source": "broker", "target": "worker" },
+    { "kind": "persistence", "source": "service", "target": "database" },
+    { "kind": "persistence", "source": "worker", "target": "database" },
+    { "kind": "cache", "source": "service", "target": "cache" },
+    { "kind": "cache", "source": "worker", "target": "cache" }
+  ]
+}
