@@ -1,3 +1,5 @@
+using Cascade.Simulation.Kernel;
+
 namespace Cascade.Simulation.Benchmarks;
 
 /// <summary>Result of a complete benchmark run, serialized as JSON by the hosts.</summary>

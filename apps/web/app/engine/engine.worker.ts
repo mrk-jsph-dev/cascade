@@ -3,9 +3,13 @@
 //
 // A .NET export runs to completion on this thread, so long runs are driven as repeated
 // time-boxed RunFor calls. After each call the loop awaits a MessageChannel round trip, which
-// lets queued `cancel` messages be dispatched before the next slice. (setTimeout(0) would also
-// yield, but browsers clamp nested timers to ≥ 4 ms.)
-import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type ValidationReport } from './protocol'
+// lets queued `cancel` and `ack` messages be dispatched before the next slice. (setTimeout(0)
+// would also yield, but browsers clamp nested timers to ≥ 4 ms.)
+//
+// Simulation output is flow-controlled: the page acknowledges each batch once it has stored it,
+// and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
+// that falls behind never accumulates an unbounded backlog of messages.
+import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -19,11 +23,20 @@ interface EngineExports {
   Cancel(): void
   GenerateSampleArchive(endpoints: number): Uint8Array
   Validate(documentJson: string): string
+  StartSimulation(documentJson: string, scenarioId: string, maxEvents: number): void
+  DrainNodeMetrics(): Uint8Array
+  DrainEdgeMetrics(): Uint8Array
+  Summary(): string
 }
+
+const MAX_UNACKED_BATCHES = 4
 
 let engine: EngineExports | undefined
 let activeRunId: number | undefined
 const cancelRequested = new Set<number>()
+/** Highest batch sequence number acknowledged per run. */
+const acknowledged = new Map<number, number>()
+let wakeProducer: (() => void) | undefined
 
 function post(message: EngineResponse, transfer: Transferable[] = []): void {
   self.postMessage(message, transfer)
@@ -99,6 +112,61 @@ async function simulate(request: Extract<EngineRequest, { type: 'bench.simulate'
   }
 }
 
+/** Calls a drain export until it returns nothing; each chunk is a separate transferable buffer. */
+function drainAll(drain: () => Uint8Array): ArrayBuffer[] {
+  const chunks: ArrayBuffer[] = []
+  for (let bytes = drain(); bytes.byteLength > 0; bytes = drain()) chunks.push(toTransferable(bytes))
+  return chunks
+}
+
+function waitForAckOrCancel(): Promise<void> {
+  return new Promise((resolve) => {
+    wakeProducer = resolve
+  })
+}
+
+async function runSimulation(request: Extract<EngineRequest, { type: 'simulate' }>): Promise<void> {
+  const api = requireEngine()
+  const { runId } = request
+  activeRunId = runId
+  acknowledged.set(runId, -1)
+  let computeMs = 0
+  let seq = 0
+  try {
+    api.StartSimulation(request.document, request.scenarioId, request.maxEvents)
+    for (;;) {
+      const sliceStart = performance.now()
+      const slice = parseSliceStatus(api.RunFor(request.sliceBudgetMs))
+      const events = drainAll(() => api.DrainBinaryBatch())
+      const nodeMetrics = drainAll(() => api.DrainNodeMetrics())
+      const edgeMetrics = drainAll(() => api.DrainEdgeMetrics())
+      computeMs += performance.now() - sliceStart
+      post({ type: 'sim.batch', runId, seq: seq++, slice, events, nodeMetrics, edgeMetrics }, [...events, ...nodeMetrics, ...edgeMetrics])
+
+      if (slice.status !== 'Running') {
+        const summary = JSON.parse(api.Summary()) as SimulationSummary
+        api.Cancel()
+        post({ type: 'sim.done', runId, slice, summary, computeMs })
+        return
+      }
+
+      await yieldToEventLoop()
+      while (!cancelRequested.has(runId) && seq - 1 - (acknowledged.get(runId) ?? -1) > MAX_UNACKED_BATCHES) {
+        await waitForAckOrCancel()
+      }
+      if (cancelRequested.delete(runId)) {
+        api.Cancel()
+        post({ type: 'cancelled', runId })
+        return
+      }
+    }
+  }
+  finally {
+    activeRunId = undefined
+    acknowledged.delete(runId)
+  }
+}
+
 async function generate(endpoints: number): Promise<void> {
   const started = performance.now()
   const archive = toTransferable(requireEngine().GenerateSampleArchive(endpoints))
@@ -127,8 +195,16 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       case 'bench.simulate':
         await simulate(request)
         break
+      case 'simulate':
+        await runSimulation(request)
+        break
+      case 'ack':
+        if (request.seq > (acknowledged.get(request.runId) ?? Infinity)) acknowledged.set(request.runId, request.seq)
+        wakeProducer?.()
+        break
       case 'cancel':
         if (request.runId === activeRunId) cancelRequested.add(request.runId)
+        wakeProducer?.()
         break
       case 'bench.generate':
         await generate(request.endpoints)

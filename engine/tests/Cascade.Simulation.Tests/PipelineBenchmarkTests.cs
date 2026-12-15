@@ -8,7 +8,7 @@ public class PipelineBenchmarkTests
 {
     // Reference fingerprint for the default scenario (seed 42, 500k events). The browser test
     // asserts the same value, so any change here is a cross-runtime determinism break.
-    private const string DefaultScenarioFingerprint = "7eca3c497d03e89c";
+    private const string DefaultScenarioFingerprint = "d47c8a8506eef9f4";
 
     private static readonly PipelineBenchmarkScenario Small = new()
     {

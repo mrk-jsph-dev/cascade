@@ -192,9 +192,9 @@ test('no WCAG 2.2 AA violations on an open project and the populated workspace',
 
 test('unavailable modes are disabled with a reason that keyboard and screen-reader users can reach', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
-  const simulate = page.getByRole('navigation', { name: 'Mode' }).getByRole('button', { name: 'Simulate' })
-  await expect(simulate).toBeDisabled()
-  await expect(simulate).toHaveAccessibleDescription('This mode is not available yet.')
+  const generate = page.getByRole('navigation', { name: 'Mode' }).getByRole('button', { name: 'Generate' })
+  await expect(generate).toBeDisabled()
+  await expect(generate).toHaveAccessibleDescription('Code generation is not available yet.')
   await page.locator('header [data-disabled-reason]').first().focus()
-  await expect(page.getByRole('tooltip')).toContainText('This mode is not available yet.')
+  await expect(page.getByRole('tooltip')).toContainText('Code generation is not available yet.')
 })

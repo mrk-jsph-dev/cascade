@@ -3,7 +3,7 @@
 // validation dock. The studio context (useStudio) owns the document, its history, autosave and
 // live validation; the components here only build commands from user input.
 import { useTimeAgo } from '@vueuse/core'
-import { Box, Code, Download, ListTree, PanelLeft, PanelRight, Play, PencilRuler, Redo2, Undo2 } from '@lucide/vue'
+import { Box, Download, ListTree, PanelLeft, PanelRight, Redo2, Undo2 } from '@lucide/vue'
 import { ARCHITECTURE_STYLES, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
@@ -28,13 +28,7 @@ onMounted(studio.load)
 const ready = computed(() => (state.value.status === 'ready' && doc.value ? { project: state.value.project, document: doc.value } : null))
 useSeoMeta({ title: () => `${doc.value?.name ?? 'Project'} · Cascade` })
 
-const base = `/app/p/${encodeURIComponent(projectId)}`
-const UNAVAILABLE_MODE = 'This mode is not available yet.'
-const modes = [
-  { id: 'design', label: 'Design', icon: PencilRuler, to: `${base}/design` },
-  { id: 'simulate', label: 'Simulate', icon: Play, to: `${base}/simulate`, disabledReason: UNAVAILABLE_MODE },
-  { id: 'generate', label: 'Generate', icon: Code, to: `${base}/generate`, disabledReason: UNAVAILABLE_MODE },
-]
+const modes = useProjectModes(projectId)
 
 const saveState = computed(() => (ready.value ? studio.saveStatus.value.state : undefined))
 const savedAt = computed(() => studio.saveStatus.value.savedAt ?? undefined)

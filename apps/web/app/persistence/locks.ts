@@ -45,3 +45,41 @@ export function acquireProjectLock(projectId: string, manager: LockManagerLike |
     }).catch(() => resolve({ acquired: true, release: () => {} }))
   })
 }
+
+interface SharedLock {
+  lock: Promise<ProjectLock>
+  holders: number
+}
+
+const shared = new Map<string, SharedLock>()
+
+/**
+ * The tab's lock on a project, shared by every page that has the project open. Switching between
+ * a project's modes is a client-side navigation: the next page is set up before the previous one
+ * unmounts, so retaining here (synchronously, during setup) keeps the lock in this tab instead of
+ * releasing it and racing to take it back. The lock is released once the last holder lets go;
+ * the release is deferred by a task so a page that is replacing another can retain it first.
+ */
+export function retainProjectLock(projectId: string, acquire: (id: string) => Promise<ProjectLock> = acquireProjectLock): { lock: Promise<ProjectLock>, release: () => void } {
+  let entry = shared.get(projectId)
+  if (!entry) {
+    entry = { lock: acquire(projectId), holders: 0 }
+    shared.set(projectId, entry)
+  }
+  entry.holders++
+  const held = entry
+  let released = false
+  return {
+    lock: held.lock,
+    release() {
+      if (released) return
+      released = true
+      held.holders--
+      setTimeout(() => {
+        if (held.holders > 0 || shared.get(projectId) !== held) return
+        shared.delete(projectId)
+        void held.lock.then(lock => lock.release())
+      }, 0)
+    },
+  }
+}

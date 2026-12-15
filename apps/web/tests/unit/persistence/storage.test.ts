@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isQuotaError } from '~/persistence/errors'
-import { acquireProjectLock, projectLockName, type LockManagerLike } from '~/persistence/locks'
+import { acquireProjectLock, projectLockName, retainProjectLock, type LockManagerLike, type ProjectLock } from '~/persistence/locks'
 import { estimateStorage, formatBytes, quotaLevel, requestPersistence } from '~/persistence/quota'
 
 describe('quota', () => {
@@ -79,5 +79,45 @@ describe('acquireProjectLock', () => {
 
   it('names locks per project', () => {
     expect(projectLockName('abc')).toBe('cascade:project:abc')
+  })
+})
+
+describe('retainProjectLock', () => {
+  function counting() {
+    const events: string[] = []
+    const acquire = (id: string): Promise<ProjectLock> => {
+      events.push(`acquire ${id}`)
+      return Promise.resolve({ acquired: true, release: () => events.push(`release ${id}`) })
+    }
+    return { events, acquire }
+  }
+
+  it('hands the lock from one page to the next without releasing it', async () => {
+    vi.useFakeTimers()
+    const { events, acquire } = counting()
+    const design = retainProjectLock('handover', acquire)
+    const simulate = retainProjectLock('handover', acquire)
+    design.release()
+    await vi.runAllTimersAsync()
+    expect(events).toEqual(['acquire handover'])
+    expect(await simulate.lock).toBe(await design.lock)
+    simulate.release()
+    await vi.runAllTimersAsync()
+    expect(events).toEqual(['acquire handover', 'release handover'])
+    vi.useRealTimers()
+  })
+
+  it('keeps the lock when a page retains it right after the last one released it', async () => {
+    vi.useFakeTimers()
+    const { events, acquire } = counting()
+    retainProjectLock('quick', acquire).release()
+    const next = retainProjectLock('quick', acquire)
+    await vi.runAllTimersAsync()
+    expect(events).toEqual(['acquire quick'])
+    next.release()
+    next.release()
+    await vi.runAllTimersAsync()
+    expect(events).toEqual(['acquire quick', 'release quick'])
+    vi.useRealTimers()
   })
 })

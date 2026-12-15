@@ -7,28 +7,31 @@ architecture on a canvas, run it through a deterministic simulation with failure
 and generate a runnable project from it. Everything runs in the browser: no backend, no
 sign-in, no telemetry.
 
-> **Status: foundations.** The engine runtime, determinism guarantees and hosting setup are in
-> place and benchmarked; the user-facing studio is not built yet.
+> **Status: design and simulation work; generation is next.** Projects can be created, edited,
+> validated and simulated in the browser. Code generation and cloud deployment targets are not built yet.
 
 ## What exists today
 | Area | State |
 |---|---|
-| Simulation kernel (C#): future-event list with stable tie-break, PCG32 per-entity streams, deterministic `log`, columnar event log with fingerprint | Implemented and unit-tested |
-| Benchmark pipeline model (traffic → service → broker → consumer with ack/nack/DLQ) | Implemented; used for performance and determinism tests |
-| .NET 10 WebAssembly engine in a Web Worker; binary event batches; sliced cancellation | Working in Chromium, Firefox and WebKit; results bit-identical to the native build |
-| Deterministic ZIP packaging, path sanitization, Scriban templating | Implemented and unit-tested |
+| Canonical document model: JSON Schema v1, generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
+| Workspace: projects in IndexedDB with autosave, revisions, import/export, templates from four curated examples | Implemented |
+| Design studio: canvas, palette, inspectors, connection rules, undo/redo, outline view | Implemented; axe-clean, keyboard-tested |
+| Architecture validation (C#): model, simulation, generation and practice rules with fixes | Implemented; runs in the engine worker |
+| Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
+| Simulation Lab: scenario, traffic, chaos and resilience settings; graph with live status and traffic-driven flow; playback with pause, step and speed; timeline; throughput, latency and worker metrics; event log; deterministic replay; saved runs | Implemented |
+| .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium, Firefox and WebKit |
 | Static hosting config with strict CSP (per-build script hashes) | Generated per build; not yet verified on Azure |
-| Design system: tokens (WCAG AA verified), restyled shadcn-vue primitives, studio shell (header, mode tabs, project bar, resizable/drawer panels), shortcuts, reduced motion | Implemented; axe-clean, keyboard-tested, visual baselines |
-| Landing page | Prerendered; studio entry points disabled until the studio exists |
-| Design studio canvas, simulation lab, generation UI, persistence | **Not started** |
+| Code generation UI, catalog and compatibility | **Not started** |
 | Cloud deployment targets (Azure/AWS/GCP) | **Roadmap** |
 
 ## Repository layout
 ```
-apps/web/           Nuxt 4 app (static). app/components/{ui,common,shell,brand}, app/engine (worker),
+apps/web/           Nuxt 4 app (static). app/components, app/engine (worker), app/studio (document
+                    commands), app/simulation (run buffer, playback), app/persistence (IndexedDB),
                     app/pages/dev (component gallery, shell preview, benchmarks: dev builds only)
-engine/             .NET 10 solution (Cascade.slnx): Simulation, Generation, Wasm host, CLI, tests
-catalog/ examples/ packages/ verification/   (reserved for the model, catalog and generated-project checks)
+packages/model/     Document schema, generated types, migrations, import, examples
+engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Generation, Wasm host, CLI, tests
+catalog/ examples/ verification/   (reserved for the catalog and generated-project checks)
 ```
 
 ## Prerequisites
@@ -49,7 +52,9 @@ pnpm --filter @cascade/web generate                   # production static site +
 CASCADE_DEV_PAGES=1 pnpm --filter @cascade/web generate && \
   pnpm --filter @cascade/web test:e2e                 # browser tests: a11y, keyboard, benchmarks
 pnpm --filter @cascade/web test:visual:update         # regenerate screenshot baselines (Docker, Linux image)
-dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run
+dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run (kernel benchmark)
+dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
+                                                      # native reference run of a document's scenario
 ```
 
 ## Principles (non-negotiable)
