@@ -1,4 +1,4 @@
-namespace Cascade.Simulation.Benchmarks;
+namespace Cascade.Simulation.Kernel;
 
 /// <summary>Lifecycle state of a sliced simulation run.</summary>
 public enum RunStatus

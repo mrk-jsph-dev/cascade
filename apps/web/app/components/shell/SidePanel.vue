@@ -5,8 +5,9 @@ import { ScrollArea } from '~/components/ui/scroll-area'
 
 /**
  * Content frame for a side panel: a header (icon, h2 title, optional badge and close button), an
- * optional non-scrolling area for tabs or search, and a scrollable body. Only the body scrolls,
- * so the header and tabs stay visible while long inspectors are scrolled.
+ * optional non-scrolling area for tabs or search, a scrollable body, and an optional footer for
+ * the panel's main action. Only the body scrolls, so the header, tabs and footer stay visible
+ * while long inspectors are scrolled.
  */
 const props = defineProps<{
   title: string
@@ -53,5 +54,11 @@ defineEmits<{ close: [] }>()
         <slot />
       </div>
     </ScrollArea>
+    <div
+      v-if="$slots.footer"
+      class="border-t border-line px-5 py-4"
+    >
+      <slot name="footer" />
+    </div>
   </section>
 </template>

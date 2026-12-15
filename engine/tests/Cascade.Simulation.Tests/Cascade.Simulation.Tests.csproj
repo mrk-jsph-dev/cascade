@@ -11,7 +11,12 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Cascade.Simulation/Cascade.Simulation.csproj" />
   </ItemGroup>
+  <!-- Curated examples shared with the web app; copied next to the test assembly. -->
+  <ItemGroup>
+    <None Include="../../../packages/model/examples/*.json" LinkBase="documents/examples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Cascade.Model" />
   </ItemGroup>
 </Project>
