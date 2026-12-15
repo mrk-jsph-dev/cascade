@@ -1,0 +1,716 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 1,
+  "id": "example-wallet",
+  "name": "Digital Wallet",
+  "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
+  "style": "event-driven",
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-customers",
+      "name": "Wallet customers",
+      "slug": "wallet-customers",
+      "spec": {
+        "operationId": "op-transfer"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gateway",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 300,
+          "burst": 50
+        }
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 800,
+          "p99Us": 4000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-wallet",
+      "name": "Wallet Service",
+      "slug": "wallet-service",
+      "spec": {
+        "replicas": 3,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-transfer",
+            "name": "CreateTransfer",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/transfers",
+              "requestContractId": "c-transfer",
+              "responseContractId": "c-transfer-result"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-wallet-fraud",
+                "operationId": "op-screen"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-wallet-ledger",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-wallet-publish",
+                "contractId": "c-transfer-completed",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-balance",
+            "name": "GetBalance",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/accounts/{accountId}/balance",
+              "responseContractId": "c-balance"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-wallet-ledger",
+                "mode": "read"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 1000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-ledger",
+      "name": "Ledger DB",
+      "slug": "ledger-db",
+      "spec": {
+        "family": "sqlserver",
+        "poolSize": 30
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-fraud",
+      "name": "Fraud Screening",
+      "slug": "fraud-screening",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-screen",
+            "name": "ScreenTransfer",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/screenings",
+              "requestContractId": "c-screen",
+              "responseContractId": "c-screen-result"
+            },
+            "steps": []
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 20000,
+          "p99Us": 150000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-broker",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "per-key",
+        "channels": [
+          {
+            "id": "ch-transfers",
+            "name": "transfers.completed",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "n-statements",
+      "name": "Statement Worker",
+      "slug": "statement-worker",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [
+          {
+            "id": "op-record",
+            "name": "RecordStatementLine",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-statements-consume",
+              "contractId": "c-transfer-completed"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-statements-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 15000,
+          "p99Us": 120000
+        },
+        "errorProbability": 0.01
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-statements-db",
+      "name": "Statements DB",
+      "slug": "statements-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-customers-gateway",
+      "source": {
+        "nodeId": "n-customers"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-gateway-wallet",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-wallet"
+      },
+      "spec": {
+        "timeoutMs": 2000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-wallet-fraud",
+      "source": {
+        "nodeId": "n-wallet"
+      },
+      "target": {
+        "nodeId": "n-fraud"
+      },
+      "spec": {
+        "timeoutMs": 400
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-wallet-ledger",
+      "source": {
+        "nodeId": "n-wallet"
+      },
+      "target": {
+        "nodeId": "n-ledger"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-wallet-publish",
+      "source": {
+        "nodeId": "n-wallet"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "ch-transfers"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-statements-consume",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "ch-transfers"
+      },
+      "target": {
+        "nodeId": "n-statements"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-statements-db",
+      "source": {
+        "nodeId": "n-statements"
+      },
+      "target": {
+        "nodeId": "n-statements-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [
+    {
+      "id": "c-transfer",
+      "name": "TransferRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "toAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "list": false,
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "c-transfer-result",
+      "name": "TransferResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "transferId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-screen",
+      "name": "ScreeningRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-screen-result",
+      "name": "ScreeningResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "approved",
+          "type": "bool",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "score",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-transfer-completed",
+      "name": "TransferCompleted",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "transferId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "toAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "completedAt",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-balance",
+      "name": "BalanceResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "accountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "balance",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "asOf",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "nodes": [
+      {
+        "nodeId": "n-customers",
+        "x": 0,
+        "y": 160
+      },
+      {
+        "nodeId": "n-gateway",
+        "x": 260,
+        "y": 160
+      },
+      {
+        "nodeId": "n-wallet",
+        "x": 520,
+        "y": 160
+      },
+      {
+        "nodeId": "n-fraud",
+        "x": 780,
+        "y": 0
+      },
+      {
+        "nodeId": "n-ledger",
+        "x": 520,
+        "y": 340
+      },
+      {
+        "nodeId": "n-broker",
+        "x": 780,
+        "y": 240
+      },
+      {
+        "nodeId": "n-statements",
+        "x": 1040,
+        "y": 240
+      },
+      {
+        "nodeId": "n-statements-db",
+        "x": 1300,
+        "y": 240
+      }
+    ],
+    "groups": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "s-steady",
+        "name": "Steady transfers",
+        "seed": 1,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "t-ramp",
+            "sourceNodeId": "n-customers",
+            "pattern": {
+              "type": "ramp",
+              "fromRps": 20,
+              "toRps": 200
+            }
+          }
+        ],
+        "faults": []
+      },
+      {
+        "id": "s-fraud-crash",
+        "name": "Fraud screening crash",
+        "seed": 314,
+        "durationMs": 90000,
+        "traffic": [
+          {
+            "id": "t-constant",
+            "sourceNodeId": "n-customers",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": [
+          {
+            "type": "crash",
+            "id": "f-crash",
+            "nodeId": "n-fraud",
+            "startMs": 20000,
+            "durationMs": 25000
+          },
+          {
+            "type": "latency",
+            "id": "f-ledger-latency",
+            "target": {
+              "edgeId": "e-wallet-ledger"
+            },
+            "startMs": 50000,
+            "durationMs": 20000,
+            "addedUs": 40000
+          }
+        ]
+      }
+    ],
+    "activeScenarioId": "s-steady"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  }
+}

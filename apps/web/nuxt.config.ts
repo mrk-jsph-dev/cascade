@@ -1,9 +1,16 @@
 // Static site: `nuxt generate` prerenders public routes to HTML at build time. Routes under /app
 // render only in the browser (ssr: false), because the studio's state lives in IndexedDB and its
 // computation runs in a Web Worker, neither of which exists during prerendering.
+import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 
 const includeDevPages = process.env.CASCADE_DEV_PAGES === '1'
+
+// Versions recorded in each new document's createdWith. Read at build time so the values in the
+// bundle always match the sources it was built from.
+const appVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
+const engineVersion = /<Version>([^<]+)<\/Version>/.exec(readFileSync(new URL('../../engine/Directory.Build.props', import.meta.url), 'utf8'))?.[1]
+if (!engineVersion) throw new Error('engine/Directory.Build.props must declare <Version>.')
 
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint'],
@@ -24,6 +31,7 @@ export default defineNuxtConfig({
     },
   },
   css: ['~/assets/css/main.css'],
+  runtimeConfig: { public: { appVersion, engineVersion } },
   routeRules: {
     '/app/**': { ssr: false },
     '/dev/**': { ssr: false },
@@ -31,7 +39,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   nitro: {
     preset: 'static',
-    prerender: { routes: ['/'], crawlLinks: false },
+    prerender: { routes: ['/', '/templates'], crawlLinks: false },
   },
   vite: {
     plugins: [tailwindcss()],

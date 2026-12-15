@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The document model is one namespace (Cascade.Model); subfolders only organize the files. -->
+  <PropertyGroup>
+    <RootNamespace>Cascade.Model</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Model.Tests" />
+  </ItemGroup>
+</Project>
