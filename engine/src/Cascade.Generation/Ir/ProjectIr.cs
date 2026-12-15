@@ -48,4 +48,10 @@ internal sealed record ProjectIr
     public bool UsesMessaging => Publishers.Count > 0 || MessageOperations.Any();
     public bool HasInbox => DataSources.Any(d => d.HasInbox);
     public bool HasOutbox => DataSources.Any(d => d.HasOutbox);
+
+    /// <summary>
+    /// Whether the project needs ICU: Microsoft.Data.SqlClient throws "Globalization Invariant Mode
+    /// is not supported", so components connecting to SQL Server run with culture data.
+    /// </summary>
+    public bool NeedsIcu => DataSources.Any(d => !d.Database.IsPostgres);
 }

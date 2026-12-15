@@ -567,6 +567,7 @@
   "images": [
     { "id": "dotnet-sdk", "image": "mcr.microsoft.com/dotnet/sdk", "tag": "10.0.405-noble", "license": "MIT", "purpose": "Build stage of service images." },
     { "id": "dotnet-aspnet", "image": "mcr.microsoft.com/dotnet/aspnet", "tag": "10.0.16-noble-chiseled", "license": "MIT", "purpose": "Runtime stage of service images; distroless, non-root." },
+    { "id": "dotnet-aspnet-extra", "image": "mcr.microsoft.com/dotnet/aspnet", "tag": "10.0.16-noble-chiseled-extra", "license": "MIT", "purpose": "Runtime stage of components that connect to SQL Server, which needs ICU; distroless, non-root." },
     { "id": "postgres", "image": "postgres", "tag": "18.7-alpine", "license": "PostgreSQL", "purpose": "PostgreSQL databases." },
     { "id": "sqlserver", "image": "mcr.microsoft.com/mssql/server", "tag": "2025-CU9-ubuntu-24.04", "license": "LicenseRef-Microsoft-SQL-Server-Developer", "purpose": "SQL Server databases (Developer edition, for local development only)." },
     { "id": "rabbitmq", "image": "rabbitmq", "tag": "4.3.9-management-alpine", "license": "MPL-2.0", "purpose": "Message broker." },

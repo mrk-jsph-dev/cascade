@@ -249,6 +249,7 @@ internal sealed class DotnetAdapter : IGeneratorAdapter
         var stub = new ScriptObject
         {
             ["name"] = DotnetPackagePlanner.StubsProject,
+            ["runtime_image"] = solution.Images.First(i => i.Id == "dotnet-aspnet").Reference,
             ["dockerfile_projects"] = ScriptModel.Array(new[]
             {
                 $"src/{solution.Name}{DotnetPackagePlanner.DefaultsSuffix}/{solution.Name}{DotnetPackagePlanner.DefaultsSuffix}.csproj",
