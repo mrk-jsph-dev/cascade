@@ -1,0 +1,28 @@
+namespace {{ project.name }}.Data;
+
+/// <summary>
+/// SAMPLE: one row per write step, keyed by the operation's resource id. Replace it with the
+/// component's real entities.
+/// </summary>
+internal sealed class SampleRecord
+{
+    public Guid Id { get; set; }
+
+    public Guid Key { get; set; }
+
+    public string Operation { get; set; } = string.Empty;
+
+    /// <summary>JSON of the request or message that caused the write.</summary>
+    public string Payload { get; set; } = string.Empty;
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public static SampleRecord Create(Guid key, string operation, string payload, DateTimeOffset now) => new()
+    {
+        Id = Guid.CreateVersion7(now),
+        Key = key,
+        Operation = operation,
+        Payload = payload,
+        CreatedAt = now,
+    };
+}

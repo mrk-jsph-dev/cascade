@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.github/
+.devcontainer/
+.vs/
+.idea/
+tests/
+.env
+*.md

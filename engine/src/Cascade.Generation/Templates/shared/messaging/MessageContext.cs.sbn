@@ -1,0 +1,6 @@
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>Delivery details of a consumed message.</summary>
+/// <param name="MessageId">The publisher's message id; the same on every redelivery.</param>
+/// <param name="DeliveryCount">Earlier failed deliveries, from the quorum queue's x-delivery-count header; 0 on first delivery.</param>
+public sealed record MessageContext(string MessageId, long DeliveryCount);

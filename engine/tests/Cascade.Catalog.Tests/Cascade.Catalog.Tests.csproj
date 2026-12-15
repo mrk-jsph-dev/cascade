@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cascade.Catalog/Cascade.Catalog.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../../packages/model/examples/*.json" LinkBase="documents/examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../catalog/*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Cascade.Model" />
+  </ItemGroup>
+</Project>

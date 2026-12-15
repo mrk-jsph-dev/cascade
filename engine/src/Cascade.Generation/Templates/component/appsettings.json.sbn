@@ -1,0 +1,53 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+{{~ if project.logging == "serilog" ~}}
+  "Serilog": {
+    "MinimumLevel": {
+      "Default": "Information",
+      "Override": {
+        "Microsoft.AspNetCore": "Warning"
+      }
+    }
+  },
+{{~ end ~}}
+{{~ if project.kind == "gateway" ~}}
+  "ReverseProxy": {
+    "Routes": {
+{{~ for route in project.routes ~}}
+      "{{ route.route_id }}": {
+        "ClusterId": "{{ route.cluster_id }}",
+{{~ if project.rate_limit ~}}
+        "RateLimiterPolicy": "gateway",
+{{~ end ~}}
+        "Match": {
+          "Path": "{{ route.path }}",
+          "Methods": [ "{{ route.verb }}" ]
+        }
+      }{{ if !for.last }},{{ end }}
+{{~ end ~}}
+    },
+    "Clusters": {
+{{~ for cluster in project.clusters ~}}
+      "{{ cluster.cluster_id }}": {
+{{~ if cluster.activity_timeout_ms > 0 ~}}
+        "HttpRequest": {
+          "ActivityTimeout": "{{ cluster.activity_timeout }}"
+        },
+{{~ end ~}}
+        "Destinations": {
+          "primary": {
+            "Address": "{{ cluster.address }}"
+          }
+        }
+      }{{ if !for.last }},{{ end }}
+{{~ end ~}}
+    }
+  },
+{{~ end ~}}
+  "AllowedHosts": "*"
+}

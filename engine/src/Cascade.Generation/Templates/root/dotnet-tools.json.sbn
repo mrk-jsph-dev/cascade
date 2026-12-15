@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "{{ solution.ef_tool.id }}": {
+      "version": "{{ solution.ef_tool.version }}",
+      "commands": [
+        "{{ solution.ef_tool.command }}"
+      ],
+      "rollForward": false
+    }
+  }
+}

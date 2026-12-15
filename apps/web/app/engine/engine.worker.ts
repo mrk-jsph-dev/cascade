@@ -9,6 +9,7 @@
 // Simulation output is flow-controlled: the page acknowledges each batch once it has stored it,
 // and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
 // that falls behind never accumulates an unbounded backlog of messages.
+import type { CatalogBundle, GenerationPreview } from './generation'
 import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
 
 declare const self: DedicatedWorkerGlobalScope
@@ -27,6 +28,9 @@ interface EngineExports {
   DrainNodeMetrics(): Uint8Array
   DrainEdgeMetrics(): Uint8Array
   Summary(): string
+  Catalog(): string
+  GeneratePreview(documentJson: string): string
+  GenerateArchive(documentJson: string): Uint8Array
 }
 
 const MAX_UNACKED_BATCHES = 4
@@ -170,8 +174,7 @@ async function runSimulation(request: Extract<EngineRequest, { type: 'simulate' 
 async function generate(endpoints: number): Promise<void> {
   const started = performance.now()
   const archive = toTransferable(requireEngine().GenerateSampleArchive(endpoints))
-  const digest = await crypto.subtle.digest('SHA-256', archive)
-  const sha256 = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+  const sha256 = await sha256Hex(archive)
   post({ type: 'generated', archive, sha256, ms: performance.now() - started }, [archive])
 }
 
@@ -179,6 +182,18 @@ function validate(request: Extract<EngineRequest, { type: 'validate' }>): void {
   const started = performance.now()
   const report = JSON.parse(requireEngine().Validate(request.document)) as ValidationReport
   post({ type: 'validated', requestId: request.requestId, report, ms: performance.now() - started })
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function generateArchive(request: Extract<EngineRequest, { type: 'generate.archive' }>): Promise<void> {
+  const started = performance.now()
+  const archive = toTransferable(requireEngine().GenerateArchive(request.document))
+  const sha256 = await sha256Hex(archive)
+  post({ type: 'generate.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
 }
 
 // The handler must be registered with addEventListener, never by assigning `self.onmessage`.
@@ -211,6 +226,18 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
         break
       case 'validate':
         validate(request)
+        break
+      case 'catalog':
+        post({ type: 'catalog', requestId: request.requestId, catalog: JSON.parse(requireEngine().Catalog()) as CatalogBundle })
+        break
+      case 'generate.preview': {
+        const started = performance.now()
+        const preview = JSON.parse(requireEngine().GeneratePreview(request.document)) as GenerationPreview
+        post({ type: 'generate.preview', requestId: request.requestId, preview, ms: performance.now() - started })
+        break
+      }
+      case 'generate.archive':
+        await generateArchive(request)
         break
     }
   }

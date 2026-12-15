@@ -1,0 +1,70 @@
+using System.Data.Common;
+using System.Reflection;
+using Dapper;
+
+namespace {{ project.name }}.Data;
+
+/// <summary>
+/// Applies the embedded scripts under {{ source.name }}/ in name order, each in its own transaction,
+/// and records applied scripts in {{ q.migrations }} so every script runs once.
+/// </summary>
+internal static class {{ source.class_name }}Migrator
+{
+    private const string ResourcePrefix = "{{ source.name }}/";
+
+{{~ if source.database.is_postgres ~}}
+    private const string EnsureHistorySql =
+        "CREATE SCHEMA IF NOT EXISTS {{ source.schema }}; CREATE TABLE IF NOT EXISTS {{ q.migrations }} ({{ q.script_name }} varchar(200) PRIMARY KEY, {{ q.applied_at }} timestamptz NOT NULL)";
+{{~ else ~}}
+    private const string EnsureDatabaseSql =
+        "IF DB_ID(N'{{ source.database.database_name }}') IS NULL CREATE DATABASE [{{ source.database.database_name }}]";
+
+    private const string EnsureHistorySql =
+        "IF SCHEMA_ID(N'{{ source.schema }}') IS NULL EXEC(N'CREATE SCHEMA [{{ source.schema }}]'); IF OBJECT_ID(N'{{ q.migrations }}') IS NULL CREATE TABLE {{ q.migrations }} ({{ q.script_name }} nvarchar(200) NOT NULL PRIMARY KEY, {{ q.applied_at }} datetimeoffset NOT NULL)";
+{{~ end ~}}
+
+    private const string AppliedSql = "SELECT {{ q.script_name }} FROM {{ q.migrations }}";
+
+    private const string RecordSql = "INSERT INTO {{ q.migrations }} ({{ q.script_name }}, {{ q.applied_at }}) VALUES (@Name, @AppliedAt)";
+
+    public static async Task ApplyAsync({{ source.class_name }} database, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+{{~ if !source.database.is_postgres ~}}
+        await EnsureDatabaseAsync(database, cancellationToken);
+{{~ end ~}}
+        await using DbConnection connection = await database.OpenConnectionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(EnsureHistorySql, cancellationToken: cancellationToken));
+        HashSet<string> applied = [.. await connection.QueryAsync<string>(new CommandDefinition(AppliedSql, cancellationToken: cancellationToken))];
+
+        Assembly assembly = typeof({{ source.class_name }}Migrator).Assembly;
+        foreach (string resource in assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            string name = resource[ResourcePrefix.Length..];
+            if (applied.Contains(name))
+            {
+                continue;
+            }
+
+            await using Stream stream = assembly.GetManifestResourceStream(resource)!;
+            using var reader = new StreamReader(stream);
+            string script = await reader.ReadToEndAsync(cancellationToken);
+            await using DbTransaction transaction = await connection.BeginTransactionAsync(cancellationToken);
+            await connection.ExecuteAsync(new CommandDefinition(script, transaction: transaction, cancellationToken: cancellationToken));
+            await connection.ExecuteAsync(new CommandDefinition(RecordSql, new { Name = name, AppliedAt = TimeProvider.System.GetUtcNow() }, transaction, cancellationToken: cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+{{~ if !source.database.is_postgres ~}}
+
+    // SQL Server has no equivalent of POSTGRES_DB, so the job creates the database itself,
+    // connected to master.
+    private static async Task EnsureDatabaseAsync({{ source.class_name }} database, CancellationToken cancellationToken)
+    {
+        var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(database.DataSource.ConnectionString) { InitialCatalog = "master" };
+        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(builder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(EnsureDatabaseSql, cancellationToken: cancellationToken));
+    }
+{{~ end ~}}
+}

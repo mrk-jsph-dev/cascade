@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Local stand-ins for the external APIs, so the system runs without them. Not for deployment. -->
+  <PropertyGroup>
+    <RootNamespace>Dev.ExternalStubs</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../{{ solution.name }}.ServiceDefaults/{{ solution.name }}.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

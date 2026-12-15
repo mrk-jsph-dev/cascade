@@ -4,6 +4,8 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
+using Cascade.Catalog;
+using Cascade.Generation.Pipeline;
 using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
@@ -179,6 +181,46 @@ public static partial class EngineExports
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
         return JsonSerializer.Serialize(ArchitectureValidator.Validate(document), ValidationJsonContext.Default.ValidationReport);
+    }
+
+    /// <summary>
+    /// Returns the catalog compiled into this engine (dependencies, deployment targets and practices)
+    /// as camel-case JSON, so the Generate views are built from the same data the generator uses.
+    /// </summary>
+    [JSExport]
+    public static string Catalog() =>
+        JsonSerializer.Serialize(new CatalogBundle(CatalogSet.Embedded.Dependencies, CatalogSet.Embedded.Providers, CatalogSet.Embedded.Practices), HostJsonContext.Default.CatalogBundle);
+
+    /// <summary>
+    /// Generates a document and returns the <see cref="GenerationPreview"/> as camel-case JSON:
+    /// reports, profiles, manifest and every file's text.
+    /// </summary>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    [JSExport]
+    public static string GeneratePreview(string documentJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        GenerationResult result = GenerationPipeline.Generate(document, GeneratorVersion());
+        return JsonSerializer.Serialize(GenerationPipeline.Preview(result), GenerationJsonContext.Default.GenerationPreview);
+    }
+
+    /// <summary>
+    /// Generates a document and returns its deterministic ZIP archive: byte-identical to
+    /// <c>cascade generate --out file.zip</c> for the same document.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Generation is blocked.</exception>
+    [JSExport]
+    public static byte[] GenerateArchive(string documentJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        return GenerationPipeline.CreateArchive(GenerationPipeline.Generate(document, GeneratorVersion()));
+    }
+
+    // Three components, as the CLI reports it, so banners and manifests match across hosts.
+    private static string GeneratorVersion()
+    {
+        Version? version = typeof(GenerationPipeline).Assembly.GetName().Version;
+        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
     }
 
     private static long PendingOutputBytes(ISimulationRun run) =>

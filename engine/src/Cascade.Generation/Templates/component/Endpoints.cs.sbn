@@ -1,0 +1,45 @@
+{{~ for u in project.endpoint_usings ~}}
+using {{ u }};
+{{~ end ~}}
+
+namespace {{ project.name }}.Endpoints;
+
+/// <summary>HTTP operations of {{ project.title | xml }}.</summary>
+internal static class {{ project.name }}Endpoints
+{
+    /// <summary>Maps one endpoint per HTTP-triggered operation.</summary>
+    public static IEndpointRouteBuilder Map{{ project.name }}Endpoints(this IEndpointRouteBuilder endpoints)
+    {
+{{~ for op in project.http_operations ~}}
+        endpoints.Map{{ op.http.verb_pascal }}("{{ op.http.path }}", {{ op.name }}Async).WithName("{{ op.name }}");
+{{~ end ~}}
+        return endpoints;
+    }
+{{~ for op in project.http_operations ~}}
+
+    private static async Task<{{ op.minimal_result }}> {{ op.name }}Async({{ op.endpoint_parameters }})
+    {
+{{~ if op.fluent_validated ~}}
+        FluentValidation.Results.ValidationResult validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return TypedResults.ValidationProblem(validation.ToDictionary());
+        }
+
+{{~ end ~}}
+        {{ op.result_type }} result = await handler.HandleAsync({{ op.handler_arguments }});
+{{~ if op.can_be_not_found ~}}
+        if (!result.IsFound)
+        {
+            return TypedResults.NotFound();
+        }
+
+{{~ end ~}}
+{{~ if op.response_contract ~}}
+        return TypedResults.Ok(result.Value);
+{{~ else ~}}
+        return TypedResults.NoContent();
+{{~ end ~}}
+    }
+{{~ end ~}}
+}

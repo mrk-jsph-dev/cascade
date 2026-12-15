@@ -1,0 +1,17 @@
+using FluentValidation;
+using {{ solution.name }}.Contracts;
+
+namespace {{ project.name }}.Validation;
+
+/// <summary>Checks the required members of <see cref="{{ contract.name }}"/>.</summary>
+internal sealed class {{ contract.name }}Validator : AbstractValidator<{{ contract.name }}>
+{
+    public {{ contract.name }}Validator()
+    {
+{{~ for field in contract.fields ~}}
+{{~ if field.fluent_rule != "" ~}}
+        RuleFor(x => x.{{ field.property }}).{{ field.fluent_rule }};
+{{~ end ~}}
+{{~ end ~}}
+    }
+}

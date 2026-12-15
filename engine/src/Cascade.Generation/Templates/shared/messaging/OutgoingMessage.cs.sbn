@@ -1,0 +1,7 @@
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>A serialized message ready to publish.</summary>
+/// <param name="MessageId">Id consumers deduplicate by; stable across redeliveries and outbox retries.</param>
+/// <param name="MessageType">Contract name, sent as the AMQP type property.</param>
+/// <param name="Payload">JSON body.</param>
+public sealed record OutgoingMessage(string MessageId, string MessageType, string Payload);

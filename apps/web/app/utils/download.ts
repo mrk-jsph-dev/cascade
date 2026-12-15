@@ -3,7 +3,16 @@
  * the page: the blob: URL refers to memory in this document.
  */
 export function downloadText(fileName: string, text: string, type = 'application/json'): void {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+  downloadBlob(fileName, new Blob([text], { type }))
+}
+
+/** Saves binary data, such as a generated ZIP archive, as a file. */
+export function downloadBytes(fileName: string, bytes: ArrayBuffer, type: string): void {
+  downloadBlob(fileName, new Blob([bytes], { type }))
+}
+
+function downloadBlob(fileName: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
   link.download = fileName

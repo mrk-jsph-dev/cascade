@@ -1,0 +1,16 @@
+{
+  "name": {{ solution.title | json }},
+  "image": "{{ solution.image_devcontainer }}",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+  },
+  "postCreateCommand": "dotnet tool restore && dotnet restore",
+  "forwardPorts": [{{ solution.gateway_port }}],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit"
+      ]
+    }
+  }
+}
