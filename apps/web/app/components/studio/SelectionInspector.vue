@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { Group, Trash2, Ungroup } from '@lucide/vue'
+import { computed } from 'vue'
+import { Button } from '~/components/ui/button'
+import { useStudioContext, useStudioDocument, type StudioSelection } from '~/composables/useStudio'
+import { deleteElements, groupNodes, renameGroup, ungroup } from '~/studio/commands'
+import { displayName } from '~/studio/fieldRules'
+
+/** Shown for a group, or for several selected components and connections. */
+const props = defineProps<{ selection: StudioSelection }>()
+const emit = defineEmits<{ close: [] }>()
+const studio = useStudioContext()
+const doc = useStudioDocument()
+const disabled = computed(() => !studio.editable.value)
+
+const group = computed(() => doc.value.groups.find(g => g.id === props.selection.groupId))
+const members = computed(() => group.value ? doc.value.nodes.filter(n => n.groupId === group.value!.id) : doc.value.nodes.filter(n => props.selection.nodeIds.includes(n.id)))
+const title = computed(() => group.value?.name ?? `${props.selection.nodeIds.length + props.selection.edgeIds.length} selected`)
+
+function makeGroup(): void {
+  const { command, groupId } = groupNodes(props.selection.nodeIds)
+  if (studio.execute(command)) studio.select({ nodeIds: [], edgeIds: [], groupId })
+}
+
+function remove(): void {
+  if (studio.execute(deleteElements({ nodeIds: props.selection.nodeIds, edgeIds: props.selection.edgeIds }))) emit('close')
+}
+</script>
+
+<template>
+  <SidePanel
+    :title="title"
+    :icon="Group"
+    closable
+    @close="emit('close')"
+  >
+    <div class="grid gap-4">
+      <InspectorSection :title="group ? 'Group' : 'Selection'">
+        <TextField
+          v-if="group"
+          label="Group name"
+          :value="group.name"
+          :validate="displayName"
+          :disabled="disabled"
+          @commit="v => studio.execute(renameGroup(group!.id, v))"
+        />
+        <p class="text-sm text-text">
+          {{ members.length }} component{{ members.length === 1 ? '' : 's' }}<template v-if="!group && props.selection.edgeIds.length">
+            and {{ props.selection.edgeIds.length }} connection{{ props.selection.edgeIds.length === 1 ? '' : 's' }}
+          </template>
+        </p>
+        <ul class="grid gap-1 text-sm">
+          <li
+            v-for="node in members"
+            :key="node.id"
+          >
+            <button
+              type="button"
+              class="text-left text-text underline-offset-2 hover:underline"
+              @click="studio.focus({ nodeId: node.id })"
+            >
+              {{ node.name }}
+            </button>
+          </li>
+        </ul>
+        <p
+          v-if="group"
+          class="text-xs text-text-muted"
+        >
+          Groups are visual: they never change how the architecture is simulated or generated. A group's frame follows its members.
+        </p>
+      </InspectorSection>
+      <div class="flex flex-wrap gap-2">
+        <DisabledReason
+          v-if="group"
+          v-slot="{ describedBy }"
+          :reason="disabled ? 'Editing is unavailable here.' : undefined"
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="disabled"
+            :aria-describedby="describedBy"
+            @click="studio.execute(ungroup(group.id)) && emit('close')"
+          >
+            <Ungroup aria-hidden="true" /> Ungroup
+          </Button>
+        </DisabledReason>
+        <template v-else>
+          <DisabledReason
+            v-slot="{ describedBy }"
+            :reason="disabled ? 'Editing is unavailable here.' : props.selection.nodeIds.length === 0 ? 'Select components to group.' : undefined"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="disabled || props.selection.nodeIds.length === 0"
+              :aria-describedby="describedBy"
+              @click="makeGroup"
+            >
+              <Group aria-hidden="true" /> Group
+            </Button>
+          </DisabledReason>
+          <DisabledReason
+            v-slot="{ describedBy }"
+            :reason="disabled ? 'Editing is unavailable here.' : undefined"
+          >
+            <Button
+              variant="destructive"
+              size="sm"
+              :disabled="disabled"
+              :aria-describedby="describedBy"
+              @click="remove"
+            >
+              <Trash2 aria-hidden="true" /> Delete selection
+            </Button>
+          </DisabledReason>
+        </template>
+      </div>
+    </div>
+  </SidePanel>
+</template>

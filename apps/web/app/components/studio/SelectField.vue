@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
+
+export interface SelectOption {
+  value: string
+  label: string
+  disabled?: boolean
+}
+
+/** Inspector row with a listbox select; emits `commit` with the chosen value. */
+const props = defineProps<{
+  label: string
+  value: string | undefined
+  options: readonly SelectOption[]
+  help?: string
+  placeholder?: string
+  disabled?: boolean
+}>()
+const emit = defineEmits<{ commit: [value: string] }>()
+
+const model = computed({
+  get: () => props.value,
+  set: (value: string | undefined) => {
+    if (value !== undefined && value !== props.value) emit('commit', value)
+  },
+})
+</script>
+
+<template>
+  <FieldRow
+    :label="props.label"
+    :help="props.help"
+  >
+    <template #default="{ id, describedBy }">
+      <Select
+        v-model="model"
+        :disabled="props.disabled"
+      >
+        <SelectTrigger
+          :id="id"
+          class="w-full"
+          :aria-describedby="describedBy"
+        >
+          <SelectValue :placeholder="props.placeholder ?? 'Choose…'" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem
+            v-for="option in props.options"
+            :key="option.value"
+            :value="option.value"
+            :disabled="option.disabled"
+          >
+            {{ option.label }}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    </template>
+  </FieldRow>
+</template>

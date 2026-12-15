@@ -1,0 +1,91 @@
+// The open document and its edit history. Every change goes through execute(), which checks the
+// resulting document before accepting it: a command can never leave the document in a state that
+// would fail to load (schema or referential integrity), so autosave only ever stores valid
+// documents.
+import { checkIntegrity } from '@cascade/model'
+import type { CascadeDocument, DocumentSchemaValidator } from '@cascade/model'
+import { shallowRef, type ShallowRef } from 'vue'
+import { CommandError, type Command } from './commands'
+import { CommandHistory } from './history'
+
+export type ExecuteResult = { ok: true } | { ok: false, reason: string }
+
+export interface DocumentStoreOptions {
+  /** Schema check; the store also runs the integrity check itself. */
+  validateSchema: DocumentSchemaValidator
+  /** Called after every accepted change, undo and redo, with the new document. */
+  onChange?: (doc: CascadeDocument) => void
+  now?: () => number
+}
+
+export interface HistoryState {
+  undo?: string
+  redo?: string
+}
+
+export class DocumentStore {
+  readonly document: ShallowRef<CascadeDocument>
+  /** Labels of the commands undo and redo would apply; undefined when there is none. */
+  readonly historyState = shallowRef<HistoryState>({})
+  readonly readOnly = shallowRef(false)
+  private readonly history = new CommandHistory()
+
+  constructor(initial: CascadeDocument, private readonly options: DocumentStoreOptions) {
+    this.document = shallowRef(initial)
+  }
+
+  /** Applies a command. Rejected commands leave the document and history unchanged. */
+  execute(command: Command): ExecuteResult {
+    if (this.readOnly.value) return { ok: false, reason: 'This project is read-only here.' }
+    const before = this.document.value
+    let after: CascadeDocument
+    try {
+      after = command.apply(before)
+    }
+    catch (error) {
+      if (error instanceof CommandError) return { ok: false, reason: error.message }
+      throw error
+    }
+    if (after === before) return { ok: true }
+    const problem = this.check(after)
+    if (problem) return { ok: false, reason: problem }
+    this.history.record({ label: command.label, before, after, coalesceKey: command.coalesceKey, at: (this.options.now ?? Date.now)() })
+    this.commit(after)
+    return { ok: true }
+  }
+
+  undo(): boolean {
+    if (this.readOnly.value) return false
+    const entry = this.history.undo()
+    if (!entry) return false
+    this.commit(entry.before)
+    return true
+  }
+
+  redo(): boolean {
+    if (this.readOnly.value) return false
+    const entry = this.history.redo()
+    if (!entry) return false
+    this.commit(entry.after)
+    return true
+  }
+
+  /** Ends the current coalescing run, e.g. when an inspector field loses focus. */
+  seal(): void {
+    this.history.seal()
+  }
+
+  /** The first reason `doc` is invalid, or null. */
+  check(doc: CascadeDocument): string | null {
+    const schema = this.options.validateSchema(doc)
+    if (!schema.valid) return schema.issues[0]?.message ?? 'The change produces an invalid document.'
+    const integrity = checkIntegrity(doc)
+    return integrity.length > 0 ? integrity[0]!.message : null
+  }
+
+  private commit(doc: CascadeDocument): void {
+    this.document.value = doc
+    this.historyState.value = { undo: this.history.undoLabel, redo: this.history.redoLabel }
+    this.options.onChange?.(doc)
+  }
+}

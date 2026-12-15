@@ -33,7 +33,8 @@ async function importFile(page: Page, name: string, contents: string | Buffer): 
 test('a template opened as a copy persists across reloads', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
   await openTemplate(page, 'E-commerce Platform')
-  await expect(page.getByRole('img', { name: 'Architecture diagram: 11 components, 11 connections' })).toBeVisible()
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(11)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(11)
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'E-commerce Platform' })).toBeVisible()
@@ -56,7 +57,7 @@ test('the new-project form validates the name and creates a blank project', asyn
   await page.getByLabel('Description').fill('Card payments and refunds.')
   await page.getByRole('button', { name: 'Create project' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Payments platform' })).toBeVisible()
-  await expect(page.getByText('This architecture is empty')).toBeVisible()
+  await expect(page.getByText('Start your architecture')).toBeVisible()
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Payments platform' })).toBeVisible()

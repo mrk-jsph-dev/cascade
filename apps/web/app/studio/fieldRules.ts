@@ -1,0 +1,57 @@
+// Field checks used by the inspectors before a value is committed. The patterns mirror the JSON
+// Schema (packages/model/schema), so a value that passes here also passes the store's schema check;
+// the messages say what to type instead of which pattern failed.
+
+export type FieldRule = (text: string) => string | null
+
+/** True when `text` contains a C0 control character or DEL, which names may not include. */
+function hasControlCharacter(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code < 0x20 || code === 0x7F) return true
+  }
+  return false
+}
+
+export const displayName: FieldRule = text =>
+  text.length === 0
+    ? 'Enter a name.'
+    : text.length > 80
+      ? 'Use at most 80 characters.'
+      : hasControlCharacter(text) ? 'Remove control characters.' : null
+
+export const description: FieldRule = text => (text.length > 2000 ? 'Use at most 2000 characters.' : null)
+
+export const slug: FieldRule = text =>
+  /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(text) && text.length <= 40
+    ? null
+    : 'Use lower-case letters, digits and single hyphens, starting with a letter (at most 40 characters).'
+
+export const identifier: FieldRule = text =>
+  /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(text) ? null : 'Use letters and digits only, starting with a letter (at most 64 characters).'
+
+export const httpPath: FieldRule = text =>
+  /^\/[A-Za-z0-9/_{}.-]*$/.test(text) && text.length <= 200
+    ? null
+    : 'Start with / and use letters, digits, / _ - . and {parameters}.'
+
+export const channelName: FieldRule = text =>
+  /^[a-z][a-z0-9]*([.-][a-z0-9]+)*$/.test(text) && text.length <= 64
+    ? null
+    : 'Use lower-case letters and digits separated by single dots or hyphens, e.g. orders.placed.'
+
+export const envVar: FieldRule = text =>
+  /^[A-Z][A-Z0-9_]{0,63}$/.test(text) ? null : 'Use upper-case letters, digits and underscores, starting with a letter.'
+
+/** Combines a format rule with a uniqueness check against `taken` (compared case-insensitively when asked). */
+export function unique(rule: FieldRule, taken: () => Iterable<string>, what: string, ignoreCase = false): FieldRule {
+  return (text) => {
+    const format = rule(text)
+    if (format) return format
+    const key = ignoreCase ? text.toLowerCase() : text
+    for (const value of taken()) {
+      if ((ignoreCase ? value.toLowerCase() : value) === key) return `Another ${what} already uses this name.`
+    }
+    return null
+  }
+}

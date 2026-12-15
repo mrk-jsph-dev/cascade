@@ -19,5 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="../Cascade.Simulation/Cascade.Simulation.csproj" />
     <ProjectReference Include="../Cascade.Generation/Cascade.Generation.csproj" />
+    <ProjectReference Include="../Cascade.Validation/Cascade.Validation.csproj" />
   </ItemGroup>
 </Project>

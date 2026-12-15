@@ -5,8 +5,11 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Cascade.Generation.Samples;
+using Cascade.Model;
+using Cascade.Model.Serialization;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
+using Cascade.Validation;
 
 namespace Cascade.Wasm;
 
@@ -127,6 +130,18 @@ public static partial class EngineExports
     /// <param name="endpointCount">Number of endpoints to generate.</param>
     [JSExport]
     public static byte[] GenerateSampleArchive(int endpointCount) => SampleServiceScaffold.CreateArchive(endpointCount);
+
+    /// <summary>
+    /// Validates a document and returns the <see cref="ValidationReport"/> as camel-case JSON.
+    /// </summary>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    /// <exception cref="Cascade.Model.Serialization.DocumentFormatException">The document cannot be read.</exception>
+    [JSExport]
+    public static string Validate(string documentJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        return JsonSerializer.Serialize(ArchitectureValidator.Validate(document), ValidationJsonContext.Default.ValidationReport);
+    }
 
     private static PipelineBenchmark Current() =>
         s_benchmark ?? throw new InvalidOperationException("No benchmark run has been started.");
