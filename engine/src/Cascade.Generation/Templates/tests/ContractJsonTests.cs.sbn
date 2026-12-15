@@ -1,0 +1,27 @@
+using System.Text.Json;
+using {{ solution.name }}.Contracts;
+
+namespace Contracts.Tests;
+
+/// <summary>Contracts serialize with camelCase members and read back, so every component agrees on the wire format.</summary>
+public sealed class ContractJsonTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+{{~ for c in solution.contracts ~}}
+
+    [Fact]
+    public void {{ c.name }}_round_trips_as_camel_case_json()
+    {
+        {{ c.name }} sample = ContractSamples.{{ c.name }}(Guid.CreateVersion7(Now), Now);
+
+        string json = JsonSerializer.Serialize(sample, ContractJson.Options);
+        using JsonDocument document = JsonDocument.Parse(json);
+{{~ for f in c.fields ~}}
+{{~ if f.required ~}}
+        Assert.True(document.RootElement.TryGetProperty("{{ f.json_name }}", out _), "{{ f.json_name }} is missing");
+{{~ end ~}}
+{{~ end ~}}
+        Assert.NotNull(JsonSerializer.Deserialize<{{ c.name }}>(json, ContractJson.Options));
+    }
+{{~ end ~}}
+}

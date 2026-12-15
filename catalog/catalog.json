@@ -1,0 +1,577 @@
+{
+  "$schema": "./schema/catalog.schema.json",
+  "catalogVersion": "1.0.0",
+  "advisorySnapshotDate": "2026-12-15",
+  "targetFrameworks": [
+    {
+      "id": "net10.0",
+      "label": ".NET 10 (LTS)",
+      "status": "recommended",
+      "sdkVersion": "10.0.100",
+      "sdkRollForward": "latestFeature",
+      "supportEnds": "2028-11-14",
+      "note": "Long-term support release; generated projects target it."
+    },
+    {
+      "id": "net11.0",
+      "label": ".NET 11 (STS)",
+      "status": "blocked",
+      "sdkVersion": "11.0.100",
+      "sdkRollForward": "latestFeature",
+      "supportEnds": "2028-11-14",
+      "note": "Standard-term support release; generated projects target the current LTS."
+    }
+  ],
+  "adapters": [
+    { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
+    { "id": "java", "label": "Java", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
+    { "id": "node", "label": "Node.js", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
+    { "id": "python", "label": "Python", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
+    { "id": "go", "label": "Go", "status": "roadmap", "reason": "Only .NET services are generated in this release." }
+  ],
+  "categories": [
+    {
+      "id": "api",
+      "label": "API style",
+      "description": "How HTTP operations become endpoints.",
+      "appliesTo": ["service"],
+      "defaultOption": "minimal-apis"
+    },
+    {
+      "id": "persistence",
+      "label": "Data access",
+      "description": "How operations read and write their databases.",
+      "appliesTo": ["service", "worker"],
+      "defaultOption": "efcore"
+    },
+    {
+      "id": "validation",
+      "label": "Request validation",
+      "description": "How request bodies are checked before an operation runs.",
+      "appliesTo": ["service"],
+      "defaultOption": "data-annotations"
+    },
+    {
+      "id": "logging",
+      "label": "Logging",
+      "description": "Structured logging provider.",
+      "appliesTo": ["gateway", "service", "worker"],
+      "defaultOption": "builtin"
+    },
+    {
+      "id": "messaging",
+      "label": "Messaging",
+      "description": "Broker client used by publishers and consumers.",
+      "appliesTo": ["service", "worker"],
+      "defaultOption": "rabbitmq"
+    },
+    {
+      "id": "cache",
+      "label": "Cache client",
+      "description": "Client for Redis-compatible caches.",
+      "appliesTo": ["service", "worker"],
+      "defaultOption": "redis"
+    },
+    {
+      "id": "gateway",
+      "label": "Gateway",
+      "description": "Reverse proxy that routes HTTP edges from the gateway.",
+      "appliesTo": ["gateway"],
+      "defaultOption": "yarp"
+    }
+  ],
+  "options": [
+    {
+      "id": "minimal-apis",
+      "category": "api",
+      "label": "Minimal APIs",
+      "description": "Route handlers with typed results and endpoint groups.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Microsoft.AspNetCore.OpenApi"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "controllers",
+      "category": "api",
+      "label": "Controllers",
+      "description": "[ApiController] classes with attribute routing.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Microsoft.AspNetCore.OpenApi"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "efcore",
+      "category": "persistence",
+      "label": "EF Core",
+      "description": "DbContext per database with versioned migrations applied by a migration job.",
+      "status": "supported",
+      "reason": null,
+      "packages": [
+        "Microsoft.EntityFrameworkCore.Design",
+        "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore",
+        "Npgsql.EntityFrameworkCore.PostgreSQL",
+        "Microsoft.EntityFrameworkCore.SqlServer"
+      ],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "dapper",
+      "category": "persistence",
+      "label": "Dapper",
+      "description": "Parameterized SQL with versioned scripts applied by a migration job.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Dapper", "Npgsql", "Microsoft.Data.SqlClient", "Microsoft.Bcl.Cryptography"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "data-annotations",
+      "category": "validation",
+      "label": "Data annotations",
+      "description": "Built-in validation from [Required] and related attributes.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "fluentvalidation",
+      "category": "validation",
+      "label": "FluentValidation",
+      "description": "Validator classes per request contract.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["FluentValidation", "FluentValidation.DependencyInjectionExtensions"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "builtin",
+      "category": "logging",
+      "label": "Built-in ILogger",
+      "description": "Console logging with JSON output and OpenTelemetry export when enabled.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "serilog",
+      "category": "logging",
+      "label": "Serilog",
+      "description": "Serilog with compact JSON console output, configured from appsettings.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Serilog.AspNetCore"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "rabbitmq",
+      "category": "messaging",
+      "label": "RabbitMQ.Client",
+      "description": "Async channel API with publisher confirms and quorum queues.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["RabbitMQ.Client"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "redis",
+      "category": "cache",
+      "label": "StackExchange.Redis",
+      "description": "IDistributedCache backed by a Redis-compatible server.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Microsoft.Extensions.Caching.StackExchangeRedis"],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "yarp",
+      "category": "gateway",
+      "label": "YARP",
+      "description": "Reverse proxy with routes generated from the gateway's HTTP edges.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Yarp.ReverseProxy"],
+      "requires": [],
+      "conflicts": []
+    }
+  ],
+  "profiles": [
+    {
+      "id": "recommended",
+      "label": "Recommended",
+      "description": "Minimal APIs, EF Core, data annotations and built-in logging.",
+      "verifiedOn": null,
+      "options": [
+        { "category": "api", "option": "minimal-apis" },
+        { "category": "persistence", "option": "efcore" },
+        { "category": "validation", "option": "data-annotations" },
+        { "category": "logging", "option": "builtin" },
+        { "category": "messaging", "option": "rabbitmq" },
+        { "category": "cache", "option": "redis" },
+        { "category": "gateway", "option": "yarp" }
+      ]
+    },
+    {
+      "id": "controllers-dapper",
+      "label": "Controllers and Dapper",
+      "description": "Controllers, Dapper, FluentValidation and Serilog.",
+      "verifiedOn": null,
+      "options": [
+        { "category": "api", "option": "controllers" },
+        { "category": "persistence", "option": "dapper" },
+        { "category": "validation", "option": "fluentvalidation" },
+        { "category": "logging", "option": "serilog" },
+        { "category": "messaging", "option": "rabbitmq" },
+        { "category": "cache", "option": "redis" },
+        { "category": "gateway", "option": "yarp" }
+      ]
+    },
+    {
+      "id": "minimal-dapper",
+      "label": "Minimal APIs and Dapper",
+      "description": "Minimal APIs, Dapper, data annotations and Serilog.",
+      "verifiedOn": null,
+      "options": [
+        { "category": "api", "option": "minimal-apis" },
+        { "category": "persistence", "option": "dapper" },
+        { "category": "validation", "option": "data-annotations" },
+        { "category": "logging", "option": "serilog" },
+        { "category": "messaging", "option": "rabbitmq" },
+        { "category": "cache", "option": "redis" },
+        { "category": "gateway", "option": "yarp" }
+      ]
+    },
+    {
+      "id": "controllers-efcore",
+      "label": "Controllers and EF Core",
+      "description": "Controllers, EF Core, FluentValidation and built-in logging.",
+      "verifiedOn": null,
+      "options": [
+        { "category": "api", "option": "controllers" },
+        { "category": "persistence", "option": "efcore" },
+        { "category": "validation", "option": "fluentvalidation" },
+        { "category": "logging", "option": "builtin" },
+        { "category": "messaging", "option": "rabbitmq" },
+        { "category": "cache", "option": "redis" },
+        { "category": "gateway", "option": "yarp" }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "id": "Microsoft.AspNetCore.OpenApi",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/aspnetcore",
+      "versions": [
+        { "version": "10.0.16", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Microsoft.Extensions.Http.Resilience",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/extensions",
+      "versions": [
+        { "version": "10.11.1", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "RabbitMQ.Client",
+      "license": "Apache-2.0 OR MPL-2.0",
+      "projectUrl": "https://github.com/rabbitmq/rabbitmq-dotnet-client",
+      "versions": [
+        { "version": "7.3.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Npgsql.EntityFrameworkCore.PostgreSQL",
+      "license": "PostgreSQL",
+      "projectUrl": "https://github.com/npgsql/efcore.pg",
+      "versions": [
+        {
+          "version": "10.0.4",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "Microsoft.EntityFrameworkCore.Relational", "range": "[10.0.15, 11.0.0)" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.EntityFrameworkCore.SqlServer",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/efcore",
+      "versions": [
+        {
+          "version": "10.0.16",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "Microsoft.EntityFrameworkCore.Relational", "range": "[10.0.16, )" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.EntityFrameworkCore.Design",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/efcore",
+      "versions": [
+        {
+          "version": "10.0.16",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "Microsoft.EntityFrameworkCore.Relational", "range": "[10.0.16, )" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/aspnetcore",
+      "versions": [
+        {
+          "version": "10.0.16",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "Microsoft.EntityFrameworkCore.Relational", "range": "[10.0.16, )" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "Dapper",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/DapperLib/Dapper",
+      "versions": [
+        { "version": "2.1.100", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Npgsql",
+      "license": "PostgreSQL",
+      "projectUrl": "https://github.com/npgsql/npgsql",
+      "versions": [
+        { "version": "10.0.4", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] },
+        {
+          "version": "8.0.2",
+          "status": "blocked",
+          "tfms": ["net10.0"],
+          "requires": [],
+          "advisories": [
+            { "id": "GHSA-x9vc-6hfv-hg8c", "aliases": ["CVE-2024-32655"], "severity": "high", "summary": "SQL injection via protocol message size overflow; fixed in 8.0.3." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.Data.SqlClient",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/SqlClient",
+      "versions": [
+        { "version": "8.0.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] },
+        {
+          "version": "5.1.2",
+          "status": "blocked",
+          "tfms": ["net10.0"],
+          "requires": [],
+          "advisories": [
+            { "id": "GHSA-98g6-xh36-x2p7", "aliases": ["CVE-2024-0056"], "severity": "high", "summary": "Security feature bypass in the SQL data provider; fixed in 5.1.3." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.Bcl.Cryptography",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/runtime",
+      "versions": [
+        { "version": "10.0.16", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] },
+        {
+          "version": "10.0.15",
+          "status": "blocked",
+          "tfms": ["net10.0"],
+          "requires": [],
+          "advisories": [
+            { "id": "GHSA-jhxf-6qff-p2jg", "aliases": ["CVE-2026-128145"], "severity": "high", "summary": ".NET denial of service; fixed in 10.0.16." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Yarp.ReverseProxy",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/yarp",
+      "versions": [
+        { "version": "2.3.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] },
+        {
+          "version": "2.0.0",
+          "status": "blocked",
+          "tfms": ["net10.0"],
+          "requires": [],
+          "advisories": [
+            { "id": "GHSA-jrjw-qgr2-wfcg", "aliases": ["CVE-2023-33141"], "severity": "high", "summary": "Denial of service; fixed in 2.0.1." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OpenTelemetry.Extensions.Hosting",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet",
+      "versions": [
+        {
+          "version": "1.22.0",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "OpenTelemetry", "range": "[1.22.0, )" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "OpenTelemetry.Exporter.OpenTelemetryProtocol",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet",
+      "versions": [
+        {
+          "version": "1.22.0",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "OpenTelemetry", "range": "[1.22.0, )" }],
+          "advisories": []
+        },
+        {
+          "version": "1.15.1",
+          "status": "blocked",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "OpenTelemetry", "range": "[1.15.1, )" }],
+          "advisories": [
+            { "id": "GHSA-q834-8qmm-v933", "aliases": ["CVE-2026-40182"], "severity": "moderate", "summary": "OTLP exporter reads unbounded HTTP response bodies; fixed in 1.15.2." },
+            { "id": "GHSA-mr8r-92fq-pj8p", "aliases": ["CVE-2026-40891"], "severity": "moderate", "summary": "Unbounded grpc-status-details-bin parsing in OTLP/gRPC retries; fixed in 1.15.3." },
+            { "id": "GHSA-4625-4j76-fww9", "aliases": ["CVE-2026-42191"], "severity": "moderate", "summary": "Disk retry default temp path enables local blob injection; fixed in 1.15.3." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OpenTelemetry.Instrumentation.AspNetCore",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
+      "versions": [
+        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "OpenTelemetry.Instrumentation.Http",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
+      "versions": [
+        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "OpenTelemetry.Instrumentation.Runtime",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
+      "versions": [
+        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Serilog.AspNetCore",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/serilog/serilog-aspnetcore",
+      "versions": [
+        { "version": "10.0.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "FluentValidation",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/FluentValidation/FluentValidation",
+      "versions": [
+        { "version": "12.2.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "FluentValidation.DependencyInjectionExtensions",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/FluentValidation/FluentValidation",
+      "versions": [
+        {
+          "version": "12.2.0",
+          "status": "recommended",
+          "tfms": ["net10.0"],
+          "requires": [{ "packageId": "FluentValidation", "range": "[12.2.0, )" }],
+          "advisories": []
+        }
+      ]
+    },
+    {
+      "id": "Microsoft.Extensions.Caching.StackExchangeRedis",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/aspnetcore",
+      "versions": [
+        { "version": "10.0.16", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Microsoft.AspNetCore.Mvc.Testing",
+      "license": "MIT",
+      "projectUrl": "https://github.com/dotnet/aspnetcore",
+      "versions": [
+        { "version": "10.0.16", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Microsoft.NET.Test.Sdk",
+      "license": "MIT",
+      "projectUrl": "https://github.com/microsoft/vstest",
+      "versions": [
+        { "version": "18.13.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "xunit.v3",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/xunit/xunit",
+      "versions": [
+        { "version": "4.0.4", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "xunit.runner.visualstudio",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/xunit/visualstudio.xunit",
+      "versions": [
+        { "version": "4.0.2", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    }
+  ],
+  "tools": [
+    { "id": "dotnet-ef", "command": "dotnet-ef", "version": "10.0.16", "license": "MIT" }
+  ],
+  "images": [
+    { "id": "dotnet-sdk", "image": "mcr.microsoft.com/dotnet/sdk", "tag": "10.0.405-noble", "license": "MIT", "purpose": "Build stage of service images." },
+    { "id": "dotnet-aspnet", "image": "mcr.microsoft.com/dotnet/aspnet", "tag": "10.0.16-noble-chiseled", "license": "MIT", "purpose": "Runtime stage of service images; distroless, non-root." },
+    { "id": "postgres", "image": "postgres", "tag": "18.7-alpine", "license": "PostgreSQL", "purpose": "PostgreSQL databases." },
+    { "id": "sqlserver", "image": "mcr.microsoft.com/mssql/server", "tag": "2025-CU9-ubuntu-24.04", "license": "LicenseRef-Microsoft-SQL-Server-Developer", "purpose": "SQL Server databases (Developer edition, for local development only)." },
+    { "id": "rabbitmq", "image": "rabbitmq", "tag": "4.3.9-management-alpine", "license": "MPL-2.0", "purpose": "Message broker." },
+    { "id": "valkey", "image": "valkey/valkey", "tag": "9.0.9-alpine", "license": "BSD-3-Clause", "purpose": "Redis-compatible cache." },
+    { "id": "aspire-dashboard", "image": "mcr.microsoft.com/dotnet/aspire-dashboard", "tag": "13.6.5", "license": "MIT", "purpose": "Local OTLP endpoint and telemetry viewer." },
+    { "id": "devcontainer", "image": "mcr.microsoft.com/devcontainers/dotnet", "tag": "3.0.1-10.0-noble", "license": "MIT", "purpose": "Dev container with the .NET SDK." }
+  ]
+}

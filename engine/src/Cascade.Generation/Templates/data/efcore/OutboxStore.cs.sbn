@@ -1,0 +1,36 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using {{ solution.name }}.Messaging;
+
+namespace {{ project.name }}.Data;
+
+/// <summary>Outbox of {{ source.database.title | xml }}.</summary>
+internal sealed class {{ source.name }}OutboxStore({{ source.class_name }} database, TimeProvider timeProvider) : IOutboxStore
+{
+    // Locks the claimed rows until the transaction ends and skips rows other dispatchers hold, so
+    // replicas share the backlog without publishing a row twice at the same time. The batch size
+    // is passed as a parameter ({0}), never formatted into the text.
+{{~ if source.database.is_postgres ~}}
+    private const string ClaimSql =
+        "SELECT * FROM {{ source.schema }}.{{ source.tables.outbox }} WHERE {{ source.tables.dispatched_at }} IS NULL ORDER BY {{ source.tables.id }} LIMIT {0} FOR UPDATE SKIP LOCKED";
+{{~ else ~}}
+    private const string ClaimSql =
+        "SELECT TOP ({0}) * FROM [{{ source.schema }}].[{{ source.tables.outbox }}] WITH (UPDLOCK, READPAST, ROWLOCK) WHERE [{{ source.tables.dispatched_at }}] IS NULL ORDER BY [{{ source.tables.id }}]";
+{{~ end ~}}
+
+    public async Task<int> DispatchAsync(Func<string, OutgoingMessage, CancellationToken, Task> publish, int batchSize, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(publish);
+        await using IDbContextTransaction transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        List<OutboxMessage> batch = await database.OutboxMessages.FromSqlRaw(ClaimSql, batchSize).ToListAsync(cancellationToken);
+        foreach (OutboxMessage message in batch)
+        {
+            await publish(message.Exchange, message.ToOutgoing(), cancellationToken);
+            message.DispatchedAt = timeProvider.GetUtcNow();
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return batch.Count;
+    }
+}

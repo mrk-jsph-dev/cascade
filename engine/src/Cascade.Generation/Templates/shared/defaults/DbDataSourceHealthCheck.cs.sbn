@@ -1,0 +1,25 @@
+using System.Data.Common;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+
+namespace {{ solution.name }}.ServiceDefaults;
+
+/// <summary>Readiness check that opens a connection from a <see cref="DbDataSource"/> and runs <c>SELECT 1</c>.</summary>
+public sealed class DbDataSourceHealthCheck(DbDataSource dataSource) : IHealthCheck
+{
+    /// <inheritdoc/>
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using DbConnection connection = await dataSource.OpenConnectionAsync(cancellationToken);
+            await using DbCommand command = connection.CreateCommand();
+            command.CommandText = "SELECT 1";
+            await command.ExecuteScalarAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
+        catch (DbException ex)
+        {
+            return HealthCheckResult.Unhealthy("The database is not reachable.", ex);
+        }
+    }
+}

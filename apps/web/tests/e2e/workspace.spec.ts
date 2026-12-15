@@ -190,11 +190,12 @@ test('no WCAG 2.2 AA violations on an open project and the populated workspace',
   await expectNoAxeViolations(page)
 })
 
-test('unavailable modes are disabled with a reason that keyboard and screen-reader users can reach', async ({ page }) => {
+test('every mode of a project is reachable from the mode tabs', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
-  const generate = page.getByRole('navigation', { name: 'Mode' }).getByRole('button', { name: 'Generate' })
-  await expect(generate).toBeDisabled()
-  await expect(generate).toHaveAccessibleDescription('Code generation is not available yet.')
-  await page.locator('header [data-disabled-reason]').first().focus()
-  await expect(page.getByRole('tooltip')).toContainText('Code generation is not available yet.')
+  const modes = page.getByRole('navigation', { name: 'Mode' })
+  for (const [mode, path] of [['Simulate', /\/simulate$/], ['Generate', /\/generate$/], ['Design', /\/design$/]] as const) {
+    await modes.getByRole('link', { name: mode }).click()
+    await expect(page).toHaveURL(path)
+    await expect(modes.getByRole('link', { name: mode })).toHaveAttribute('aria-current', 'page')
+  }
 })

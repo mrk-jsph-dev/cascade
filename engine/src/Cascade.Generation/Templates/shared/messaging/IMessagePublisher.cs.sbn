@@ -1,0 +1,11 @@
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>Publishes messages and waits until the broker has confirmed them.</summary>
+public interface IMessagePublisher
+{
+    /// <summary>Serializes <paramref name="message"/> as camelCase JSON and publishes it with a new message id.</summary>
+    Task PublishAsync<T>(ExchangeTopology topology, T message, CancellationToken cancellationToken);
+
+    /// <summary>Publishes an already serialized message, keeping its id (used by the outbox dispatcher).</summary>
+    Task PublishAsync(ExchangeTopology topology, OutgoingMessage message, CancellationToken cancellationToken);
+}

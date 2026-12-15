@@ -1,0 +1,85 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using {{ solution.name }}.Contracts;
+
+namespace Smoke.Tests;
+
+/// <summary>
+/// End-to-end checks against the running Compose stack. They are skipped unless SMOKE_TESTS=1:
+/// <code>
+/// docker compose up --build --wait
+/// SMOKE_TESTS=1 dotnet test --project tests/Smoke.Tests
+/// </code>
+/// </summary>
+public sealed class SmokeTests
+{
+    private const string SkipReason = "Set SMOKE_TESTS=1 with the Compose stack running.";
+    private static readonly bool Enabled = Environment.GetEnvironmentVariable("SMOKE_TESTS") == "1";
+    private static readonly Uri Gateway = new(Environment.GetEnvironmentVariable("SMOKE_GATEWAY_URL") ?? "http://localhost:{{ solution.gateway_port }}/");
+    private static readonly TimeSpan MessageWait = TimeSpan.FromSeconds(60);
+{{~ for route in solution.smoke_routes ~}}
+
+    [Fact]
+    public async Task {{ route.test_name }}()
+    {
+        Assert.SkipUnless(Enabled, SkipReason);
+        using var client = new HttpClient { BaseAddress = Gateway };
+        using HttpResponseMessage response = await Send{{ route.name }}Async(client);
+{{~ if route.expects_success ~}}
+        Assert.True(response.IsSuccessStatusCode, $"{{ route.verb }} {{ route.path_in_interpolation }} returned {(int)response.StatusCode}");
+{{~ else ~}}
+        // A fresh id names no resource, so NotFound is as correct as success; a server error is not.
+        Assert.True(response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound, $"{{ route.verb }} {{ route.path_in_interpolation }} returned {(int)response.StatusCode}");
+{{~ end ~}}
+    }
+{{~ end ~}}
+{{~ if solution.smoke_inboxes.size > 0 ~}}
+
+    [Fact]
+    public async Task Requests_reach_every_consumer()
+    {
+        Assert.SkipUnless(Enabled, SkipReason);
+        using var gateway = new HttpClient { BaseAddress = Gateway };
+{{~ for route in solution.smoke_routes ~}}
+{{~ if route.expects_success ~}}
+        (await Send{{ route.name }}Async(gateway)).Dispose();
+{{~ end ~}}
+{{~ end ~}}
+
+{{~ for inbox in solution.smoke_inboxes ~}}
+        await WaitForProcessedMessagesAsync(new Uri("http://localhost:{{ inbox.port }}/"), "{{ inbox.title | cs }}");
+{{~ end ~}}
+    }
+
+    private static async Task WaitForProcessedMessagesAsync(Uri component, string name)
+    {
+        using var client = new HttpClient { BaseAddress = component };
+        DateTimeOffset deadline = DateTimeOffset.UtcNow + MessageWait;
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            using JsonDocument inbox = JsonDocument.Parse(await client.GetStringAsync(new Uri("dev/inbox", UriKind.Relative), TestContext.Current.CancellationToken));
+            if (inbox.RootElement.GetProperty("count").GetInt32() > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        }
+
+        Assert.Fail($"{name} processed no message within {MessageWait.TotalSeconds} seconds.");
+    }
+{{~ end ~}}
+{{~ for route in solution.smoke_routes ~}}
+
+    private static async Task<HttpResponseMessage> Send{{ route.name }}Async(HttpClient client)
+    {
+        Guid id = Guid.CreateVersion7();
+        using var message = new HttpRequestMessage(HttpMethod.{{ route.verb_pascal }}, new Uri($"{{ route.uri_expression }}", UriKind.Relative));
+{{~ if route.request_contract ~}}
+        message.Content = JsonContent.Create(ContractSamples.{{ route.request_contract }}(id, DateTimeOffset.UtcNow), options: ContractJson.Options);
+{{~ end ~}}
+        return await client.SendAsync(message, TestContext.Current.CancellationToken);
+    }
+{{~ end ~}}
+}

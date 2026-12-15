@@ -1,0 +1,52 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace {{ solution.name }}.Messaging;
+
+/// <summary>Registration of the broker connection, publisher, consumers and outbox dispatchers.</summary>
+public static class MessagingExtensions
+{
+    /// <summary>
+    /// Registers the connection to the broker named <paramref name="connectionName"/> under
+    /// ConnectionStrings, the publisher and a readiness check.
+    /// </summary>
+    public static IHostApplicationBuilder AddRabbitMqMessaging(
+        this IHostApplicationBuilder builder,
+        string connectionName,
+        IEnumerable<ExchangeTopology> exchanges)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.Services.AddOptions<RabbitMqOptions>()
+            .Configure<IConfiguration>((options, configuration) =>
+            {
+                options.ConnectionString = configuration.GetConnectionString(connectionName) ?? string.Empty;
+                options.ClientName = builder.Environment.ApplicationName;
+            })
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<RabbitMqConnection>();
+        builder.Services.AddSingleton<IMessagePublisher, RabbitMqPublisher>();
+        builder.Services.AddSingleton(new ExchangeRegistry(exchanges));
+        builder.Services.AddHealthChecks().AddCheck<RabbitMqHealthCheck>("message-broker", tags: [{{ solution.name }}.ServiceDefaults.ServiceDefaultsExtensions.ReadyTag]);
+        return builder;
+    }
+
+    /// <summary>Registers a consumer of <paramref name="topology"/> and its scoped handler.</summary>
+    public static IServiceCollection AddMessageConsumer<TMessage, THandler>(this IServiceCollection services, QueueTopology topology)
+        where THandler : class, IMessageHandler<TMessage>
+    {
+        services.AddScoped<THandler>();
+        services.AddHostedService(provider => ActivatorUtilities.CreateInstance<RabbitMqConsumer<TMessage, THandler>>(provider, topology));
+        return services;
+    }
+
+    /// <summary>Registers a scoped outbox store and the dispatcher that drains it.</summary>
+    public static IServiceCollection AddOutboxDispatcher<TStore>(this IServiceCollection services)
+        where TStore : class, IOutboxStore
+    {
+        services.AddScoped<TStore>();
+        services.AddHostedService<OutboxDispatcher<TStore>>();
+        return services;
+    }
+}
