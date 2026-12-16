@@ -2,9 +2,10 @@
 import type { Component } from 'vue'
 
 /**
- * Card for an architecture component type: a colored icon tile, a title and a one-line
- * description. The tone encodes the component family (compute, messaging, storage, neutral);
- * the title always names it, so color is never the only cue.
+ * Card for an architecture component type: a colored icon tile, a title and a short
+ * description, which wraps rather than being cut off. The tone encodes the component family
+ * (compute, messaging, storage, neutral); the title always names it, so color is never the only
+ * cue.
  */
 export type ComponentTone = 'compute' | 'messaging' | 'storage' | 'neutral'
 
@@ -35,7 +36,7 @@ const TONE_CLASS: Record<ComponentTone, string> = {
       <p class="truncate text-sm font-semibold text-text">
         {{ props.title }}
       </p>
-      <p class="truncate text-2xs text-text-muted">
+      <p class="text-2xs text-text-muted">
         {{ props.description }}
       </p>
     </div>

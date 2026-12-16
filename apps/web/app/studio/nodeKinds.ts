@@ -1,5 +1,6 @@
-// Presentation of each component kind: palette entry, icon and tone. Kept apart from the pure
-// document modules so they stay free of UI dependencies.
+// Presentation of each component kind: palette entry with a plain-language line about what the
+// kind is for, icon and tone. Kept apart from the pure document modules so they stay free of UI
+// dependencies.
 import type { NodeKind } from '@cascade/model'
 import { Activity, Box, Cog, Database, Globe, Inbox, Layers, Zap, type LucideIcon } from '@lucide/vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
@@ -19,14 +20,14 @@ const info = (kind: NodeKind, description: string, icon: LucideIcon, group: Node
 
 /** In palette order. */
 export const NODE_KINDS: readonly NodeKindInfo[] = [
-  info('gateway', 'Entry point, routing, rate limiting', Layers, 'Compute'),
-  info('service', 'Business service with HTTP or message operations', Box, 'Compute'),
-  info('worker', 'Background processing of messages', Cog, 'Compute'),
-  info('broker', 'Queues and topics, publish/subscribe', Inbox, 'Messaging'),
-  info('database', 'Relational database (PostgreSQL or SQL Server)', Database, 'Storage'),
-  info('cache', 'In-memory cache (Redis-compatible)', Zap, 'Storage'),
-  info('trafficSource', 'Generates simulated load', Activity, 'Other'),
-  info('external', 'Third-party HTTP API', Globe, 'Other'),
+  info('gateway', 'Front door: receives outside requests and sends each to the right service', Layers, 'Compute'),
+  info('service', 'Does the work: answers requests and handles messages', Box, 'Compute'),
+  info('worker', 'Works through messages in the background, with no web address', Cog, 'Compute'),
+  info('broker', 'Holds messages so services can work independently', Inbox, 'Messaging'),
+  info('database', 'Stores data that must last (PostgreSQL or SQL Server)', Database, 'Storage'),
+  info('cache', 'Keeps copies of data close by for faster reads (Redis-compatible)', Zap, 'Storage'),
+  info('trafficSource', 'Sends simulated requests; used only in simulation', Activity, 'Other'),
+  info('external', 'A service someone else runs, such as a payment provider', Globe, 'Other'),
 ]
 
 export const NODE_KIND_INFO = Object.fromEntries(NODE_KINDS.map(k => [k.kind, k])) as Record<NodeKind, NodeKindInfo>
