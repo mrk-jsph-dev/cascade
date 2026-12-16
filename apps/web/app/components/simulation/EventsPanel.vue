@@ -240,5 +240,6 @@ const truncatedAt = computed(() => {
           : props.buffer ? 'No matching events yet.' : 'Run the simulation to see its events.' }}
       </p>
     </div>
+    <FailureReasonLegend />
   </div>
 </template>

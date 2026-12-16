@@ -88,20 +88,29 @@ export const EVENT_GROUPS: ReadonlyArray<{ value: EventGroup | 'all' | 'failures
   { value: 'faults', label: 'Faults' },
 ]
 
-export const FAILURE_REASON: Readonly<Record<number, string>> = {
-  1: 'error',
-  2: 'timeout',
-  3: 'unavailable',
-  4: 'queue full, 503',
-  5: 'rate limited, 429',
-  6: 'circuit open',
-  7: 'downstream failure',
-  8: 'no route, 404',
-  9: 'channel full',
-  10: 'overflow',
-  11: 'network loss',
-  12: 'deliveries exhausted',
+/**
+ * Why a request, call or message failed (the engine's FailureReason values), with a short label for
+ * event lines and a plain-language description. The event log, the run summary and its legend all
+ * read this one table.
+ */
+export const FAILURE_REASONS: Readonly<Record<number, { label: string, description: string }>> = {
+  1: { label: 'error', description: 'The component answered with an error, from its configured error probability or an error-rate fault.' },
+  2: { label: 'timeout', description: 'No answer arrived within the timeout.' },
+  3: { label: 'unavailable', description: 'The component was down (crashed), so the connection was refused.' },
+  4: { label: 'queue full, 503', description: 'Every worker was busy and the waiting queue was full.' },
+  5: { label: 'rate limited, 429', description: 'A gateway\'s rate limit refused the request.' },
+  6: { label: 'circuit open', description: 'The caller\'s circuit breaker was open, so the call was not attempted.' },
+  7: { label: 'downstream failure', description: 'A step of the operation failed after its retries.' },
+  8: { label: 'no route, 404', description: 'A gateway had no route to the requested operation.' },
+  9: { label: 'channel full', description: 'A broker channel was full and rejects new messages.' },
+  10: { label: 'overflow', description: 'A full channel discarded its oldest message to make room.' },
+  11: { label: 'network loss', description: 'The network lost the request or message, from a partition or the connection\'s drop probability.' },
+  12: { label: 'deliveries exhausted', description: 'A message failed on every allowed delivery and the channel has no dead-letter queue.' },
 }
+
+export const FAILURE_REASON: Readonly<Record<number, string>> = Object.fromEntries(
+  Object.entries(FAILURE_REASONS).map(([reason, info]) => [reason, info.label]),
+)
 
 export const FAULT_KIND: Readonly<Record<number, string>> = {
   1: 'crash',
