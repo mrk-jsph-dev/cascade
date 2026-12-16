@@ -60,7 +60,7 @@ internal sealed class DistributionRule() : ValidationRule(
     "Invalid latency distribution",
     RuleScope.Simulation,
     IssueSeverity.Error,
-    "A uniform distribution needs min ≤ max; a log-normal one needs 0 < p50 ≤ p99. Otherwise no sample can be drawn.")
+    "A latency range needs its minimum at or below its maximum, and a log-normal latency needs a median above zero that is at or below its 99th percentile. Otherwise the simulation cannot pick a value.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {

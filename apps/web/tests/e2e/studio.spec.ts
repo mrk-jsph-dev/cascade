@@ -238,6 +238,14 @@ test('validation issues can be revealed and fixed with an undoable command', asy
 
   const issue = validation(page).locator('[data-code="CAS-P007"]')
   await expect(issue).toContainText('Payment Service calls Payment Provider without a circuit breaker.')
+  await expect(issue).toContainText('No circuit breaker on external call.')
+  const why = issue.getByRole('button', { name: 'Why it matters' })
+  await expect(why).toHaveAttribute('aria-expanded', 'false')
+  await why.click()
+  await expect(why).toHaveAttribute('aria-expanded', 'true')
+  await expect(issue).toContainText('Third-party APIs fail outside your control.')
+  await expect(issue).toContainText(/Blocks code generation:\s*No/)
+  await expect(issue).toContainText(/Blocks simulation runs:\s*No/)
   await expect(page.getByTestId('practice-score')).toHaveText(/(\d+)\/(?!\1)\d+/)
 
   await select(page, 'Orders DB')
@@ -257,6 +265,31 @@ test('the design studio has no WCAG 2.2 AA violations', async ({ page }) => {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze()
   expect(results.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
+})
+
+test('an expanded validation explanation has no WCAG 2.2 AA violations and opens from the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await openTemplate(page, 'E-commerce Platform')
+  await showOutline(page)
+  await select(page, 'Payment Service')
+  await inspector(page).getByRole('tab', { name: 'Resilience' }).click()
+  await inspector(page).getByRole('switch', { name: 'Circuit breaker' }).click()
+
+  const issue = validation(page).locator('[data-code="CAS-P007"]')
+  const why = issue.getByRole('button', { name: 'Why it matters' })
+  await why.focus()
+  await page.keyboard.press('Enter')
+  await expect(why).toHaveAttribute('aria-expanded', 'true')
+  await expect(issue).toContainText('Third-party APIs fail outside your control.')
+
+  const results = await new AxeBuilder({ page })
+    .include('[data-code="CAS-P007"]')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(results.violations.map(v => `${v.id} (${v.impact}): ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
+
+  await page.keyboard.press('Space')
+  await expect(why).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('the minimap is off by default and its toggle is remembered', async ({ page }) => {

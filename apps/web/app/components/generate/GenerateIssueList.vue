@@ -1,19 +1,23 @@
 <script setup lang="ts">
 /**
  * Issues that affect generation (compatibility checks and blocking validation errors), grouped by
- * severity. Each issue names what it concerns; a fix button applies the engine's suggested change
- * as one undoable command.
+ * severity. Each issue names its rule and what it concerns, explains why it matters and whether it
+ * blocks generation on request; a fix button applies the engine's suggested change as one
+ * undoable command.
  */
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import type { IssueFix } from '~/engine/generation'
-import type { IssueSeverity } from '~/engine/protocol'
+import type { IssueSeverity, RuleScope } from '~/engine/protocol'
+import { useRuleIndex } from '~/composables/useRuleIndex'
 
 export interface GenerateIssue {
   key: string
   code: string
   severity: IssueSeverity
+  /** Scope of a validation issue; absent for compatibility issues. */
+  scope?: RuleScope
   message: string
   subject?: string
   fix?: IssueFix
@@ -22,6 +26,7 @@ export interface GenerateIssue {
 
 const props = defineProps<{ issues: GenerateIssue[], emptyText: string }>()
 const emit = defineEmits<{ fix: [issue: GenerateIssue] }>()
+const { index: rules } = useRuleIndex()
 
 const SECTIONS: ReadonlyArray<{ severity: IssueSeverity, title: string }> = [
   { severity: 'error', title: 'Blocking' },
@@ -79,6 +84,12 @@ const sections = computed(() => SECTIONS
               aria-hidden="true"
             />
             <div class="min-w-0 flex-1">
+              <p
+                v-if="rules?.get(issue.code)"
+                class="text-sm font-medium text-text"
+              >
+                {{ rules.get(issue.code)!.title }}
+              </p>
               <p class="text-sm text-text">
                 <span class="sr-only">{{ issue.severity === 'error' ? 'Error' : issue.severity === 'warning' ? 'Warning' : 'Note' }}: </span>{{ issue.message }}
               </p>
@@ -87,6 +98,12 @@ const sections = computed(() => SECTIONS
                   · {{ issue.subject }}
                 </template>
               </p>
+              <IssueExplanation
+                class="mt-1"
+                :code="issue.code"
+                :severity="issue.severity"
+                :scope="issue.scope"
+              />
             </div>
             <DisabledReason
               v-if="issue.fix"

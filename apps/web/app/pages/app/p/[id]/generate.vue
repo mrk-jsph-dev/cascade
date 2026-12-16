@@ -15,6 +15,7 @@ import { categoriesOf, countIssues } from '~/generation/profiles'
 import type { Command } from '~/studio/commands'
 import { commandForFix } from '~/studio/fixes'
 import { commandForImplementationFix } from '~/studio/implementationCommands'
+import { blocksGeneration } from '~/validation/issueRules'
 
 type GenerateView = 'scaffold' | 'dependencies' | 'compatibility' | 'code' | 'export'
 
@@ -59,16 +60,17 @@ function nodeName(nodeId: string | undefined): string | undefined {
   return nodeId ? doc.value?.nodes.find(n => n.id === nodeId)?.name ?? nodeId : undefined
 }
 
-/** Compatibility issues, plus validation errors that stop generation (model and generation scope). */
+/** Compatibility issues, plus the validation errors that stop generation. */
 const issues = computed<GenerateIssue[]>(() => {
   const current = preview.value
   if (!current) return []
   const blocking = current.validation.issues
-    .filter(i => i.severity === 'error' && (i.scope === 'model' || i.scope === 'generation'))
+    .filter(blocksGeneration)
     .map((i, index): GenerateIssue => ({
       key: `v-${index}`,
       code: i.code,
       severity: i.severity,
+      scope: i.scope,
       message: i.message,
       subject: nodeName(i.target.nodeId),
       fix: i.fix,

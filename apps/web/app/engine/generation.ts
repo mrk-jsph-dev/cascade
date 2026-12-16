@@ -1,7 +1,7 @@
 // Types of the engine's generation and catalog JSON. They mirror the C# records in
 // Cascade.Catalog (Data, Practices, Resolution) and Cascade.Generation (Compatibility, Pipeline),
 // serialized camel-case with string enums and null members omitted.
-import type { IssueSeverity, ValidationReport } from './protocol'
+import type { IssueSeverity, RuleDescriptor, ValidationReport } from './protocol'
 
 export type SupportStatus = 'supported' | 'roadmap' | 'blocked' | 'recommended'
 export type VersionStatus = 'recommended' | 'tested' | 'untested' | 'blocked'
@@ -91,6 +91,7 @@ export interface CatalogBundle {
   dependencies: DependencyCatalog
   providers: { catalogVersion: string, snapshotDate: string, targets: DeploymentTargetEntry[] }
   practices: { catalogVersion: string, baselineVersion: string, reviewedOn: string, practices: Practice[] }
+  rules: { validation: RuleDescriptor[], compatibility: RuleDescriptor[] }
 }
 
 export interface ResolvedOption {

@@ -5,6 +5,7 @@ using Cascade.Catalog;
 using Cascade.Catalog.Practices;
 using Cascade.Catalog.Resolution;
 using Cascade.Generation.Pipeline;
+using Cascade.Validation;
 
 namespace Cascade.Generation.Tests;
 
@@ -120,6 +121,32 @@ public sealed class GenerationPipelineTests
         Assert.Contains("SamplingDuration = TimeSpan.FromMilliseconds(500)", program, StringComparison.Ordinal);
         Assert.Contains("MinimumThroughput = 2", program, StringComparison.Ordinal);
         Assert.Equal(2, result.Manifest!.Notes.Count(n => n.NodeId == "n-payments"));
+    }
+
+    [Fact]
+    public void A_simulation_input_error_does_not_block_generation()
+    {
+        // The Validation panel tells people which steps an error stops, from its scope. An error in the
+        // simulation's inputs stops runs, not code generation, so the pipeline must agree.
+        CascadeDocument document = Examples.Load("ecommerce", json => json.Node("n-orders")["sim"]!["errorProbability"] = 1.5);
+
+        GenerationResult result = GenerationPipeline.Generate(document, Examples.Version);
+
+        Assert.Contains(result.Validation.Issues, i => i is { Code: "CAS-E103", Severity: IssueSeverity.Error, Scope: RuleScope.Simulation });
+        Assert.False(result.Blocked);
+        Assert.NotEmpty(result.Files);
+    }
+
+    [Fact]
+    public void A_design_error_blocks_generation()
+    {
+        CascadeDocument document = Examples.Load("ecommerce", json => json.Node("n-inventory")["groupId"] = "g-missing");
+
+        GenerationResult result = GenerationPipeline.Generate(document, Examples.Version);
+
+        Assert.Contains(result.Validation.Issues, i => i is { Code: "CAS-E002", Severity: IssueSeverity.Error, Scope: RuleScope.Model });
+        Assert.True(result.Blocked);
+        Assert.Empty(result.Files);
     }
 
     [Fact]

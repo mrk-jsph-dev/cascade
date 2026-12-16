@@ -2,18 +2,21 @@
 import { CircleAlert, CircleCheck, Crosshair, LoaderCircle, TriangleAlert, Wrench } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Button } from '~/components/ui/button'
+import { useRuleIndex } from '~/composables/useRuleIndex'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import type { ValidationIssue } from '~/engine/protocol'
 import { commandForFix } from '~/studio/fixes'
 
 /**
  * Validation results from the engine, grouped by the component or connection they concern.
- * "Show" selects and reveals the target; "Fix" applies the rule's fix as an undoable command.
+ * Each row names its rule, explains why it matters and what it blocks on request; "Show" selects
+ * and reveals the target; "Fix" applies the rule's fix as an undoable command.
  */
 const emit = defineEmits<{ showContracts: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const validation = studio.validation
+const { index: rules } = useRuleIndex()
 
 type Filter = 'all' | 'errors' | 'warnings' | 'practices'
 const filter = ref<Filter>('all')
@@ -178,10 +181,21 @@ const SEVERITY = {
               :class="SEVERITY[issue.severity].tone"
               aria-hidden="true"
             />
-            <span class="min-w-0 flex-1 text-text">
-              <span class="sr-only">{{ SEVERITY[issue.severity].text }}: </span>
-              <span class="font-mono text-text-muted">{{ issue.code }}</span> {{ issue.message }}
-            </span>
+            <div class="grid min-w-0 flex-1 gap-0.5">
+              <p class="text-text">
+                <span class="sr-only">{{ SEVERITY[issue.severity].text }}: </span>
+                <span class="font-mono text-text-muted">{{ issue.code }}</span>
+                <template v-if="rules?.get(issue.code)">
+                  <span class="font-medium">{{ rules.get(issue.code)!.title }}.</span>
+                </template>
+                {{ issue.message }}
+              </p>
+              <IssueExplanation
+                :code="issue.code"
+                :severity="issue.severity"
+                :scope="issue.scope"
+              />
+            </div>
             <DisabledReason
               v-if="issue.fix && commandForFix(issue.fix)"
               v-slot="{ describedBy }"

@@ -25,6 +25,7 @@ using Cascade.Validation;
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //   cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]
 //   cascade scan-practices <dir>
+//   cascade rules [--out file.json]
 //
 // Exit codes: 0 success, 1 runtime failure or validation failure, 2 usage error.
 try
@@ -37,6 +38,7 @@ try
         "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
         "generate" when args.Length >= 2 => GenerateDocument(args[1], new CliOptions(args[2..])),
         "scan-practices" when args.Length == 2 => ScanPractices(args[1]),
+        "rules" => WriteRules(new CliOptions(args[1..])),
         _ => Usage(),
     };
 }
@@ -194,6 +196,24 @@ static int ScanPractices(string directory)
     return findings.Count == 0 ? 0 : 1;
 }
 
+// Descriptors of every validation and compatibility code; the web app's rule reference is this
+// output checked in as apps/web/app/docs/rules.json.
+static int WriteRules(CliOptions options)
+{
+    string json = RuleSet.Current.ToJson();
+    string? output = options.GetString("--out");
+    if (output is null)
+    {
+        Console.Write(json);
+    }
+    else
+    {
+        File.WriteAllText(output, json);
+    }
+
+    return 0;
+}
+
 static string EngineVersion()
 {
     Version? version = typeof(GenerationPipeline).Assembly.GetName().Version;
@@ -208,7 +228,8 @@ static int Usage()
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
         "       cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]\n" +
-        "       cascade scan-practices <dir>");
+        "       cascade scan-practices <dir>\n" +
+        "       cascade rules [--out file.json]");
     return 2;
 }
 

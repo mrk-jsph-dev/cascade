@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { DOCS_PAGES } from '../../app/docs/pages'
@@ -138,4 +139,13 @@ test('the landing page links to the documentation from its header and footer', a
   await expect(page).toHaveURL(/#who$/)
   await page.getByRole('contentinfo').getByRole('link', { name: 'Documentation' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible()
+})
+
+test('the rule reference lists every code with its severity and what it blocks', async ({ request }) => {
+  const html = await (await request.get('/docs/rules')).text()
+  const rules = JSON.parse(readFileSync(new URL('../../app/docs/rules.json', import.meta.url), 'utf8')) as { validation: Array<{ code: string }>, compatibility: Array<{ code: string }> }
+  for (const rule of [...rules.validation, ...rules.compatibility]) expect(html, rule.code).toContain(`id="${rule.code}"`)
+  expect(html).toContain('Error · Blocks simulation runs and code generation.')
+  expect(html).toContain('Error · Blocks code generation.')
+  expect(html).toContain('Warning · Blocks nothing.')
 })

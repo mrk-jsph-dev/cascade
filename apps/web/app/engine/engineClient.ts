@@ -66,6 +66,7 @@ class EngineClient {
   private run: ActiveRun | null = null
   private nextRequestId = 1
   private nextRunId = 1
+  private catalogRequest: Promise<CatalogBundle> | null = null
 
   /** Starts the worker and runtime if they are not running; resolves once the engine is ready. */
   start(): Promise<void> {
@@ -80,9 +81,17 @@ class EngineClient {
     return this.request<ValidationReport>(requestId => ({ type: 'validate', requestId, document: serializeDocument(doc) }))
   }
 
-  /** The catalog compiled into the engine. */
+  /**
+   * The catalog compiled into the engine. It is constant for a build, so one request serves every
+   * caller; a failed request is forgotten so the next call retries.
+   */
   catalog(): Promise<CatalogBundle> {
-    return this.request<CatalogBundle>(requestId => ({ type: 'catalog', requestId }))
+    this.catalogRequest ??= this.request<CatalogBundle>(requestId => ({ type: 'catalog', requestId }))
+      .catch((error: unknown) => {
+        this.catalogRequest = null
+        throw error
+      })
+    return this.catalogRequest
   }
 
   /** Reports, profiles, manifest and file contents of the project `doc` generates. */

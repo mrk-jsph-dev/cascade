@@ -109,7 +109,7 @@ internal sealed class RetryPolicyRule() : ValidationRule(
     "Unsafe retry policy",
     RuleScope.Practice,
     IssueSeverity.Warning,
-    "Retries without exponential backoff and jitter arrive in synchronized waves that keep a struggling dependency down; more than 5 attempts multiply load during an outage.")
+    "Retries that all wait the same fixed time arrive together in waves that keep a struggling dependency down; waiting longer after each attempt, with some randomness, spreads them out. More than 5 attempts multiply the load during an outage.")
 {
     public const int MaxRecommendedAttempts = 5;
 
@@ -472,7 +472,7 @@ internal sealed class UnboundedQueueRule() : ValidationRule(
     "Unbounded queue",
     RuleScope.Practice,
     IssueSeverity.Warning,
-    "A queue sized at the maximum the model allows is effectively unbounded: under overload it grows until memory runs out instead of pushing back. Bound queues and choose an overflow policy.")
+    "A queue set to the largest size allowed effectively never fills, so under overload it keeps growing until memory runs out instead of turning work away. Give queues a realistic size and decide what happens when they are full.")
 {
     /// <summary>Service queue capacities at or above this are treated as unbounded (the schema maximum).</summary>
     public const int UnboundedServiceQueue = 100_000;
