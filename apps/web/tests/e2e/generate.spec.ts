@@ -97,6 +97,10 @@ test('an untested combination blocks generation until its fix is applied', async
   await expect(blocking).toContainText(/Blocks code generation:\s*Yes/)
   await expect(page.getByRole('button', { name: 'Go to export' })).toBeDisabled()
 
+  await showView(page, 'Export')
+  await expect(page.getByText('Nothing to describe yet')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'What you get' })).toHaveCount(0)
+  await showView(page, 'Dependency Studio')
   await blocking.getByRole('button', { name: 'Apply Recommended' }).first().click()
   await expect(checks(page).getByText('Ready to generate.')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('combobox', { name: 'Logging' }).first()).toHaveText(/Built-in ILogger/)
@@ -118,4 +122,19 @@ test('generate mode has no accessibility violations', async ({ page }) => {
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(results.violations, view).toEqual([])
   }
+})
+
+test('the export view says what you get, what you still build, what is verified and what needs review', async ({ page }) => {
+  await openGenerate(page, 'E-commerce Platform')
+  await showView(page, 'Export')
+
+  const section = (name: string) => page.getByRole('region', { name })
+  await expect(section('What you get')).toContainText('A transactional outbox in')
+  await expect(section('What you get')).toContainText('A YARP gateway with the design\'s routes and rate limit.')
+  await expect(section('What you still build')).toContainText('Search the code for the SAMPLE marker.')
+  await expect(section('What you still build')).toContainText('Real integrations with Payment Provider.')
+  await expect(section('Verified?')).toContainText(/Recommended: verified in Cascade's CI on \d{4}-\d{2}-\d{2}\./)
+  await expect(section('Verified?')).toContainText('Your archive itself is not compiled or run')
+  await expect(section('Needs review')).toContainText(/Package versions and known advisories are as of \d{4}-\d{2}-\d{2}\./)
+  await expect(page.getByRole('heading', { name: 'Limitations' })).toHaveCount(0)
 })

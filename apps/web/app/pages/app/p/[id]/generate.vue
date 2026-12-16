@@ -311,6 +311,7 @@ const statusLabel = computed(() => {
               <ExportView
                 v-else
                 :doc="ready.document"
+                :generated="generation.generated.value ?? ready.document"
                 :catalog="catalog"
                 :preview="preview"
                 :blocked-reason="blockedReason"
