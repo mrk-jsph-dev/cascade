@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Workspace: every project stored in this browser, with create, import, export, duplicate and
-// delete. Imports accept a file picked with the button or dropped anywhere on the page.
-import { FilePlus2, FileUp, LayoutTemplate, X } from '@lucide/vue'
+// delete. Imports accept a project or backup file, picked with the button or dropped anywhere on
+// the page; an imported project opens, a restored backup stays on the listing.
+import { FilePlus2, FileUp, LayoutTemplate } from '@lucide/vue'
 import { useDropZone } from '@vueuse/core'
 import { MAX_IMPORT_BYTES } from '@cascade/model'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
@@ -11,7 +12,7 @@ import { Button } from '~/components/ui/button'
 useSeoMeta({ title: 'Projects · Cascade' })
 
 const workspace = useWorkspace()
-const { status, projects, estimate, busy, importError } = workspace
+const { status, projects, estimate, busy, importError, restoreReport } = workspace
 
 onMounted(() => workspace.refresh())
 
@@ -121,41 +122,11 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         </DisabledReason>
       </div>
 
-      <section
-        v-if="importError"
-        role="alert"
-        aria-labelledby="import-error-title"
-        class="grid gap-2 rounded-lg border border-failure/60 bg-failure/10 p-4"
-      >
-        <div class="flex items-start gap-3">
-          <h2
-            id="import-error-title"
-            class="mr-auto text-sm font-semibold text-text"
-          >
-            Could not import {{ importError.fileName }}
-          </h2>
-          <IconButton
-            label="Dismiss import error"
-            :icon="X"
-            size="icon-sm"
-            @click="importError = null"
-          />
-        </div>
-        <p class="text-sm text-text">
-          {{ importError.message }}
-        </p>
-        <ul
-          v-if="importError.issues.length > 1"
-          class="grid list-disc gap-1 pl-5 text-xs text-text-muted"
-        >
-          <li
-            v-for="issue in importError.issues.slice(1, 6)"
-            :key="`${issue.path}:${issue.message}`"
-          >
-            {{ issue.message }}
-          </li>
-        </ul>
-      </section>
+      <ImportReport
+        :error="importError"
+        :report="restoreReport"
+        @dismiss="importError = null; restoreReport = null"
+      />
 
       <StateMessage
         v-if="status === 'loading'"
@@ -172,7 +143,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         v-else-if="projects.length === 0"
         kind="empty"
         title="No projects yet"
-        :description="`Start from a template, create a blank project, or drop a .cascade.json file (up to ${maxImportMb} MB) anywhere on this page.`"
+        :description="`Start from a template, create a blank project, or drop a .cascade.json file (up to ${maxImportMb} MB) or a Cascade backup anywhere on this page.`"
       >
         <template #actions>
           <Button as-child>
@@ -246,7 +217,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         aria-hidden="true"
       >
         <p class="text-base font-semibold text-mint">
-          Drop to import the project
+          Drop to import the file
         </p>
       </div>
     </main>

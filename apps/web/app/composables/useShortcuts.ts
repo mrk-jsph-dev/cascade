@@ -6,10 +6,14 @@ import { computed, onScopeDispose, shallowReactive } from 'vue'
  * Shortcuts are declared as strings such as `mod+z`, `shift+mod+z`, `?` or `delete`. `mod` is
  * ⌘ on Apple platforms and Ctrl elsewhere. A single capture-phase `keydown` listener on
  * `window` resolves the pressed combination against the registry; the most recently registered
- * matching shortcut wins, so a dialog can temporarily shadow a page-level binding.
+ * matching shortcut wins, so a dialog can temporarily shadow a page-level binding (by registering
+ * its own with `allowInDialogs`).
  *
  * While focus is in a text field (input, textarea, select, contenteditable) shortcuts are skipped
- * unless declared with `allowInInputs`, so typing never triggers commands.
+ * unless declared with `allowInInputs`, so typing never triggers commands. While focus is inside a
+ * modal dialog they are skipped unless declared with `allowInDialogs`: the listener runs in the
+ * capture phase, before the dialog's own handlers, so a page binding such as Escape would
+ * otherwise take the key from the dialog (which closes on Escape).
  */
 export interface ShortcutDefinition {
   /** Stable id; registering an existing id replaces the previous definition. */
@@ -22,6 +26,7 @@ export interface ShortcutDefinition {
   group: string
   handler: (event: KeyboardEvent) => void
   allowInInputs?: boolean
+  allowInDialogs?: boolean
 }
 
 interface ParsedKeys {
@@ -87,11 +92,16 @@ function isTextEntry(target: EventTarget | null): boolean {
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file'].includes(type)
 }
 
+function isInDialog(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"]') !== null
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return
   const typing = isTextEntry(event.target)
+  const inDialog = isInDialog(event.target)
   const candidates = [...registry.values()].reverse()
-  const match = candidates.find(s => (!typing || s.allowInInputs) && matchesShortcut(event, s.keys))
+  const match = candidates.find(s => (!typing || s.allowInInputs) && (!inDialog || s.allowInDialogs) && matchesShortcut(event, s.keys))
   if (!match) return
   event.preventDefault()
   match.handler(event)

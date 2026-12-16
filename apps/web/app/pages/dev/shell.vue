@@ -4,7 +4,7 @@
 // accessibility checks. Every control here is functional or disabled with a stated reason.
 import {
   Activity, Box, CircleCheck, Code, Cog, Database, Download, FileCode, Globe, Inbox, Layers,
-  PanelLeft, PanelRight, Play, PencilRuler, Search, Settings, ShieldCheck, Zap,
+  PanelLeft, PanelRight, Play, PencilRuler, Search, ShieldCheck, Zap,
 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
@@ -106,13 +106,6 @@ const service = ref({ name: 'Order Service', runtime: 'aspnetcore', replicas: 2,
           variant="outline"
           size="icon-lg"
           disabled-reason="Export is not available in this preview."
-        />
-        <IconButton
-          label="Settings"
-          :icon="Settings"
-          variant="outline"
-          size="icon-lg"
-          disabled-reason="Settings are not available in this preview."
         />
       </template>
     </AppHeader>

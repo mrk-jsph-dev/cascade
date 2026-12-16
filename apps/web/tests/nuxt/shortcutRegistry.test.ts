@@ -45,4 +45,52 @@ describe('shortcut registry', () => {
     press({ key: 'k' })
     expect(page).toHaveBeenCalledOnce()
   })
+  describe('inside a modal dialog', () => {
+    function dialogWith(role: 'dialog' | 'alertdialog') {
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', role)
+      const button = document.createElement('button')
+      dialog.append(button)
+      document.body.append(dialog)
+      return { dialog, button }
+    }
+
+    it.each(['dialog', 'alertdialog'] as const)('skips shortcuts, leaving the key to the %s, unless allowInDialogs is set', (role) => {
+      const { dialog, button } = dialogWith(role)
+      const page = vi.fn()
+      cleanups.push(registerShortcut({ id: 't.page-escape', keys: 'escape', description: '', group: 'T', handler: page }))
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      button.dispatchEvent(event)
+      expect(page).not.toHaveBeenCalled()
+      expect(event.defaultPrevented).toBe(false)
+
+      const inDialog = vi.fn()
+      cleanups.push(registerShortcut({ id: 't.dialog-escape', keys: 'escape', description: '', group: 'T', handler: inDialog, allowInDialogs: true }))
+      press({ key: 'Escape' }, button)
+      expect(inDialog).toHaveBeenCalledOnce()
+      expect(page).not.toHaveBeenCalled()
+      dialog.remove()
+    })
+
+    it('still runs page shortcuts when focus is outside the dialog', () => {
+      const { dialog } = dialogWith('dialog')
+      const page = vi.fn()
+      cleanups.push(registerShortcut({ id: 't.outside', keys: 'j', description: '', group: 'T', handler: page }))
+      press({ key: 'j' })
+      expect(page).toHaveBeenCalledOnce()
+      dialog.remove()
+    })
+
+    it('falls back to an older shortcut that allows dialogs when a newer one does not', () => {
+      const { dialog, button } = dialogWith('dialog')
+      const allowed = vi.fn()
+      const blocked = vi.fn()
+      cleanups.push(registerShortcut({ id: 't.allowed-older', keys: 'm', description: '', group: 'T', handler: allowed, allowInDialogs: true }))
+      cleanups.push(registerShortcut({ id: 't.blocked-newer', keys: 'm', description: '', group: 'T', handler: blocked }))
+      press({ key: 'm' }, button)
+      expect(allowed).toHaveBeenCalledOnce()
+      expect(blocked).not.toHaveBeenCalled()
+      dialog.remove()
+    })
+  })
 })

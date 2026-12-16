@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
@@ -87,10 +87,18 @@ test('invalid imports are rejected with a reason and store nothing', async ({ pa
   await importFile(page, 'hostile.json', JSON.stringify(hostile))
   await expect(page.getByRole('alert').filter({ hasText: 'hostile.json' })).toContainText('unknown property "extra"')
 
-  await importFile(page, 'huge.json', Buffer.alloc(5 * 1024 * 1024 + 1, 0x20))
+  // Backups may be larger than one document, so the 5 MB document limit applies once the file is
+  // known to be a document rather than a backup.
+  await importFile(page, 'huge.json', JSON.stringify({ format: 'cascade.architecture', pad: 'x'.repeat(5 * 1024 * 1024) }))
   await expect(page.getByRole('alert').filter({ hasText: 'huge.json' })).toContainText('larger than 5 MB')
 
-  await page.getByRole('button', { name: 'Dismiss import error' }).click()
+  // Playwright passes in-memory files only up to 50 MB, so the oversized file is written to disk.
+  const enormous = test.info().outputPath('enormous.json')
+  writeFileSync(enormous, Buffer.alloc(64 * 1024 * 1024 + 1, 0x20))
+  await page.locator('input[type="file"]').setInputFiles(enormous)
+  await expect(page.getByRole('alert').filter({ hasText: 'enormous.json' })).toContainText('larger than 64 MB')
+
+  await page.getByRole('button', { name: 'Dismiss import report' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Could not import' })).toHaveCount(0)
   await expect(page.getByText('No projects yet')).toBeVisible()
 })

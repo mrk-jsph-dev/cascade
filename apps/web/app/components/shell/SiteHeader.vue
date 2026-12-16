@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { Settings } from '@lucide/vue'
+
 /**
  * Header for pages outside a project (workspace, new project, templates, docs): brand, the main
  * navigation and page-level actions. Inside a project the studio's AppHeader takes its place.
  * NuxtLink marks the current page with aria-current="page", which also drives the active style.
  * On a page nested under a link's route (a docs page under the /docs parent route) the link is not
  * the current page; vue-router still gives it router-link-active, which highlights the section.
+ * Settings is an icon link after the page actions, as in the studio's AppHeader.
  */
 const LINKS = [
   { to: '/app', label: 'Projects' },
@@ -43,6 +46,11 @@ const LINKS = [
     </nav>
     <div class="ml-auto flex items-center gap-2">
       <slot name="actions" />
+      <IconButton
+        label="Settings"
+        :icon="Settings"
+        to="/app/settings"
+      />
     </div>
   </header>
 </template>

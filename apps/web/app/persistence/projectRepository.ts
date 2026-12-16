@@ -6,8 +6,8 @@
 // they await anything that is not an IndexedDB request, so validation always happens before a
 // transaction starts, never inside one.
 import {
-  copyDocument, exportFileName, importDocument, serializeDocument, timestamp, utf8Length,
-  type CascadeDocument, type ImportError, type Provenance,
+  backupFileName, copyDocument, exportFileName, importDocument, serializeBackups, serializeDocument, timestamp, utf8Length,
+  type BackupEntry, type CascadeDocument, type ImportError, type Provenance,
 } from '@cascade/model'
 import type { CascadeDatabase, ProjectRecord, RevisionKind, RevisionRecord } from './db'
 
@@ -35,6 +35,47 @@ export type OpenResult
 export type ImportProjectResult
   = | { ok: true, project: ProjectRecord, migratedFrom: number | null, idChanged: boolean }
     | { ok: false, error: ImportError }
+
+export interface BackupFile {
+  fileName: string
+  text: string
+}
+
+export interface Backup {
+  /** One file, or several when the projects exceed one backup file's limits. */
+  files: BackupFile[]
+  /** Number of projects in the backup. */
+  included: number
+  /** Names of projects left out because their stored document is damaged. */
+  skipped: string[]
+}
+
+export interface BackupFailure {
+  index: number
+  name: string | null
+  error: ImportError
+}
+
+export interface RestoreResult {
+  /** Projects created from the backup, in backup order. */
+  restored: ProjectRecord[]
+  /** How many of them got a new id because the id was already in use. */
+  copies: number
+  /** How many were upgraded from an older schema version. */
+  migrated: number
+  failed: BackupFailure[]
+}
+
+/** Storage used by one project, in UTF-8 bytes of stored text (runs: document plus metric chunks). */
+export interface ProjectUsage {
+  projectId: string
+  name: string
+  documentBytes: number
+  revisionCount: number
+  revisionBytes: number
+  runCount: number
+  runBytes: number
+}
 
 export interface RepositoryOptions {
   provenance: Provenance
@@ -189,6 +230,83 @@ export class ProjectRepository {
     const [project, record] = await Promise.all([this.db.projects.get(projectId), this.db.documents.get(projectId)])
     if (!project || !record) throw new Error(`Project ${projectId} does not exist.`)
     return { fileName: exportFileName(project), text: record.text }
+  }
+
+  /**
+   * Every project's current document as a backup, newest first: one file, or several when the
+   * projects exceed the size or count one backup file may hold. Documents that no longer pass
+   * validation are left out and named, since a backup must restore without errors.
+   */
+  async backup(): Promise<Backup> {
+    const projects = await this.list()
+    const records = await this.db.documents.bulkGet(projects.map(project => project.id))
+    const documents: CascadeDocument[] = []
+    const skipped: string[] = []
+    for (const [index, project] of projects.entries()) {
+      const record = records[index]
+      const result = record ? await importDocument(record.text) : null
+      if (result?.ok) documents.push(result.document)
+      else skipped.push(project.name)
+    }
+    const now = this.now()
+    const texts = serializeBackups(documents, { provenance: this.provenance, now })
+    const files = texts.map((text, index) => ({ fileName: backupFileName(now, { index, count: texts.length }), text }))
+    return { files, included: documents.length, skipped }
+  }
+
+  /**
+   * Stores the valid documents of a read backup as new projects, all in one transaction: either
+   * every valid document is stored or (on a failure such as an exhausted quota) none is. As with
+   * a single import, a document whose id is taken, by an existing project or by an earlier entry
+   * of the same backup, becomes an independent copy with a new id.
+   */
+  async restoreBackup(entries: readonly BackupEntry[]): Promise<RestoreResult> {
+    const failed: BackupFailure[] = []
+    const valid: Array<{ document: CascadeDocument, migratedFrom: number | null }> = []
+    for (const entry of entries) {
+      if (entry.result.ok) valid.push(entry.result)
+      else failed.push({ index: entry.index, name: entry.name, error: entry.result.error })
+    }
+    const restored: ProjectRecord[] = []
+    let copies = 0
+    await this.db.transaction('rw', this.db.projects, this.db.documents, async () => {
+      const used = new Set<string>()
+      const savedAt = timestamp(this.now())
+      for (const { document: source } of valid) {
+        const taken = used.has(source.id) || (await this.db.projects.get(source.id)) !== undefined
+        const document = taken ? copyDocument(source, { provenance: this.provenance, now: this.now() }) : source
+        if (taken) copies++
+        used.add(document.id)
+        const text = serializeDocument(document)
+        const project = projectRecord(document, text)
+        await this.db.projects.add(project)
+        await this.db.documents.add({ projectId: project.id, text, savedAt })
+        restored.push(project)
+      }
+    })
+    return { restored, copies, migrated: valid.filter(entry => entry.migratedFrom !== null).length, failed }
+  }
+
+  /** Storage used by each project, in listing order (newest first). */
+  async usage(): Promise<ProjectUsage[]> {
+    const projects = await this.list()
+    const byProject = new Map(projects.map(project => [project.id, {
+      projectId: project.id, name: project.name, documentBytes: project.sizeBytes,
+      revisionCount: 0, revisionBytes: 0, runCount: 0, runBytes: 0,
+    } satisfies ProjectUsage]))
+    await this.db.revisions.each((revision) => {
+      const usage = byProject.get(revision.projectId)
+      if (!usage) return
+      usage.revisionCount++
+      usage.revisionBytes += utf8Length(revision.text)
+    })
+    await this.db.runs.each((run) => {
+      const usage = byProject.get(run.projectId)
+      if (!usage) return
+      usage.runCount++
+      usage.runBytes += run.sizeBytes
+    })
+    return [...byProject.values()]
   }
 
   /** Deletes a project and everything stored for it. */

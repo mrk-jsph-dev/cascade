@@ -9,6 +9,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
 import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
+import { shortcut } from '~/shell/shortcutCatalog'
 import { formatBytes } from '~/persistence/quota'
 import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/commands'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
@@ -137,16 +138,16 @@ async function showContracts(): Promise<void> {
   inspectorOpen.value = true
 }
 
-useShortcut({ id: 'studio.undo', keys: 'mod+z', description: 'Undo', group: 'Editing', handler: undo })
-useShortcut({ id: 'studio.redo', keys: 'shift+mod+z', description: 'Redo', group: 'Editing', handler: redo })
-useShortcut({ id: 'studio.redo-alt', keys: 'mod+y', description: 'Redo', group: 'Editing', handler: redo })
-useShortcut({ id: 'studio.delete', keys: 'delete', description: 'Delete selection', group: 'Editing', handler: deleteSelection })
-useShortcut({ id: 'studio.delete-alt', keys: 'backspace', description: 'Delete selection', group: 'Editing', handler: deleteSelection })
-useShortcut({ id: 'studio.group', keys: 'mod+g', description: 'Group selected components', group: 'Editing', handler: groupSelection })
-useShortcut({ id: 'studio.connect', keys: 'c', description: 'Connect the selected component', group: 'Editing', handler: () => {
+useShortcut({ ...shortcut('studio.undo'), handler: undo })
+useShortcut({ ...shortcut('studio.redo'), handler: redo })
+useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
+useShortcut({ ...shortcut('studio.delete'), handler: deleteSelection })
+useShortcut({ ...shortcut('studio.delete-alt'), handler: deleteSelection })
+useShortcut({ ...shortcut('studio.group'), handler: groupSelection })
+useShortcut({ ...shortcut('studio.connect'), handler: () => {
   if (selectedNode.value && editable.value) studio.connectFrom.value = selectedNode.value.id
 } })
-useShortcut({ id: 'studio.deselect', keys: 'escape', description: 'Clear selection', group: 'Canvas', handler: () => studio.select(EMPTY_SELECTION) })
+useShortcut({ ...shortcut('studio.deselect'), handler: () => studio.select(EMPTY_SELECTION) })
 
 async function exportProject(): Promise<void> {
   await studio.flush()
