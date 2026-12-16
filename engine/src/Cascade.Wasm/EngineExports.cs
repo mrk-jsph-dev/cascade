@@ -5,6 +5,7 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Cascade.Catalog;
+using Cascade.Generation.Compatibility;
 using Cascade.Generation.Pipeline;
 using Cascade.Generation.Samples;
 using Cascade.Model;
@@ -184,12 +185,19 @@ public static partial class EngineExports
     }
 
     /// <summary>
-    /// Returns the catalog compiled into this engine (dependencies, deployment targets and practices)
-    /// as camel-case JSON, so the Generate views are built from the same data the generator uses.
+    /// Returns the catalog compiled into this engine (dependencies, deployment targets, practices and
+    /// the descriptors of every validation and compatibility code) as camel-case JSON, so the UI is
+    /// built from the same data the validator and the generator use.
     /// </summary>
     [JSExport]
     public static string Catalog() =>
-        JsonSerializer.Serialize(new CatalogBundle(CatalogSet.Embedded.Dependencies, CatalogSet.Embedded.Providers, CatalogSet.Embedded.Practices), HostJsonContext.Default.CatalogBundle);
+        JsonSerializer.Serialize(
+            new CatalogBundle(
+                CatalogSet.Embedded.Dependencies,
+                CatalogSet.Embedded.Providers,
+                CatalogSet.Embedded.Practices,
+                RuleSet.Current),
+            HostJsonContext.Default.CatalogBundle);
 
     /// <summary>
     /// Generates a document and returns the <see cref="GenerationPreview"/> as camel-case JSON:

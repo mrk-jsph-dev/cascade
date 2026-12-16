@@ -47,6 +47,12 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     section: 'Reference',
   },
   {
+    path: '/docs/rules',
+    title: 'Validation and compatibility rules',
+    summary: 'Every check Cascade runs on a design, why it matters, and which steps it blocks.',
+    section: 'Reference',
+  },
+  {
     path: '/docs/glossary',
     title: 'Glossary',
     summary: 'Plain-language definitions of the terms used throughout Cascade.',

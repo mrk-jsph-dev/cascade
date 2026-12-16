@@ -56,8 +56,9 @@ jobs:
           match() { if [ "$all" = true ] || grep -qE "$1" <<<"$files"; then echo true; else echo false; fi; }
           {
             # The engine's model tests read the shared documents in packages/model.
-            # The catalog files are embedded in the engine.
-            echo "engine=$(match '^(engine/|catalog/|packages/model/(schema|fixtures|examples)/|global\.json$|\.editorconfig$)')"
+            # The catalog files are embedded in the engine. The web app's rule reference is engine
+            # output checked in, and an engine test asserts it is current.
+            echo "engine=$(match '^(engine/|catalog/|packages/model/(schema|fixtures|examples)/|apps/web/app/docs/rules\.json$|global\.json$|\.editorconfig$)')"
             # The web build embeds the WebAssembly engine, so engine changes rerun it too.
             echo "web=$(match '^(apps/|packages/|engine/|catalog/|package\.json$|pnpm-|\.nvmrc$|global\.json$)')"
             echo "actions=$(match '^\.github/')"

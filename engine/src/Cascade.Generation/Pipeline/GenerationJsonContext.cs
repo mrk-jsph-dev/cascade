@@ -14,4 +14,5 @@ namespace Cascade.Generation.Pipeline;
 [JsonSerializable(typeof(GenerationManifest))]
 [JsonSerializable(typeof(GenerationPreview))]
 [JsonSerializable(typeof(CompatibilityReport))]
+[JsonSerializable(typeof(RuleSet))]
 public sealed partial class GenerationJsonContext : JsonSerializerContext;

@@ -1,0 +1,482 @@
+{
+  "validation": [
+    {
+      "code": "CAS-E001",
+      "title": "Duplicate id",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Ids identify entities across the document; a duplicate makes every reference to it ambiguous."
+    },
+    {
+      "code": "CAS-E002",
+      "title": "Missing reference",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Every reference must resolve to an existing entity of the right kind, or simulation and generation cannot interpret it."
+    },
+    {
+      "code": "CAS-E003",
+      "title": "Invalid connection",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Each connection kind has a fixed meaning (HTTP call, publish, consume, database or cache access) that only certain components can take part in."
+    },
+    {
+      "code": "CAS-E004",
+      "title": "Duplicate slug",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Slugs become project, namespace and resource names in generated code, so they must be unique."
+    },
+    {
+      "code": "CAS-E005",
+      "title": "Synchronous call cycle",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "An operation that calls itself, directly or through other operations, never finishes: each request goes round the loop until it times out, keeping a worker busy at every step."
+    },
+    {
+      "code": "CAS-E006",
+      "title": "Step uses the wrong connection",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Each step must use a connection of its own component that fits what the step does: a call needs an HTTP connection, a publish a broker connection, a query a database connection, and a cache read or write a cache connection."
+    },
+    {
+      "code": "CAS-E007",
+      "title": "Trigger does not match its component",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Message-triggered operations run for messages arriving over one of their component\u0027s consume connections; workers have no HTTP endpoints."
+    },
+    {
+      "code": "CAS-E008",
+      "title": "Contract of the wrong kind",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the generated types the wrong role."
+    },
+    {
+      "code": "CAS-E009",
+      "title": "Duplicate HTTP route",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "A method and path can be served by only one operation, both within a service and across the services behind one gateway."
+    },
+    {
+      "code": "CAS-E010",
+      "title": "Call target is not an HTTP operation",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "A call can only reach an operation that answers HTTP requests. Message handlers run when messages arrive and cannot be called directly, and external APIs have no operations in the design."
+    },
+    {
+      "code": "CAS-E011",
+      "title": "Traffic source cannot reach its operation",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere."
+    },
+    {
+      "code": "CAS-E012",
+      "title": "Document too large",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory."
+    },
+    {
+      "code": "CAS-E013",
+      "title": "Duplicate connection",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and to generated clients."
+    },
+    {
+      "code": "CAS-W001",
+      "title": "Consumed channel has no publisher",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Consumers of a channel nobody publishes to never receive a message."
+    },
+    {
+      "code": "CAS-W002",
+      "title": "Consumed messages are not handled",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A consume connection delivers messages to its component, which needs an operation triggered by that connection to process them."
+    },
+    {
+      "code": "CAS-W003",
+      "title": "Queue has no consumer",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Messages published to a queue nobody consumes accumulate until it overflows. A topic without subscriptions discards them instead, which is normal for events no one needs yet."
+    },
+    {
+      "code": "CAS-W004",
+      "title": "Component has no operations",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor generates endpoints."
+    },
+    {
+      "code": "CAS-W005",
+      "title": "Connection not used by any operation",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and produces no client code."
+    },
+    {
+      "code": "CAS-W006",
+      "title": "Unconnected component",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A component with no connections takes no part in the simulated system."
+    },
+    {
+      "code": "CAS-W007",
+      "title": "Gateway has no routes",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A gateway\u0027s routes come from its outgoing HTTP connections; without one it rejects every request."
+    },
+    {
+      "code": "CAS-W008",
+      "title": "Traffic source has no target operation",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A traffic source sends its simulated requests to one operation; until it names one, it generates no load."
+    },
+    {
+      "code": "CAS-E101",
+      "title": "Active scenario has no traffic",
+      "scope": "simulation",
+      "severity": "error",
+      "rationale": "The simulation is driven entirely by traffic profiles; a scenario without one has nothing to simulate."
+    },
+    {
+      "code": "CAS-E102",
+      "title": "Invalid latency distribution",
+      "scope": "simulation",
+      "severity": "error",
+      "rationale": "A latency range needs its minimum at or below its maximum, and a log-normal latency needs a median above zero that is at or below its 99th percentile. Otherwise the simulation cannot pick a value."
+    },
+    {
+      "code": "CAS-E103",
+      "title": "Probability out of range",
+      "scope": "simulation",
+      "severity": "error",
+      "rationale": "Probabilities are fractions between 0 and 1."
+    },
+    {
+      "code": "CAS-E104",
+      "title": "Fault starts after the scenario ends",
+      "scope": "simulation",
+      "severity": "error",
+      "rationale": "A fault that starts at or after the end of its scenario never takes effect."
+    },
+    {
+      "code": "CAS-E105",
+      "title": "Fault targets the wrong kind of component",
+      "scope": "simulation",
+      "severity": "error",
+      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source, which models clients rather than infrastructure."
+    },
+    {
+      "code": "CAS-W101",
+      "title": "Fault outlasts the scenario",
+      "scope": "simulation",
+      "severity": "warning",
+      "rationale": "A fault that would end after the scenario is cut off, so its recovery is never observed."
+    },
+    {
+      "code": "CAS-W102",
+      "title": "Traffic profile sends no requests",
+      "scope": "simulation",
+      "severity": "warning",
+      "rationale": "A profile whose rates are all zero generates no load."
+    },
+    {
+      "code": "CAS-E201",
+      "title": "Name collides with generated code",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Names of operations, contracts and fields become names in the generated code. Some names are already used by .NET or by the generated code itself, and reusing them makes the project fail to build."
+    },
+    {
+      "code": "CAS-E202",
+      "title": "Duplicate contract name",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Each contract becomes a type and a file; names that differ only in letter case collide on case-insensitive file systems."
+    },
+    {
+      "code": "CAS-E203",
+      "title": "Duplicate operation name",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Operations of one component become methods and handler types of one project, so their names must differ (ignoring letter case)."
+    },
+    {
+      "code": "CAS-E204",
+      "title": "Duplicate field name",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Fields become properties in generated code and members in JSON. Two names that differ only in letter case become the same name there."
+    },
+    {
+      "code": "CAS-E205",
+      "title": "Project names collide",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Generated project names are built from component slugs with the dashes removed, so slugs such as order-service and orderservice produce the same project name and collide."
+    },
+    {
+      "code": "CAS-W201",
+      "title": "Shared base URL variable",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "Each external dependency reads its base URL from its own environment variable; a shared one points both clients at the same address."
+    },
+    {
+      "code": "CAS-P001",
+      "title": "Dual write",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "An operation that writes to its database and publishes directly can commit one without the other when it fails in between. A transactional outbox stores the message in the same transaction and publishes it afterwards."
+    },
+    {
+      "code": "CAS-P002",
+      "title": "Non-idempotent consumer",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "At-least-once delivery redelivers messages after timeouts and crashes. Without an inbox of processed message ids, a consumer applies the same message more than once."
+    },
+    {
+      "code": "CAS-P003",
+      "title": "Missing dead-letter queue",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "A message that keeps failing is either redelivered forever or dropped. A dead-letter queue keeps it for inspection once it reaches its delivery limit."
+    },
+    {
+      "code": "CAS-P004",
+      "title": "Unsafe retry policy",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Retries that all wait the same fixed time arrive together in waves that keep a struggling dependency down; waiting longer after each attempt, with some randomness, spreads them out. More than 5 attempts multiply the load during an outage."
+    },
+    {
+      "code": "CAS-P005",
+      "title": "Missing or inverted timeout",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Every synchronous call needs a timeout, and a callee\u0027s outbound timeouts must be shorter than the timeout its caller applies; otherwise the caller gives up while the callee still waits, and the work is wasted."
+    },
+    {
+      "code": "CAS-P006",
+      "title": "Retry amplification",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "When two layers of a synchronous chain both retry, attempts multiply: 3 retries at each of two layers send up to 9 requests to the deepest dependency during an outage. Retry at one layer only."
+    },
+    {
+      "code": "CAS-P007",
+      "title": "No circuit breaker on external call",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Third-party APIs fail outside your control. Without a circuit breaker, every request keeps waiting on a dependency that is known to be down."
+    },
+    {
+      "code": "CAS-P008",
+      "title": "Shared database",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "A database used by more than one component couples their schemas and deployments. Give each component its own database, or expose the data through the owning service."
+    },
+    {
+      "code": "CAS-P009",
+      "title": "Deep synchronous chain",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Each synchronous hop adds latency and multiplies the chance of failure. Chains deeper than 3 calls, or operations calling more than 5 dependencies, are better split with asynchronous messaging."
+    },
+    {
+      "code": "CAS-P010",
+      "title": "Single point of failure",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "A service on a user-facing path with one replica takes the path down whenever it restarts or crashes."
+    },
+    {
+      "code": "CAS-P011",
+      "title": "Unbounded queue",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "A queue set to the largest size allowed effectively never fills, so under overload it keeps growing until memory runs out instead of turning work away. Give queues a realistic size and decide what happens when they are full."
+    },
+    {
+      "code": "CAS-P012",
+      "title": "Message contract mismatch",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Consumers must expect the contract, and the version, that publishers send on a channel. Change a message contract by publishing a new version alongside the old one until every consumer has moved."
+    },
+    {
+      "code": "CAS-P013",
+      "title": "Cache entries live too long",
+      "scope": "practice",
+      "severity": "warning",
+      "rationale": "Cached data diverges from its source of truth until it expires. TTLs beyond a day serve stale data for long after a change."
+    }
+  ],
+  "compatibility": [
+    {
+      "code": "CAS-E301",
+      "title": "Ecosystem not available",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Only ecosystems with a generator in this build can be exported; anything else would produce no code."
+    },
+    {
+      "code": "CAS-E302",
+      "title": "Deployment target not available",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Cascade only generates deployment files for targets it can verify. Other targets are listed so you can see what is planned."
+    },
+    {
+      "code": "CAS-E303",
+      "title": "Unknown option",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "The generator only knows the options in its catalog. An unknown one usually comes from a document made with a different version of Cascade."
+    },
+    {
+      "code": "CAS-E304",
+      "title": "Option not available",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Options that are listed but not yet supported have no templates behind them, so generation cannot use them."
+    },
+    {
+      "code": "CAS-E305",
+      "title": "Options that do not work together",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Some libraries depend on another choice, or cannot be combined with it. Generating such a mix would not build."
+    },
+    {
+      "code": "CAS-E306",
+      "title": "Combination not tested",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Cascade only generates library combinations that its CI builds, tests and runs end to end. An untested mix could fail in ways nobody has checked."
+    },
+    {
+      "code": "CAS-E307",
+      "title": "Blocked package version",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "This version has a known security problem or another serious defect, so the generated project must not use it."
+    },
+    {
+      "code": "CAS-E308",
+      "title": "Version outside the tested releases",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Only versions the catalog lists as tested are known to build and pass the generated tests; a different release line may change behaviour or APIs."
+    },
+    {
+      "code": "CAS-E309",
+      "title": "Version does not support the target framework",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "A package version built for another .NET version cannot be restored into the generated projects."
+    },
+    {
+      "code": "CAS-E310",
+      "title": "Dependencies cannot be restored",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Two packages in the same project need incompatible versions of a shared dependency, so the project would fail to restore."
+    },
+    {
+      "code": "CAS-E311",
+      "title": "Different versions of one package",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "The generated solution manages package versions in one place, so every project must use the same version of a package."
+    },
+    {
+      "code": "CAS-E312",
+      "title": "Unrecognized license",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Using a package whose license terms are unknown could create legal obligations nobody has reviewed."
+    },
+    {
+      "code": "CAS-E314",
+      "title": "Not a version",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "A pinned version must be a valid version number, or the package cannot be restored."
+    },
+    {
+      "code": "CAS-W301",
+      "title": "Different catalog version",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "The document was made with another dependency catalog. This build uses its own, so versions and advisories may differ from what was chosen before."
+    },
+    {
+      "code": "CAS-W302",
+      "title": "Override has no effect",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "The component does not use this kind of library, so the override changes nothing and can mislead readers of the design."
+    },
+    {
+      "code": "CAS-W303",
+      "title": "Untested patch version",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "Patch releases usually only fix bugs, but this one has not been through Cascade\u0027s generated-project tests."
+    },
+    {
+      "code": "CAS-W304",
+      "title": "Version not verified",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "The catalog lists this version, but Cascade\u0027s CI has not yet built and run generated projects with it."
+    },
+    {
+      "code": "CAS-W305",
+      "title": "License with obligations",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "Copyleft, commercial and development-only licenses are allowed but come with terms you need to meet before shipping."
+    },
+    {
+      "code": "CAS-W306",
+      "title": "Known security advisory",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "A published advisory affects this version. Check whether it applies to how you use the package, or move to a fixed version."
+    },
+    {
+      "code": "CAS-W307",
+      "title": "Unused version pin",
+      "scope": "generation",
+      "severity": "warning",
+      "rationale": "A pin for a package nothing uses has no effect and can hide which versions are really in the solution."
+    },
+    {
+      "code": "CAS-I301",
+      "title": "Tested, not recommended",
+      "scope": "generation",
+      "severity": "info",
+      "rationale": "The version works, but the recommended one has newer fixes."
+    }
+  ]
+}
