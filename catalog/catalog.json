@@ -213,7 +213,7 @@
       "id": "recommended",
       "label": "Recommended",
       "description": "Minimal APIs, EF Core, data annotations and built-in logging.",
-      "verifiedOn": null,
+      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "minimal-apis" },
         { "category": "persistence", "option": "efcore" },
@@ -228,7 +228,7 @@
       "id": "controllers-dapper",
       "label": "Controllers and Dapper",
       "description": "Controllers, Dapper, FluentValidation and Serilog.",
-      "verifiedOn": null,
+      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "controllers" },
         { "category": "persistence", "option": "dapper" },
@@ -243,7 +243,7 @@
       "id": "minimal-dapper",
       "label": "Minimal APIs and Dapper",
       "description": "Minimal APIs, Dapper, data annotations and Serilog.",
-      "verifiedOn": null,
+      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "minimal-apis" },
         { "category": "persistence", "option": "dapper" },
@@ -258,7 +258,7 @@
       "id": "controllers-efcore",
       "label": "Controllers and EF Core",
       "description": "Controllers, EF Core, FluentValidation and built-in logging.",
-      "verifiedOn": null,
+      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "controllers" },
         { "category": "persistence", "option": "efcore" },
