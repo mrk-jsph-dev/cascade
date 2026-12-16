@@ -10,7 +10,8 @@
     <ul>
       <li>Controls outside the canvas can be reached with the keyboard and show a visible focus indicator.</li>
       <li>
-        Keyboard shortcuts are listed in a sheet you open with <kbd>?</kbd>. Examples: <kbd>c</kbd>
+        Keyboard shortcuts available on a page are listed in a sheet you open with <kbd>?</kbd>, and
+        all of them in <NuxtLink to="/app/settings#shortcuts">Settings</NuxtLink>. Examples: <kbd>c</kbd>
         connects the selected component, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes, and in the
         Simulation Lab <kbd>k</kbd> plays or pauses.
       </li>
@@ -22,7 +23,10 @@
       <li>Status is always shown as text as well as colour.</li>
       <li>Unavailable actions stay visible, disabled, with the reason announced.</li>
       <li>Text meets a contrast ratio of at least 4.5:1, and form-control outlines at least 3:1.</li>
-      <li>Animations follow your system's reduced-motion setting.</li>
+      <li>
+        Animations follow your system's reduced-motion setting by default. Settings can reduce motion
+        regardless of the system setting, or keep it on.
+      </li>
     </ul>
 
     <h2>Known limitations</h2>

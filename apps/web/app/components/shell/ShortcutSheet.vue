@@ -3,19 +3,26 @@ import { ref } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Kbd } from '~/components/ui/kbd'
 import { formatKeys, useShortcut, useShortcutList } from '~/composables/useShortcuts'
+import { shortcut } from '~/shell/shortcutCatalog'
 
 /**
  * Lists every currently registered shortcut, grouped. Opened with `?`. Because it reads the live
- * registry, it shows exactly the bindings active on the current page.
+ * registry, it shows exactly the bindings active on the current page; Settings lists them all.
  */
 const open = ref(false)
 const groups = useShortcutList()
 
+/**
+ * The sheet is read rather than operated, so it takes focus itself on open instead of its first
+ * focusable element, the "All shortcuts" link: Enter right after `?` must not navigate away.
+ */
+function focusSheet(event: Event): void {
+  event.preventDefault()
+  document.getElementById('shortcut-sheet')?.focus()
+}
+
 useShortcut({
-  id: 'help.shortcuts',
-  keys: '?',
-  description: 'Show keyboard shortcuts',
-  group: 'General',
+  ...shortcut('help.shortcuts'),
   handler: () => {
     open.value = true
   },
@@ -24,7 +31,12 @@ useShortcut({
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="max-w-lg border-line-strong bg-panel">
+    <DialogContent
+      id="shortcut-sheet"
+      tabindex="-1"
+      class="max-w-lg border-line-strong bg-panel focus-visible:outline-none"
+      @open-auto-focus="focusSheet"
+    >
       <DialogHeader>
         <DialogTitle>Keyboard shortcuts</DialogTitle>
         <DialogDescription class="text-text-muted">
@@ -41,16 +53,16 @@ useShortcut({
           </h3>
           <dl class="grid gap-1.5">
             <div
-              v-for="shortcut in group.shortcuts"
-              :key="shortcut.id"
+              v-for="entry in group.shortcuts"
+              :key="entry.id"
               class="flex items-center justify-between gap-4 text-xs"
             >
               <dt class="text-text">
-                {{ shortcut.description }}
+                {{ entry.description }}
               </dt>
               <dd class="flex gap-1">
                 <Kbd
-                  v-for="key in formatKeys(shortcut.keys)"
+                  v-for="key in formatKeys(entry.keys)"
                   :key="key"
                 >
                   {{ key }}
@@ -60,6 +72,16 @@ useShortcut({
           </dl>
         </section>
       </div>
+      <p class="text-xs text-text-muted">
+        <NuxtLink
+          to="/app/settings#shortcuts"
+          class="text-mint underline-offset-2 hover:underline"
+          @click="open = false"
+        >
+          All shortcuts
+        </NuxtLink>
+        are listed in Settings.
+      </p>
     </DialogContent>
   </Dialog>
 </template>

@@ -10,6 +10,7 @@ import { useLayoutTier } from '~/composables/useLayoutTier'
 import { useMotionPreference } from '~/composables/useMotionPreference'
 import { provideStudio, useStudio } from '~/composables/useStudio'
 import { useSimulationLab, type LabRunState } from '~/composables/useSimulationLab'
+import { shortcut } from '~/shell/shortcutCatalog'
 import { FAILURE_REASON } from '~/simulation/eventCatalog'
 import { formatCount, formatLatency } from '~/simulation/format'
 import { downloadText } from '~/utils/download'
@@ -84,14 +85,14 @@ const timelineDuration = computed(() => {
 
 const playbackReason = computed(() => (lab.buffer.value ? undefined : 'Run the simulation first.'))
 
-useShortcut({ id: 'lab.run', keys: 'mod+enter', description: 'Run the simulation', group: 'Simulation', handler: run })
-useShortcut({ id: 'lab.play', keys: 'k', description: 'Play or pause', group: 'Simulation', handler: () => {
+useShortcut({ ...shortcut('lab.run'), handler: run })
+useShortcut({ ...shortcut('lab.play'), handler: () => {
   if (!lab.buffer.value) return
   if (lab.playing.value) lab.pause()
   else lab.play()
 } })
-useShortcut({ id: 'lab.previous', keys: ',', description: 'Previous event', group: 'Simulation', handler: () => lab.step(-1) })
-useShortcut({ id: 'lab.next', keys: '.', description: 'Next event', group: 'Simulation', handler: () => lab.step(1) })
+useShortcut({ ...shortcut('lab.previous'), handler: () => lab.step(-1) })
+useShortcut({ ...shortcut('lab.next'), handler: () => lab.step(1) })
 
 const STATE_TEXT: Record<LabRunState, string> = {
   idle: '',

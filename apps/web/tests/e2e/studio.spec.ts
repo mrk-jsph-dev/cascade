@@ -377,3 +377,22 @@ test('a broker channel keeps capacity and delivery limits in a collapsed group a
   await expect(defaultTag(deadLetter)).toHaveCount(0)
   await expect(defaultTag(type)).toBeVisible()
 })
+
+test('the ? shortcut sheet opens on the Design page, Enter leaves it open, and Escape closes it', async ({ page }) => {
+  await openTemplate(page, 'Digital Wallet')
+  const url = page.url()
+  await page.keyboard.press('?')
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet).toBeFocused()
+
+  // Focus starts on the sheet itself, so Enter does not activate its "All shortcuts" link.
+  await page.keyboard.press('Enter')
+  await expect(sheet).toBeVisible()
+  expect(page.url()).toBe(url)
+
+  // The page's own Escape binding (clear selection) must not take the key from the dialog.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  expect(page.url()).toBe(url)
+})

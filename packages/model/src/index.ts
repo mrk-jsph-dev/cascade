@@ -1,4 +1,5 @@
 export type * from './generated/types'
+export * from './backup'
 export * from './documents'
 export * from './ids'
 export * from './importDocument'
