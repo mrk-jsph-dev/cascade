@@ -1,3 +1,10 @@
+<script setup lang="ts">
+// Failure reasons come from the table the event log and the run summary use, so the three agree.
+import { FAILURE_REASONS } from '~/simulation/eventCatalog'
+
+const REASONS = Object.values(FAILURE_REASONS)
+</script>
+
 <template>
   <DocsArticle path="/docs/simulation-model">
     <p>
@@ -131,6 +138,21 @@
       Overlapping faults combine: added latencies add up, error rates take the highest value, and
       slowdown factors multiply.
     </p>
+
+    <h2>Failure reasons</h2>
+    <p>
+      Every failed request, call or message in the event log and the run summary carries one of these
+      reasons.
+    </p>
+    <dl>
+      <template
+        v-for="reason in REASONS"
+        :key="reason.label"
+      >
+        <dt>{{ reason.label }}</dt>
+        <dd>{{ reason.description }}</dd>
+      </template>
+    </dl>
 
     <h2>What the model leaves out</h2>
     <ul>
