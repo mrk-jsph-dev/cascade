@@ -18,6 +18,7 @@ export function projectNameError(name: string): string | null {
   return null
 }
 
+/** Returns an error message for an invalid description, or null when it is valid. Tabs and line breaks are allowed. */
 export function descriptionError(description: string): string | null {
   if (description.length > DESCRIPTION_MAX_LENGTH) return `Use at most ${DESCRIPTION_MAX_LENGTH} characters (currently ${description.length}).`
   if (DESCRIPTION_CONTROL_CHARACTERS.test(description)) return 'Remove control characters.'
