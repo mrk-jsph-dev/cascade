@@ -69,6 +69,21 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void Every_rule_explains_why_it_matters_in_plain_sentences()
+    {
+        foreach (RuleDescriptor rule in RuleCatalog.All)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(rule.Title), rule.Code);
+            Assert.EndsWith(".", rule.Rationale, StringComparison.Ordinal);
+            Assert.True(rule.Rationale.Length >= 40, $"{rule.Code} rationale is too short to explain anything.");
+
+            // Shown to people who may not write code: no compiler diagnostics or casing jargon.
+            Assert.DoesNotMatch(@"\bCS\d{4}\b", rule.Rationale);
+            Assert.DoesNotContain("PascalCase", rule.Rationale, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Practice_rules_offer_fixes_where_the_document_can_change_mechanically()
     {
         string[] withFix = ["CAS-P001", "CAS-P002", "CAS-P003", "CAS-P004", "CAS-P005", "CAS-P006", "CAS-P007", "CAS-P010", "CAS-P011", "CAS-P013"];

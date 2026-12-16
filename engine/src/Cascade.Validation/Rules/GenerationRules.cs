@@ -8,7 +8,7 @@ internal sealed class ReservedIdentifierRule() : ValidationRule(
     "Name collides with generated code",
     RuleScope.Generation,
     IssueSeverity.Error,
-    "Operation, contract and field names become C# identifiers. Names of .NET types that generated code uses would shadow them, and a property cannot share its type's name (CS0542).")
+    "Names of operations, contracts and fields become names in the generated code. Some names are already used by .NET or by the generated code itself, and reusing them makes the project fail to build.")
 {
     // Compared after conversion to PascalCase, which is how names appear in generated C#. C#
     // keywords are all lower-case and therefore cannot collide once the first letter is upper-case.
@@ -99,7 +99,7 @@ internal sealed class DuplicateFieldNameRule() : ValidationRule(
     "Duplicate field name",
     RuleScope.Generation,
     IssueSeverity.Error,
-    "Fields become properties and JSON members; two that differ only in letter case collide after conversion to PascalCase.")
+    "Fields become properties in generated code and members in JSON. Two names that differ only in letter case become the same name there.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -123,7 +123,7 @@ internal sealed class SlugIdentifierCollisionRule() : ValidationRule(
     "Project names collide",
     RuleScope.Generation,
     IssueSeverity.Error,
-    "Generated project names come from slugs in PascalCase; slugs such as order-service and orderservice differ, but their projects would collide on case-insensitive file systems.")
+    "Generated project names are built from component slugs with the dashes removed, so slugs such as order-service and orderservice produce the same project name and collide.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {

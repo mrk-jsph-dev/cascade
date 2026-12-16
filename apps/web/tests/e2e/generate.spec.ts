@@ -91,6 +91,10 @@ test('an untested combination blocks generation until its fix is applied', async
   await page.getByRole('option', { name: 'Serilog', exact: true }).click()
   const blocking = checks(page).getByRole('region', { name: /^Blocking/ })
   await expect(blocking).toContainText('CAS-E306')
+  await expect(blocking).toContainText('Combination not tested')
+  await blocking.getByRole('button', { name: 'Why it matters' }).first().click()
+  await expect(blocking).toContainText('Cascade only generates library combinations that its CI builds, tests and runs end to end.')
+  await expect(blocking).toContainText(/Blocks code generation:\s*Yes/)
   await expect(page.getByRole('button', { name: 'Go to export' })).toBeDisabled()
 
   await blocking.getByRole('button', { name: 'Apply Recommended' }).first().click()

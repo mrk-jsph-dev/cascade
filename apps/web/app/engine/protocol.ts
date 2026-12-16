@@ -115,6 +115,16 @@ export interface SimulationSummary {
 export type IssueSeverity = 'error' | 'warning' | 'info'
 export type RuleScope = 'model' | 'simulation' | 'generation' | 'practice'
 
+/** Catalog entry of a validation or compatibility code (C# RuleDescriptor). */
+export interface RuleDescriptor {
+  code: string
+  title: string
+  scope: RuleScope
+  severity: IssueSeverity
+  /** Why the rule exists and what goes wrong without it, in plain language. */
+  rationale: string
+}
+
 export interface ValidationIssue {
   code: string
   severity: IssueSeverity
