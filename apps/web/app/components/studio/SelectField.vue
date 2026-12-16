@@ -10,6 +10,7 @@ export interface SelectOption {
 
 /** Inspector row with a listbox select; emits `commit` with the chosen value. */
 const props = defineProps<{
+  isDefault?: boolean
   label: string
   value: string | undefined
   options: readonly SelectOption[]
@@ -30,6 +31,7 @@ const model = computed({
 <template>
   <FieldRow
     :label="props.label"
+    :is-default="props.isDefault"
     :help="props.help"
   >
     <template #default="{ id, describedBy }">

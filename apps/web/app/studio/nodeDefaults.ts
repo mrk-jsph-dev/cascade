@@ -9,6 +9,9 @@ export const RECOMMENDED_RETRY: RetryPolicy = { enabled: true, maxAttempts: 3, b
 export const DEFAULT_CIRCUIT_BREAKER: CircuitBreakerPolicy = { enabled: true, failureRatio: 0.5, minThroughput: 20, windowMs: 10_000, breakMs: 30_000 }
 export const DEFAULT_RESILIENCE: Resilience = { timeoutMs: 2000, retry: RECOMMENDED_RETRY, circuitBreaker: DEFAULT_CIRCUIT_BREAKER }
 
+/** Rate limit a gateway gets when its rate limit is switched on. */
+export const DEFAULT_RATE_LIMIT = { permitsPerSecond: 500, burst: 100 } as const
+
 /** Timeout given to a gateway route when it is created; gateways have no resilience policy of their own. */
 export const DEFAULT_ROUTE_TIMEOUT_MS = 3000
 

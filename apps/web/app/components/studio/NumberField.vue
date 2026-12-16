@@ -3,6 +3,7 @@ import { computed } from 'vue'
 
 /** Inspector row with a numeric spin button; emits `commit` with each committed value. */
 const props = withDefaults(defineProps<{
+  isDefault?: boolean
   label: string
   value: number
   min?: number
@@ -25,6 +26,7 @@ const model = computed({
 <template>
   <FieldRow
     :label="props.label"
+    :is-default="props.isDefault"
     :unit="props.unit"
     :help="props.help"
   >
