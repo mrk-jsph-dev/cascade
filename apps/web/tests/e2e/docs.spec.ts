@@ -16,16 +16,19 @@ test('every docs page is prerendered with its title and summary', async ({ reque
   }
 })
 
+/** Matches text that starts with `prefix`, with every regular-expression metacharacter escaped. */
+const startsWith = (prefix: string): RegExp => new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+
 test('the docs index links to every page, and the sidebar marks the current page', async ({ page }) => {
   await page.goto('/templates')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Docs' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible()
   for (const entry of DOCS_PAGES) {
-    await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${entry.title.replace(/[?.]/g, '\\$&')}`) })).toHaveAttribute('href', entry.path)
+    await expect(page.getByRole('main').getByRole('link', { name: startsWith(entry.title) })).toHaveAttribute('href', entry.path)
   }
 
   const first = DOCS_PAGES[0]!
-  await page.getByRole('main').getByRole('link', { name: new RegExp(`^${first.title.replace(/[?.]/g, '\\$&')}`) }).click()
+  await page.getByRole('main').getByRole('link', { name: startsWith(first.title) }).click()
   await expect(page.getByRole('heading', { level: 1, name: first.title })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: first.title })).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveTitle(`${first.title} · Cascade docs`)
