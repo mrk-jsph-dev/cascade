@@ -8,6 +8,7 @@ import { Input } from '~/components/ui/input'
  * ever reaches the document; Escape reverts to the stored value.
  */
 const props = defineProps<{
+  isDefault?: boolean
   label: string
   value: string
   validate?: (text: string) => string | null
@@ -46,6 +47,7 @@ function revert(): void {
 <template>
   <FieldRow
     :label="props.label"
+    :is-default="props.isDefault"
     :help="props.help"
   >
     <template #default="{ id, describedBy }">

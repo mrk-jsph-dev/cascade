@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
  * milliseconds (0.1 ms steps). Changing the type keeps the typical latency: a fixed value becomes
  * the median of a log-normal and the midpoint of a uniform range.
  */
-const props = defineProps<{ label: string, value: Distribution, disabled?: boolean, help?: string }>()
+const props = defineProps<{ isDefault?: boolean, label: string, value: Distribution, disabled?: boolean, help?: string }>()
 const emit = defineEmits<{ commit: [value: Distribution] }>()
 
 const MAX_US = 3_600_000_000
@@ -54,6 +54,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
     </legend>
     <FieldRow
       :label="props.label"
+      :is-default="props.isDefault"
       :help="props.help"
     >
       <template #default="{ id, describedBy }">

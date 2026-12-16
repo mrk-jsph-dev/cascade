@@ -9,12 +9,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip
  * Long labels wrap rather than truncate, so no part of a label is ever hidden.
  * The slot receives `id`, which the control must use so the <label for> association names it.
  * `help` adds an info button whose tooltip explains the field; the same text is linked to the
- * control through `describedBy` for screen readers.
+ * control through `describedBy` for screen readers. `isDefault` adds a "Default" tag, in text, for
+ * a value that still equals the component kind's starting value.
  */
 const props = defineProps<{
   label: string
   unit?: string
   help?: string
+  isDefault?: boolean
 }>()
 
 const id = useId()
@@ -45,6 +47,11 @@ const helpId = useId()
         :id="helpId"
         class="sr-only"
       >{{ props.help }}</span>
+      <span
+        v-if="props.isDefault"
+        class="shrink-0 rounded-sm border border-line px-1 text-2xs text-text-muted"
+        data-testid="default-tag"
+      >Default</span>
     </div>
     <div class="min-w-0">
       <slot

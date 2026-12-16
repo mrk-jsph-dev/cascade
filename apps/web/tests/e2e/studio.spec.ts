@@ -306,3 +306,74 @@ test('the minimap is off by default and its toggle is remembered', async ({ page
   await page.getByRole('button', { name: 'Hide minimap' }).click()
   await expect(minimap).toHaveCount(0)
 })
+
+test('advanced settings start collapsed and remember their state, and default values are labelled', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await createBlankProject(page, 'Progressive settings')
+  const palette = page.getByRole('complementary', { name: 'Components' })
+  await expect(palette).toContainText('Holds messages so services can work independently')
+
+  await addComponent(page, 'Service', 'Orders')
+  const panel = inspector(page)
+  const replicasRow = panel.getByRole('spinbutton', { name: 'Replicas' }).locator('xpath=ancestor::div[contains(@class, "grid-cols")][1]')
+  await expect(replicasRow.getByText('Default', { exact: true })).toBeVisible()
+
+  // Capacity and simulation numbers are collapsed until asked for.
+  await expect(panel.getByRole('spinbutton', { name: 'Concurrency (per replica)' })).toBeHidden()
+  await expect(panel.getByRole('spinbutton', { name: /^Failure probability/ })).toBeHidden()
+  await panel.getByRole('button', { name: 'Advanced: capacity' }).click()
+  await expect(panel.getByRole('spinbutton', { name: 'Concurrency (per replica)' })).toBeVisible()
+
+  // Changing a value removes its Default label; the help explains the field to assistive technology.
+  const replicas = panel.getByRole('spinbutton', { name: 'Replicas' })
+  await replicas.fill('3')
+  await replicas.press('Enter')
+  await expect(replicasRow.getByText('Default', { exact: true })).toHaveCount(0)
+  await expect(replicas).toHaveAccessibleDescription(/How many copies of this component run/)
+
+  // The open group stays open for the next component and after a reload; the closed one stays closed.
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1, name: 'Progressive settings' })).toBeVisible()
+  await addComponent(page, 'Worker', 'Mailer')
+  await expect(inspector(page).getByRole('spinbutton', { name: 'Concurrency (per replica)' })).toBeVisible()
+  await expect(inspector(page).getByRole('spinbutton', { name: /^Failure probability/ })).toBeHidden()
+
+  await inspector(page).getByRole('tab', { name: 'Resilience' }).click()
+  await expect(inspector(page).getByRole('switch', { name: 'Circuit breaker' })).toBeVisible()
+  await expect(inspector(page).getByRole('spinbutton', { name: 'Break duration' })).toBeHidden()
+  await expect(inspector(page).getByRole('button', { name: 'Advanced: circuit breaker thresholds' })).toBeVisible()
+})
+
+test('a broker channel keeps capacity and delivery limits in a collapsed group and labels its defaults', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await createBlankProject(page, 'Channel settings')
+  await addComponent(page, 'Message broker', 'Events Broker')
+  const channel = inspector(page).getByRole('article', { name: 'Channel events' })
+  const rowOf = (control: Locator) => control.locator('xpath=ancestor::div[contains(@class, "grid-cols")][1]')
+  const defaultTag = (control: Locator) => rowOf(control).getByText('Default', { exact: true })
+
+  // Type and the dead-letter queue are visible and start at their defaults; the limits are collapsed.
+  const type = channel.getByRole('combobox', { name: 'Type' })
+  const deadLetter = channel.getByRole('switch', { name: 'Dead-letter queue' })
+  await expect(defaultTag(type)).toBeVisible()
+  await expect(defaultTag(deadLetter)).toBeVisible()
+  await expect(channel.getByRole('spinbutton', { name: /^Capacity/ })).toBeHidden()
+  await expect(channel.getByRole('spinbutton', { name: 'Max deliveries' })).toBeHidden()
+
+  await channel.getByRole('button', { name: 'Advanced: capacity and delivery' }).click()
+  const capacity = channel.getByRole('spinbutton', { name: /^Capacity/ })
+  const maxDeliveries = channel.getByRole('spinbutton', { name: 'Max deliveries' })
+  await expect(capacity).toBeVisible()
+  await expect(defaultTag(capacity)).toBeVisible()
+  await expect(defaultTag(maxDeliveries)).toBeVisible()
+  await expect(maxDeliveries).toHaveAccessibleDescription(/moved to the dead-letter queue/)
+
+  // Changing a value drops only that field's Default label.
+  await capacity.fill('500')
+  await capacity.press('Enter')
+  await expect(defaultTag(capacity)).toHaveCount(0)
+  await expect(defaultTag(maxDeliveries)).toBeVisible()
+  await deadLetter.click()
+  await expect(defaultTag(deadLetter)).toHaveCount(0)
+  await expect(defaultTag(type)).toBeVisible()
+})
