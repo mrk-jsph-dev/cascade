@@ -8,10 +8,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { deleteElements, renameNode, setTrafficTarget, updateNode } from '~/studio/commands'
 import { isServiceLike, operationsOf } from '~/studio/documentEdits'
+import { isDefault } from '~/studio/defaultValues'
+import { FIELD_HELP } from '~/studio/fieldHelp'
 import { displayName, envVar, slug, unique } from '~/studio/fieldRules'
+import { DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 
-/** Settings of one component, in tabs. Every edit is an undoable command. */
+/**
+ * Settings of one component, in tabs. Every edit is an undoable command. Settings most designs keep
+ * at their defaults (capacity numbers, simulation parameters) sit in collapsed Advanced groups;
+ * every field explains itself, and a value equal to the kind's default is labelled "Default".
+ */
 const props = defineProps<{ node: Node }>()
 const emit = defineEmits<{ close: [] }>()
 const studio = useStudioContext()
@@ -19,6 +26,9 @@ const doc = useStudioDocument()
 const info = computed(() => NODE_KIND_INFO[props.node.kind])
 const disabled = computed(() => !studio.editable.value)
 const hasOperations = computed(() => isServiceLike(props.node))
+const atDefault = (path: string): boolean => isDefault(props.node, path)
+const hasCapacity = computed(() => props.node.kind === 'service' || props.node.kind === 'worker' || props.node.kind === 'database'
+  || (props.node.kind === 'gateway' && props.node.spec.rateLimit !== undefined))
 
 function patchSpec(label: string, key: string, patch: Record<string, unknown>): void {
   studio.execute(updateNode(props.node.id, label, n => ({ ...n, spec: { ...n.spec, ...patch } }) as Node, `spec.${key}`))
@@ -137,54 +147,20 @@ function remove(): void {
               :min="1"
               :max="50"
               :disabled="disabled"
+              :help="FIELD_HELP['spec.replicas']"
+              :is-default="atDefault('spec.replicas')"
               @commit="v => patchSpec('Change replicas', 'replicas', { replicas: v })"
             />
-            <NumberField
-              label="Concurrency (per replica)"
-              :value="props.node.spec.concurrency"
-              :min="1"
-              :max="1024"
-              :disabled="disabled"
-              help="Requests or messages each replica processes at once."
-              @commit="v => patchSpec('Change concurrency', 'concurrency', { concurrency: v })"
-            />
           </template>
-          <NumberField
-            v-if="props.node.kind === 'service'"
-            label="Queue capacity (per replica)"
-            :value="props.node.spec.queueCapacity"
-            :max="100000"
-            :step="10"
-            :disabled="disabled"
-            help="Requests that wait for a free worker before new ones are rejected."
-            @commit="v => patchSpec('Change queue capacity', 'queueCapacity', { queueCapacity: v })"
-          />
           <template v-if="props.node.kind === 'gateway'">
             <SwitchField
               label="Rate limit"
               :value="props.node.spec.rateLimit !== undefined"
               :disabled="disabled"
-              @commit="v => studio.execute(updateNode(props.node.id, v ? 'Enable rate limit' : 'Disable rate limit', n => (n.kind === 'gateway' ? { ...n, spec: v ? { rateLimit: { permitsPerSecond: 500, burst: 100 } } : {} } : n)))"
+              :help="FIELD_HELP['gateway.rateLimit']"
+              :is-default="props.node.spec.rateLimit === undefined"
+              @commit="v => studio.execute(updateNode(props.node.id, v ? 'Enable rate limit' : 'Disable rate limit', n => (n.kind === 'gateway' ? { ...n, spec: v ? { rateLimit: { ...DEFAULT_RATE_LIMIT } } : {} } : n)))"
             />
-            <template v-if="props.node.spec.rateLimit">
-              <NumberField
-                label="Permits per second"
-                :value="props.node.spec.rateLimit.permitsPerSecond"
-                :min="1"
-                :max="100000"
-                :step="10"
-                :disabled="disabled"
-                @commit="v => patchSpec('Change rate limit', 'rate', { rateLimit: { ...(props.node as Extract<Node, { kind: 'gateway' }>).spec.rateLimit!, permitsPerSecond: v } })"
-              />
-              <NumberField
-                label="Burst"
-                :value="props.node.spec.rateLimit.burst"
-                :max="100000"
-                :step="10"
-                :disabled="disabled"
-                @commit="v => patchSpec('Change burst', 'burst', { rateLimit: { ...(props.node as Extract<Node, { kind: 'gateway' }>).spec.rateLimit!, burst: v } })"
-              />
-            </template>
           </template>
           <template v-if="props.node.kind === 'broker'">
             <SelectField
@@ -192,6 +168,8 @@ function remove(): void {
               :value="props.node.spec.ordering"
               :options="[{ value: 'none', label: 'None' }, { value: 'per-key', label: 'Per message key' }]"
               :disabled="disabled"
+              :help="FIELD_HELP['broker.ordering']"
+              :is-default="atDefault('spec.ordering')"
               @commit="v => patchSpec('Change ordering', 'ordering', { ordering: v })"
             />
             <p class="text-xs text-text-muted">
@@ -204,16 +182,9 @@ function remove(): void {
               :value="props.node.spec.family"
               :options="[{ value: 'postgresql', label: 'PostgreSQL' }, { value: 'sqlserver', label: 'SQL Server' }]"
               :disabled="disabled"
+              :help="FIELD_HELP['database.family']"
+              :is-default="atDefault('spec.family')"
               @commit="v => patchSpec('Change database', 'family', { family: v })"
-            />
-            <NumberField
-              label="Connection pool size"
-              :value="props.node.spec.poolSize"
-              :min="1"
-              :max="1000"
-              :disabled="disabled"
-              help="Connections available to each replica of the owning service."
-              @commit="v => patchSpec('Change pool size', 'poolSize', { poolSize: v })"
             />
           </template>
           <NumberField
@@ -225,6 +196,8 @@ function remove(): void {
             :max="604800"
             :step="0.001"
             :disabled="disabled"
+            :help="FIELD_HELP['spec.ttlMs']"
+            :is-default="atDefault('spec.ttlMs')"
             @commit="v => patchSpec('Change TTL', 'ttl', { ttlMs: Math.max(1, Math.round(v * 1000)) })"
           />
           <TextField
@@ -234,9 +207,71 @@ function remove(): void {
             :value="props.node.spec.baseUrlEnvVar"
             :validate="envVar"
             :disabled="disabled"
-            help="Environment variable that holds the API's base URL in generated code."
+            :help="FIELD_HELP['spec.baseUrlEnvVar']"
             @commit="v => patchSpec('Change base URL variable', 'env', { baseUrlEnvVar: v })"
           />
+          <AdvancedGroup
+            v-if="hasCapacity"
+            id="capacity"
+            title="Advanced: capacity"
+          >
+            <NumberField
+              v-if="props.node.kind === 'service' || props.node.kind === 'worker'"
+              label="Concurrency (per replica)"
+              :value="props.node.spec.concurrency"
+              :min="1"
+              :max="1024"
+              :disabled="disabled"
+              :help="FIELD_HELP['spec.concurrency']"
+              :is-default="atDefault('spec.concurrency')"
+              @commit="v => patchSpec('Change concurrency', 'concurrency', { concurrency: v })"
+            />
+            <NumberField
+              v-if="props.node.kind === 'service'"
+              label="Queue capacity (per replica)"
+              :value="props.node.spec.queueCapacity"
+              :max="100000"
+              :step="10"
+              :disabled="disabled"
+              :help="FIELD_HELP['spec.queueCapacity']"
+              :is-default="atDefault('spec.queueCapacity')"
+              @commit="v => patchSpec('Change queue capacity', 'queueCapacity', { queueCapacity: v })"
+            />
+            <NumberField
+              v-if="props.node.kind === 'database'"
+              label="Connection pool size"
+              :value="props.node.spec.poolSize"
+              :min="1"
+              :max="1000"
+              :disabled="disabled"
+              :help="FIELD_HELP['spec.poolSize']"
+              :is-default="atDefault('spec.poolSize')"
+              @commit="v => patchSpec('Change pool size', 'poolSize', { poolSize: v })"
+            />
+            <template v-if="props.node.kind === 'gateway' && props.node.spec.rateLimit">
+              <NumberField
+                label="Permits per second"
+                :value="props.node.spec.rateLimit.permitsPerSecond"
+                :min="1"
+                :max="100000"
+                :step="10"
+                :disabled="disabled"
+                :help="FIELD_HELP['spec.rateLimit.permitsPerSecond']"
+                :is-default="atDefault('spec.rateLimit.permitsPerSecond')"
+                @commit="v => patchSpec('Change rate limit', 'rate', { rateLimit: { ...(props.node as Extract<Node, { kind: 'gateway' }>).spec.rateLimit!, permitsPerSecond: v } })"
+              />
+              <NumberField
+                label="Burst"
+                :value="props.node.spec.rateLimit.burst"
+                :max="100000"
+                :step="10"
+                :disabled="disabled"
+                :help="FIELD_HELP['spec.rateLimit.burst']"
+                :is-default="atDefault('spec.rateLimit.burst')"
+                @commit="v => patchSpec('Change burst', 'burst', { rateLimit: { ...(props.node as Extract<Node, { kind: 'gateway' }>).spec.rateLimit!, burst: v } })"
+              />
+            </template>
+          </AdvancedGroup>
         </InspectorSection>
 
         <InspectorSection
@@ -250,78 +285,104 @@ function remove(): void {
           v-if="props.node.kind !== 'trafficSource'"
           title="Simulation"
         >
-          <template v-if="props.node.kind === 'service' || props.node.kind === 'worker'">
+          <p class="text-xs text-text-muted">
+            How this component behaves in the simulation. These values do not change the generated code.
+          </p>
+          <AdvancedGroup
+            id="simulation"
+            title="Advanced: simulation parameters"
+          >
+            <template v-if="props.node.kind === 'service' || props.node.kind === 'worker'">
+              <DistributionField
+                label="Processing time"
+                :value="props.node.sim.processingTime"
+                :help="FIELD_HELP['sim.processingTime']"
+                :is-default="atDefault('sim.processingTime')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change processing time', 'processing', { processingTime: v })"
+              />
+              <PercentField
+                label="Failure probability"
+                :value="props.node.sim.errorProbability"
+                :help="FIELD_HELP['sim.errorProbability']"
+                :is-default="atDefault('sim.errorProbability')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change failure probability', 'error', { errorProbability: v })"
+              />
+            </template>
             <DistributionField
-              label="Processing time"
-              :value="props.node.sim.processingTime"
-              :disabled="disabled"
-              help="Time a worker spends on one request, excluding downstream calls."
-              @commit="v => patchSim('Change processing time', 'processing', { processingTime: v })"
-            />
-            <PercentField
-              label="Failure probability"
-              :value="props.node.sim.errorProbability"
-              :disabled="disabled"
-              help="Chance that processing fails. Simulation only; not generated."
-              @commit="v => patchSim('Change failure probability', 'error', { errorProbability: v })"
-            />
-          </template>
-          <DistributionField
-            v-if="props.node.kind === 'gateway'"
-            label="Latency"
-            :value="props.node.sim.latency"
-            :disabled="disabled"
-            @commit="v => patchSim('Change latency', 'latency', { latency: v })"
-          />
-          <DistributionField
-            v-if="props.node.kind === 'broker'"
-            label="Delivery latency"
-            :value="props.node.sim.deliveryLatency"
-            :disabled="disabled"
-            @commit="v => patchSim('Change delivery latency', 'delivery', { deliveryLatency: v })"
-          />
-          <template v-if="props.node.kind === 'database'">
-            <DistributionField
-              label="Read latency"
-              :value="props.node.sim.readLatency"
-              :disabled="disabled"
-              @commit="v => patchSim('Change read latency', 'read', { readLatency: v })"
-            />
-            <DistributionField
-              label="Write latency"
-              :value="props.node.sim.writeLatency"
-              :disabled="disabled"
-              @commit="v => patchSim('Change write latency', 'write', { writeLatency: v })"
-            />
-          </template>
-          <template v-if="props.node.kind === 'cache'">
-            <DistributionField
+              v-if="props.node.kind === 'gateway'"
               label="Latency"
               :value="props.node.sim.latency"
+              :help="FIELD_HELP['sim.latency']"
+              :is-default="atDefault('sim.latency')"
               :disabled="disabled"
               @commit="v => patchSim('Change latency', 'latency', { latency: v })"
             />
-            <PercentField
-              label="Hit probability"
-              :value="props.node.sim.hitProbability"
-              :disabled="disabled"
-              @commit="v => patchSim('Change hit probability', 'hit', { hitProbability: v })"
-            />
-          </template>
-          <template v-if="props.node.kind === 'external'">
             <DistributionField
-              label="Latency"
-              :value="props.node.sim.latency"
+              v-if="props.node.kind === 'broker'"
+              label="Delivery latency"
+              :value="props.node.sim.deliveryLatency"
+              :help="FIELD_HELP['sim.deliveryLatency']"
+              :is-default="atDefault('sim.deliveryLatency')"
               :disabled="disabled"
-              @commit="v => patchSim('Change latency', 'latency', { latency: v })"
+              @commit="v => patchSim('Change delivery latency', 'delivery', { deliveryLatency: v })"
             />
-            <PercentField
-              label="Failure probability"
-              :value="props.node.sim.errorProbability"
-              :disabled="disabled"
-              @commit="v => patchSim('Change failure probability', 'error', { errorProbability: v })"
-            />
-          </template>
+            <template v-if="props.node.kind === 'database'">
+              <DistributionField
+                label="Read latency"
+                :value="props.node.sim.readLatency"
+                :help="FIELD_HELP['sim.readLatency']"
+                :is-default="atDefault('sim.readLatency')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change read latency', 'read', { readLatency: v })"
+              />
+              <DistributionField
+                label="Write latency"
+                :value="props.node.sim.writeLatency"
+                :help="FIELD_HELP['sim.writeLatency']"
+                :is-default="atDefault('sim.writeLatency')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change write latency', 'write', { writeLatency: v })"
+              />
+            </template>
+            <template v-if="props.node.kind === 'cache'">
+              <DistributionField
+                label="Latency"
+                :value="props.node.sim.latency"
+                :help="FIELD_HELP['sim.latency']"
+                :is-default="atDefault('sim.latency')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change latency', 'latency', { latency: v })"
+              />
+              <PercentField
+                label="Hit probability"
+                :value="props.node.sim.hitProbability"
+                :help="FIELD_HELP['sim.hitProbability']"
+                :is-default="atDefault('sim.hitProbability')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change hit probability', 'hit', { hitProbability: v })"
+              />
+            </template>
+            <template v-if="props.node.kind === 'external'">
+              <DistributionField
+                label="Latency"
+                :value="props.node.sim.latency"
+                :help="FIELD_HELP['sim.latency']"
+                :is-default="atDefault('sim.latency')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change latency', 'latency', { latency: v })"
+              />
+              <PercentField
+                label="Failure probability"
+                :value="props.node.sim.errorProbability"
+                :help="FIELD_HELP['sim.errorProbability']"
+                :is-default="atDefault('sim.errorProbability')"
+                :disabled="disabled"
+                @commit="v => patchSim('Change failure probability', 'error', { errorProbability: v })"
+              />
+            </template>
+          </AdvancedGroup>
         </InspectorSection>
       </TabsContent>
 

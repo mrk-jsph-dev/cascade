@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Switch } from '~/components/ui/switch'
 
 /** Inspector row with an on/off switch; emits `commit` with the new state. */
-const props = defineProps<{ label: string, value: boolean, help?: string, disabled?: boolean }>()
+const props = defineProps<{ isDefault?: boolean, label: string, value: boolean, help?: string, disabled?: boolean }>()
 const emit = defineEmits<{ commit: [value: boolean] }>()
 
 const model = computed({
@@ -15,6 +15,7 @@ const model = computed({
 <template>
   <FieldRow
     :label="props.label"
+    :is-default="props.isDefault"
     :help="props.help"
   >
     <template #default="{ id, describedBy }">
