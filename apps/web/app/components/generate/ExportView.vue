@@ -1,20 +1,28 @@
 <script setup lang="ts">
 /**
- * Export: what the archive contains (files, size, versions, profiles), its limitations, and the
- * downloads. The ZIP is built in the browser by the same deterministic generator as the CLI, so
- * its SHA-256 matches a CLI build of the same document.
+ * Export: the archive's facts (files, size, versions), what it gives you, what you still build,
+ * what has been verified and what needs review, and the downloads. The ZIP is built in the browser
+ * by the same deterministic generator as the CLI, so its SHA-256 matches a CLI build of the same
+ * document.
  */
 import type { CascadeDocument } from '@cascade/model'
 import { serializeDocument } from '@cascade/model'
-import { Download, FileJson, LoaderCircle, TriangleAlert } from '@lucide/vue'
+import { BadgeCheck, Download, Eye, FileJson, Hammer, LoaderCircle, Package } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Button } from '~/components/ui/button'
 import type { CatalogBundle, GeneratedArchive, GenerationPreview } from '~/engine/generation'
+import { summarizeExport } from '~/generation/exportSummary'
 import { formatBytes, totalBytes } from '~/generation/files'
 import { downloadBytes, downloadText } from '~/utils/download'
 
 const props = defineProps<{
   doc: CascadeDocument
+  /**
+   * The document the preview was generated from. The summary reads it instead of `doc` so that,
+   * while an edit is still being regenerated, it describes the same design as the manifest and the
+   * archive the download builds.
+   */
+  generated: CascadeDocument
   catalog: CatalogBundle
   preview: GenerationPreview
   /** Why the archive cannot be downloaded; undefined when it can. */
@@ -29,17 +37,16 @@ const sha256 = ref<string | null>(null)
 const manifest = computed(() => props.preview.manifest)
 const fileName = computed(() => `${manifest.value?.root ?? 'cascade-project'}.zip`)
 
-function profileLabel(id: string): string {
-  return props.catalog.dependencies.profiles.find(p => p.id === id)?.label ?? id
-}
+const summary = computed(() => manifest.value
+  ? summarizeExport(manifest.value, props.catalog, props.generated, props.preview.compatibility)
+  : undefined)
 
-const verifiedBy = computed(() => [...new Set(manifest.value?.profiles.flatMap(p => p.verifiedBy) ?? [])])
-
-/** "Recommended: verified in CI on 2026-12-15", or that it has not been verified yet. */
-const verification = computed(() => verifiedBy.value.map((id) => {
-  const date = props.catalog.dependencies.profiles.find(p => p.id === id)?.verifiedOn
-  return `${profileLabel(id)}: ${date ? `verified in CI on ${date}` : 'not yet verified in CI'}`
-}))
+const SECTIONS = [
+  { key: 'get', title: 'What you get', icon: Package, tone: 'text-mint' },
+  { key: 'build', title: 'What you still build', icon: Hammer, tone: 'text-storage' },
+  { key: 'verified', title: 'Verified?', icon: BadgeCheck, tone: 'text-healthy' },
+  { key: 'review', title: 'Needs review', icon: Eye, tone: 'text-messaging' },
+] as const
 
 async function downloadArchive(): Promise<void> {
   building.value = true
@@ -60,13 +67,6 @@ async function downloadArchive(): Promise<void> {
 function downloadArchitecture(): void {
   downloadText(`${manifest.value?.root ?? 'architecture'}.cascade.json`, serializeDocument(props.doc))
 }
-
-const LIMITATIONS = [
-  'Operation handlers follow the architecture\'s steps but contain sample logic (marked SAMPLE:) that stores placeholder records.',
-  'Cascade does not compile or run the code in the browser; the profiles listed here are verified by building, testing and smoke-testing generated projects in CI.',
-  'The Compose stack is for local development: one replica per component, development credentials from .env, and a SQL Server Developer edition container where SQL Server is used.',
-  'Cloud deployment targets are not generated in this release.',
-]
 </script>
 
 <template>
@@ -116,36 +116,48 @@ const LIMITATIONS = [
         </div>
       </dl>
       <p class="mt-2 text-xs text-text-muted">
-        {{ verification.join('; ') || 'No tested profile covers these choices' }}, with catalog {{ manifest.catalogVersion }} versions. The archive includes cascade.manifest.json, which lists every file with its SHA-256, template and the components it implements.
+        The archive includes cascade.manifest.json, which lists every file with its SHA-256, template and the components it implements.
       </p>
     </section>
 
-    <section aria-labelledby="limits-title">
-      <h3
-        id="limits-title"
-        class="mb-2 flex items-center gap-2 text-sm font-semibold text-text"
+    <div
+      v-if="summary"
+      class="grid gap-4 lg:grid-cols-2"
+    >
+      <section
+        v-for="section in SECTIONS"
+        :key="section.key"
+        :aria-labelledby="`export-${section.key}-title`"
+        class="rounded-lg border border-line bg-panel p-4"
       >
-        <TriangleAlert
-          class="size-4 text-messaging"
-          aria-hidden="true"
-        />
-        Limitations
-      </h3>
-      <ul class="list-disc space-y-1 pl-5 text-xs text-text">
-        <li
-          v-for="limit in LIMITATIONS"
-          :key="limit"
+        <h3
+          :id="`export-${section.key}-title`"
+          class="mb-2 flex items-center gap-2 text-sm font-semibold text-text"
         >
-          {{ limit }}
-        </li>
-        <li
-          v-for="note in manifest?.notes ?? []"
-          :key="note.message"
-        >
-          {{ note.message }}
-        </li>
-      </ul>
-    </section>
+          <component
+            :is="section.icon"
+            class="size-4"
+            :class="section.tone"
+            aria-hidden="true"
+          />
+          {{ section.title }}
+        </h3>
+        <ul class="list-disc space-y-1 pl-5 text-xs text-text">
+          <li
+            v-for="line in summary[section.key]"
+            :key="line"
+          >
+            {{ line }}
+          </li>
+        </ul>
+      </section>
+    </div>
+    <StateMessage
+      v-else
+      kind="empty"
+      title="Nothing to describe yet"
+      :description="`What the archive contains, what you still build, what is verified and what needs review appear here once it can be generated. ${blockedReason ?? ''}`.trim()"
+    />
 
     <section
       aria-labelledby="download-title"
