@@ -67,7 +67,9 @@
       </li>
       <li>
         Browsers can clear stored site data, for example Safari after seven days without a visit.
-        Export projects you want to keep.
+        Export projects you want to keep, or back up all of them at once from
+        <NuxtLink to="/app/settings">Settings</NuxtLink>, which also shows how much space each
+        project uses and can clear everything Cascade stores.
       </li>
     </ul>
 
