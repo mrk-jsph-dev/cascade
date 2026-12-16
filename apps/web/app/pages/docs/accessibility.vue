@@ -1,0 +1,56 @@
+<template>
+  <DocsArticle path="/docs/accessibility">
+    <p>
+      Cascade aims to meet WCAG 2.2 level AA. Its main pages are checked automatically with axe in
+      browser tests, but it has not had an independent accessibility audit, so it does not claim
+      conformance.
+    </p>
+
+    <h2>What is supported</h2>
+    <ul>
+      <li>Controls outside the canvas can be reached with the keyboard and show a visible focus indicator.</li>
+      <li>
+        Keyboard shortcuts are listed in a sheet you open with <kbd>?</kbd>. Examples: <kbd>c</kbd>
+        connects the selected component, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes, and in the
+        Simulation Lab <kbd>k</kbd> plays or pauses.
+      </li>
+      <li>Components can be added from the palette by activating them, not only by dragging.</li>
+      <li>
+        Connections can be created through the Connect dialog, which lists every other component and
+        says which connection kinds are allowed, instead of dragging between handles.
+      </li>
+      <li>Status is always shown as text as well as colour.</li>
+      <li>Unavailable actions stay visible, disabled, with the reason announced.</li>
+      <li>Text meets a contrast ratio of at least 4.5:1, and form-control outlines at least 3:1.</li>
+      <li>Animations follow your system's reduced-motion setting.</li>
+    </ul>
+
+    <h2>Known limitations</h2>
+    <ul>
+      <li>
+        <strong>The canvas is visual.</strong> Its layout and the lines between components are not
+        conveyed to screen readers. The <strong>Outline</strong> view on the Design page lists every
+        component with its outgoing connections as structured text, and the inspectors show and edit
+        each one's settings.
+      </li>
+      <li>
+        <strong>Simulation charts are drawn graphics.</strong> Their current values also appear as
+        numbers on the metric cards, and every event is listed as text in the event log.
+      </li>
+      <li>
+        Arranging components on the canvas is designed for a pointer. Positions do not change how the
+        design behaves or what is generated.
+      </li>
+      <li>On narrow screens the design is read-only; editing needs a wider window.</li>
+    </ul>
+
+    <h2>Report a problem</h2>
+    <p>
+      If something in Cascade is hard or impossible to use with your setup, open an issue in the
+      <a
+        href="https://github.com/mrk-jsph-dev/cascade/issues"
+        rel="noopener"
+      >project's issue tracker</a> and describe the page, your browser and any assistive technology.
+    </p>
+  </DocsArticle>
+</template>

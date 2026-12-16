@@ -7,6 +7,22 @@ test.describe('landing page', () => {
     expect(html).toContain('Simulations are models, not benchmarks.')
   })
 
+  test('states the product in plain language and claims only shipped capabilities', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\s*Build it visually\.\s*Break it virtually\.\s*Generate it for real\.\s*$/)
+    await expect(page.getByText('Design how a software system should work, see how it behaves when parts fail, and generate the foundation developers build on. Runs in your browser; no account.')).toBeVisible()
+    const pillars = page.getByRole('region', { name: 'How it works' }).getByRole('heading', { level: 3 })
+    await expect(pillars).toHaveText(['Design visually', 'See how it behaves', 'Catch problems early', 'Generate the foundation'])
+    for (const term of ['Architecture modeling', 'Deterministic simulation', 'Validation', 'Verified .NET scaffold']) {
+      await expect(page.getByRole('region', { name: 'How it works' }).getByText(term, { exact: true })).toBeVisible()
+    }
+    await expect(page.getByRole('region', { name: 'How it works' })).not.toContainText('In development')
+    const who = page.getByRole('region', { name: 'Who it\'s for' })
+    await expect(who).toContainText('Cascade does not replace engineering review.')
+    await who.getByRole('link', { name: 'Who reviews what' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Who reviews what' })).toBeVisible()
+  })
+
   test('first Tab reaches the skip link, which moves focus to the main content', async ({ page, browserName }) => {
     await page.goto('/')
     // Safari's default "Tab moves between form controls only" skips links; Option+Tab includes them.

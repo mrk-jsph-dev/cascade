@@ -1,0 +1,87 @@
+<template>
+  <DocsArticle path="/docs/supported-features">
+    <p>
+      Options that are not available yet stay visible in the interface, disabled, with the reason
+      next to them. This page lists both sides in one place.
+    </p>
+
+    <h2>Supported in this release</h2>
+
+    <h3>Projects</h3>
+    <ul>
+      <li>Projects saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>Four templates (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
+      <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
+    </ul>
+
+    <h3>Design and validation</h3>
+    <ul>
+      <li>
+        Eight component kinds: gateway, service, worker, message broker, database (PostgreSQL or
+        SQL Server), cache (Redis-compatible), traffic source and external API.
+      </li>
+      <li>Five connection kinds: HTTP call, publish, consume, persistence and cache.</li>
+      <li>Operations, contracts, broker queues and topics, and resilience policies per component.</li>
+      <li>Validation with one-step fixes, a practice score, and an Outline view of the whole design as text.</li>
+    </ul>
+
+    <h3>Simulation</h3>
+    <ul>
+      <li>Five traffic patterns and six fault kinds; see <NuxtLink to="/docs/simulation-model">How the simulation models a system</NuxtLink>.</li>
+      <li>Playback with pause, step and speed controls, per-second metrics and an event log.</li>
+      <li>Saved runs (the newest 20 per project, plus any you pin) that replay identically.</li>
+    </ul>
+
+    <h3>Code generation</h3>
+    <ul>
+      <li>.NET 10 services, workers and a YARP gateway.</li>
+      <li>
+        Four tested profiles combining Minimal APIs or controllers, EF Core or Dapper, data
+        annotations or FluentValidation, and built-in logging or Serilog. Combinations outside these
+        profiles are blocked, with a fix that applies the nearest profile.
+      </li>
+      <li>RabbitMQ messaging, a Redis-compatible cache (Valkey locally) and PostgreSQL or SQL Server.</li>
+      <li>One deployment target: local Docker Compose.</li>
+    </ul>
+
+    <h2>Not available yet</h2>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">
+            Feature
+          </th>
+          <th scope="col">
+            Status in this release
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Java, Node.js, Python and Go services</td>
+          <td>Listed on Generate › Scaffold Studio, disabled. Only .NET services are generated.</td>
+        </tr>
+        <tr>
+          <td>TypeScript API client and web front end</td>
+          <td>Not generated.</td>
+        </tr>
+        <tr>
+          <td>Cloud deployment targets (Azure, AWS, Google Cloud)</td>
+          <td>Listed as deployment targets, disabled. Cascade never creates cloud resources.</td>
+        </tr>
+        <tr>
+          <td>Generated documentation and sample data options</td>
+          <td>Disabled. Every solution includes a README; seed data is not generated.</td>
+        </tr>
+        <tr>
+          <td>Trace explorer for individual requests</td>
+          <td>Not available. The event log shows every event of a run.</td>
+        </tr>
+        <tr>
+          <td>Working offline</td>
+          <td>Not available yet. Parts of the studio load from this site as you open them, so it needs a connection; nothing is sent to other sites.</td>
+        </tr>
+      </tbody>
+    </table>
+  </DocsArticle>
+</template>
