@@ -13,6 +13,7 @@ import { useSimulationLab, type LabRunState } from '~/composables/useSimulationL
 import { FAILURE_REASON } from '~/simulation/eventCatalog'
 import { formatCount, formatLatency } from '~/simulation/format'
 import { downloadText } from '~/utils/download'
+import { blocksSimulation } from '~/validation/issueRules'
 
 const route = useRoute()
 const projectId = String(route.params.id)
@@ -46,7 +47,7 @@ const announcement = ref('')
 const displayDoc = computed(() => lab.run.value?.document ?? doc.value)
 
 const blockingErrors = computed(() => (studio.validation.report.value?.issues ?? [])
-  .filter(i => i.severity === 'error' && (i.scope === 'model' || i.scope === 'simulation')))
+  .filter(blocksSimulation))
 
 const runDisabledReason = computed(() => {
   if (!ready.value) return 'The project is not loaded.'

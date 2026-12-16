@@ -298,7 +298,7 @@ internal sealed class SynchronousCycleRule() : ValidationRule(
     "Synchronous call cycle",
     RuleScope.Model,
     IssueSeverity.Error,
-    "An operation that synchronously calls itself through other operations never completes: each request recurses until it times out, holding a worker at every hop.")
+    "An operation that calls itself, directly or through other operations, never finishes: each request goes round the loop until it times out, keeping a worker busy at every step.")
 {
     private enum Mark : byte
     {
@@ -371,7 +371,7 @@ internal sealed class StepConnectionRule() : ValidationRule(
     "Step uses the wrong connection",
     RuleScope.Model,
     IssueSeverity.Error,
-    "A step runs over one of its own component's outgoing connections of the matching kind: calls over HTTP, publishes to a broker, queries over a database connection, cache reads and writes over a cache connection.")
+    "Each step must use a connection of its own component that fits what the step does: a call needs an HTTP connection, a publish a broker connection, a query a database connection, and a cache read or write a cache connection.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -436,7 +436,7 @@ internal sealed class ContractKindRule() : ValidationRule(
     "Contract of the wrong kind",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Messages carry message contracts; HTTP requests and responses carry request, response or entity contracts. Mixing them produces types with the wrong role in generated code.")
+    "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the generated types the wrong role.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -544,7 +544,7 @@ internal sealed class CallTargetRule() : ValidationRule(
     "Call target is not an HTTP operation",
     RuleScope.Model,
     IssueSeverity.Error,
-    "A call step to a service names one of its HTTP-triggered operations; message handlers cannot be called synchronously, and external APIs have no modelled operations.")
+    "A call can only reach an operation that answers HTTP requests. Message handlers run when messages arrive and cannot be called directly, and external APIs have no operations in the design.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -582,7 +582,7 @@ internal sealed class TrafficTargetRule() : ValidationRule(
     "Traffic source cannot reach its operation",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Simulated requests travel over the traffic source's HTTP connection, through gateways, to an HTTP operation of the service they reach.")
+    "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -650,7 +650,7 @@ internal sealed class LimitsRule() : ValidationRule(
     "Document too large",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Size limits keep simulation and rendering within the browser's memory and frame budgets.")
+    "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory.")
 {
     public const int MaxNodes = 100;
     public const int MaxEdges = 300;
@@ -743,7 +743,7 @@ internal sealed class ChannelWithoutConsumerRule() : ValidationRule(
     "Queue has no consumer",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "Messages published to a queue nobody consumes accumulate until it overflows. (A topic without subscriptions discards them, which is normal for events no one needs yet.)")
+    "Messages published to a queue nobody consumes accumulate until it overflows. A topic without subscriptions discards them instead, which is normal for events no one needs yet.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report) =>
         ChannelUsage.Report(context, report, consumedWithoutPublisher: false);
@@ -774,7 +774,7 @@ internal sealed class UnusedConnectionRule() : ValidationRule(
     "Connection not used by any operation",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "A service or worker uses its outgoing connections only from operation steps; a connection no step uses carries no traffic in the simulation and generates no client code.")
+    "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and produces no client code.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {

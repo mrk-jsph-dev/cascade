@@ -80,7 +80,7 @@ public static class CompatibilityAnalyzer
         AdapterEntry? adapter = catalog.Adapters.FirstOrDefault(a => a.Id == ecosystem);
         if (adapter is null || adapter.Status is not (SupportStatus.Supported or SupportStatus.Recommended))
         {
-            issues.Add(Error("CAS-E301", $"The {adapter?.Label ?? ecosystem} adapter is not available: {adapter?.Reason ?? "unknown ecosystem"}."));
+            issues.Add(Issue(CompatibilityRuleCatalog.AdapterUnavailable, $"The {adapter?.Label ?? ecosystem} adapter is not available: {adapter?.Reason ?? "unknown ecosystem"}."));
         }
 
         string target = document.Implementation.Deployment.Target switch
@@ -94,16 +94,16 @@ public static class CompatibilityAnalyzer
         DeploymentTargetEntry? entry = catalogSet.Providers.FindTarget(target);
         if (entry is null || entry.Status is not (SupportStatus.Supported or SupportStatus.Recommended))
         {
-            issues.Add(Error(
-                "CAS-E302",
+            issues.Add(Issue(
+                CompatibilityRuleCatalog.TargetUnavailable,
                 $"Deployment target {entry?.Label ?? target} is not available: {entry?.Reason ?? "unknown target"}.",
                 fix: Fix("Deploy locally with Docker Compose", FixCommands.SetDeploymentTarget, ("target", "local"))));
         }
 
         if (document.Implementation.CatalogVersion != catalog.CatalogVersion)
         {
-            issues.Add(Warning(
-                "CAS-W301",
+            issues.Add(Issue(
+                CompatibilityRuleCatalog.CatalogVersionMismatch,
                 $"The document refers to catalog {document.Implementation.CatalogVersion}; this build ships catalog {catalog.CatalogVersion}, which is used instead.",
                 fix: Fix($"Use catalog {catalog.CatalogVersion}", FixCommands.SetCatalogVersion, ("version", catalog.CatalogVersion))));
         }
@@ -126,8 +126,8 @@ public static class CompatibilityAnalyzer
             string name = NodeName(document, profile.NodeId);
             foreach (string category in profile.IgnoredOverrides)
             {
-                issues.Add(Warning(
-                    "CAS-W302",
+                issues.Add(Issue(
+                    CompatibilityRuleCatalog.IgnoredOverride,
                     $"{name} overrides {category}, which does not apply to it and has no effect.",
                     profile.NodeId,
                     category,
@@ -159,8 +159,8 @@ public static class CompatibilityAnalyzer
                     .First();
                 bool overridden = profile.Options.Any(o => o.Provenance == Provenance.Overridden);
                 string chosen = string.Join(", ", profile.Options.Select(o => catalog.FindOption(o.Option)!.Label));
-                issues.Add(Error(
-                    "CAS-E306",
+                issues.Add(Issue(
+                    CompatibilityRuleCatalog.UntestedCombination,
                     $"{name} combines {chosen}, which no tested profile covers. The nearest tested profile is {nearest.Label}.",
                     profile.NodeId,
                     fix: Fix(
@@ -179,8 +179,8 @@ public static class CompatibilityAnalyzer
         CatalogCategory? category = catalog.FindCategory(categoryId);
         if (category is null)
         {
-            issues.Add(Error(
-                "CAS-E303",
+            issues.Add(Issue(
+                CompatibilityRuleCatalog.UnknownOption,
                 $"Unknown option category {categoryId}.",
                 nodeId,
                 categoryId,
@@ -197,13 +197,13 @@ public static class CompatibilityAnalyzer
             ("option", category.DefaultOption));
         if (option is null || option.Category != category.Id)
         {
-            issues.Add(Error("CAS-E303", $"{category.Label} has no option {optionId}.", nodeId, category.Id, fix: useDefault));
+            issues.Add(Issue(CompatibilityRuleCatalog.UnknownOption, $"{category.Label} has no option {optionId}.", nodeId, category.Id, fix: useDefault));
             return false;
         }
 
         if (!IsSelectable(option.Status))
         {
-            issues.Add(Error("CAS-E304", $"{category.Label} option {option.Label} is not available: {option.Reason ?? "not supported"}.", nodeId, category.Id, fix: useDefault));
+            issues.Add(Issue(CompatibilityRuleCatalog.OptionUnavailable, $"{category.Label} option {option.Label} is not available: {option.Reason ?? "not supported"}.", nodeId, category.Id, fix: useDefault));
             return false;
         }
 
@@ -220,8 +220,8 @@ public static class CompatibilityAnalyzer
             foreach (string required in option.Requires.Where(r => !chosen.Contains(r)))
             {
                 CatalogOption needed = catalog.FindOption(required)!;
-                issues.Add(Error(
-                    "CAS-E305",
+                issues.Add(Issue(
+                    CompatibilityRuleCatalog.OptionConflict,
                     $"{option.Label} on {name} requires {needed.Label}.",
                     profile.NodeId,
                     needed.Category,
@@ -231,7 +231,7 @@ public static class CompatibilityAnalyzer
 
             foreach (string conflict in option.Conflicts.Where(chosen.Contains))
             {
-                issues.Add(Error("CAS-E305", $"{option.Label} on {name} conflicts with {catalog.FindOption(conflict)!.Label}.", profile.NodeId, option.Category));
+                issues.Add(Issue(CompatibilityRuleCatalog.OptionConflict, $"{option.Label} on {name} conflicts with {catalog.FindOption(conflict)!.Label}.", profile.NodeId, option.Category));
                 valid = false;
             }
         }
@@ -310,7 +310,7 @@ public static class CompatibilityAnalyzer
 
             if (!SemanticVersion.TryParse(use.Version, out SemanticVersion? version))
             {
-                issues.Add(Error("CAS-E314", $"{use.PackageId} is pinned {where} to {use.Version}, which is not a version.", nodeId, packageId: use.PackageId, fix: reset));
+                issues.Add(Issue(CompatibilityRuleCatalog.InvalidVersion, $"{use.PackageId} is pinned {where} to {use.Version}, which is not a version.", nodeId, packageId: use.PackageId, fix: reset));
                 continue;
             }
 
@@ -322,11 +322,11 @@ public static class CompatibilityAnalyzer
                     .Any(v => SemanticVersion.Parse(v.Version).SameMinor(version));
                 if (sameMinor && !version.IsPrerelease)
                 {
-                    issues.Add(Warning("CAS-W303", $"{use.PackageId} {use.Version} ({where}) is an untested patch of a tested release.", nodeId, packageId: use.PackageId, fix: reset));
+                    issues.Add(Issue(CompatibilityRuleCatalog.UntestedPatch, $"{use.PackageId} {use.Version} ({where}) is an untested patch of a tested release.", nodeId, packageId: use.PackageId, fix: reset));
                 }
                 else
                 {
-                    issues.Add(Error("CAS-E308", $"{use.PackageId} {use.Version} ({where}) is outside the tested releases; the catalog recommends {recommended}.", nodeId, packageId: use.PackageId, fix: reset));
+                    issues.Add(Issue(CompatibilityRuleCatalog.UntestedRelease, $"{use.PackageId} {use.Version} ({where}) is outside the tested releases; the catalog recommends {recommended}.", nodeId, packageId: use.PackageId, fix: reset));
                 }
 
                 continue;
@@ -335,27 +335,27 @@ public static class CompatibilityAnalyzer
             if (entry.Status == VersionStatus.Blocked)
             {
                 string advisories = entry.Advisories.Count == 0 ? string.Empty : $" Known advisories as of {catalog.AdvisorySnapshotDate}: {string.Join(", ", entry.Advisories.Select(a => $"{a.Id} ({a.Severity.ToString().ToLowerInvariant()})"))}.";
-                issues.Add(Error("CAS-E307", $"{use.PackageId} {use.Version} ({where}) is blocked.{advisories}", nodeId, packageId: use.PackageId, fix: reset));
+                issues.Add(Issue(CompatibilityRuleCatalog.BlockedVersion, $"{use.PackageId} {use.Version} ({where}) is blocked.{advisories}", nodeId, packageId: use.PackageId, fix: reset));
                 continue;
             }
 
             if (!entry.Tfms.Contains(framework, StringComparer.Ordinal))
             {
-                issues.Add(Error("CAS-E309", $"{use.PackageId} {use.Version} ({where}) does not support {framework}.", nodeId, packageId: use.PackageId, fix: reset));
+                issues.Add(Issue(CompatibilityRuleCatalog.UnsupportedFramework, $"{use.PackageId} {use.Version} ({where}) does not support {framework}.", nodeId, packageId: use.PackageId, fix: reset));
             }
 
             if (entry.Status == VersionStatus.Untested)
             {
-                issues.Add(Warning("CAS-W304", $"{use.PackageId} {use.Version} ({where}) has not been verified by the generated-project matrix.", nodeId, packageId: use.PackageId, fix: reset));
+                issues.Add(Issue(CompatibilityRuleCatalog.UnverifiedVersion, $"{use.PackageId} {use.Version} ({where}) has not been verified by the generated-project matrix.", nodeId, packageId: use.PackageId, fix: reset));
             }
             else if (entry.Status == VersionStatus.Tested)
             {
-                issues.Add(Info("CAS-I301", $"{use.PackageId} {use.Version} ({where}) is tested; {recommended} is recommended.", nodeId, use.PackageId));
+                issues.Add(Issue(CompatibilityRuleCatalog.NotRecommendedVersion, $"{use.PackageId} {use.Version} ({where}) is tested; {recommended} is recommended.", nodeId, packageId: use.PackageId));
             }
 
             foreach (Advisory advisory in entry.Advisories)
             {
-                issues.Add(Warning("CAS-W306", $"{use.PackageId} {use.Version} has advisory {advisory.Id} ({advisory.Severity.ToString().ToLowerInvariant()}): {advisory.Summary}", nodeId, packageId: use.PackageId, fix: reset));
+                issues.Add(Issue(CompatibilityRuleCatalog.KnownAdvisory, $"{use.PackageId} {use.Version} has advisory {advisory.Id} ({advisory.Severity.ToString().ToLowerInvariant()}): {advisory.Summary}", nodeId, packageId: use.PackageId, fix: reset));
             }
         }
     }
@@ -393,7 +393,7 @@ public static class CompatibilityAnalyzer
                 if (combined is null)
                 {
                     string detail = string.Join("; ", ranges.Select(r => $"{r.From} needs {dependency} {r.Range}"));
-                    issues.Add(Error("CAS-E310", $"{project.Key} cannot restore: {detail}.", project.First().NodeId, packageId: dependency));
+                    issues.Add(Issue(CompatibilityRuleCatalog.UnresolvableDependencies, $"{project.Key} cannot restore: {detail}.", project.First().NodeId, packageId: dependency));
                 }
             }
         }
@@ -423,8 +423,8 @@ public static class CompatibilityAnalyzer
             string detail = string.Join(", ", package.Select(u => $"{u.Project} {u.Version}"));
             foreach (PackageUse overridden in package.Where(u => u.Provenance == Provenance.Overridden).DistinctBy(u => u.NodeId))
             {
-                issues.Add(Error(
-                    "CAS-E311",
+                issues.Add(Issue(
+                    CompatibilityRuleCatalog.CentralVersionConflict,
                     $"Central package management pins one version of {package.Key} per solution, but projects need different ones: {detail}.",
                     overridden.NodeId,
                     packageId: package.Key,
@@ -440,10 +440,10 @@ public static class CompatibilityAnalyzer
             switch (use.LicenseClass)
             {
                 case LicenseClass.Unknown:
-                    issues.Add(Error("CAS-E312", $"{use.PackageId} has an unrecognized license ({use.License}); review it before use.", packageId: use.PackageId));
+                    issues.Add(Issue(CompatibilityRuleCatalog.UnknownLicense, $"{use.PackageId} has an unrecognized license ({use.License}); review it before use.", packageId: use.PackageId));
                     break;
                 case LicenseClass.WeakCopyleft or LicenseClass.StrongCopyleft or LicenseClass.Commercial:
-                    issues.Add(Warning("CAS-W305", $"{use.PackageId} is licensed {use.License} ({Describe(use.LicenseClass)}).", packageId: use.PackageId));
+                    issues.Add(Issue(CompatibilityRuleCatalog.LicenseObligation, $"{use.PackageId} is licensed {use.License} ({Describe(use.LicenseClass)}).", packageId: use.PackageId));
                     break;
                 default:
                     break;
@@ -453,7 +453,7 @@ public static class CompatibilityAnalyzer
         if (document.Nodes.OfType<DatabaseNode>().Any(d => d.Spec.Family == DatabaseFamily.SqlServer))
         {
             ImageEntry image = catalog.Image("sqlserver");
-            issues.Add(Warning("CAS-W305", $"The local SQL Server container ({image.Reference}) runs the Developer edition, which is licensed for development and testing only."));
+            issues.Add(Issue(CompatibilityRuleCatalog.LicenseObligation, $"The local SQL Server container ({image.Reference}) runs the Developer edition, which is licensed for development and testing only."));
         }
     }
 
@@ -462,8 +462,8 @@ public static class CompatibilityAnalyzer
         var used = uses.Select(u => u.PackageId).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (PackagePin pin in document.Implementation.Global.PackageVersions.Where(p => !used.Contains(p.PackageId)))
         {
-            issues.Add(Warning(
-                "CAS-W307",
+            issues.Add(Issue(
+                CompatibilityRuleCatalog.UnusedPin,
                 $"{pin.PackageId} is pinned globally but no generated project references it.",
                 packageId: pin.PackageId,
                 fix: Fix("Remove the pin", FixCommands.RemovePackagePin, ("scope", GlobalScope), ("packageId", pin.PackageId))));
@@ -473,8 +473,8 @@ public static class CompatibilityAnalyzer
         {
             foreach (PackagePin pin in nodeOverride.PackageVersions.Where(p => !uses.Any(u => u.NodeId == nodeOverride.NodeId && string.Equals(u.PackageId, p.PackageId, StringComparison.OrdinalIgnoreCase))))
             {
-                issues.Add(Warning(
-                    "CAS-W307",
+                issues.Add(Issue(
+                    CompatibilityRuleCatalog.UnusedPin,
                     $"{pin.PackageId} is pinned for {NodeName(document, nodeOverride.NodeId)}, which does not reference it.",
                     nodeOverride.NodeId,
                     packageId: pin.PackageId,
@@ -496,14 +496,8 @@ public static class CompatibilityAnalyzer
     private static string NodeName(CascadeDocument document, string nodeId) =>
         document.Nodes.FirstOrDefault(n => n.Id == nodeId)?.Name ?? nodeId;
 
-    private static CompatibilityIssue Error(string code, string message, string? nodeId = null, string? category = null, string? packageId = null, IssueFix? fix = null) =>
-        new() { Code = code, Severity = IssueSeverity.Error, Message = message, NodeId = nodeId, Category = category, PackageId = packageId, Fix = fix };
-
-    private static CompatibilityIssue Warning(string code, string message, string? nodeId = null, string? category = null, string? packageId = null, IssueFix? fix = null) =>
-        new() { Code = code, Severity = IssueSeverity.Warning, Message = message, NodeId = nodeId, Category = category, PackageId = packageId, Fix = fix };
-
-    private static CompatibilityIssue Info(string code, string message, string? nodeId, string packageId) =>
-        new() { Code = code, Severity = IssueSeverity.Info, Message = message, NodeId = nodeId, PackageId = packageId };
+    private static CompatibilityIssue Issue(RuleDescriptor rule, string message, string? nodeId = null, string? category = null, string? packageId = null, IssueFix? fix = null) =>
+        new() { Code = rule.Code, Severity = rule.Severity, Message = message, NodeId = nodeId, Category = category, PackageId = packageId, Fix = fix };
 
     internal static IssueFix Fix(string label, string command, params (string Name, string Value)[] arguments)
     {
