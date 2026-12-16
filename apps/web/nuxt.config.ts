@@ -3,6 +3,7 @@
 // computation runs in a Web Worker, neither of which exists during prerendering.
 import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
+import { DOCS_ROUTES } from './app/docs/pages'
 
 const includeDevPages = process.env.CASCADE_DEV_PAGES === '1'
 
@@ -39,7 +40,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   nitro: {
     preset: 'static',
-    prerender: { routes: ['/', '/templates'], crawlLinks: false },
+    prerender: { routes: ['/', '/templates', ...DOCS_ROUTES], crawlLinks: false },
   },
   vite: {
     plugins: [tailwindcss()],

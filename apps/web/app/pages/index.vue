@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Public landing page, prerendered to static HTML at build time. Statements about the product
-// describe what exists; capabilities not usable yet are labelled "In development".
-import { Code, Cpu, EyeOff, HardDrive, Play, PencilRuler, ShieldCheck, TriangleAlert } from '@lucide/vue'
+// Public landing page, prerendered to static HTML at build time. Every statement describes a
+// capability that is usable in this build; planned capabilities are not mentioned here.
+import { Code, Cpu, EyeOff, HardDrive, ListChecks, Play, PencilRuler, ShieldCheck, TriangleAlert, Users, Wrench } from '@lucide/vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 
@@ -12,10 +12,17 @@ useSeoMeta({
   description: 'A free, private distributed systems IDE that runs in your browser: design architectures visually, test them with deterministic simulation and failure injection, and generate runnable .NET projects.',
 })
 
+// Plain-language title first; the technical term stays visible as a secondary label.
 const pillars = [
-  { icon: PencilRuler, title: 'Design', text: 'Model services, gateways, brokers, databases and caches on a canvas, with typed connections and live validation.' },
-  { icon: Play, title: 'Simulate', text: 'Run a seeded discrete-event simulation, inject failures and watch retries, timeouts and circuit breakers respond. The same seed always replays the same run.' },
-  { icon: Code, title: 'Generate', text: 'Export a runnable .NET solution built from versions that CI has verified: services, messaging, persistence, Docker Compose and tests.' },
+  { icon: PencilRuler, title: 'Design visually', term: 'Architecture modeling', text: 'Place services, gateways, message brokers, databases and caches on a canvas and connect them. Cascade only allows connections that make sense.' },
+  { icon: Play, title: 'See how it behaves', term: 'Deterministic simulation', text: 'Send simulated traffic through the design, switch parts off or slow them down, and watch timeouts, retries and circuit breakers respond. The same seed always replays the same run.' },
+  { icon: ListChecks, title: 'Catch problems early', term: 'Validation', text: 'Checks run as you edit and point out missing pieces, contradictory settings and patterns that lose data, many with a one-step fix.' },
+  { icon: Code, title: 'Generate the foundation', term: 'Verified .NET scaffold', text: 'Export a .NET solution with services, messaging, persistence, Docker Compose and tests, using library combinations that CI builds and runs.' },
+]
+
+const audiences = [
+  { icon: Wrench, title: 'Engineers and architects', text: 'Design the system, test how it fails, and start the implementation from a generated project instead of an empty folder.' },
+  { icon: Users, title: 'Stakeholders', text: 'Review the design on the canvas or as a text outline of every component and connection.' },
 ]
 </script>
 
@@ -32,6 +39,10 @@ const pillars = [
           class="hover:text-text"
         >How it works</a>
         <a
+          href="#who"
+          class="hover:text-text"
+        >Who it's for</a>
+        <a
           href="#privacy"
           class="hover:text-text"
         >Privacy</a>
@@ -39,6 +50,12 @@ const pillars = [
           href="#limitations"
           class="hover:text-text"
         >Limitations</a>
+        <NuxtLink
+          to="/docs"
+          class="hover:text-text"
+        >
+          Docs
+        </NuxtLink>
       </nav>
       <div class="ml-auto flex items-center gap-3">
         <a
@@ -69,9 +86,8 @@ const pillars = [
             <span class="text-mint">Generate it for real.</span>
           </h1>
           <p class="max-w-xl text-base text-text-muted">
-            Cascade is a distributed systems IDE that runs entirely in your browser. Design an
-            architecture, stress it with deterministic simulation and failure injection, then export
-            a runnable project. No account, no server and no tracking.
+            Design how a software system should work, see how it behaves when parts fail, and
+            generate the foundation developers build on. Runs in your browser; no account.
           </p>
           <div class="flex flex-wrap gap-3">
             <Button
@@ -108,34 +124,69 @@ const pillars = [
           >
             How it works
           </h2>
-          <ul class="grid gap-5 md:grid-cols-3">
+          <ul class="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             <li
               v-for="pillar in pillars"
               :key="pillar.title"
               class="grid content-start gap-3 rounded-xl border border-line bg-panel p-6"
             >
-              <div class="flex items-center gap-3">
+              <div class="flex items-start gap-3">
                 <component
                   :is="pillar.icon"
-                  class="size-5 text-mint"
+                  class="mt-0.5 size-5 shrink-0 text-mint"
                   aria-hidden="true"
                 />
                 <h3 class="text-base font-semibold text-text">
                   {{ pillar.title }}
                 </h3>
-                <Badge
-                  variant="secondary"
-                  class="ml-auto"
-                >
-                  In development
-                </Badge>
               </div>
+              <p class="text-xs text-text-muted">
+                {{ pillar.term }}
+              </p>
               <p class="text-sm text-text-muted">
                 {{ pillar.text }}
               </p>
             </li>
           </ul>
         </div>
+      </section>
+
+      <section
+        id="who"
+        aria-labelledby="who-title"
+        class="mx-auto max-w-6xl px-6 pt-16"
+      >
+        <h2
+          id="who-title"
+          class="mb-8 text-xl font-semibold text-text"
+        >
+          Who it's for
+        </h2>
+        <ul class="grid gap-5 md:grid-cols-2">
+          <li
+            v-for="audience in audiences"
+            :key="audience.title"
+            class="flex gap-3"
+          >
+            <component
+              :is="audience.icon"
+              class="mt-0.5 size-5 shrink-0 text-mint"
+              aria-hidden="true"
+            />
+            <p class="text-sm text-text-muted">
+              <strong class="text-text">{{ audience.title }}.</strong> {{ audience.text }}
+            </p>
+          </li>
+        </ul>
+        <p class="mt-6 text-sm text-text">
+          Cascade does not replace engineering review.
+          <NuxtLink
+            to="/docs/who-reviews-what"
+            class="text-mint underline underline-offset-2"
+          >
+            Who reviews what
+          </NuxtLink>
+        </p>
       </section>
 
       <section
@@ -208,6 +259,12 @@ const pillars = [
     <footer class="border-t border-line">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-6 text-xs text-text-muted">
         <span>Cascade · free to use</span>
+        <NuxtLink
+          to="/docs"
+          class="hover:text-text"
+        >
+          Documentation
+        </NuxtLink>
         <a
           :href="REPOSITORY_URL"
           class="hover:text-text"
