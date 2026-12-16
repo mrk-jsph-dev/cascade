@@ -317,6 +317,12 @@ async function exportSummary(): Promise<void> {
               />
             </div>
             <div class="max-h-[42vh] overflow-y-auto px-4 pt-3 pb-4">
+              <RunSummary
+                v-if="lab.summary.value && lab.run.value"
+                :summary="lab.summary.value"
+                :scenario="lab.run.value.scenario"
+                :doc="lab.run.value.document"
+              />
               <MetricsDock
                 :doc="displayDoc"
                 :buffer="lab.buffer.value"

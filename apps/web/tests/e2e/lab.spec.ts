@@ -72,6 +72,14 @@ test('the payment provider outage reproduces the native run: retries, breaker op
   await expect(page.getByTestId('run-status')).toContainText('dead-lettered')
   await expect(clock(page)).toHaveText('02:00.000')
 
+  // The plain-language summary repeats the engine's totals, and labels the declared fault as modeled.
+  const [, sent, failed] = /([\d,]+) sent · ([\d,]+) failed/.exec(await page.getByTestId('run-status').innerText())!
+  const summary = page.getByTestId('run-summary')
+  await expect(summary.getByRole('listitem')).toHaveCount(6)
+  await expect(summary).toContainText(`${failed} of ${sent} requests failed`)
+  await expect(summary).toContainText('Payment Provider was configured to fail 60% of the time from 30 s to 75 s (modeled).')
+  await expect(summary).toContainText(/circuit breakers opened \d+ times? and refused [\d,]+ calls?\./)
+
   // During the outage the payment service's breaker on its provider connection is open.
   await seekTo(page, 50)
   await expect(clock(page)).toHaveText('00:50.000')
@@ -136,6 +144,8 @@ test('replaying a run reproduces it, and saved runs keep their metrics', async (
   await saved.getByRole('button', { name: /^Open saved run Steady load/ }).last().click()
   await expect(page.getByTestId('run-status')).toContainText('Showing a saved run')
   await expect(page.getByTestId('run-id')).toHaveText(firstRun!)
+  await expect(page.getByTestId('run-summary').getByRole('listitem').nth(2)).toBeVisible()
+  await expect(page.getByTestId('run-summary')).toContainText('The scenario Steady load ran with seed')
   await expect(events(page).getByText('Saved runs keep their metrics, not their events.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Throughput' }).getByRole('img')).toBeVisible()
 })
@@ -155,6 +165,10 @@ test('the Simulation Lab has no WCAG 2.2 AA violations', async ({ page }) => {
   await choose(page, 'Playback speed', '50×')
   await run(page)
   await expect(page.getByTestId('run-fingerprint')).toHaveText(/^[0-9a-f]{16}$/, { timeout: 60_000 })
+  // With the run summary and the expanded failure-reason legend on screen.
+  await expect(page.getByTestId('run-summary')).toBeVisible()
+  await events(page).getByRole('button', { name: 'What the failure reasons mean' }).click()
+  await expect(events(page).getByRole('region', { name: 'Failure reasons' })).toContainText('No answer arrived within the timeout.')
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
 })
