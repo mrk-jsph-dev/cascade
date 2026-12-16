@@ -28,7 +28,7 @@ artifacts/
 apps/web/public/_framework/
 
 # Local-only project knowledge (not distributed)
-docs/
+/docs/
 CLAUDE.md
 CLAUDE.local.md
 .claude/
