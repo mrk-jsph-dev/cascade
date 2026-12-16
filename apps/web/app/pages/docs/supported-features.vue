@@ -10,6 +10,11 @@
     <h3>Projects</h3>
     <ul>
       <li>Projects saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>
+        A backup of every project in one file, or several when there are more than 500 projects or
+        64 MB, restored through the same import. Backups hold each project's current version, not
+        its revision history or saved runs.
+      </li>
       <li>Four templates (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
       <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
     </ul>

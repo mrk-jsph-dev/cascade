@@ -10,6 +10,9 @@ import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
  * (`aria-label`) as well as its tooltip text. `shortcut` is displayed in the tooltip; registering
  * the binding itself is the caller's job (see useShortcut). `pressed` makes it a toggle button;
  * `expanded` marks it as the control that shows or hides a region (aria-expanded).
+ * `to` makes it a link to that route (rendered as an anchor, so it is announced as a link, and
+ * marked current on that route); a disabled one renders as a disabled button, since anchors
+ * cannot be disabled.
  * `focus()` is exposed so callers can return focus here after the region it controls closes.
  */
 const props = withDefaults(defineProps<{
@@ -21,7 +24,8 @@ const props = withDefaults(defineProps<{
   expanded?: boolean
   variant?: ButtonVariants['variant']
   size?: 'icon' | 'icon-sm' | 'icon-xs' | 'icon-lg'
-}>(), { variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined })
+  to?: string
+}>(), { variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, to: undefined })
 
 defineEmits<{ click: [event: MouseEvent] }>()
 
@@ -35,6 +39,26 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
       <Tooltip :disabled="!!props.disabledReason">
         <TooltipTrigger as-child>
           <Button
+            v-if="props.to && !props.disabledReason"
+            ref="button"
+            :variant="props.variant"
+            :size="props.size"
+            as-child
+          >
+            <NuxtLink
+              :to="props.to"
+              class="aria-[current=page]:bg-elevated aria-[current=page]:text-mint"
+              :aria-label="props.label"
+              :aria-keyshortcuts="props.shortcut ? toAriaKeyShortcuts(props.shortcut) : undefined"
+            >
+              <component
+                :is="props.icon"
+                aria-hidden="true"
+              />
+            </NuxtLink>
+          </Button>
+          <Button
+            v-else
             ref="button"
             :variant="props.variant"
             :size="props.size"

@@ -1,17 +1,34 @@
-import { copyDocument, MAX_IMPORT_BYTES, type CascadeDocument, type ImportError } from '@cascade/model'
+import { copyDocument, MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, readBackup, type CascadeDocument, type IntegrityIssue } from '@cascade/model'
 import { ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import type { ProjectRecord } from '~/persistence/db'
 import { isQuotaError, isStorageUnavailable } from '~/persistence/errors'
+import { clearLocalData, countOpenProjects } from '~/persistence/localData'
+import type { ProjectUsage, RestoreResult } from '~/persistence/projectRepository'
 import { estimateStorage, type StorageEstimateSummary } from '~/persistence/quota'
 import { downloadText } from '~/utils/download'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 
 export type WorkspaceStatus = 'loading' | 'ready' | 'unavailable'
 
-export interface FileImportError extends ImportError {
+/** A file that could not be imported at all: not JSON, not a Cascade file, too large, … */
+export interface FileImportError {
+  fileName: string
+  message: string
+  issues: IntegrityIssue[]
+}
+
+/** Outcome of restoring a backup file; shown while it has failed entries. */
+export interface RestoreReport extends RestoreResult {
   fileName: string
 }
+
+export interface WorkspaceOptions {
+  /** Also load the per-project storage breakdown on every refresh. */
+  usage?: boolean
+}
+
+const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
 
 const QUOTA_MESSAGE = 'Browser storage is full. Export and delete projects you no longer need, then try again.'
 
@@ -22,11 +39,11 @@ export function storageErrorMessage(action: string, error: unknown): string {
 }
 
 /**
- * State and operations of the workspace screen. Operations run one at a time (`busy`) so a double
- * click cannot, for example, import the same file twice; each reports its outcome as a toast and
- * refreshes the listing.
+ * State and operations on the projects stored in this browser, used by the workspace and settings
+ * screens. Operations run one at a time (`busy`) so a double click cannot, for example, import the
+ * same file twice; each reports its outcome as a toast and refreshes the listing.
  */
-export function useWorkspace() {
+export function useWorkspace(options: WorkspaceOptions = {}) {
   const versions = useVersions()
   const storage = () => loadProjectStorage(versions)
   const status = ref<WorkspaceStatus>('loading')
@@ -34,11 +51,16 @@ export function useWorkspace() {
   const estimate = shallowRef<StorageEstimateSummary | null>(null)
   const busy = ref(false)
   const importError = shallowRef<FileImportError | null>(null)
+  const restoreReport = shallowRef<RestoreReport | null>(null)
+  const usage = shallowRef<ProjectUsage[]>([])
+  /** Projects open for editing in any tab; null when that cannot be detected. */
+  const openProjects = ref<number | null>(null)
 
   async function refresh(): Promise<void> {
     try {
       const { repository } = await storage()
       projects.value = await repository.list()
+      if (options.usage) usage.value = await repository.usage()
       status.value = 'ready'
     }
     catch (error) {
@@ -46,6 +68,7 @@ export function useWorkspace() {
       status.value = 'unavailable'
     }
     estimate.value = await estimateStorage().catch(() => null)
+    openProjects.value = await countOpenProjects().catch(() => null)
   }
 
   async function run<T>(action: string, operation: () => Promise<T>): Promise<T | undefined> {
@@ -85,18 +108,38 @@ export function useWorkspace() {
     })
   }
 
+  /**
+   * Imports a single document (returned, so the caller can open it) or restores a backup file
+   * (stays on the page; entries that fail are listed in `restoreReport`).
+   */
   async function importFile(file: File): Promise<ProjectRecord | undefined> {
     importError.value = null
-    // Checked before reading so an oversized file is never loaded into memory.
-    if (file.size > MAX_IMPORT_BYTES) {
-      importError.value = { fileName: file.name, code: 'too-large', message: `The file is larger than ${MAX_IMPORT_BYTES / (1024 * 1024)} MB.`, issues: [] }
+    restoreReport.value = null
+    // Checked before reading so an oversized file is never loaded into memory. Backups may be
+    // larger than a single document; the document limit is applied by the import itself.
+    if (file.size > MAX_BACKUP_BYTES) {
+      importError.value = { fileName: file.name, message: `The file is larger than ${MAX_BACKUP_BYTES / (1024 * 1024)} MB.`, issues: [] }
       return undefined
     }
     return run('import the file', async () => {
       const { repository, ensurePersistence } = await storage()
-      const result = await repository.import(await file.text())
+      const text = await file.text()
+      const backup = await readBackup(text)
+      // A document nested too deeply is refused by the document import too, with the document
+      // limit and wording, so only a file recognized as a backup keeps the backup error.
+      if (backup.ok) {
+        const result = await repository.restoreBackup(backup.entries)
+        if (result.restored.length > 0) await ensurePersistence()
+        announceRestore(file.name, result)
+        return undefined
+      }
+      if (backup.error.code !== 'not-backup' && backup.error.code !== 'too-deep') {
+        importError.value = { fileName: file.name, message: backup.error.message, issues: [] }
+        return undefined
+      }
+      const result = await repository.import(text)
       if (!result.ok) {
-        importError.value = { fileName: file.name, ...result.error }
+        importError.value = { fileName: file.name, message: result.error.message, issues: result.error.issues }
         return undefined
       }
       await ensurePersistence()
@@ -106,6 +149,42 @@ export function useWorkspace() {
       ].filter(Boolean)
       toast.success(`Imported “${result.project.name}”${notes.length ? ` (${notes.join('; ')})` : ''}.`)
       return result.project
+    })
+  }
+
+  function announceRestore(fileName: string, result: RestoreResult): void {
+    if (result.failed.length > 0) restoreReport.value = { fileName, ...result }
+    const restored = result.restored.length
+    if (restored === 0) {
+      if (result.failed.length === 0) toast.info('The backup holds no projects.')
+      return
+    }
+    const notes = [
+      result.copies > 0 ? `${plural(result.copies, 'copy', 'copies')} because the id exists` : null,
+      result.migrated > 0 ? `${result.migrated} upgraded from an older schema version` : null,
+    ].filter(Boolean)
+    toast.success(`Restored ${plural(restored, 'project')} from the backup${notes.length ? ` (${notes.join('; ')})` : ''}.`)
+  }
+
+  /**
+   * Downloads every project's current document as a backup: one file, or several when one file
+   * cannot hold them all. Nothing is downloaded when no project could be included.
+   */
+  function backupAll() {
+    return run('back up the projects', async () => {
+      const backup = await (await storage()).repository.backup()
+      const open = `Open ${backup.skipped.length === 1 ? 'it' : 'them'} to recover an earlier revision.`
+      if (backup.included === 0) {
+        toast.error(`Nothing was backed up: every project is damaged (${backup.skipped.join(', ')}). ${open}`)
+        return
+      }
+      for (const file of backup.files) downloadText(file.fileName, file.text)
+      toast.success(backup.files.length === 1
+        ? `Saved a backup of ${plural(backup.included, 'project')} as ${backup.files[0]!.fileName}.`
+        : `Saved a backup of ${plural(backup.included, 'project')} in ${backup.files.length} files, since one file holds at most ${MAX_BACKUP_DOCUMENTS} projects or ${MAX_BACKUP_BYTES / (1024 * 1024)} MB. Import each file to restore.`)
+      if (backup.skipped.length > 0) {
+        toast.warning(`Left out ${plural(backup.skipped.length, 'damaged project')}: ${backup.skipped.join(', ')}. ${open}`)
+      }
     })
   }
 
@@ -138,5 +217,26 @@ export function useWorkspace() {
     })
   }
 
-  return { status, projects, estimate, busy, importError, refresh, create, createFrom, importFile, exportProject, duplicate, remove, removeAll }
+  /**
+   * Removes everything Cascade stores in this browser: projects, runs, settings and display
+   * preferences. Refused while a project is open for editing in any tab, whose autosave would
+   * otherwise write it back. Resolves to whether the data was cleared.
+   */
+  async function clearAll(): Promise<boolean> {
+    const cleared = await run('clear the local data', async () => {
+      if (((await countOpenProjects().catch(() => null)) ?? 0) > 0) {
+        toast.error('A project is open in another tab. Close it, then try again.')
+        return false
+      }
+      await clearLocalData((await storage()).db, typeof localStorage === 'undefined' ? undefined : localStorage)
+      toast.success('Cleared all Cascade data from this browser.')
+      return true
+    })
+    return cleared === true
+  }
+
+  return {
+    status, projects, estimate, usage, openProjects, busy, importError, restoreReport,
+    refresh, create, createFrom, importFile, backupAll, exportProject, duplicate, remove, removeAll, clearAll,
+  }
 }
