@@ -10,6 +10,7 @@
 // and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
 // that falls behind never accumulates an unbounded backlog of messages.
 import type { CatalogBundle, GenerationPreview } from './generation'
+import { isFatalEngineError } from './fatalError'
 import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
 
 declare const self: DedicatedWorkerGlobalScope
@@ -68,11 +69,24 @@ function requireEngine(): EngineExports {
   return engine
 }
 
+/** Raised when the runtime's files cannot be loaded, as opposed to a failure once they are. */
+class RuntimeLoadError extends Error {}
+
+async function loadRuntime(frameworkUrl: string) {
+  try {
+    // The runtime ships as static files outside the Vite module graph, so it is loaded by URL.
+    // dotnet.create() downloads the runtime and assemblies that dotnet.js names.
+    const { dotnet } = await import(/* @vite-ignore */ `${frameworkUrl}/dotnet.js`)
+    return await dotnet.create()
+  }
+  catch (error) {
+    throw new RuntimeLoadError(error instanceof Error ? error.message : String(error))
+  }
+}
+
 async function init(frameworkUrl: string): Promise<void> {
   const started = performance.now()
-  // The runtime ships as static files outside the Vite module graph, so it is loaded by URL.
-  const { dotnet } = await import(/* @vite-ignore */ `${frameworkUrl}/dotnet.js`)
-  const runtime = await dotnet.create()
+  const runtime = await loadRuntime(frameworkUrl)
   const exports = await runtime.getAssemblyExports('Cascade.Wasm.dll')
   engine = exports.Cascade.Wasm.EngineExports as EngineExports
   post({ type: 'ready', protocol: PROTOCOL_VERSION, engineVersion: engine.Version(), initMs: performance.now() - started })
@@ -247,6 +261,8 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       runId: 'runId' in request ? request.runId : undefined,
       requestId: 'requestId' in request ? request.requestId : undefined,
       message: error instanceof Error ? error.message : String(error),
+      fatal: engine !== undefined && isFatalEngineError(error, () => engine?.Version()),
+      load: error instanceof RuntimeLoadError,
     })
   }
 })

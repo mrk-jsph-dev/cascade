@@ -207,7 +207,7 @@ const audiences = [
                 class="mt-0.5 size-4 shrink-0 text-mint"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Runs in your browser.</strong> Simulation and code generation execute on your device in WebAssembly. There is no backend.</span>
+              <span><strong class="text-text">Runs in your browser.</strong> Simulation and code generation execute on your device in WebAssembly. There is no backend, and once you have opened a project it also works offline.</span>
             </li>
             <li class="flex gap-3">
               <EyeOff
@@ -242,7 +242,7 @@ const audiences = [
                 class="mt-0.5 size-4 shrink-0 text-messaging"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Browser storage can be cleared.</strong> Browsers may evict site data, for example Safari after seven days without a visit. Export projects you want to keep.</span>
+              <span><strong class="text-text">Browser storage can be cleared.</strong> Browsers may evict site data, for example Safari after seven days without a visit. Back up projects you want to keep; Cascade reminds you when changes exist only in this browser.</span>
             </li>
             <li class="flex gap-3">
               <ShieldCheck

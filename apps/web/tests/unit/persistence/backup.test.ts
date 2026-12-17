@@ -206,3 +206,67 @@ describe('ProjectRepository.usage', () => {
     expect(await repo.usage()).toEqual([])
   })
 })
+
+describe('backup-reminder counters', () => {
+  it('count user saves only, from the first one, and survive other writes', async () => {
+    const doc = blank('Counted')
+    const created = await repo.create(doc)
+    expect(created.savesSinceExport ?? 0).toBe(0)
+
+    await repo.save({ ...doc, description: 'one' })
+    clock += 60_000
+    await repo.save({ ...doc, description: 'two' })
+    const saved = await db.projects.get(doc.id)
+    expect(saved).toMatchObject({ savesSinceExport: 2, unexportedSince: '2026-12-16T10:00:00.000Z' })
+
+    await repo.checkpoint(doc.id, 'Named')
+    const revision = (await repo.revisions(doc.id))[0]!
+    await repo.restore(revision.id!)
+    expect(await db.projects.get(doc.id)).toMatchObject({ savesSinceExport: 2, unexportedSince: '2026-12-16T10:00:00.000Z' })
+  })
+
+  it('reset for one project on export and for every included project on backup', async () => {
+    const first = blank('First')
+    const second = blank('Second')
+    await repo.create(first)
+    await repo.create(second)
+    await repo.save({ ...first, description: 'x' })
+    await repo.save({ ...second, description: 'y' })
+
+    await repo.export(first.id)
+    expect(await db.projects.get(first.id)).toMatchObject({ savesSinceExport: 0, unexportedSince: null })
+    expect(await db.projects.get(second.id)).toMatchObject({ savesSinceExport: 1 })
+
+    await repo.backup()
+    expect(await db.projects.get(second.id)).toMatchObject({ savesSinceExport: 0, unexportedSince: null })
+  })
+
+  it('are not reset for a damaged project left out of a backup', async () => {
+    const good = blank('Good')
+    const bad = blank('Bad')
+    await repo.create(good)
+    await repo.create(bad)
+    await repo.save({ ...bad, description: 'edited' })
+    await db.documents.update(bad.id, { text: '{ not json' })
+
+    await repo.backup()
+    expect(await db.projects.get(bad.id)).toMatchObject({ savesSinceExport: 1 })
+  })
+})
+
+describe('postponed backup reminder', () => {
+  it('is cleared when a project is exported or backed up', async () => {
+    const { getSetting, setSetting } = await import('~/persistence/settings')
+    const doc = blank('Snoozed')
+    await repo.create(doc)
+    const snooze = { at: '2026-12-16T09:00:00.000Z', totalSaves: 60 }
+
+    await setSetting(db, 'backupReminderSnooze', snooze)
+    await repo.export(doc.id)
+    expect(await getSetting(db, 'backupReminderSnooze')).toBeNull()
+
+    await setSetting(db, 'backupReminderSnooze', snooze)
+    await repo.backup()
+    expect(await getSetting(db, 'backupReminderSnooze')).toBeNull()
+  })
+})
