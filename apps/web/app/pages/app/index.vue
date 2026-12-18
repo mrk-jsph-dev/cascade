@@ -12,7 +12,7 @@ import { Button } from '~/components/ui/button'
 useSeoMeta({ title: 'Projects · Cascade' })
 
 const workspace = useWorkspace()
-const { status, projects, estimate, busy, importError, restoreReport } = workspace
+const { status, projects, estimate, busy, importError, restoreReport, reminder } = workspace
 
 onMounted(() => workspace.refresh())
 
@@ -121,6 +121,14 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
           </template>
         </DisabledReason>
       </div>
+
+      <BackupReminder
+        v-if="reminder && status === 'ready'"
+        :reminder="reminder"
+        :busy="busy"
+        @backup="workspace.backupAll()"
+        @later="workspace.snoozeReminder()"
+      />
 
       <ImportReport
         :error="importError"

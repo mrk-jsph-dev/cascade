@@ -8,6 +8,21 @@ import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type Simulat
 
 export class EngineUnavailableError extends Error {}
 
+/** The engine's runtime files could not be loaded (reported by the worker during init). */
+export class EngineLoadError extends EngineUnavailableError {}
+
+/**
+ * The engine's files are stored for offline use the first time a project opens while online. When
+ * they fail to load while the browser reports no network, they were most likely never stored; the
+ * loader's own error (a failed module fetch) would not tell the user what to do. Other start
+ * failures keep their own message.
+ */
+function offlineStartError(cause: unknown): EngineUnavailableError | null {
+  if (!(cause instanceof EngineLoadError)) return null
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) return null
+  return new EngineUnavailableError('The engine is not stored for offline use yet. Connect to the internet and open a project once; after that it also works offline.')
+}
+
 /** The run was cancelled (by the user, or because another run replaced it). */
 export class RunCancelledError extends Error {}
 
@@ -70,8 +85,9 @@ class EngineClient {
 
   /** Starts the worker and runtime if they are not running; resolves once the engine is ready. */
   start(): Promise<void> {
-    this.ready ??= this.boot().catch((error: unknown) => {
-      this.reset(error instanceof Error ? error : new Error(String(error)))
+    this.ready ??= this.boot().catch((cause: unknown) => {
+      const error = offlineStartError(cause) ?? (cause instanceof Error ? cause : new Error(String(cause)))
+      this.reset(error)
       throw error
     })
     return this.ready
@@ -185,6 +201,13 @@ class EngineClient {
         reject(error)
         this.reset(error)
       })
+      // A message that cannot be deserialized leaves its request unanswered; the worker is
+      // replaced so nothing waits forever.
+      worker.addEventListener('messageerror', () => {
+        const error = new EngineUnavailableError('The engine sent a message the page could not read.')
+        reject(error)
+        this.reset(error)
+      })
       this.send({ type: 'init', frameworkUrl: `${location.origin}/_framework` })
     })
   }
@@ -230,6 +253,12 @@ class EngineClient {
         run.reject(new RunCancelledError('The run was cancelled.'))
         break
       case 'error':
+        if (message.fatal) {
+          // Every waiting request and the active run fail with this error; the next request
+          // starts a fresh worker and runtime.
+          this.reset(new EngineUnavailableError(`The engine stopped unexpectedly (${message.message}). It restarts with the next request.`))
+          break
+        }
         if (message.runId !== undefined) {
           if (run?.runId !== message.runId) return
           this.run = null
@@ -241,7 +270,7 @@ class EngineClient {
           this.pending.delete(message.requestId)
         }
         else {
-          rejectStart(new EngineUnavailableError(message.message))
+          rejectStart(message.load ? new EngineLoadError(message.message) : new EngineUnavailableError(message.message))
         }
         break
     }
@@ -259,6 +288,9 @@ class EngineClient {
     this.pending.clear()
     const run = this.run
     this.run = null
+    // A cancellation waiting on this run is over too: its deadline must not later replace the
+    // worker that the next request starts.
+    run?.cancelled?.()
     run?.reject(error)
   }
 }

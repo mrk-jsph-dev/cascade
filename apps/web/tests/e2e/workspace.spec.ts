@@ -26,6 +26,26 @@ async function openTemplate(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
 }
 
+test('every template opens its registered pattern guide', async ({ page }) => {
+  const guides = [
+    { name: 'E-commerce Platform', path: '/docs/pattern-ecommerce' },
+    { name: 'Flash Sale', path: '/docs/pattern-flash-sale' },
+    { name: 'Digital Wallet', path: '/docs/pattern-digital-wallet' },
+    { name: 'Notification Hub', path: '/docs/pattern-notifications' },
+  ]
+
+  await page.goto('/templates')
+
+  for (const guide of guides) {
+    await page.goto('/templates')
+    await page.getByRole('article', { name: guide.name })
+      .getByRole('link', { name: 'Read the pattern guide' })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`${guide.path}$`))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  }
+})
+
 async function importFile(page: Page, name: string, contents: string | Buffer): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(contents) })
 }

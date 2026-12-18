@@ -28,6 +28,11 @@ export default defineNuxtConfig({
       meta: [
         { name: 'description', content: 'Design distributed systems visually, break them virtually, generate them for real. Free, private, runs in your browser.' },
         { name: 'color-scheme', content: 'dark' },
+        { name: 'theme-color', content: '#14191d' },
+      ],
+      link: [
+        { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },
+        { rel: 'manifest', href: '/manifest.webmanifest' },
       ],
     },
   },
@@ -37,6 +42,8 @@ export default defineNuxtConfig({
     '/app/**': { ssr: false },
     '/dev/**': { ssr: false },
   },
+  // Keep the cold route within its transfer budget. Fetch linked routes on hover or focus.
+  experimental: { defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
   compatibilityDate: '2026-12-01',
   nitro: {
     preset: 'static',

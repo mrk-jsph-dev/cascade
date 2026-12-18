@@ -42,6 +42,12 @@ const titleId = computed(() => `template-${props.template.id}-title`)
       <p class="text-sm text-text-muted">
         {{ props.template.document.description }}
       </p>
+      <NuxtLink
+        :to="props.template.guidePath"
+        class="w-fit text-sm text-mint underline underline-offset-2 hover:text-text"
+      >
+        Read the pattern guide
+      </NuxtLink>
       <ul
         class="flex flex-wrap gap-1.5"
         aria-label="Tags"

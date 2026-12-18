@@ -8,6 +8,7 @@ import wallet from '@cascade/model/examples/wallet.cascade.json'
 
 export interface ArchitectureTemplate {
   id: string
+  guidePath: string
   tags: string[]
   document: CascadeDocument
 }
@@ -17,10 +18,10 @@ export interface ArchitectureTemplate {
 const asDocument = (value: unknown) => value as CascadeDocument
 
 export const TEMPLATES: readonly ArchitectureTemplate[] = [
-  { id: 'ecommerce', tags: ['Event-driven', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
-  { id: 'flash-sale', tags: ['Burst traffic', 'Rate limiting', 'Circuit breaker'], document: asDocument(flashSale) },
-  { id: 'wallet', tags: ['Ledger', 'Fraud screening', 'Outbox'], document: asDocument(wallet) },
-  { id: 'notifications', tags: ['Queue', 'Dead-letter', 'External providers'], document: asDocument(notifications) },
+  { id: 'ecommerce', guidePath: '/docs/pattern-ecommerce', tags: ['Event-driven', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
+  { id: 'flash-sale', guidePath: '/docs/pattern-flash-sale', tags: ['Burst traffic', 'Rate limiting', 'Circuit breaker'], document: asDocument(flashSale) },
+  { id: 'wallet', guidePath: '/docs/pattern-digital-wallet', tags: ['Ledger', 'Fraud screening', 'Outbox'], document: asDocument(wallet) },
+  { id: 'notifications', guidePath: '/docs/pattern-notifications', tags: ['Queue', 'Dead-letter', 'External providers'], document: asDocument(notifications) },
 ]
 
 export function findTemplate(id: string): ArchitectureTemplate | undefined {

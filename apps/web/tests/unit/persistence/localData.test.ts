@@ -95,7 +95,7 @@ describe('clearLocalData', () => {
   })
 
   it('works without localStorage', async () => {
-    await setSetting(db, 'editsSinceExport', 3)
+    await setSetting(db, 'backupReminderSnooze', { at: '2026-12-17T00:00:00.000Z', totalSaves: 3 })
     await clearLocalData(db, undefined)
     expect(await db.settings.count()).toBe(0)
   })

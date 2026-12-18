@@ -9,6 +9,9 @@ import { defineConfig, devices } from '@playwright/test'
 //                              baselines are valid only inside the Playwright Linux image
 const visual = process.env.VISUAL === '1'
 
+const productionBudgets = process.env.CASCADE_PRODUCTION_BUDGETS === '1'
+const browserSpecs = productionBudgets ? 'production/**/*.spec.ts' : 'e2e/**/*.spec.ts'
+
 export default defineConfig({
   testDir: './tests',
   timeout: 180_000,
@@ -21,15 +24,15 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4173' },
   webServer: {
     command: 'node scripts/serve-static.mjs .output/public',
-    env: { CASCADE_DEV_PAGES: '1' },
+    env: { CASCADE_DEV_PAGES: productionBudgets ? '0' : '1' },
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
   },
   projects: visual
     ? [{ name: 'visual', testMatch: 'visual/**/*.spec.ts', use: { ...devices['Desktop Chrome'] } }]
     : [
-        { name: 'chromium', testMatch: 'e2e/**/*.spec.ts', use: { ...devices['Desktop Chrome'] } },
-        { name: 'firefox', testMatch: 'e2e/**/*.spec.ts', use: { ...devices['Desktop Firefox'] } },
-        { name: 'webkit', testMatch: 'e2e/**/*.spec.ts', use: { ...devices['Desktop Safari'] } },
+        { name: 'chromium', testMatch: browserSpecs, use: { ...devices['Desktop Chrome'] } },
+        { name: 'firefox', testMatch: browserSpecs, use: { ...devices['Desktop Firefox'] } },
+        { name: 'webkit', testMatch: browserSpecs, use: { ...devices['Desktop Safari'] } },
       ],
 })
