@@ -167,7 +167,7 @@ function load(outDir: string, network: Network, storage: FakeCacheStorage) {
   }
 
   const navigate = (path: string) => fetchEvent(path, { mode: 'navigate' })
-  const message = (data: unknown) => listeners.get('message')!.forEach(listener => listener({ data }))
+  const message = (data: unknown, origin = ORIGIN) => listeners.get('message')!.forEach(listener => listener({ data, origin }))
   return { lifecycle, fetchEvent, navigate, message, state }
 }
 
@@ -242,6 +242,14 @@ describe('service worker install and activate', () => {
     expect(worker.state.skipWaiting).toBe(0)
     worker.message({ type: 'skip-waiting' })
     expect(worker.state.skipWaiting).toBe(1)
+  })
+
+  it('ignores a skip-waiting message from another origin', async () => {
+    const worker = load(outDir, network, storage)
+    await worker.lifecycle('install')
+    worker.message({ type: 'skip-waiting' }, 'https://example.org')
+    worker.message({ type: 'skip-waiting' }, '')
+    expect(worker.state.skipWaiting).toBe(0)
   })
 })
 

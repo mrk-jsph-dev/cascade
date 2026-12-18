@@ -21,12 +21,13 @@ sign-in, no telemetry.
 | Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
 | Simulation Lab: scenario, traffic, chaos and resilience settings; graph with live status and traffic-driven flow; playback with pause, step and speed; timeline; throughput, latency and worker metrics; event log; deterministic replay; saved runs | Implemented |
 | .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium, Firefox and WebKit |
-| Static hosting config with strict CSP (per-build script hashes) | Generated per build; not yet verified on Azure |
+| Static hosting config with strict CSP (per-build script hashes) | Generated per build; Azure Free resource provisioned, live behavior still needs verification |
+| Offline use | The app shell is cached once the service worker controls the page. If you opened a project before it took control, load the project again while online so its engine files can be cached |
 | Dependency catalog (dated package, image and advisory snapshot), tested profiles, practices baseline | Implemented; compiled into the engine |
 | Compatibility checks: tested combinations, versions and advisories, dependency ranges, central package management, licenses, with fixes | Implemented |
 | .NET generation: solution with central package management, one ASP.NET Core project per gateway/service/worker, YARP gateway, typed HTTP clients with resilience pipelines, RabbitMQ quorum queues with dead-lettering, transactional outbox and inbox, EF Core (migrations) or Dapper (SQL scripts) on PostgreSQL or SQL Server, health checks, OpenTelemetry, chiseled images, Compose stack, CI workflow, xUnit v3 contract and smoke tests | Implemented; byte-identical archives in the browser and the CLI; every example on every tested profile is built, run and smoke-tested in CI |
 | Generate views: Scaffold, Dependencies, Compatibility, Code Blueprint (Monaco, loaded on demand), Export (ZIP and architecture JSON) | Implemented |
-| Cloud deployment targets (Azure/AWS/GCP) | **Roadmap** |
+| Cloud deployment targets for generated architectures (Azure/AWS/GCP) | **Roadmap** |
 
 ## Repository layout
 ```
@@ -72,4 +73,6 @@ engine/scripts/verify-generated.sh ecommerce recommended /tmp/verify          # 
 - All data stays in the browser unless the user exports it.
 - Every metric comes from simulation events and is labelled as simulated. Simulations are not benchmarks.
 - Only CI-verified generation profiles are advertised as supported. Everything else is shown as roadmap.
-- Deployed as static files to Azure Static Web Apps (Free).
+- Production hosting target: Azure Static Web Apps (Free); the production deployment is still pending.
+- The Cascade site deployment is manual from `main` after CI and production-environment approval. It deploys the prebuilt static artifact; Azure does not build the app or run a backend.
+- Offline use depends on cached files and browser storage. Export backups before clearing browser data or moving to another browser.

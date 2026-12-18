@@ -41,6 +41,30 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     section: 'Using Cascade',
   },
   {
+    path: '/docs/pattern-ecommerce',
+    title: 'E-commerce pattern guide',
+    summary: 'Follow an order through persistence, asynchronous payment and inventory work, and the design choices this example makes.',
+    section: 'Using Cascade',
+  },
+  {
+    path: '/docs/pattern-flash-sale',
+    title: 'Flash sale pattern guide',
+    summary: 'Explore how rate limits, synchronous stock reservation and queued fulfilment shape a bursty checkout path.',
+    section: 'Using Cascade',
+  },
+  {
+    path: '/docs/pattern-digital-wallet',
+    title: 'Digital wallet pattern guide',
+    summary: 'Trace a transfer through fraud screening and the ledger, then follow statement work through a broker.',
+    section: 'Using Cascade',
+  },
+  {
+    path: '/docs/pattern-notifications',
+    title: 'Notification pattern guide',
+    summary: 'See how an accepted notification moves through a queue to external providers with retries and dead-letter handling.',
+    section: 'Using Cascade',
+  },
+  {
     path: '/docs/supported-features',
     title: 'Supported and not yet available',
     summary: 'What this release supports, and what appears in the interface but is not available yet.',

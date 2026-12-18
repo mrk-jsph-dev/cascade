@@ -42,6 +42,8 @@ export default defineNuxtConfig({
     '/app/**': { ssr: false },
     '/dev/**': { ssr: false },
   },
+  // Keep the cold route within its transfer budget. Fetch linked routes on hover or focus.
+  experimental: { defaults: { nuxtLink: { prefetchOn: { visibility: false, interaction: true } } } },
   compatibilityDate: '2026-12-01',
   nitro: {
     preset: 'static',

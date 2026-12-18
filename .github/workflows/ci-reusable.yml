@@ -129,6 +129,7 @@ jobs:
         run: pnpm --filter @cascade/web generate
       - name: Check production output
         run: |
+          node apps/web/scripts/check-budgets.mjs
           test ! -e apps/web/.output/public/dev
           size=$(du -sm apps/web/.output/public | cut -f1)
           echo "static output: ${size} MB (Static Web Apps Free limit: 250 MB)"
@@ -142,6 +143,11 @@ jobs:
       - name: Install browsers
         if: inputs.browser-tests
         run: pnpm --filter @cascade/web exec playwright install --with-deps chromium firefox webkit
+      - name: Measure cold routes on the production build
+        if: inputs.browser-tests
+        run: pnpm --filter @cascade/web test:e2e
+        env:
+          CASCADE_PRODUCTION_BUDGETS: '1'
       - name: Generate static site with /dev benchmark pages
         if: inputs.browser-tests
         run: pnpm --filter @cascade/web generate

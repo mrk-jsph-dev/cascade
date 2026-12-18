@@ -57,7 +57,10 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
+// Only pages of this site can reach the worker, but the sender is checked anyway: activating a
+// waiting version is acted on only when a page of this origin asks for it.
 self.addEventListener('message', (event) => {
+  if (event.origin !== self.location.origin) return
   if (event.data?.type === 'skip-waiting') void self.skipWaiting()
 })
 
