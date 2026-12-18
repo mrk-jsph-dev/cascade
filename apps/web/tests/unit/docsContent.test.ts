@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, MAX_EDGES, MAX_IMPORT_BYTES, MAX_NODES, MAX_SCENARIOS } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import { DOCS_PAGES } from '~/docs/pages'
+import { REMINDER_DAYS, REMINDER_SAVES } from '~/persistence/backupReminder'
 import { MAX_RUNS_PER_PROJECT } from '~/persistence/runRepository'
 
 const APP_DIR = fileURLToPath(new URL('../../app/', import.meta.url))
@@ -30,6 +31,12 @@ describe('docs state the limits the product enforces', () => {
   it('project limits and import size match the model package', () => {
     expect(supported).toContain(`Up to ${MAX_NODES} components, ${MAX_EDGES} connections and ${MAX_SCENARIOS} scenarios per project`)
     expect(supported).toContain(`up to ${MAX_IMPORT_BYTES / (1024 * 1024)} MB`)
+  })
+
+  it('the backup reminder thresholds match the reminder rules', () => {
+    const whatIs = normalize(read(`${PAGES_DIR}what-is-cascade.vue`))
+    expect(REMINDER_DAYS).toBe(7)
+    expect(whatIs).toContain(`after ${REMINDER_SAVES} saves, or seven days,`)
   })
 
   it('backup limits match the model package', () => {

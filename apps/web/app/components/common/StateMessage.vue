@@ -17,6 +17,8 @@ const props = defineProps<{
   title: string
   description?: string
   icon?: Component
+  /** Element for the title; 'h1' when the message is the whole page, as on the error page. */
+  titleTag?: 'p' | 'h1' | 'h2'
 }>()
 
 const DEFAULT_ICONS: Record<Kind, Component> = {
@@ -48,9 +50,12 @@ const role = computed(() => (props.kind === 'error' ? 'alert' : props.kind === '
       />
     </span>
     <div class="max-w-sm space-y-1">
-      <p class="text-sm font-semibold text-text">
+      <component
+        :is="props.titleTag ?? 'p'"
+        class="text-sm font-semibold text-text"
+      >
         {{ props.title }}
-      </p>
+      </component>
       <p
         v-if="props.description"
         class="text-xs text-text-muted"

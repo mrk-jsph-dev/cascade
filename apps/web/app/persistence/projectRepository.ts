@@ -10,9 +10,12 @@ import {
   type BackupEntry, type CascadeDocument, type ImportError, type Provenance,
 } from '@cascade/model'
 import type { CascadeDatabase, ProjectRecord, RevisionKind, RevisionRecord } from './db'
+import type { Settings } from './settings'
 
 /** Autosave revisions kept per project. */
 export const MAX_AUTOSAVE_REVISIONS = 20
+
+const REMINDER_SNOOZE_KEY: keyof Settings = 'backupReminderSnooze'
 
 /** Automatic backups (before migrations and restores) kept per project. */
 export const MAX_BACKUP_REVISIONS = 10
@@ -225,17 +228,34 @@ export class ProjectRepository {
     return { ok: true, project, migratedFrom: result.migratedFrom, idChanged: taken }
   }
 
-  /** The stored document text and a file name for it. */
+  /**
+   * The stored document text and a file name for it, for a download. The project is recorded as
+   * having a file copy, which resets its backup-reminder counters.
+   */
   async export(projectId: string): Promise<{ fileName: string, text: string }> {
     const [project, record] = await Promise.all([this.db.projects.get(projectId), this.db.documents.get(projectId)])
     if (!project || !record) throw new Error(`Project ${projectId} does not exist.`)
-    return { fileName: exportFileName(project), text: record.text }
+    const file = { fileName: exportFileName(project), text: record.text }
+    await this.markExported([projectId])
+    return file
+  }
+
+  /**
+   * Resets the backup-reminder counters of projects that now have a file copy, and clears a
+   * postponed reminder, whose save count was measured against the old counters.
+   */
+  private async markExported(projectIds: readonly string[]): Promise<void> {
+    await this.db.transaction('rw', this.db.projects, this.db.settings, async () => {
+      for (const id of projectIds) await this.db.projects.update(id, { savesSinceExport: 0, unexportedSince: null })
+      if (projectIds.length > 0) await this.db.settings.delete(REMINDER_SNOOZE_KEY)
+    })
   }
 
   /**
    * Every project's current document as a backup, newest first: one file, or several when the
    * projects exceed the size or count one backup file may hold. Documents that no longer pass
-   * validation are left out and named, since a backup must restore without errors.
+   * validation are left out and named, since a backup must restore without errors. The included
+   * projects are recorded as having a file copy (see export).
    */
   async backup(): Promise<Backup> {
     const projects = await this.list()
@@ -251,6 +271,8 @@ export class ProjectRepository {
     const now = this.now()
     const texts = serializeBackups(documents, { provenance: this.provenance, now })
     const files = texts.map((text, index) => ({ fileName: backupFileName(now, { index, count: texts.length }), text }))
+    // Only once the files exist: a failure above must leave the reminder counters as they were.
+    await this.markExported(documents.map(document => document.id))
     return { files, included: documents.length, skipped }
   }
 
@@ -345,7 +367,12 @@ export class ProjectRepository {
     const savedAt = timestamp(this.now())
     const { projects, documents, revisions } = this.db
     await this.db.transaction('rw', [projects, documents, revisions], async () => {
-      if (!(await projects.get(project.id))) throw new Error(`Project ${project.id} does not exist.`)
+      const existing = await projects.get(project.id)
+      if (!existing) throw new Error(`Project ${project.id} does not exist.`)
+      // The listing fields are derived from the document; the backup-reminder counters are not,
+      // so they carry over, and a user save adds to them.
+      project.savesSinceExport = (existing.savesSinceExport ?? 0) + (options.autosave ? 1 : 0)
+      project.unexportedSince = existing.unexportedSince ?? (options.autosave ? savedAt : null)
       if (options.backup) {
         await revisions.add({ projectId: project.id, kind: 'backup', savedAt, ...options.backup })
         await this.prune(project.id, 'backup', MAX_BACKUP_REVISIONS)

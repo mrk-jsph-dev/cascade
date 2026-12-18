@@ -6,7 +6,7 @@
 
 import type { CatalogBundle, GenerationPreview } from './generation'
 
-export const PROTOCOL_VERSION = 4
+export const PROTOCOL_VERSION = 5
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -158,7 +158,12 @@ export type EngineResponse
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
     | { type: 'generate.preview', requestId: number, preview: GenerationPreview, ms: number }
     | { type: 'generate.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
-    | { type: 'error', runId?: number, requestId?: number, message: string }
+    /**
+     * `fatal`: the runtime is unusable after this error; the page replaces the worker.
+     * `load`: the runtime's files could not be loaded (during init), for example while offline
+     * before they were ever cached.
+     */
+    | { type: 'error', runId?: number, requestId?: number, message: string, fatal?: boolean, load?: boolean }
 
 const SLICE_STATUSES = new Set<SliceStatus['status']>(['Running', 'Completed', 'EventLimitReached', 'PendingLimitReached'])
 

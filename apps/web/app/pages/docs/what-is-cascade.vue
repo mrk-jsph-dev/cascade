@@ -64,12 +64,16 @@
       <li>
         Simulation and code generation run on your device in WebAssembly. There is no server, no
         sign-in and no analytics, and the site's security policy blocks requests to other sites.
+        After the first visit Cascade works offline: its pages are stored by the browser, and the
+        engine is stored the first time you open a project.
       </li>
       <li>
         Browsers can clear stored site data, for example Safari after seven days without a visit.
         Export projects you want to keep, or back up all of them at once from
         <NuxtLink to="/app/settings">Settings</NuxtLink>, which also shows how much space each
-        project uses and can clear everything Cascade stores.
+        project uses and can clear everything Cascade stores. Cascade reminds you to back up after
+        50 saves, or seven days, of changes that exist only in this browser (after 200 saves when
+        the browser has granted persistent storage, which it does not clear on its own).
       </li>
     </ul>
 

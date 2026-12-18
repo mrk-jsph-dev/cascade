@@ -21,6 +21,13 @@ export interface ProjectRecord {
   sizeBytes: number
   nodeCount: number
   edgeCount: number
+  /**
+   * Saves since the project was last exported or included in a backup (absent: none), and when
+   * the first of them happened. They drive the backup reminder; a project that was just created,
+   * imported or restored has a file copy or nothing worth losing yet, so it starts at zero.
+   */
+  savesSinceExport?: number
+  unexportedSince?: string | null
 }
 
 /**

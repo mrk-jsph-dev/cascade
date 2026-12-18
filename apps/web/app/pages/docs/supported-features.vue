@@ -10,6 +10,7 @@
     <h3>Projects</h3>
     <ul>
       <li>Projects saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>Offline use after the first visit, including simulation and code generation once a project has been opened.</li>
       <li>
         A backup of every project in one file, or several when there are more than 500 projects or
         64 MB, restored through the same import. Backups hold each project's current version, not

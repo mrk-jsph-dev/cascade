@@ -29,5 +29,6 @@ test('engine runs in a worker, matches native results, and meets budgets', async
   expect(results.json?.fingerprint).toBe(NATIVE_FINGERPRINT)
   expect(results.generation?.sha256).toBe(NATIVE_ARCHIVE_SHA256)
   expect(results.binary?.maxBatchBytes).toBeLessThanOrEqual(MAX_MESSAGE_BYTES)
+  expect(results.initMs).toBeLessThanOrEqual(2500)
   expect(results.cancelLatencyMs).toBeLessThan(200)
 })

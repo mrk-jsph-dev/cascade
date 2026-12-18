@@ -49,3 +49,13 @@ async function dispose(session: StudioSession): Promise<void> {
   await session.autosave.flush().catch(() => {})
   session.autosave.dispose()
 }
+
+/**
+ * Saves every open session's pending edits. Resolves to whether all of them were written; a page
+ * about to reload on purpose (to start a new version of the app) must not reload when one failed,
+ * because the unsaved document exists only in memory.
+ */
+export async function flushAllSessions(): Promise<boolean> {
+  const results = await Promise.allSettled([...sessions.values()].map(session => session.autosave.flush()))
+  return results.every(result => result.status === 'fulfilled')
+}

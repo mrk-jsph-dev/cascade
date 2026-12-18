@@ -17,7 +17,8 @@ import { useLayoutTier } from '~/composables/useLayoutTier'
  * both drawers so content is not covered on load or rotation; returning to the wide tier
  * re-shows the right panel.
  *
- * The tier is passed to every slot as `tier`.
+ * The tier is passed to every slot as `tier`. Each panel renders inside its own error boundary, so
+ * a failure in one panel leaves the others (and the open document) usable.
  */
 const props = defineProps<{
   autoSaveId: string
@@ -72,10 +73,12 @@ watch(tier, (current, previous) => {
           :aria-label="props.leftLabel"
           class="h-full border-r border-line"
         >
-          <slot
-            name="left"
-            :tier="tier"
-          />
+          <PanelBoundary :label="props.leftLabel">
+            <slot
+              name="left"
+              :tier="tier"
+            />
+          </PanelBoundary>
         </aside>
       </ResizablePanel>
       <ResizableHandle :aria-label="`Resize ${props.leftLabel}`" />
@@ -89,10 +92,12 @@ watch(tier, (current, previous) => {
           tabindex="-1"
           class="flex h-full min-h-0 flex-col outline-none"
         >
-          <slot
-            name="center"
-            :tier="tier"
-          />
+          <PanelBoundary :label="'Main content'">
+            <slot
+              name="center"
+              :tier="tier"
+            />
+          </PanelBoundary>
         </main>
       </ResizablePanel>
       <ResizableHandle
@@ -111,10 +116,12 @@ watch(tier, (current, previous) => {
           :aria-label="props.rightLabel"
           class="h-full border-l border-line"
         >
-          <slot
-            name="right"
-            :tier="tier"
-          />
+          <PanelBoundary :label="props.rightLabel">
+            <slot
+              name="right"
+              :tier="tier"
+            />
+          </PanelBoundary>
         </aside>
       </ResizablePanel>
     </ResizablePanelGroup>
@@ -125,15 +132,18 @@ watch(tier, (current, previous) => {
         tabindex="-1"
         class="flex min-h-0 flex-1 flex-col outline-none"
       >
-        <slot
-          name="center"
-          :tier="tier"
-        />
+        <PanelBoundary :label="'Main content'">
+          <slot
+            name="center"
+            :tier="tier"
+          />
+        </PanelBoundary>
       </main>
       <Sheet v-model:open="leftOpen">
         <SheetContent
           side="left"
           class="w-[min(22rem,90vw)] border-line bg-panel p-0"
+          data-page-shortcuts
           @open-auto-focus="focusDrawerContainer"
         >
           <SheetTitle class="sr-only">
@@ -142,16 +152,19 @@ watch(tier, (current, previous) => {
           <SheetDescription class="sr-only">
             {{ props.leftLabel }} panel
           </SheetDescription>
-          <slot
-            name="left"
-            :tier="tier"
-          />
+          <PanelBoundary :label="props.leftLabel">
+            <slot
+              name="left"
+              :tier="tier"
+            />
+          </PanelBoundary>
         </SheetContent>
       </Sheet>
       <Sheet v-model:open="rightOpen">
         <SheetContent
           side="right"
           class="w-[min(26rem,92vw)] border-line bg-panel p-0"
+          data-page-shortcuts
           @open-auto-focus="focusDrawerContainer"
         >
           <SheetTitle class="sr-only">
@@ -160,10 +173,12 @@ watch(tier, (current, previous) => {
           <SheetDescription class="sr-only">
             {{ props.rightLabel }} panel
           </SheetDescription>
-          <slot
-            name="right"
-            :tier="tier"
-          />
+          <PanelBoundary :label="props.rightLabel">
+            <slot
+              name="right"
+              :tier="tier"
+            />
+          </PanelBoundary>
         </SheetContent>
       </Sheet>
     </template>

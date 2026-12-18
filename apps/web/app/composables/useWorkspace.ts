@@ -1,6 +1,7 @@
 import { copyDocument, MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, readBackup, type CascadeDocument, type IntegrityIssue } from '@cascade/model'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
+import { backupReminder, totalUnexportedSaves, type ReminderSnooze } from '~/persistence/backupReminder'
 import type { ProjectRecord } from '~/persistence/db'
 import { isQuotaError, isStorageUnavailable } from '~/persistence/errors'
 import { clearLocalData, countOpenProjects } from '~/persistence/localData'
@@ -55,19 +56,31 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
   const usage = shallowRef<ProjectUsage[]>([])
   /** Projects open for editing in any tab; null when that cannot be detected. */
   const openProjects = ref<number | null>(null)
+  const reminderSnooze = shallowRef<ReminderSnooze | null>(null)
+  /** Projects whose changes exist only in this browser and are due a backup; null when none. */
+  const reminder = computed(() => backupReminder({
+    projects: projects.value,
+    persisted: estimate.value?.persisted ?? null,
+    snooze: reminderSnooze.value,
+    now: new Date(),
+  }))
 
   async function refresh(): Promise<void> {
+    // Read before the listing is marked ready: the backup reminder depends on whether storage is
+    // persistent, and must not show for a moment while that is still unknown.
+    estimate.value = await estimateStorage().catch(() => null)
     try {
-      const { repository } = await storage()
+      const { repository, db } = await storage()
       projects.value = await repository.list()
       if (options.usage) usage.value = await repository.usage()
+      const { getSetting } = await import('~/persistence/settings')
+      reminderSnooze.value = await getSetting(db, 'backupReminderSnooze')
       status.value = 'ready'
     }
     catch (error) {
       if (!isStorageUnavailable(error)) throw error
       status.value = 'unavailable'
     }
-    estimate.value = await estimateStorage().catch(() => null)
     openProjects.value = await countOpenProjects().catch(() => null)
   }
 
@@ -235,8 +248,19 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
     return cleared === true
   }
 
+  /** Hides the backup reminder until it is due again (see ReminderSnooze). */
+  function snoozeReminder() {
+    return run('postpone the reminder', async () => {
+      const { setSetting } = await import('~/persistence/settings')
+      await setSetting((await storage()).db, 'backupReminderSnooze', {
+        at: new Date().toISOString(),
+        totalSaves: totalUnexportedSaves(projects.value),
+      })
+    })
+  }
+
   return {
-    status, projects, estimate, usage, openProjects, busy, importError, restoreReport,
-    refresh, create, createFrom, importFile, backupAll, exportProject, duplicate, remove, removeAll, clearAll,
+    status, projects, estimate, usage, openProjects, busy, importError, restoreReport, reminder,
+    refresh, create, createFrom, importFile, backupAll, exportProject, duplicate, remove, removeAll, clearAll, snoozeReminder,
   }
 }

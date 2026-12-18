@@ -1,6 +1,7 @@
 // Writes .output/public/staticwebapp.config.json from staticwebapp.config.template.json,
 // replacing {{SCRIPT_HASHES}} in the Content-Security-Policy with a 'sha256-…' source for every
-// executable inline <script> in the generated HTML.
+// executable inline <script> in the generated HTML. Then writes the web app manifest and the
+// service worker (scripts/service-worker.mjs), whose precache list covers the finished output.
 //
 // Hash sources let the browser run exactly those inline scripts while blocking any other inline
 // script, which avoids 'unsafe-inline'. Nuxt's inline bootstrap embeds a per-build id, so hashes
@@ -13,6 +14,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeManifest, writeServiceWorker } from './service-worker.mjs'
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = resolve(appRoot, process.argv[2] ?? '.output/public')
@@ -54,3 +56,7 @@ config.globalHeaders['Content-Security-Policy'] = csp.replace(PLACEHOLDER, [...h
 
 writeFileSync(join(outDir, 'staticwebapp.config.json'), `${JSON.stringify(config, null, 2)}\n`)
 console.log(`staticwebapp.config.json written with ${hashes.size} inline script hash(es)`)
+
+writeManifest(outDir)
+const worker = writeServiceWorker(outDir)
+console.log(`sw.js written: ${worker.precache} precached file(s), ${worker.framework} engine file(s) cached on first use`)

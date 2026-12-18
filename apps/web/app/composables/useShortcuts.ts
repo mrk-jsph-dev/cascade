@@ -11,7 +11,8 @@ import { computed, onScopeDispose, shallowReactive } from 'vue'
  *
  * While focus is in a text field (input, textarea, select, contenteditable) shortcuts are skipped
  * unless declared with `allowInInputs`, so typing never triggers commands. While focus is inside a
- * modal dialog they are skipped unless declared with `allowInDialogs`: the listener runs in the
+ * modal dialog they are skipped unless declared with `allowInDialogs` (in a workspace drawer, only
+ * Escape is skipped): the listener runs in the
  * capture phase, before the dialog's own handlers, so a page binding such as Escape would
  * otherwise take the key from the dialog (which closes on Escape).
  */
@@ -92,16 +93,30 @@ function isTextEntry(target: EventTarget | null): boolean {
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file'].includes(type)
 }
 
-function isInDialog(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[role="dialog"], [role="alertdialog"]') !== null
+/**
+ * How a dialog around the focused element limits page shortcuts: 'all' inside a modal dialog,
+ * 'escape' inside a dialog marked `data-page-shortcuts` (the workspace's side-panel drawers, which
+ * are part of the page, so undo and the like keep working there), 'none' outside any dialog.
+ * Escape always belongs to the dialog, which closes on it.
+ */
+function dialogScope(target: EventTarget | null): 'all' | 'escape' | 'none' {
+  if (!(target instanceof Element)) return 'none'
+  const dialog = target.closest('[role="dialog"], [role="alertdialog"]')
+  if (!dialog) return 'none'
+  return dialog.getAttribute('role') === 'dialog' && dialog.hasAttribute('data-page-shortcuts') ? 'escape' : 'all'
+}
+
+function blockedByDialog(shortcut: ShortcutDefinition, scope: 'all' | 'escape' | 'none'): boolean {
+  if (scope === 'none' || shortcut.allowInDialogs) return false
+  return scope === 'all' || parseKeys(shortcut.keys).key === 'escape'
 }
 
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return
   const typing = isTextEntry(event.target)
-  const inDialog = isInDialog(event.target)
+  const scope = dialogScope(event.target)
   const candidates = [...registry.values()].reverse()
-  const match = candidates.find(s => (!typing || s.allowInInputs) && (!inDialog || s.allowInDialogs) && matchesShortcut(event, s.keys))
+  const match = candidates.find(s => (!typing || s.allowInInputs) && !blockedByDialog(s, scope) && matchesShortcut(event, s.keys))
   if (!match) return
   event.preventDefault()
   match.handler(event)

@@ -14,7 +14,7 @@ import { shortcutReference } from '~/shell/shortcutCatalog'
 useSeoMeta({ title: 'Settings · Cascade' })
 
 const workspace = useWorkspace({ usage: true })
-const { status, projects, estimate, usage, openProjects, busy, importError, restoreReport } = workspace
+const { status, projects, estimate, usage, openProjects, busy, importError, restoreReport, reminder } = workspace
 
 onMounted(() => workspace.refresh())
 
@@ -93,6 +93,14 @@ async function clearAll(): Promise<void> {
           Everything here applies to this browser only. Cascade has no accounts and uploads nothing.
         </p>
       </div>
+
+      <BackupReminder
+        v-if="reminder && status === 'ready'"
+        :reminder="reminder"
+        :busy="busy"
+        @backup="workspace.backupAll()"
+        @later="workspace.snoozeReminder()"
+      />
 
       <ImportReport
         :error="importError"
