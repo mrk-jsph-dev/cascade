@@ -688,6 +688,13 @@ internal sealed class DuplicateConnectionRule() : ValidationRule(
         for (int e = 0; e < context.Document.Edges.Count; e++)
         {
             Edge edge = context.Document.Edges[e];
+
+            // Drafts are told apart by their stated intent, not by kind and endpoints.
+            if (edge is DraftEdge)
+            {
+                continue;
+            }
+
             string key = $"{ValidationContext.KindName(edge)}|{ValidationContext.SourceNodeId(edge)}|{ValidationContext.TargetNodeId(edge)}|{ValidationContext.ChannelId(edge)}";
             if (!seen.Add(key))
             {
@@ -781,7 +788,7 @@ internal sealed class UnusedConnectionRule() : ValidationRule(
         for (int e = 0; e < context.Document.Edges.Count; e++)
         {
             Edge edge = context.Document.Edges[e];
-            if (edge is ConsumeEdge || context.FindNode(ValidationContext.SourceNodeId(edge)) is not ServiceNode and not WorkerNode)
+            if (edge is ConsumeEdge or DraftEdge || context.FindNode(ValidationContext.SourceNodeId(edge)) is not ServiceNode and not WorkerNode)
             {
                 continue;
             }
@@ -924,4 +931,23 @@ internal static class FaultTargets
         DatabaseSlowdownFault f => (f.StartMs, f.DurationMs),
         _ => throw new ArgumentOutOfRangeException(nameof(fault), fault.GetType().Name, "Unknown fault type."),
     };
+}
+
+internal sealed class DraftConnectionRule() : ValidationRule(
+    "CAS-I001",
+    "Draft connection",
+    RuleScope.Model,
+    IssueSeverity.Info,
+    "A draft connection records that two components are related before deciding how. It is kept out of simulation, generation and verified relationships until its meaning is chosen.")
+{
+    public override void Evaluate(ValidationContext context, RuleReport report)
+    {
+        for (int e = 0; e < context.Document.Edges.Count; e++)
+        {
+            if (context.Document.Edges[e] is DraftEdge draft)
+            {
+                report.AddForEdge($"{context.EdgeLabel(draft)} is a draft. Choose what it means when you are ready.", draft.Id, ValidationContext.EdgePath(e));
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "example-wallet",
   "name": "Digital Wallet",
   "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
@@ -712,5 +712,22 @@
       "iac": "opentofu-hcl",
       "pipeline": "github-actions-oidc"
     }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "default"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
   }
 }

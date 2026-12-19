@@ -86,6 +86,11 @@ public sealed partial class SimulationRun
         node.Metrics.Capacity = replicas * concurrency;
     }
 
+    // A draft connection has no meaning to simulate. It still gets an edge state, so edge indices
+    // (used by event records and per-edge metrics) stay equal to document positions, but no
+    // operation step, route or fault can use it: those all require a specific edge kind.
+    private static readonly EdgeSim DraftEdgeSim = new();
+
     private EdgeState[] CompileEdges(CascadeDocument document, NodeState[] nodes, uint seed)
     {
         var edges = new EdgeState[document.Edges.Count];
@@ -99,6 +104,7 @@ public sealed partial class SimulationRun
                 ConsumeEdge c => (c.Source.NodeId, c.Target.NodeId, c.Source.ChannelId, c.Sim, (int?)null),
                 PersistenceEdge p => (p.Source.NodeId, p.Target.NodeId, (string?)null, p.Sim, (int?)null),
                 CacheEdge c => (c.Source.NodeId, c.Target.NodeId, (string?)null, c.Sim, (int?)null),
+                DraftEdge d => (d.Source.NodeId, d.Target.NodeId, (string?)null, DraftEdgeSim, (int?)null),
                 _ => throw new SimulationSetupException($"Connection \"{model.Id}\" has an unknown kind."),
             };
 

@@ -10,17 +10,43 @@ describe('migrateDocument', () => {
   it('upgrades version 0 keyed layout and overrides to ordered arrays', () => {
     const v0 = JSON.parse(readText('fixtures/full.v0.cascade.json')) as unknown
     const before = structuredClone(v0)
-    const result = migrateDocument(v0)
+    const result = migrateDocument(v0, MIGRATIONS.slice(0, 1))
     expect(result).toMatchObject({ fromVersion: 0, toVersion: 1 })
     // Arrays follow node order even though the version 0 maps were keyed in reverse order, and
     // fractional coordinates are rounded.
-    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.v1.cascade.json'))
     expect(v0).toEqual(before)
+  })
+
+  it('upgrades version 1 by adding an empty design and keeping the style as inherited', () => {
+    const v1 = JSON.parse(readText('fixtures/full.v1.cascade.json')) as Record<string, unknown>
+    const before = structuredClone(v1)
+    const result = migrateDocument(v1)
+    expect(result).toMatchObject({ fromVersion: 1, toVersion: 2 })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    const doc = result.document as CascadeDocument
+    expect(doc.style).toBe(v1.style)
+    expect(doc.design.system.styleDecision).toEqual({ status: 'proposed', source: 'inherited' })
+    // Nothing is inferred: simulation values do not become quality targets, and the scaffold's
+    // implementation options are not copied into technology selections.
+    expect(doc.design.qualityRequirements).toEqual([])
+    expect(doc.design.technologies).toEqual([])
+    const { design: _design, schemaVersion: _version, ...rest } = doc
+    const { schemaVersion: _oldVersion, ...oldRest } = before
+    expect(rest).toEqual(oldRest)
+    expect(v1).toEqual(before)
+  })
+
+  it('upgrades version 0 through every step to the current version', () => {
+    const v0 = JSON.parse(readText('fixtures/full.v0.cascade.json')) as unknown
+    const result = migrateDocument(v0)
+    expect(result).toMatchObject({ fromVersion: 0, toVersion: CURRENT_SCHEMA_VERSION })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
   })
 
   it('leaves current documents unchanged', () => {
     const doc = readDocument('fixtures/full.cascade.json')
-    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 1, toVersion: 1 })
+    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 2, toVersion: 2 })
   })
 
   it('places keys missing from the node list after the known ones, sorted', () => {
@@ -34,12 +60,12 @@ describe('migrateDocument', () => {
   })
 
   it('leaves unrecognised shapes for the schema validator to report', () => {
-    const result = migrateDocument({ schemaVersion: 0, layout: 'nonsense', implementation: { overrides: [1] } })
+    const result = migrateDocument({ schemaVersion: 0, layout: 'nonsense', implementation: { overrides: [1] } }, MIGRATIONS.slice(0, 1))
     expect(result.document).toEqual({ schemaVersion: 1, layout: 'nonsense', implementation: { overrides: [1] } })
   })
 
   it.each([
-    [2, /newer version of Cascade/],
+    [3, /newer version of Cascade/],
     [-1, /Unknown schema version/],
     [0.5, /Unknown schema version/],
     ['1', /Unknown schema version/],

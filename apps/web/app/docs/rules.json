@@ -127,6 +127,13 @@
       "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and produces no client code."
     },
     {
+      "code": "CAS-I001",
+      "title": "Draft connection",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation, generation and verified relationships until its meaning is chosen."
+    },
+    {
       "code": "CAS-W006",
       "title": "Unconnected component",
       "scope": "model",
@@ -180,7 +187,7 @@
       "title": "Fault targets the wrong kind of component",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source, which models clients rather than infrastructure."
+      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source (which models clients rather than infrastructure) or to a draft connection (which is not simulated)."
     },
     {
       "code": "CAS-W101",
@@ -195,6 +202,13 @@
       "scope": "simulation",
       "severity": "warning",
       "rationale": "A profile whose rates are all zero generates no load."
+    },
+    {
+      "code": "CAS-W103",
+      "title": "Draft connection is not simulated",
+      "scope": "simulation",
+      "severity": "warning",
+      "rationale": "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections."
     },
     {
       "code": "CAS-E201",
@@ -237,6 +251,20 @@
       "scope": "generation",
       "severity": "warning",
       "rationale": "Each external dependency reads its base URL from its own environment variable; a shared one points both clients at the same address."
+    },
+    {
+      "code": "CAS-E206",
+      "title": "Draft connection cannot be generated",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "Generated code would have to guess what a draft connection means. Choose its kind or remove it before generating."
+    },
+    {
+      "code": "CAS-E207",
+      "title": "Architecture style not chosen",
+      "scope": "generation",
+      "severity": "error",
+      "rationale": "The scaffold is laid out for one architecture style. Without a chosen style the generator would have to pick one on the user\u0027s behalf."
     },
     {
       "code": "CAS-P001",

@@ -29,13 +29,17 @@ const MATRIX: Partial<Record<NodeKind, Partial<Record<NodeKind, EdgeKind>>>> = {
   broker: { service: 'consume', worker: 'consume' },
 }
 
+/** Every edge kind, including draft connections whose meaning is not chosen yet. */
+export type ConnectionKind = Edge['kind']
+
 /** Pill label shown on edges of each kind. */
-export const EDGE_KIND_LABEL: Record<EdgeKind, string> = {
+export const EDGE_KIND_LABEL: Record<ConnectionKind, string> = {
   http: 'HTTP',
   publish: 'Publish',
   consume: 'Consume',
   persistence: 'SQL',
   cache: 'Cache',
+  draft: 'Draft',
 }
 
 export type ConnectionCheck
@@ -50,9 +54,20 @@ export function edgeKindFor(source: NodeKind, target: NodeKind): ConnectionCheck
   return { ok: false, reason: `${capitalize(KIND_PHRASE[source])} cannot connect to ${KIND_PHRASE[target]}.` }
 }
 
-/** Whether `kind` is allowed between the two node kinds (the engine's form of the matrix). */
-export function isAllowedEdge(kind: EdgeKind, source: NodeKind, target: NodeKind): boolean {
-  return MATRIX[source]?.[target] === kind
+/**
+ * Whether `kind` is allowed between the two node kinds (the engine's form of the matrix). A draft
+ * has no meaning yet, so it may link any two components.
+ */
+export function isAllowedEdge(kind: ConnectionKind, source: NodeKind, target: NodeKind): boolean {
+  return kind === 'draft' || MATRIX[source]?.[target] === kind
+}
+
+/**
+ * Checks a draft connection between two existing nodes. Only self connections are refused:
+ * several drafts between the same pair can describe different intents.
+ */
+export function checkDraftConnection(source: Node, target: Node): { ok: true } | { ok: false, reason: string } {
+  return source.id === target.id ? { ok: false, reason: 'A component cannot connect to itself.' } : { ok: true }
 }
 
 export function canBeSource(kind: NodeKind): boolean {

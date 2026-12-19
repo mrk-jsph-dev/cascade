@@ -1,18 +1,21 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cascade.local/schema/cascade.architecture.v1.json",
+  "$id": "https://cascade.local/schema/cascade.architecture.v2.json",
   "title": "CascadeDocument",
-  "description": "A Cascade architecture document, schema version 1. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
+  "description": "A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "layout", "simulation", "implementation"],
+  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "layout", "simulation", "implementation", "design"],
   "properties": {
     "format": { "const": "cascade.architecture" },
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "id": { "$ref": "#/$defs/Id" },
     "name": { "$ref": "#/$defs/DisplayName" },
     "description": { "$ref": "#/$defs/Description" },
-    "style": { "$ref": "#/$defs/ArchitectureStyle" },
+    "style": {
+      "description": "System architecture style, or null while unresolved. design.system.styleDecision records where the value came from.",
+      "oneOf": [{ "$ref": "#/$defs/ArchitectureStyle" }, { "type": "null" }]
+    },
     "createdAt": { "$ref": "#/$defs/Timestamp" },
     "updatedAt": { "$ref": "#/$defs/Timestamp" },
     "createdWith": { "$ref": "#/$defs/CreatedWith" },
@@ -22,7 +25,8 @@
     "contracts": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Contract" } },
     "layout": { "$ref": "#/$defs/Layout" },
     "simulation": { "$ref": "#/$defs/Simulation" },
-    "implementation": { "$ref": "#/$defs/Implementation" }
+    "implementation": { "$ref": "#/$defs/Implementation" },
+    "design": { "$ref": "#/$defs/Design" }
   },
   "$defs": {
     "Id": {
@@ -618,11 +622,13 @@
         { "$ref": "#/$defs/PublishEdge" },
         { "$ref": "#/$defs/ConsumeEdge" },
         { "$ref": "#/$defs/PersistenceEdge" },
-        { "$ref": "#/$defs/CacheEdge" }
+        { "$ref": "#/$defs/CacheEdge" },
+        { "$ref": "#/$defs/DraftEdge" }
       ]
     },
     "EdgeKind": {
       "title": "EdgeKind",
+      "description": "Kinds of confirmed relationships. A draft edge is not one of them.",
       "type": "string",
       "enum": ["http", "publish", "consume", "persistence", "cache"]
     },
@@ -750,6 +756,29 @@
         "target": { "$ref": "#/$defs/NodeEndpoint" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EdgeSim" }
+      }
+    },
+    "DraftEdge": {
+      "title": "DraftEdge",
+      "description": "A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "source", "target", "spec"],
+      "properties": {
+        "kind": { "const": "draft" },
+        "id": { "$ref": "#/$defs/Id" },
+        "source": { "$ref": "#/$defs/NodeEndpoint" },
+        "target": { "$ref": "#/$defs/NodeEndpoint" },
+        "spec": { "$ref": "#/$defs/DraftEdgeSpec" }
+      }
+    },
+    "DraftEdgeSpec": {
+      "title": "DraftEdgeSpec",
+      "description": "intent is what the user means by the connection, in their own words.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "intent": { "$ref": "#/$defs/Statement" }
       }
     },
 
@@ -1157,6 +1186,240 @@
       "properties": {
         "nodeId": { "$ref": "#/$defs/Id" },
         "mappingId": { "$ref": "#/$defs/CatalogKey" }
+      }
+    },
+
+    "Statement": {
+      "title": "Statement",
+      "description": "One short line of free text.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "Decision": {
+      "title": "Decision",
+      "description": "Where a technical choice came from and whether it is settled. confirmed: the user chose or accepted it (source user or recommendation). proposed: a value exists but nobody confirmed it (source inherited, default or recommendation). unresolved: no value yet. delegated: the coding agent decides during planning. Unresolved and delegated decisions carry no value and no source.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "string", "enum": ["confirmed", "proposed", "unresolved", "delegated"] },
+        "source": {
+          "description": "user: entered by the user. inherited: carried over from an earlier schema version or another part of the model. default: filled in by Cascade. recommendation: suggested by a supported rule.",
+          "type": "string",
+          "enum": ["user", "inherited", "default", "recommendation"]
+        },
+        "strength": { "type": "string", "enum": ["required", "recommended", "optional", "preference"] },
+        "rationale": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "DesignScope": {
+      "title": "DesignScope",
+      "description": "What a design item applies to. targetId names the application, component or connection and is absent for the system scope.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level"],
+      "properties": {
+        "level": { "type": "string", "enum": ["system", "application", "component", "connection"] },
+        "targetId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "Design": {
+      "title": "Design",
+      "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions"],
+      "properties": {
+        "system": { "$ref": "#/$defs/SystemDesign" },
+        "components": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ComponentDesign" } },
+        "applications": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/ApplicationDesign" } },
+        "technologies": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/TechnologySelection" } },
+        "patterns": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/PatternSelection" } },
+        "qualityRequirements": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/QualityRequirement" } },
+        "decisions": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/DesignDecision" } },
+        "constraints": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } },
+        "assumptions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }
+      }
+    },
+    "SystemDesign": {
+      "title": "SystemDesign",
+      "description": "System-level intent. styleDecision records the provenance of the document's top-level style.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["styleDecision", "summary"],
+      "properties": {
+        "styleDecision": { "$ref": "#/$defs/Decision" },
+        "summary": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "ComponentDesign": {
+      "title": "ComponentDesign",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "responsibilities"],
+      "properties": {
+        "nodeId": { "$ref": "#/$defs/Id" },
+        "responsibilities": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }
+      }
+    },
+    "ApplicationOrganization": {
+      "title": "ApplicationOrganization",
+      "description": "How one deployable application organizes its code. Independent of the system style, so a modular monolith can use vertical slices.",
+      "type": "string",
+      "enum": ["layered", "clean", "hexagonal", "vertical-slice", "modular"]
+    },
+    "ApplicationDesign": {
+      "title": "ApplicationDesign",
+      "description": "Specification of one application's internal structure. It describes responsibilities and dependency rules; it does not create folders or projects.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "nodeIds", "organizationDecision", "modules", "dependencyRules", "conventions"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "nodeIds": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Id" } },
+        "organization": { "$ref": "#/$defs/ApplicationOrganization" },
+        "organizationDecision": { "$ref": "#/$defs/Decision" },
+        "modules": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/ApplicationModule" } },
+        "dependencyRules": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/DependencyRule" } },
+        "conventions": {
+          "description": "Naming, testing organization and cross-cutting conventions.",
+          "type": "array",
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/Statement" }
+        }
+      }
+    },
+    "ApplicationModule": {
+      "title": "ApplicationModule",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "responsibility"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "responsibility": { "$ref": "#/$defs/Description" }
+      }
+    },
+    "DependencyRule": {
+      "title": "DependencyRule",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "fromModuleId", "toModuleId", "rule"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "fromModuleId": { "$ref": "#/$defs/Id" },
+        "toModuleId": { "$ref": "#/$defs/Id" },
+        "rule": { "type": "string", "enum": ["allowed", "forbidden"] }
+      }
+    },
+    "CapabilityGroup": {
+      "title": "CapabilityGroup",
+      "type": "string",
+      "enum": [
+        "language-framework", "api-communication", "async-messaging", "database", "cache", "storage", "search", "hosting",
+        "data-access", "validation", "authentication", "resilience", "observability", "testing", "api-documentation"
+      ]
+    },
+    "TechnologySelection": {
+      "title": "TechnologySelection",
+      "description": "A technology choice for one capability. choice is present exactly when the decision is confirmed or proposed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "capability", "scope", "decision"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "capability": { "$ref": "#/$defs/CapabilityGroup" },
+        "scope": { "$ref": "#/$defs/DesignScope" },
+        "choice": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "decision": { "$ref": "#/$defs/Decision" }
+      }
+    },
+    "EngineeringPattern": {
+      "title": "EngineeringPattern",
+      "type": "string",
+      "enum": [
+        "retry", "timeout", "circuit-breaker", "bulkhead", "rate-limiting", "cache-aside", "transactional-outbox",
+        "idempotent-consumer", "dead-letter-queue", "saga", "cqrs", "event-sourcing"
+      ]
+    },
+    "PatternSelection": {
+      "title": "PatternSelection",
+      "description": "An opt-in engineering pattern for a scope; purpose is the problem it addresses there. Selecting a pattern records intent, not that it was implemented.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pattern", "scope", "purpose", "decision", "verification"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "pattern": { "$ref": "#/$defs/EngineeringPattern" },
+        "scope": { "$ref": "#/$defs/DesignScope" },
+        "purpose": { "$ref": "#/$defs/Description" },
+        "decision": { "$ref": "#/$defs/Decision" },
+        "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }
+      }
+    },
+    "QualityAttribute": {
+      "title": "QualityAttribute",
+      "type": "string",
+      "enum": ["reliability", "security", "observability", "performance-scaling", "data-integrity", "maintainability-testability", "operations-cost"]
+    },
+    "QualityTarget": {
+      "title": "QualityTarget",
+      "description": "A measurable objective supplied by the user. Cascade never fills one in.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metric", "comparator", "value", "unit"],
+      "properties": {
+        "metric": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "comparator": { "type": "string", "enum": ["at-most", "at-least", "equals"] },
+        "value": { "type": "number", "minimum": 0, "maximum": 1000000000000 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }
+      }
+    },
+    "QualityRequirement": {
+      "title": "QualityRequirement",
+      "description": "A scoped non-functional requirement. The requirement, its optional target, the mechanisms meant to meet it, implementation requirements and verification criteria are separate; a mechanism does not guarantee the attribute.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "attribute", "scope", "requirement", "mechanisms", "implementation", "verification", "decision"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "attribute": { "$ref": "#/$defs/QualityAttribute" },
+        "scope": { "$ref": "#/$defs/DesignScope" },
+        "requirement": { "$ref": "#/$defs/Statement" },
+        "target": { "$ref": "#/$defs/QualityTarget" },
+        "mechanisms": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } },
+        "implementation": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } },
+        "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } },
+        "decision": { "$ref": "#/$defs/Decision" }
+      }
+    },
+    "DesignDecision": {
+      "title": "DesignDecision",
+      "description": "A recorded architecture decision with its rationale. relatedIds name nodes, edges or design items it concerns.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "statement", "rationale", "status", "relatedIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "title": { "$ref": "#/$defs/DisplayName" },
+        "statement": { "$ref": "#/$defs/Description" },
+        "rationale": { "$ref": "#/$defs/Description" },
+        "status": { "type": "string", "enum": ["proposed", "accepted", "superseded"] },
+        "relatedIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "DesignNote": {
+      "title": "DesignNote",
+      "description": "A constraint or assumption.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "statement"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "statement": { "$ref": "#/$defs/Statement" }
       }
     }
   }

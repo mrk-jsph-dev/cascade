@@ -1,5 +1,5 @@
 // Creating, copying, serializing and summarizing documents.
-import type { ArchitectureStyle, CascadeDocument, NodeKind } from './generated/types'
+import type { ArchitectureStyle, CascadeDocument, Decision, Design, NodeKind } from './generated/types'
 import { createId } from './ids'
 import { CURRENT_SCHEMA_VERSION, DOCUMENT_FORMAT } from './limits'
 
@@ -19,7 +19,10 @@ export interface Provenance {
 export interface NewDocumentOptions {
   name: string
   description?: string
-  style: ArchitectureStyle
+  /** Null leaves the style unresolved; a value is recorded as the user's choice unless `styleDecision` says otherwise. */
+  style: ArchitectureStyle | null
+  /** Provenance of `style`, for callers that fill it in on the user's behalf (templates, defaults). */
+  styleDecision?: Decision
   provenance: Provenance
   /** Defaults to the current time; injectable for tests. */
   now?: Date
@@ -31,6 +34,26 @@ export const ARCHITECTURE_STYLES: ReadonlyArray<{ value: ArchitectureStyle, labe
   { value: 'microservices', label: 'Microservices', description: 'Independently deployed services that call each other over HTTP.' },
   { value: 'modular-monolith', label: 'Modular monolith', description: 'One deployable with clear internal module boundaries.' },
 ]
+
+/** A design section with nothing decided beyond the style's provenance. */
+export function createEmptyDesign(styleDecision: Decision): Design {
+  return {
+    system: { styleDecision, summary: '' },
+    components: [],
+    applications: [],
+    technologies: [],
+    patterns: [],
+    qualityRequirements: [],
+    decisions: [],
+    constraints: [],
+    assumptions: [],
+  }
+}
+
+/** The provenance a style value implies when no explicit decision is given. */
+function styleDecisionFor(style: ArchitectureStyle | null): Decision {
+  return style === null ? { status: 'unresolved' } : { status: 'confirmed', source: 'user' }
+}
 
 export function timestamp(date: Date): string {
   return date.toISOString()
@@ -69,6 +92,7 @@ export function createBlankDocument(options: NewDocumentOptions): CascadeDocumen
       overrides: [],
       deployment: { target: 'local', environment: 'dev', mapping: [], iac: 'opentofu-hcl', pipeline: 'github-actions-oidc' },
     },
+    design: createEmptyDesign(options.styleDecision ?? styleDecisionFor(options.style)),
   }
 }
 

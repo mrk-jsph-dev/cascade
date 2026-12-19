@@ -106,6 +106,9 @@ internal sealed class DistributionRule() : ValidationRule(
         }
     }
 
+    // Draft connections carry no simulation parameters; an empty set leaves nothing to check.
+    private static readonly EdgeSim DraftSim = new();
+
     internal static EdgeSim EdgeSimOf(Edge edge) => edge switch
     {
         HttpEdge http => http.Sim,
@@ -113,6 +116,7 @@ internal sealed class DistributionRule() : ValidationRule(
         ConsumeEdge consume => consume.Sim,
         PersistenceEdge persistence => persistence.Sim,
         CacheEdge cache => cache.Sim,
+        DraftEdge => DraftSim,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -201,7 +205,7 @@ internal sealed class FaultTargetKindRule() : ValidationRule(
     "Fault targets the wrong kind of component",
     RuleScope.Simulation,
     IssueSeverity.Error,
-    "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source, which models clients rather than infrastructure.")
+    "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source (which models clients rather than infrastructure) or to a draft connection (which is not simulated).")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -212,6 +216,12 @@ internal sealed class FaultTargetKindRule() : ValidationRule(
             for (int f = 0; f < scenario.Faults.Count; f++)
             {
                 Fault fault = scenario.Faults[f];
+                if (FaultTargets.Of(fault).EdgeId is { } edgeId && context.FindEdge(edgeId) is DraftEdge draft)
+                {
+                    report.AddForEdge($"Fault \"{fault.Id}\" in {scenario.Name} targets {context.EdgeLabel(draft)}, but draft connections are not simulated.", draft.Id, Invariant($"/simulation/scenarios/{s}/faults/{f}"));
+                    continue;
+                }
+
                 if (FaultTargets.Of(fault).NodeId is not { } nodeId || context.FindNode(nodeId) is not { } node)
                 {
                     continue;
@@ -299,6 +309,25 @@ internal static class FaultWindows
                 {
                     report.AddForNode(Invariant($"Fault \"{fault.Id}\" runs until {(long)start + duration} ms, after {scenario.Name} ends at {scenario.DurationMs} ms."), nodeId, $"{path}/durationMs");
                 }
+            }
+        }
+    }
+}
+
+internal sealed class DraftNotSimulatedRule() : ValidationRule(
+    "CAS-W103",
+    "Draft connection is not simulated",
+    RuleScope.Simulation,
+    IssueSeverity.Warning,
+    "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections.")
+{
+    public override void Evaluate(ValidationContext context, RuleReport report)
+    {
+        for (int e = 0; e < context.Document.Edges.Count; e++)
+        {
+            if (context.Document.Edges[e] is DraftEdge draft)
+            {
+                report.AddForEdge($"{context.EdgeLabel(draft)} is a draft and carries nothing in the simulation.", draft.Id, ValidationContext.EdgePath(e));
             }
         }
     }

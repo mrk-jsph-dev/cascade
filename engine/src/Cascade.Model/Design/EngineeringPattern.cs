@@ -1,0 +1,55 @@
+using System.Text.Json.Serialization;
+
+namespace Cascade.Model;
+
+/// <summary>An engineering pattern a design can opt into.</summary>
+public enum EngineeringPattern
+{
+    /// <summary>Retries failed operations with backoff.</summary>
+    [JsonStringEnumMemberName("retry")]
+    Retry,
+
+    /// <summary>Bounds how long a call may take.</summary>
+    [JsonStringEnumMemberName("timeout")]
+    Timeout,
+
+    /// <summary>Stops calling a failing dependency for a while.</summary>
+    [JsonStringEnumMemberName("circuit-breaker")]
+    CircuitBreaker,
+
+    /// <summary>Isolates resources so one failure cannot exhaust them all.</summary>
+    [JsonStringEnumMemberName("bulkhead")]
+    Bulkhead,
+
+    /// <summary>Limits how many requests are accepted.</summary>
+    [JsonStringEnumMemberName("rate-limiting")]
+    RateLimiting,
+
+    /// <summary>Reads through a cache that the application fills on a miss.</summary>
+    [JsonStringEnumMemberName("cache-aside")]
+    CacheAside,
+
+    /// <summary>Stores outgoing messages in the same transaction as the data change.</summary>
+    [JsonStringEnumMemberName("transactional-outbox")]
+    TransactionalOutbox,
+
+    /// <summary>Skips messages that were already processed.</summary>
+    [JsonStringEnumMemberName("idempotent-consumer")]
+    IdempotentConsumer,
+
+    /// <summary>Moves messages that repeatedly fail aside for inspection.</summary>
+    [JsonStringEnumMemberName("dead-letter-queue")]
+    DeadLetterQueue,
+
+    /// <summary>Coordinates a multi-step transaction with compensating actions.</summary>
+    [JsonStringEnumMemberName("saga")]
+    Saga,
+
+    /// <summary>Separates the write model from read models.</summary>
+    [JsonStringEnumMemberName("cqrs")]
+    Cqrs,
+
+    /// <summary>Stores state as a sequence of events.</summary>
+    [JsonStringEnumMemberName("event-sourcing")]
+    EventSourcing,
+}

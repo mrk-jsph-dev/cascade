@@ -24,6 +24,9 @@ public sealed class StrictReadingTests
         { "unknown enum value", "\"style\": \"modular-monolith\"", "\"style\": \"monolith\"" },
         { "string for a number", "\"zoom\": 1", "\"zoom\": \"1\"" },
         { "trailing comma", "\"nodes\": [],", "\"nodes\": [,]," },
+        { "null in a design property", "\"summary\": \"\"", "\"summary\": null" },
+        { "missing style", "\"style\": \"modular-monolith\",", string.Empty },
+        { "unknown decision status", "\"status\": \"proposed\"", "\"status\": \"maybe\"" },
     };
 
     [Theory]
@@ -55,6 +58,27 @@ public sealed class StrictReadingTests
     }
 
     [Fact]
+    public void Rejects_version_1_documents_with_a_migration_hint()
+    {
+        var exception = Assert.Throws<DocumentFormatException>(
+            () => CascadeDocumentSerializer.Deserialize(SharedDocuments.Read("fixtures/full.v1.cascade.json")));
+
+        Assert.Contains("Open the document in the app to migrate it", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Writes_an_unresolved_style_as_null()
+    {
+        string text = ReplaceOnce(Minimal, "\"style\": \"modular-monolith\"", "\"style\": null");
+        text = ReplaceOnce(text, "\"styleDecision\": {\n        \"status\": \"proposed\",\n        \"source\": \"inherited\"\n      }", "\"styleDecision\": {\n        \"status\": \"unresolved\"\n      }");
+
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(text);
+
+        Assert.Null(document.Style);
+        Assert.Equal(text, CascadeDocumentSerializer.Serialize(document));
+    }
+
+    [Fact]
     public void Rejects_other_formats()
     {
         string text = ReplaceOnce(Minimal, "\"cascade.architecture\"", "\"something.else\"");
@@ -74,6 +98,7 @@ public sealed class StrictReadingTests
         string text = CascadeDocumentSerializer.Serialize(CascadeDocumentSerializer.Deserialize(Minimal));
 
         Assert.DoesNotMatch(new Regex(": null"), text);
+        Assert.DoesNotContain("\"strength\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("activeScenarioId", text, StringComparison.Ordinal);
     }
 }
