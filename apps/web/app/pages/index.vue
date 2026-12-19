@@ -64,8 +64,8 @@ const audiences = [
           rel="noopener"
         >Source code</a>
         <Button as-child>
-          <NuxtLink to="/app">
-            Open studio
+          <NuxtLink to="/app/sketch">
+            Start sketching
           </NuxtLink>
         </Button>
       </div>
@@ -94,8 +94,8 @@ const audiences = [
               size="lg"
               as-child
             >
-              <NuxtLink to="/app">
-                Open studio
+              <NuxtLink to="/app/sketch">
+                Start sketching
               </NuxtLink>
             </Button>
             <Button

@@ -5,6 +5,7 @@ import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument, type StudioSelection } from '~/composables/useStudio'
 import { deleteElements, groupNodes, renameGroup, ungroup } from '~/studio/commands'
 import { displayName } from '~/studio/fieldRules'
+import { arrangeComponents, type Placement } from '~/studio/selectionCommands'
 
 /** Shown for a group, or for several selected components and connections. */
 const props = defineProps<{ selection: StudioSelection }>()
@@ -20,6 +21,10 @@ const title = computed(() => group.value?.name ?? `${props.selection.nodeIds.len
 function makeGroup(): void {
   const { command, groupId } = groupNodes(props.selection.nodeIds)
   if (studio.execute(command)) studio.select({ nodeIds: [], edgeIds: [], groupId })
+}
+
+function arrange(placement: Placement): void {
+  studio.execute(arrangeComponents(doc.value, members.value.map(node => node.id), placement))
 }
 
 function remove(): void {
@@ -69,6 +74,43 @@ function remove(): void {
         >
           Groups are visual: they never change how the architecture is simulated or generated. A group's frame follows its members.
         </p>
+      </InspectorSection>
+      <InspectorSection
+        v-if="!disabled && members.length > 1"
+        title="Arrange"
+      >
+        <div class="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            @click="arrange('align-x')"
+          >
+            Align left
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            @click="arrange('align-y')"
+          >
+            Align top
+          </Button>
+          <Button
+            v-if="members.length > 2"
+            variant="outline"
+            size="sm"
+            @click="arrange('distribute-x')"
+          >
+            Distribute horizontally
+          </Button>
+          <Button
+            v-if="members.length > 2"
+            variant="outline"
+            size="sm"
+            @click="arrange('distribute-y')"
+          >
+            Distribute vertically
+          </Button>
+        </div>
       </InspectorSection>
       <div class="flex flex-wrap gap-2">
         <DisabledReason

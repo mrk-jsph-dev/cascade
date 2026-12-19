@@ -15,7 +15,10 @@ async function measureColdRoute(page: Page, path: string, heading: string | RegE
   })
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
-  if (studio) await expect(page.getByRole('region', { name: 'Validation' }).getByText('No issues found')).toBeVisible()
+  if (studio) {
+    await page.getByRole('button', { name: /^Check/ }).click()
+    await expect(page.getByRole('region', { name: 'Validation' }).getByText('No issues found')).toBeVisible()
+  }
   await page.waitForLoadState('networkidle')
   expect(scripts.size).toBeGreaterThan(0)
   let bytes = 0

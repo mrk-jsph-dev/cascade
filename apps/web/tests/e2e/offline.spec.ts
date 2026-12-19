@@ -28,6 +28,7 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await waitForServiceWorker(page)
   // Opening a project starts the engine, whose runtime files the worker caches on first use.
   await openTemplate(page, 'Digital Wallet')
+  await page.getByRole('button', { name: /^Check/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
   const projectUrl = page.url()
 
@@ -35,9 +36,10 @@ test('the site works offline after one visit, including the engine', async ({ pa
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await page.getByRole('button', { name: /^Check/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
 
-  await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
+  await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet (Simulation)' })).toBeVisible()
   const runButton = page.getByRole('button', { name: 'Run simulation' }).first()
   await expect(runButton).toBeEnabled({ timeout: 30_000 })

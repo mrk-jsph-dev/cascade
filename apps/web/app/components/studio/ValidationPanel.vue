@@ -12,7 +12,7 @@ import { commandForFix } from '~/studio/fixes'
  * Each row names its rule, explains why it matters and what it blocks on request; "Show" selects
  * and reveals the target; "Fix" applies the rule's fix as an undoable command.
  */
-const emit = defineEmits<{ showContracts: [] }>()
+const emit = defineEmits<{ showContracts: [], showTarget: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const validation = studio.validation
@@ -27,7 +27,8 @@ const FILTERS: Array<{ value: Filter, label: string }> = [
   { value: 'practices', label: 'Practices' },
 ]
 
-const issues = computed(() => (validation.report.value?.issues ?? []).filter(issue =>
+const checked = computed(() => validation.validated.value === doc.value ? validation.report.value : null)
+const issues = computed(() => (checked.value?.issues ?? []).filter(issue =>
   filter.value === 'all'
   || (filter.value === 'errors' && issue.severity === 'error')
   || (filter.value === 'warnings' && issue.severity === 'warning' && issue.scope !== 'practice')
@@ -54,19 +55,23 @@ const groups = computed<IssueGroup[]>(() => {
   return [...byKey.values()]
 })
 
-const counts = computed(() => validation.report.value?.counts)
-const stale = computed(() => validation.status.value === 'validating' || validation.validated.value !== doc.value)
+const counts = computed(() => checked.value?.counts)
 
 function canShow(issue: ValidationIssue): boolean {
   return Boolean(issue.target.nodeId || issue.target.edgeId || issue.target.path.startsWith('/contracts'))
 }
 
 function show(issue: ValidationIssue): void {
-  if (issue.target.nodeId || issue.target.edgeId) studio.focus(issue.target)
+  if (!checked.value) return
+  if (issue.target.nodeId || issue.target.edgeId) {
+    studio.focus(issue.target)
+    emit('showTarget')
+  }
   else if (issue.target.path.startsWith('/contracts')) emit('showContracts')
 }
 
 function fix(issue: ValidationIssue): void {
+  if (!checked.value) return
   const command = issue.fix && commandForFix(issue.fix)
   if (command) studio.execute(command)
 }
@@ -125,9 +130,9 @@ const SEVERITY = {
           <span class="text-text">{{ counts.errors }} error{{ counts.errors === 1 ? '' : 's' }}, {{ counts.warnings }} warning{{ counts.warnings === 1 ? '' : 's' }}</span>
         </template>
         <span
-          v-if="stale && validation.status.value === 'validating'"
+          v-else
           class="text-text-muted"
-        >· checking…</span>
+        >Checking current design…</span>
       </p>
       <div
         v-if="counts && counts.errors + counts.warnings > 0"
@@ -153,7 +158,7 @@ const SEVERITY = {
       v-if="counts && counts.errors + counts.warnings === 0"
       class="text-xs text-text-muted"
     >
-      The architecture is ready for simulation and code generation.
+      The current design passed the available checks.
     </p>
     <div
       v-else-if="groups.length > 0"
@@ -232,10 +237,10 @@ const SEVERITY = {
         </ul>
       </section>
       <p
-        v-if="validation.report.value?.truncated"
+        v-if="checked?.truncated"
         class="text-2xs text-text-muted"
       >
-        Only the first {{ validation.report.value.issues.length }} issues are listed.
+        Only the first {{ checked.issues.length }} issues are listed.
       </p>
     </div>
     <p

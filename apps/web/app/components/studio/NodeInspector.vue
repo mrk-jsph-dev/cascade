@@ -102,6 +102,7 @@ function remove(): void {
       >
         <InspectorSection title="General">
           <TextField
+            data-component-name
             label="Name"
             :value="props.node.name"
             :validate="nameRule"

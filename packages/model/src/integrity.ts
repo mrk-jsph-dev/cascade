@@ -49,8 +49,8 @@ function stepEdgeKind(step: OperationStep): Edge['kind'] {
  * http target (their routes are derived from those edges), so the search passes through them and
  * stops at the first service or worker on each path.
  */
-export function reachableOperationIds(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): Set<string> {
-  const result = new Set<string>()
+export function reachableOperations(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): { nodeId: string, operationId: string }[] {
+  const result: { nodeId: string, operationId: string }[] = []
   const visited = new Set<string>([sourceId])
   const queue = [sourceId]
   while (queue.length > 0) {
@@ -60,10 +60,15 @@ export function reachableOperationIds(sourceId: string, edges: readonly Edge[], 
       visited.add(edge.target.nodeId)
       const target = nodes.get(edge.target.nodeId)
       if (target?.kind === 'gateway') queue.push(target.id)
-      else if (target) for (const operation of operationsOf(target)) result.add(operation.id)
+      else if (target) for (const operation of operationsOf(target)) result.push({ nodeId: target.id, operationId: operation.id })
     }
   }
   return result
+}
+
+/** Reachable operation IDs used by integrity checks and existing document commands. */
+export function reachableOperationIds(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): Set<string> {
+  return new Set(reachableOperations(sourceId, edges, nodes).map(operation => operation.operationId))
 }
 
 /** Returns up to MAX_REPORTED_ISSUES problems; an empty list means every reference resolves. */

@@ -7,6 +7,7 @@ import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import type { ValidationIssue } from '~/engine/protocol'
 import { EDGE_KIND_LABEL } from './connectionRules'
 import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
+import { NODE_KIND_INFO } from './nodeKinds'
 
 export interface ArchNodeData extends Record<string, unknown> {
   kind: NodeKind
@@ -24,6 +25,7 @@ export interface ArchEdgeData extends Record<string, unknown> {
   label: string
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
+  labelOnDemand?: boolean
 }
 
 /** Group background nodes use this id prefix, so they never collide with component ids. */
@@ -125,6 +127,7 @@ export interface ProjectionInput {
   /** False until the first report for this document arrives; statuses are hidden until then. */
   validated: boolean
   editable: boolean
+  compact?: boolean
   previousNodes: ReadonlyMap<string, CanvasState>
   previousEdges: ReadonlyMap<string, CanvasState>
 }
@@ -166,7 +169,7 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       id: node.id,
       type: 'arch',
       position: { x: position.x, y: position.y },
-      data: { kind: node.kind, name: node.name, subtitle: nodeSubtitle(node, doc), status },
+      data: { kind: node.kind, name: node.name, subtitle: input.compact ? NODE_KIND_INFO[node.kind].label : nodeSubtitle(node, doc), status },
       // The card has a fixed size. Declaring it lets the flow lay out and show the node at once,
       // including after the projection is rebuilt, instead of hiding it until it is re-measured.
       width: NODE_WIDTH,
@@ -195,7 +198,7 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
       source: edge.source.nodeId,
       target: edge.target.nodeId,
       ...edgeHandles(source, target),
-      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null },
+      data: { kind: edge.kind, label, labelOnDemand: input.compact, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null },
       ariaLabel: `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`,
     }, input.previousEdges.get(edge.id))
   })

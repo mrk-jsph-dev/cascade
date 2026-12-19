@@ -104,6 +104,25 @@ function remove(): void {
               {{ EDGE_KIND_LABEL[props.edge.kind] }}
             </dd>
           </dl>
+          <div
+            v-if="!disabled"
+            class="flex flex-wrap gap-2"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              @click="studio.reconnectEnd.value = { edgeId: props.edge.id, end: 'source' }"
+            >
+              Change source
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              @click="studio.reconnectEnd.value = { edgeId: props.edge.id, end: 'target' }"
+            >
+              Change target
+            </Button>
+          </div>
           <SelectField
             v-if="broker"
             label="Channel"
