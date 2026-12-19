@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "example-ecommerce",
   "name": "E-commerce Platform",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
@@ -873,5 +873,22 @@
       "iac": "opentofu-hcl",
       "pipeline": "github-actions-oidc"
     }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "default"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
   }
 }

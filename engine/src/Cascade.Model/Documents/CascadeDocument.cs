@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Cascade.Model;
 
 /// <summary>A Cascade architecture document, the single source of truth for simulation and generation.</summary>
@@ -18,8 +20,10 @@ public sealed record CascadeDocument
     /// <summary>Free-text description.</summary>
     public required string Description { get; init; }
 
-    /// <summary>Architecture style.</summary>
-    public required ArchitectureStyle Style { get; init; }
+    /// <summary>Architecture style, or null while unresolved; <see cref="SystemDesign.StyleDecision"/> records its provenance.</summary>
+    /// <remarks>Written even when null, because the schema requires the property.</remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required ArchitectureStyle? Style { get; init; }
 
     /// <summary>Creation instant, ISO 8601 UTC. Kept as text so it round-trips exactly.</summary>
     public required string CreatedAt { get; init; }
@@ -50,4 +54,7 @@ public sealed record CascadeDocument
 
     /// <summary>Code generation and deployment choices.</summary>
     public required ImplementationSettings Implementation { get; init; }
+
+    /// <summary>Semantic technical intent; never affects simulation or generation.</summary>
+    public required Design Design { get; init; }
 }

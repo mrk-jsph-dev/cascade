@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { useEventListener, useLocalStorage } from '@vueuse/core'
-import { Box, Cable, ClipboardCheck, Download, Hand, ListTree, Map as MapIcon, Maximize, MousePointer2, PanelRight, Plus, Redo2, Settings, Undo2, X } from '@lucide/vue'
+import {
+  Box, Cable, CircleCheck, Download, Eye, Hand, Layers, LayoutGrid, ListTree, Map as MapIcon, Maximize, MousePointer2, Plus, Redo2, Settings,
+  Shield, TriangleAlert, Undo2,
+} from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { shortcut } from '~/shell/shortcutCatalog'
@@ -13,6 +19,9 @@ import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 import { findEdge, findNode } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
+import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
+import { currentIssues, type CanvasAnnotations } from '~/studio/projection'
+import { assessReadiness } from '~/studio/readiness'
 import { downloadText } from '~/utils/download'
 
 const route = useRoute()
@@ -83,7 +92,7 @@ const panMode = ref(false)
 const minimap = useLocalStorage('cascade:studio:minimap', false)
 const canvas = useTemplateRef<{ add: (kind: NodeKind) => void, fitView: () => void }>('canvas')
 
-type Panel = 'components' | 'inspector' | 'validation'
+type Panel = 'components' | 'inspector' | 'quality' | 'validation'
 const docked = computed(() => tier.value === 'wide')
 const libraryDockOpen = ref(false)
 const rightDock = ref<Exclude<Panel, 'components'>>()
@@ -170,6 +179,67 @@ async function closePanel(panel: Panel): Promise<void> {
     restorePanelFocus(panel)
   }
 }
+const PANEL_LABEL: Record<Exclude<Panel, 'components'>, string> = { inspector: 'Inspector', quality: 'Quality', validation: 'Design review' }
+
+// Overlays and the design review annotate the canvas; neither changes the document, the
+// selection or the viewport, so dismissing one restores the baseline view exactly.
+const overlay = ref<OverlayId>()
+const overlayView = computed(() => (overlay.value && doc.value ? deriveOverlay(doc.value, overlay.value) : undefined))
+let qualityOpenedByOverlay = false
+const layersButton = useTemplateRef<{ $el: HTMLElement }>('layersButton')
+
+function chooseOverlay(value: string): void {
+  if (value === 'none') {
+    void hideOverlay()
+    return
+  }
+  overlay.value = value as OverlayId
+  if (rightPanel.value !== 'quality') {
+    qualityOpenedByOverlay = rightPanel.value === undefined
+    openPanel('quality')
+  }
+  announce(`${overlayLabel(overlay.value)} overlay shown.`)
+}
+
+async function hideOverlay(): Promise<void> {
+  if (!overlay.value) return
+  overlay.value = undefined
+  if (qualityOpenedByOverlay && rightPanel.value === 'quality') await closePanel('quality')
+  qualityOpenedByOverlay = false
+  announce('Overlay hidden.')
+  await nextTick()
+  layersButton.value?.$el?.focus()
+}
+
+const reviewOpen = computed(() => rightPanel.value === 'validation')
+const readiness = computed(() => doc.value
+  ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
+  : undefined)
+const openDecisions = computed(() => readiness.value?.open.length ?? 0)
+
+const annotations = computed<CanvasAnnotations | undefined>(() => {
+  if (overlayView.value) return { nodes: overlayView.value.nodeChips, edges: overlayView.value.edgeChips, boundaries: overlayView.value.boundaries }
+  if (!reviewOpen.value || !readiness.value) return undefined
+  const nodes = new Map<string, OverlayChip[]>()
+  const edges = new Map<string, OverlayChip[]>()
+  for (const item of readiness.value.open) {
+    const id = item.target?.nodeId ?? item.target?.edgeId
+    if (!id || item.state === 'draft') continue
+    const map = item.target?.nodeId ? nodes : edges
+    const short = item.label.split(' · ')[0]!
+    map.set(id, [...(map.get(id) ?? []), { key: item.key, label: `${short.length > 32 ? `${short.slice(0, 31)}…` : short} · undecided`, tone: 'open' }])
+  }
+  return { nodes, edges, boundaries: [] }
+})
+
+const canvasContext = computed(() => reviewOpen.value ? 'Design review' : overlay.value ? overlayLabel(overlay.value) : 'Architecture')
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+const canvasStatus = computed(() => {
+  if (!doc.value) return ''
+  if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}`
+  return `${plural(doc.value.nodes.length, 'component')} · ${plural(doc.value.edges.length, 'connection')}`
+})
+
 const inspectorTab = ref<string | undefined>()
 const announcement = ref('')
 
@@ -253,6 +323,12 @@ watch(doc, (current) => {
   if (nodes.length !== nodeIds.length || edges.length !== edgeIds.length || group !== groupId) studio.select({ nodeIds: nodes, edgeIds: edges, groupId: group })
 })
 
+async function configureConnection(anchor: HTMLElement): Promise<void> {
+  openers.inspector = anchor
+  openPanel('inspector')
+  if (docked.value) await focusPanel('inspector')
+}
+
 async function showContracts(): Promise<void> {
   studio.select(EMPTY_SELECTION)
   inspectorTab.value = 'contracts'
@@ -319,7 +395,8 @@ useShortcut({
   allowInInputs: true,
   when: (event) => {
     const target = event.target
-    if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [aria-haspopup][aria-expanded="true"]'))) return false
+    // Popovers and dialogs handle their own Escape, closing only themselves.
+    if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"]'))) return false
     return focusedDockPanel(target) !== undefined
       || !(target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))
   },
@@ -476,7 +553,7 @@ async function exportProject(): Promise<void> {
           >
             <IconButton
               label="Add component"
-              :icon="Plus"
+              :icon="LayoutGrid"
               controls="design-library"
               :expanded="componentsOpen"
               @click="togglePanel('components', $event)"
@@ -484,15 +561,22 @@ async function exportProject(): Promise<void> {
             <IconButton
               ref="inspectorButton"
               :label="selectedNode || selectedEdge || multiple ? 'Edit details' : 'Project details'"
-              :icon="PanelRight"
+              :icon="Layers"
               controls="design-details"
               :expanded="rightPanel === 'inspector'"
               @click="togglePanel('inspector', $event)"
             />
             <IconButton
+              label="Quality"
+              :icon="Shield"
+              controls="design-details"
+              :expanded="rightPanel === 'quality'"
+              @click="togglePanel('quality', $event)"
+            />
+            <IconButton
               v-if="!studio.draft.value"
-              :label="issueCount ? `Check (${issueCount})` : 'Check'"
-              :icon="ClipboardCheck"
+              :label="issueCount ? `Design review (${issueCount} issues)` : 'Design review'"
+              :icon="CircleCheck"
               controls="design-details"
               :expanded="rightPanel === 'validation'"
               @click="togglePanel('validation', $event)"
@@ -523,14 +607,91 @@ async function exportProject(): Promise<void> {
                 :minimap="minimap"
                 :pan-mode="panMode"
                 :show-issues="rightPanel === 'validation'"
+                :annotations="annotations"
                 @announce="announce"
                 @rename="editSelectedName"
               />
               <OutlineView v-else />
               <div
                 v-if="view === 'studio'"
-                class="pointer-events-none absolute inset-x-2 bottom-8 z-5 flex flex-wrap items-end justify-between gap-2 sm:inset-x-4"
+                class="pointer-events-none absolute inset-x-2 top-2 z-5 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4"
               >
+                <div class="flex flex-wrap items-center gap-2">
+                  <p
+                    class="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-semibold text-text shadow-sm"
+                    data-testid="canvas-context"
+                  >
+                    <component
+                      :is="reviewOpen ? CircleCheck : Layers"
+                      class="size-4 text-mint"
+                      aria-hidden="true"
+                    />{{ canvasContext }}
+                  </p>
+                  <span
+                    v-if="overlay && !reviewOpen"
+                    class="rounded-md border border-mint/40 bg-mint-soft px-2 py-1 text-xs font-semibold text-mint"
+                  >Quality overlay</span>
+                </div>
+                <Button
+                  v-if="overlay"
+                  variant="outline"
+                  size="sm"
+                  class="pointer-events-auto bg-panel shadow-sm"
+                  @click="hideOverlay"
+                >
+                  <Eye aria-hidden="true" /> Hide overlay
+                </Button>
+                <DropdownMenu v-else>
+                  <DropdownMenuTrigger as-child>
+                    <Button
+                      ref="layersButton"
+                      variant="outline"
+                      size="sm"
+                      class="pointer-events-auto bg-panel shadow-sm"
+                    >
+                      <Layers aria-hidden="true" /> Layers
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    class="w-56"
+                  >
+                    <DropdownMenuLabel>Quality overlay</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuRadioGroup
+                      model-value="none"
+                      @update:model-value="v => chooseOverlay(String(v))"
+                    >
+                      <DropdownMenuRadioItem value="none">
+                        None (architecture)
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem
+                        v-for="item in OVERLAYS"
+                        :key="item.id"
+                        :value="item.id"
+                      >
+                        {{ overlayLabel(item.id) }}
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <div
+                v-if="view === 'studio'"
+                class="pointer-events-none absolute inset-x-2 bottom-8 z-5 flex flex-wrap items-end justify-between gap-2 sm:inset-x-4 min-[1280px]:grid min-[1280px]:grid-cols-[1fr_auto_1fr]"
+              >
+                <p
+                  class="pointer-events-auto flex basis-full items-center gap-1.5 text-xs text-text-muted min-[1280px]:basis-auto min-[1280px]:self-center"
+                  role="status"
+                  data-testid="canvas-status"
+                >
+                  <component
+                    :is="reviewOpen && openDecisions > 0 ? TriangleAlert : CircleCheck"
+                    class="size-3.5"
+                    :class="reviewOpen && openDecisions > 0 ? 'text-decision' : 'text-mint'"
+                    aria-hidden="true"
+                  />{{ canvasStatus }}
+                </p>
                 <div
                   role="group"
                   aria-label="Canvas tools"
@@ -571,7 +732,7 @@ async function exportProject(): Promise<void> {
                 <div
                   role="group"
                   aria-label="Canvas zoom"
-                  class="pointer-events-auto flex items-center gap-1 rounded-xl border border-line bg-panel p-1 shadow-sm"
+                  class="pointer-events-auto flex items-center gap-1 justify-self-end rounded-xl border border-line bg-panel p-1 shadow-sm"
                 >
                   <IconButton
                     label="Fit canvas"
@@ -590,7 +751,7 @@ async function exportProject(): Promise<void> {
             <DesignPanel
               id="design-details"
               v-model:open="rightOpen"
-              :label="currentRight === 'inspector' ? 'Inspector' : 'Design check'"
+              :label="PANEL_LABEL[currentRight]"
               side="right"
               :docked="docked"
               @activated="focusPanel(currentRight)"
@@ -598,19 +759,31 @@ async function exportProject(): Promise<void> {
             >
               <div
                 v-show="currentRight === 'validation'"
-                class="flex h-full min-h-0 flex-col gap-3 p-4"
+                class="h-full min-h-0"
               >
-                <IconButton
-                  label="Close panel"
-                  :icon="X"
-                  class="ml-auto"
-                  @click="closePanel('validation')"
-                />
-                <ValidationPanel
-                  v-if="rightPanel === 'validation'"
-                  class="min-h-0 flex-1"
+                <DesignReviewPanel
+                  v-if="rightPanel === 'validation' && readiness"
+                  :readiness="readiness"
+                  @close="closePanel('validation')"
                   @show-contracts="showContracts"
-                  @show-target="closePanel('validation')"
+                  @show-target="docked ? undefined : closePanel('validation')"
+                />
+              </div>
+              <div
+                v-show="currentRight === 'quality'"
+                class="h-full min-h-0"
+              >
+                <OverlayPanel
+                  v-if="rightPanel === 'quality' && overlayView"
+                  :view="overlayView"
+                  @close="closePanel('quality')"
+                  @hide="hideOverlay"
+                />
+                <QualityPanel
+                  v-else-if="rightPanel === 'quality'"
+                  :node="selectedNode"
+                  :edge="selectedEdge"
+                  @close="closePanel('quality')"
                 />
               </div>
               <div
@@ -645,6 +818,10 @@ async function exportProject(): Promise<void> {
         </div>
       </main>
       <ConnectDialog />
+      <ConnectionPopover
+        :docked="docked"
+        @configure="configureConnection"
+      />
       <p
         class="sr-only"
         role="status"

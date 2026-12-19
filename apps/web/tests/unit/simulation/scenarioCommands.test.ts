@@ -67,6 +67,19 @@ describe('scenario commands', () => {
     expect(faultTargets(doc, 'partition').every(t => t.kind === 'edge')).toBe(true)
   })
 
+  it('never offers a draft connection as a fault target, even when it comes first', () => {
+    const base = ecommerce()
+    const draft: CascadeDocument['edges'][number] = { kind: 'draft', id: 'e-draft', source: { nodeId: 'n-orders-db' }, target: { nodeId: 'n-shoppers' }, spec: {} }
+    const doc: CascadeDocument = { ...base, edges: [draft, ...base.edges] }
+    for (const type of ['partition', 'latency', 'errorRate'] as const) {
+      expect(faultTargets(doc, type).some(t => t.value === 'e-draft'), type).toBe(false)
+    }
+    const store = createStore(doc)
+    expect(store.execute(addFault('s-steady', 'partition', sequentialIds('f')))).toEqual({ ok: true })
+    expect(active(store.document.value).faults.at(-1)).toMatchObject({ type: 'partition', edgeId: base.edges[0]!.id })
+    expectLoadable(store.document.value)
+  })
+
   it('converts error-rate faults between node and edge targets', () => {
     const fault: Fault = { type: 'errorRate', id: 'f', target: { nodeId: 'n-provider' }, startMs: 0, durationMs: 1000, probability: 0.3 }
     expect(retargetFault(fault, 'e-payments-provider', 'edge')).toEqual({ ...fault, target: { edgeId: 'e-payments-provider' } })

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "example-notifications",
   "name": "Notification Hub",
   "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
@@ -665,5 +665,22 @@
       "iac": "opentofu-hcl",
       "pipeline": "github-actions-oidc"
     }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "default"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
   }
 }

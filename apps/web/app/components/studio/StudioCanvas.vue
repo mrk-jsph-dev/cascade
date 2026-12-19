@@ -6,17 +6,18 @@ import {
 } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
 import { useElementSize, useEventListener } from '@vueuse/core'
-import { computed, markRaw, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, markRaw, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { EMPTY_SELECTION, useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addNode, connect, moveNodes, nextFreePosition, reconnect } from '~/studio/commands'
+import { addNode, connect, connectAsDraft, moveNodes, nextFreePosition, reconnect } from '~/studio/commands'
 import { checkConnection } from '~/studio/connectionRules'
 import { findNode, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
 import { NODE_KIND_INFO, PALETTE_DRAG_TYPE } from '~/studio/nodeKinds'
-import { GROUP_NODE_PREFIX, projectEdges, projectNodes, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
+import { GROUP_NODE_PREFIX, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
 import ArchEdge from './ArchEdge.vue'
 import ArchNode from './ArchNode.vue'
+import BoundaryNode from './BoundaryNode.vue'
 import GroupNode from './GroupNode.vue'
 
 /**
@@ -26,13 +27,13 @@ import GroupNode from './GroupNode.vue'
  * rebuilt from the new document.
  */
 const zoom = defineModel<number>('zoom', { default: 1 })
-const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean }>(), { minimap: false, showIssues: false })
+const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean, annotations?: CanvasAnnotations }>(), { minimap: false, showIssues: false, annotations: undefined })
 const emit = defineEmits<{ announce: [message: string], rename: [] }>()
 
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
-const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode) }
+const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode), archBoundary: markRaw(BoundaryNode) }
 const edgeTypes = { arch: markRaw(ArchEdge) }
 
 const flowNodes = shallowRef<FlowNode[]>([])
@@ -64,6 +65,7 @@ function rebuild(): void {
     issues: props.showIssues ? studio.validation.report.value?.issues ?? [] : [],
     validated: props.showIssues && studio.validation.validated.value === doc.value,
     compact: true,
+    annotations: props.annotations,
     editable: studio.editable.value,
     previousNodes: canvasState(flowNodes.value),
     previousEdges: canvasState(flowEdges.value),
@@ -86,7 +88,7 @@ function applySelection(): void {
   }
 }
 
-watch([doc, studio.validation.report, studio.editable, () => props.showIssues], rebuild, { immediate: true })
+watch([doc, studio.validation.report, studio.editable, () => props.showIssues, () => props.annotations], rebuild, { immediate: true })
 watch(studio.selection, applySelection)
 
 function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
@@ -170,8 +172,21 @@ function onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
     return
   }
   if (!check.ok) {
-    toast.error(check.reason)
-    emit('announce', check.reason)
+    // A refused kind does not stop the user from recording that the two are related: the toast
+    // offers a draft connection, whose meaning can be chosen later.
+    const draft = studio.editable.value && connection.source !== connection.target
+      ? { action: { label: 'Connect as draft', onClick: () => connectDraft(connection.source, connection.target) } }
+      : undefined
+    toast.error(check.reason, draft)
+    emit('announce', draft ? `${check.reason} You can connect them as a draft instead.` : check.reason)
+  }
+}
+
+function connectDraft(sourceId: string, targetId: string): void {
+  const { command, edgeId } = connectAsDraft(sourceId, targetId)
+  if (studio.execute(command)) {
+    studio.select({ nodeIds: [], edgeIds: [edgeId] })
+    emit('announce', 'Connected as a draft.')
   }
 }
 
@@ -237,6 +252,32 @@ function onInit(instance: VueFlowInstance): void {
 }
 
 const root = useTemplateRef<HTMLElement>('root')
+
+/**
+ * Keyboard selection of connections. @xyflow/vue 2.1.0 renders its edge handler as `onKeyDown`,
+ * which Vue binds to a "key-down" event that never fires, so Enter and Space on a focused edge
+ * do nothing there. Enter or Space selects the focused connection here; pressed again on the
+ * selected connection, it opens the connection popover.
+ */
+function onEdgeKeydown(event: KeyboardEvent): void {
+  if ((event.key !== 'Enter' && event.key !== ' ') || props.panMode || !(event.target instanceof Element)) return
+  const edgeId = event.target.closest('.vue-flow__edge')?.getAttribute('data-id')
+  if (!edgeId) return
+  event.preventDefault()
+  const selection = studio.selection.value
+  if (selection.edgeIds.length === 1 && selection.edgeIds[0] === edgeId && selection.nodeIds.length === 0) {
+    const anchor = root.value?.querySelector<HTMLElement>('[data-edit-connection]')
+    if (anchor) studio.connectionEditor.value = { edgeId, anchor }
+    return
+  }
+  studio.select({ nodeIds: [], edgeIds: [edgeId] })
+  emit('announce', 'Connection selected. Press Enter to edit it.')
+  // Selecting rebuilds the edges, which can replace the focused element; keep focus on the edge.
+  void nextTick(() => {
+    const element = root.value?.querySelector<SVGElement>(`.vue-flow__edge[data-id="${CSS.escape(edgeId)}"]`)
+    if (element && globalThis.document.activeElement !== element) element.focus()
+  })
+}
 
 function canNudge(event: KeyboardEvent): boolean {
   return studio.editable.value
@@ -305,6 +346,7 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
   <div
     ref="root"
     class="studio-canvas relative size-full"
+    @keydown="onEdgeKeydown"
     @dragover="onDragOver"
     @drop="onDrop"
   >
@@ -386,6 +428,11 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
 <style scoped>
 .studio-canvas :deep(.vue-flow) {
   background: transparent;
+}
+
+/* Boundaries are a backdrop: pointer input reaches the pane (and drops resolve to components). */
+.studio-canvas :deep(.vue-flow__node-archBoundary) {
+  pointer-events: none;
 }
 
 .studio-canvas :deep(.vue-flow__node-arch),

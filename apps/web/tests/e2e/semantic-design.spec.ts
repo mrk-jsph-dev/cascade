@@ -1,0 +1,345 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+// Semantic design editing in the Design workspace: the connection popover, technology picker,
+// project structure, quality requirements, overlays and the design review, against the static
+// build with the real engine. Covers pointer and keyboard paths, Escape and focus return, and the
+// narrow layouts where popovers become dialogs or in-drawer views.
+
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+
+async function expectAccessible(page: Page, selector: string): Promise<void> {
+  // Popovers, dialogs and toasts fade and scale in; axe blends colors through opacity, so a
+  // surface sampled mid-animation reports contrast it does not have once settled.
+  await expect.poll(() => page.evaluate(async () => {
+    // Spinners repeat forever and never finish; only finite enter/exit animations are awaited.
+    const running = document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+    await Promise.all(running.map(animation => animation.finished.catch(() => {})))
+    return running.length
+  })).toBe(0)
+  const results = await new AxeBuilder({ page }).include(selector).withTags(WCAG).analyze()
+  expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => `${n.target.join(' ')} (${n.failureSummary})`).join(', ')}`)).toEqual([])
+}
+
+/** Waits until no toast is mid-transition (see connected-flow.spec.ts). */
+async function settleToasts(page: Page): Promise<void> {
+  await expect.poll(() => page.locator('[data-sonner-toaster]').evaluate(async (toaster) => {
+    const running = toaster.getAnimations({ subtree: true })
+    await Promise.all(running.map(animation => animation.finished.catch(() => {})))
+    return running.length
+  })).toBe(0)
+}
+
+async function openWallet(page: Page, width = 1440): Promise<void> {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/templates')
+  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(8)
+}
+
+const node = (page: Page, name: string) => page.locator('.vue-flow__node-arch', { hasText: name })
+const publishEdge = (page: Page) => page.locator('.vue-flow__edge[aria-label^="Publish connection"]')
+const inspector = (page: Page, surface: 'complementary' | 'dialog' = 'complementary') => page.getByRole(surface, { name: 'Inspector' })
+const transform = (page: Page) => page.locator('.vue-flow__viewport').evaluate(el => getComputedStyle(el).transform)
+
+async function openInspectorFor(page: Page, name: string, surface: 'complementary' | 'dialog' = 'complementary'): Promise<Locator> {
+  await node(page, name).click()
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  const panel = inspector(page, surface)
+  await expect(panel.getByRole('heading', { level: 2, name })).toBeVisible()
+  return panel
+}
+
+test('the rail, context chip and status follow the Connected Flow order', async ({ page }) => {
+  await openWallet(page)
+  const rail = page.getByRole('navigation', { name: 'Canvas panels' })
+  expect(await rail.getByRole('button').evaluateAll(buttons => buttons.map(b => b.getAttribute('aria-label')))).toEqual([
+    'Add component', 'Project details', 'Quality', expect.stringMatching(/^Design review/),
+  ])
+  await expect(page.getByTestId('canvas-context')).toHaveText('Architecture')
+  await expect(page.getByTestId('canvas-status')).toHaveText('8 components · 7 connections')
+  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toBeVisible()
+})
+
+test('the connection popover edits meaning in place, closes with Escape and returns focus', async ({ page }) => {
+  await openWallet(page)
+  await publishEdge(page).click({ force: true })
+  const edit = page.getByRole('button', { name: 'Edit connection Publish' })
+  await edit.click()
+  const popover = page.getByRole('dialog', { name: 'Connection' })
+  await expect(popover).toBeVisible()
+  await expect(popover).toContainText('Asynchronous message (publish)')
+  await expect(popover).toContainText('Wallet Service')
+  await expect(popover).toContainText('Message Broker')
+  // A typed connection has no purpose field; its kind follows from the components.
+  await expect(popover.getByRole('textbox', { name: 'Purpose' })).toHaveCount(0)
+  await expectAccessible(page, '[data-connection-popover]')
+
+  await page.keyboard.press('Escape')
+  await expect(popover).toBeHidden()
+  await expect(edit).toBeFocused()
+  await expect(publishEdge(page)).toHaveClass(/selected/)
+
+  // Configure opens the edge inspector without changing the selection.
+  await edit.click()
+  await popover.getByRole('button', { name: 'Configure' }).click()
+  await expect(inspector(page).getByRole('heading', { level: 2, name: 'Wallet Service → Message Broker' })).toBeVisible()
+})
+
+test('a connection can be selected and its popover opened with the keyboard', async ({ page }) => {
+  await openWallet(page)
+  await publishEdge(page).focus()
+  await page.keyboard.press('Enter')
+  await expect(publishEdge(page)).toHaveClass(/selected/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Connection' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Edit connection Publish' })).toBeFocused()
+})
+
+test('a refused drop offers a draft, whose toast passes axe, and the draft records its purpose', async ({ page }) => {
+  await openWallet(page)
+  const database = node(page, 'Ledger DB')
+  const target = node(page, 'Fraud Screening')
+  await database.hover()
+  const handle = (await database.locator('.vue-flow__handle-right').boundingBox())!
+  const box = (await target.boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 })
+  await page.mouse.up()
+
+  const toast = page.locator('[data-sonner-toast]', { hasText: 'A database has no outgoing connections.' })
+  await expect(toast).toBeVisible()
+  await settleToasts(page)
+  await expectAccessible(page, '[data-sonner-toaster]')
+  await toast.getByRole('button', { name: 'Connect as draft' }).click()
+
+  const draft = page.locator('.vue-flow__edge[aria-label^="Draft connection from Ledger DB to Fraud Screening"]')
+  await expect(draft).toHaveClass(/selected/)
+  await page.getByRole('button', { name: 'Edit connection Draft' }).click()
+  const popover = page.getByRole('dialog', { name: 'Connection' })
+  await expect(popover).toContainText('Not chosen yet (draft)')
+  const use = popover.getByRole('button', { name: 'Use a supported kind' })
+  await expect(use).toBeDisabled()
+  await expect(use).toHaveAccessibleDescription('A database has no outgoing connections.')
+  const purpose = popover.getByRole('textbox', { name: 'Purpose' })
+  await purpose.fill('Fraud checks read ledger history')
+  await purpose.press('Enter')
+  await expect(draft).toHaveAttribute('aria-label', /Fraud checks read ledger history/)
+})
+
+test('refining a draft in the popover is one undo step', async ({ page }) => {
+  await openWallet(page)
+  await node(page, 'Statement Worker').click()
+  await page.keyboard.press('c')
+  const dialog = page.getByRole('dialog', { name: /^Connect Statement Worker to/ })
+  await dialog.getByRole('button', { name: 'Connect to Fraud Screening as a draft' }).click()
+  const draft = page.locator('.vue-flow__edge[aria-label^="Draft connection from Statement Worker to Fraud Screening"]')
+  // The new draft is selected and brought into view; clicking its path is unnecessary and would
+  // depend on where the rounded route leaves empty space inside its bounding box.
+  await expect(draft).toHaveClass(/selected/)
+  await page.getByRole('button', { name: 'Edit connection Draft' }).click()
+  await page.getByRole('dialog', { name: 'Connection' }).getByRole('button', { name: 'Use HTTP' }).click()
+  await expect(page.locator('.vue-flow__edge[aria-label^="HTTP connection from Statement Worker to Fraud Screening"]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(draft).toHaveCount(1)
+})
+
+test('the technology picker lists only catalog options and records the choice with its provenance', async ({ page }) => {
+  await openWallet(page)
+  const panel = await openInspectorFor(page, 'Wallet Service')
+  await panel.getByRole('tab', { name: 'Technology' }).click()
+  const hosting = panel.getByRole('button', { name: /^Hosting/ })
+  await expect(hosting).toContainText('Not chosen yet')
+  await hosting.click()
+  const picker = page.getByRole('dialog', { name: /^Hosting/ })
+  await expect(picker).toBeVisible()
+  const azure = picker.locator('[data-option="azure"]')
+  await expect(azure).toBeDisabled()
+  await expect(azure).toHaveAccessibleDescription(/Cloud targets arrive after v1\.0/)
+  await expectAccessible(page, '[data-slot="popover-content"]')
+
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await expect(hosting).toBeFocused()
+
+  await hosting.click()
+  await picker.locator('[data-option="local"]').click()
+  await expect(hosting).toContainText('Local (Docker Compose)')
+  await expect(panel.getByText('Chosen by you')).toBeVisible()
+
+  await hosting.click()
+  await picker.getByRole('button', { name: 'Leave to coding agent' }).click()
+  await expect(hosting).toContainText('Left to the coding agent')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(hosting).toContainText('Local (Docker Compose)')
+})
+
+test('project structure is previewed, applied in one step and discarded with Back', async ({ page }) => {
+  await openWallet(page)
+  const panel = await openInspectorFor(page, 'Wallet Service')
+  const row = panel.getByRole('button', { name: /^Project structure/ })
+  await expect(row).toContainText('Not decided yet')
+  await row.click()
+  const dialog = page.getByRole('dialog', { name: 'Project structure' })
+  await dialog.getByRole('combobox', { name: 'Code organization' }).click()
+  await page.getByRole('option', { name: 'Vertical Slice' }).click()
+  await dialog.getByRole('textbox', { name: 'New module name' }).fill('Transfers')
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+  const tree = dialog.getByRole('group', { name: 'Illustrative folder tree' })
+  await expect(tree).toContainText('Features/')
+  await expect(tree).toContainText('Transfers/')
+  await expect(dialog).toContainText('Exports a structure specification, not application source files.')
+  await expectAccessible(page, '[role="dialog"]')
+  await dialog.getByRole('button', { name: 'Use structure' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(row).toBeFocused()
+  await expect(row).toContainText('Vertical Slice')
+
+  // Back discards unsaved edits.
+  await row.click()
+  await dialog.getByRole('combobox', { name: 'Code organization' }).click()
+  await page.getByRole('option', { name: 'Layered' }).click()
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await expect(row).toContainText('Vertical Slice')
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(row).toContainText('Not decided yet')
+})
+
+test('quality requirements keep targets only when decided and appear on overlays', async ({ page }) => {
+  await openWallet(page)
+  const panel = await openInspectorFor(page, 'Wallet Service')
+  await panel.getByRole('tab', { name: 'Requirements' }).click()
+  await panel.locator('[data-attribute="reliability"]').click()
+  await panel.getByRole('button', { name: 'Add requirement' }).click()
+  const form = panel.getByRole('form', { name: /Add requirement/ })
+  await form.getByRole('textbox', { name: 'Requirement', exact: true }).fill('Recover from ledger outages')
+  const target = form.getByRole('switch', { name: 'Measurable target' })
+  await target.click()
+  await form.getByRole('textbox', { name: 'Metric' }).fill('Recovery time')
+  await form.getByRole('textbox', { name: 'Value' }).fill('15')
+  await form.getByRole('textbox', { name: 'Unit' }).fill('min')
+
+  // An undecided requirement cannot keep a target.
+  await form.getByRole('combobox', { name: 'Decision' }).click()
+  await page.getByRole('option', { name: 'Not decided yet' }).click()
+  await expect(target).toBeDisabled()
+  await expect(form.getByRole('textbox', { name: 'Metric' })).toHaveCount(0)
+  await form.getByRole('combobox', { name: 'Decision' }).click()
+  await page.getByRole('option', { name: 'Decided by you' }).click()
+  await form.getByRole('textbox', { name: 'Verification', exact: true }).fill('Restore drill with the ledger offline')
+  await expectAccessible(page, '#design-details')
+  await form.getByRole('button', { name: 'Save requirement' }).click()
+  await expect(panel.getByText('Target: Recovery time ≤ 15 min')).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Add requirement' }).click()
+  await panel.getByRole('textbox', { name: 'Requirement', exact: true }).fill('Retry ledger writes')
+  await panel.getByRole('combobox', { name: 'Decision' }).click()
+  await page.getByRole('option', { name: 'Not decided yet' }).click()
+  await panel.getByRole('button', { name: 'Save requirement' }).click()
+  await expect(panel.getByText('Target: Not decided')).toBeVisible()
+
+  const before = await transform(page)
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Reliability' }).click()
+  await expect(page.getByTestId('canvas-context')).toHaveText('Reliability')
+  await expect(page.getByText('Quality overlay')).toBeVisible()
+  const walletChips = node(page, 'Wallet Service').locator('[data-tone]')
+  await expect(walletChips).toHaveText(['Recovery time ≤ 15 min', 'Retry ledger writes · undecided'])
+  await expect(walletChips.nth(1)).toHaveAttribute('data-tone', 'open')
+  const overlayPanel = page.getByRole('region', { name: 'Reliability' })
+  await expect(overlayPanel).toContainText('Restore drill with the ledger offline')
+  await expectAccessible(page, '#design-details')
+
+  await page.getByRole('button', { name: 'Hide overlay' }).first().click()
+  await expect(page.getByTestId('canvas-context')).toHaveText('Architecture')
+  await expect(node(page, 'Wallet Service').locator('[data-tone]')).toHaveCount(0)
+  await expect(node(page, 'Wallet Service')).toHaveClass(/selected/)
+  expect(await transform(page)).toBe(before)
+  await expect(page.getByRole('button', { name: 'Layers', exact: true })).toBeFocused()
+})
+
+test('the security overlay draws an application boundary once a structure exists', async ({ page }) => {
+  await openWallet(page)
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Security' }).click()
+  await expect(page.locator('.vue-flow__node-archBoundary')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Security' })).toContainText('Trust boundaries appear once')
+  await page.getByRole('button', { name: 'Hide overlay' }).first().click()
+
+  const panel = await openInspectorFor(page, 'Wallet Service')
+  await panel.getByRole('button', { name: /^Project structure/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Project structure' })
+  await dialog.getByRole('combobox', { name: 'Code organization' }).click()
+  await page.getByRole('option', { name: 'Layered' }).click()
+  await dialog.getByRole('button', { name: 'Use structure' }).click()
+  await page.getByRole('button', { name: 'Layers', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Security' }).click()
+  await expect(page.locator('.vue-flow__node-archBoundary')).toHaveText('Wallet Service · trust boundary')
+})
+
+test('the design review lists open decisions that focus their target and keeps plan export disabled', async ({ page }) => {
+  await openWallet(page)
+  const panel = await openInspectorFor(page, 'Fraud Screening')
+  await panel.getByRole('tab', { name: 'Technology' }).click()
+  await panel.getByRole('button', { name: /^Hosting/ }).click()
+  await page.getByRole('dialog', { name: /^Hosting/ }).getByRole('button', { name: 'Mark unresolved' }).click()
+  await page.locator('.vue-flow__pane').click({ position: { x: 20, y: 300 } })
+
+  await page.getByRole('button', { name: /^Design review/ }).click()
+  const review = page.getByRole('region', { name: 'Design review' })
+  await expect(review.getByText(/^\d+ open decisions?$/)).toBeVisible()
+  await expect(page.getByTestId('canvas-context')).toHaveText('Design review')
+  await expect(page.getByTestId('canvas-status')).toHaveText(/open decisions?$/)
+  await expect(node(page, 'Fraud Screening').locator('[data-tone="open"]')).toHaveText('Hosting · undecided')
+  const generate = review.getByRole('button', { name: 'Generate plan' })
+  await expect(generate).toBeDisabled()
+  await expect(generate).toHaveAccessibleDescription(/Available in Stage 3/)
+  await expect(review.getByTestId('review-readiness')).toContainText('not production validation')
+  await expectAccessible(page, '#design-details')
+
+  await review.getByRole('button', { name: /Hosting · Fraud Screening/ }).click()
+  await expect(node(page, 'Fraud Screening')).toHaveClass(/selected/)
+  await expect(review).toBeVisible()
+})
+
+for (const width of [850, 320]) {
+  test(`at ${width} px the popovers become dialogs or in-drawer views, one at a time`, async ({ page }) => {
+    await openWallet(page, width)
+    await publishEdge(page).click({ force: true })
+    const edit = page.getByRole('button', { name: 'Edit connection Publish' })
+    await edit.click()
+    const dialog = page.getByRole('dialog', { name: 'Connection' })
+    await expect(dialog).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(edit).toBeFocused()
+
+    await node(page, 'Wallet Service').click({ force: true })
+    await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+    const drawer = inspector(page, 'dialog')
+    await drawer.getByRole('tab', { name: 'Technology' }).click()
+    const hosting = drawer.getByRole('button', { name: /^Hosting/ })
+    await hosting.click()
+    await expect(drawer.getByRole('heading', { name: 'Choose hosting' })).toBeFocused()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    // Escape leaves the picker but not the drawer.
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeVisible()
+    await expect(hosting).toBeFocused()
+    await hosting.click()
+    await drawer.locator('[data-option="local"]').click()
+    await expect(hosting).toContainText('Local (Docker Compose)')
+
+    await drawer.getByRole('tab', { name: 'Requirements' }).click()
+    await drawer.getByRole('button', { name: 'Add requirement' }).click()
+    await drawer.getByRole('textbox', { name: 'Requirement', exact: true }).fill('Keep transfers idempotent')
+    await drawer.getByRole('button', { name: 'Save requirement' }).click()
+    await expect(drawer.getByText('Keep transfers idempotent')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+}

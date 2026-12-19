@@ -102,6 +102,7 @@ internal sealed class ValidationContext
         ConsumeEdge consume => consume.Source.NodeId,
         PersistenceEdge persistence => persistence.Source.NodeId,
         CacheEdge cache => cache.Source.NodeId,
+        DraftEdge draft => draft.Source.NodeId,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -112,6 +113,7 @@ internal sealed class ValidationContext
         ConsumeEdge consume => consume.Target.NodeId,
         PersistenceEdge persistence => persistence.Target.NodeId,
         CacheEdge cache => cache.Target.NodeId,
+        DraftEdge draft => draft.Target.NodeId,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -130,6 +132,7 @@ internal sealed class ValidationContext
         ConsumeEdge => "consume",
         PersistenceEdge => "persistence",
         CacheEdge => "cache",
+        DraftEdge => "draft",
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 

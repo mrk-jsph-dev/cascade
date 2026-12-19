@@ -89,8 +89,31 @@ const v0ToV1: Migration = (document) => {
   return result
 }
 
+/**
+ * Version 2 adds the semantic `design` section and allows an unresolved (null) style. A version-1
+ * style was required by the schema, so it may have been a value Cascade filled in rather than one
+ * the user chose: it is kept, but recorded as inherited and unconfirmed. Nothing else is derived.
+ * In particular, simulation parameters never become quality targets, and the scaffold's
+ * implementation options stay where they are because the scaffold still reads them.
+ */
+const v1ToV2: Migration = document => ({
+  ...document,
+  schemaVersion: 2,
+  design: {
+    system: { styleDecision: { status: 'proposed', source: 'inherited' }, summary: '' },
+    components: [],
+    applications: [],
+    technologies: [],
+    patterns: [],
+    qualityRequirements: [],
+    decisions: [],
+    constraints: [],
+    assumptions: [],
+  },
+})
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

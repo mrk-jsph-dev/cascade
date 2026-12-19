@@ -25,6 +25,19 @@ async function failProjectWrites(page: Page): Promise<void> {
   })
 }
 
+/**
+ * Waits until no toast is mid-transition. Sonner fades and slides toasts in over 400 ms, and axe
+ * blends colors through ancestor opacity, so a toast sampled mid-fade reports a contrast ratio the
+ * settled toast does not have.
+ */
+async function settleToasts(page: Page): Promise<void> {
+  await expect.poll(() => page.locator('[data-sonner-toaster]').evaluate(async (toaster) => {
+    const running = toaster.getAnimations({ subtree: true })
+    await Promise.all(running.map(animation => animation.finished.catch(() => {})))
+    return running.length
+  })).toBe(0)
+}
+
 test('connection kinds stay distinguishable without selection or color', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await openTemplate(page, 'Digital Wallet')
@@ -118,7 +131,9 @@ test('a failed save explains blocked navigation, offers leaving, and its toast p
   const blocked = page.locator('[data-sonner-toast]', { hasText: 'Your latest changes are not saved.' })
   await expect(blocked).toBeVisible()
   await expect(page).toHaveURL(/\/design/)
+  await expect(page.locator('[data-sonner-toast]', { hasText: 'Browser storage is full.' })).toHaveCount(1)
 
+  await settleToasts(page)
   const results = await new AxeBuilder({ page }).include('[data-sonner-toaster]')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([])

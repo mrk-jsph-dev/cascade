@@ -8,6 +8,7 @@ import type { RunRecord } from '~/persistence/db'
 import type { RunRepository } from '~/persistence/runRepository'
 import { PlaybackClock } from '~/simulation/playback'
 import { RunBuffer } from '~/simulation/runBuffer'
+import { readRunDocument } from '~/simulation/runDocument'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 
 /** Kernel-event budget of a Lab run; every curated example fits well within it. */
@@ -178,7 +179,7 @@ export function useSimulationLab(projectId: string) {
 
   /** Re-executes a saved run from its stored document and seed. */
   async function replay(record: RunRecord): Promise<void> {
-    const doc = JSON.parse(record.document) as CascadeDocument
+    const doc = readRunDocument(record.document)
     await start(doc, record.scenarioId, { id: record.id, fingerprint: record.summary.fingerprint })
   }
 
@@ -187,7 +188,7 @@ export function useSimulationLab(projectId: string) {
     const stored = await (await runs()).load(record.id)
     if (!stored) return
     await handle?.cancel()
-    const doc = JSON.parse(record.document) as CascadeDocument
+    const doc = readRunDocument(record.document)
     const scenario = doc.simulation.scenarios.find(s => s.id === record.scenarioId)
     if (!scenario) return
     const target = show({ id: record.id, scenario, document: doc, createdAt: record.createdAt })

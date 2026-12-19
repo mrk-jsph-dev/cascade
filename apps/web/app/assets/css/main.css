@@ -43,6 +43,11 @@
   --cascade-recovery: #654894;
   --cascade-healthy: #24734e;
 
+  /* Open decisions: dark amber text on a pale amber fill, with an amber accent outline. */
+  --cascade-decision: #7a4c16;
+  --cascade-decision-soft: #fdf3e3;
+  --cascade-decision-line: #a46c26;
+
   /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
   --cascade-duration-fast: 120ms;
   --cascade-duration-base: 200ms;
@@ -84,13 +89,18 @@
   --cascade-duration-base: 0ms;
 }
 
-/* With motion reduced, keyframe animations (spinners, tw-animate-css enter/exit) stop as well. */
+/* With motion reduced, keyframe animations (spinners, tw-animate-css enter/exit) stop as well.
+   Toasts animate with CSS transitions rather than keyframes, so they are listed explicitly. */
 :root[data-motion="reduced"] *,
 :root[data-motion="reduced"] *::before,
 :root[data-motion="reduced"] *::after {
   animation-duration: 0.001ms !important;
   animation-iteration-count: 1 !important;
   scroll-behavior: auto !important;
+}
+
+:root[data-motion="reduced"] [data-sonner-toast] {
+  transition-duration: 0ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -100,6 +110,10 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+  }
+
+  :root:not([data-motion="full"]) [data-sonner-toast] {
+    transition-duration: 0ms !important;
   }
 }
 
@@ -139,6 +153,9 @@
   --color-failure: var(--cascade-failure);
   --color-recovery: var(--cascade-recovery);
   --color-healthy: var(--cascade-healthy);
+  --color-decision: var(--cascade-decision);
+  --color-decision-soft: var(--cascade-decision-soft);
+  --color-decision-line: var(--cascade-decision-line);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

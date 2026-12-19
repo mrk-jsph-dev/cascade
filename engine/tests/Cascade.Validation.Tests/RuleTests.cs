@@ -52,6 +52,31 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void Faults_cannot_target_a_draft_connection()
+    {
+        CascadeDocument doc = Examples.Ecommerce_(d =>
+        {
+            d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-payments"));
+            d["simulation"]!["scenarios"]![0]!["faults"]!.AsArray().Add(JsonNode.Parse("""{"type":"partition","id":"f-draft","edgeId":"e-draft","startMs":0,"durationMs":1000}"""));
+        });
+
+        ValidationIssue issue = Assert.Single(ArchitectureValidator.Validate(doc).Issues, i => i.Code == "CAS-E105");
+        Assert.Equal("e-draft", issue.Target.EdgeId);
+        Assert.Contains("draft connections are not simulated", issue.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Draft_connections_are_allowed_between_any_two_different_components()
+    {
+        CascadeDocument doc = Examples.Ecommerce_(d => d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-shoppers")));
+
+        ValidationReport report = ArchitectureValidator.Validate(doc);
+
+        Assert.DoesNotContain(report.Issues, i => i.Code is "CAS-E003" or "CAS-W005" or "CAS-E013");
+        Assert.Contains(report.Issues, i => i.Code == "CAS-I001" && i.Severity == IssueSeverity.Info);
+    }
+
+    [Fact]
     public void Every_violation_case_belongs_to_a_catalog_rule()
     {
         Assert.Equal(RuleCatalog.All.Select(r => r.Code).Order(StringComparer.Ordinal), Violations.ByCode.Keys);
@@ -63,7 +88,12 @@ public sealed class RuleTests
         Assert.Equal(RuleCatalog.All.Count, RuleCatalog.All.Select(r => r.Code).Distinct().Count());
         foreach (RuleDescriptor rule in RuleCatalog.All)
         {
-            char expected = rule.Scope == RuleScope.Practice ? 'P' : rule.Severity == IssueSeverity.Error ? 'E' : 'W';
+            char expected = rule.Scope == RuleScope.Practice ? 'P' : rule.Severity switch
+            {
+                IssueSeverity.Error => 'E',
+                IssueSeverity.Warning => 'W',
+                _ => 'I',
+            };
             Assert.Equal(expected, rule.Code[4]);
         }
     }

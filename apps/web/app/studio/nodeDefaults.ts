@@ -101,6 +101,11 @@ export interface NewEdgeEnds {
   channelId?: string
 }
 
+/** A draft connection: no protocol, no simulation parameters, and optionally the user's stated intent. */
+export function createDraftEdge(ends: Omit<NewEdgeEnds, 'channelId'>, intent?: string): Edge {
+  return { kind: 'draft', id: ends.id, source: { nodeId: ends.source.id }, target: { nodeId: ends.target.id }, spec: intent ? { intent } : {} }
+}
+
 /** Creates an edge of `kind` between two nodes with default settings, properties in schema order. */
 export function createEdge(kind: EdgeKind, ends: NewEdgeEnds): Edge {
   const { id, source, target, channelId } = ends

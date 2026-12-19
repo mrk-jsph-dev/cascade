@@ -26,7 +26,7 @@ const HANDLES = [
 
 <template>
   <div
-    class="arch-node flex h-[72px] w-[240px] items-center gap-3 rounded-lg border bg-node px-3 shadow-sm"
+    class="arch-node relative flex h-[72px] w-[240px] items-center gap-3 rounded-lg border bg-node px-3 shadow-sm"
     :class="[
       props.data.status?.kind === 'failed' ? 'border-failure' : TONE_BORDER[info.tone],
       props.selected ? 'ring-2 ring-mint ring-offset-2 ring-offset-canvas' : '',
@@ -53,6 +53,17 @@ const HANDLES = [
       :status="props.data.status.kind"
       :label="props.data.status.label"
     />
+    <div
+      v-if="props.data.chips?.length"
+      class="pointer-events-none absolute top-full left-1/2 mt-2 flex w-max max-w-[280px] -translate-x-1/2 flex-col items-center gap-1"
+    >
+      <DesignChip
+        v-for="chip in props.data.chips"
+        :key="chip.key"
+        :label="chip.label"
+        :tone="chip.tone"
+      />
+    </div>
     <Handle
       v-for="handle in HANDLES"
       :id="handle.id"
