@@ -26,7 +26,7 @@ test('Escape closes the components panel on the Design page', async ({ page }) =
   await page.setViewportSize({ width: 1100, height: 900 })
   await openTemplate(page, 'Digital Wallet')
 
-  await page.getByRole('button', { name: 'Add component' }).focus()
+  await page.getByRole('button', { name: 'Add component', exact: true }).focus()
   await page.keyboard.press('Enter')
   const drawer = page.getByRole('complementary', { name: 'Components' })
   await expect(drawer).toBeVisible()

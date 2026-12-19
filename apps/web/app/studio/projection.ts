@@ -25,7 +25,6 @@ export interface ArchEdgeData extends Record<string, unknown> {
   label: string
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
-  labelOnDemand?: boolean
 }
 
 /** Group background nodes use this id prefix, so they never collide with component ids. */
@@ -82,6 +81,15 @@ export function nodeSubtitle(node: ModelNode, doc: CascadeDocument): string {
 export interface IssueSummary {
   errors: number
   warnings: number
+}
+
+/**
+ * The issues of `report` when it was produced for `doc`, otherwise none. Views that mark
+ * components or connections use this, so an edit never shows the previous report's results
+ * on a changed graph while the next check runs.
+ */
+export function currentIssues(report: { readonly issues: readonly ValidationIssue[] } | null | undefined, validatedDoc: unknown, doc: unknown): readonly ValidationIssue[] {
+  return validatedDoc === doc ? report?.issues ?? [] : []
 }
 
 /** Issue counts per node id and per edge id. */
@@ -186,7 +194,9 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
   const { doc } = input
   const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
   const names = new Map(doc.nodes.map(n => [n.id, n.name]))
-  const { edges: issuesByEdge } = summarizeIssues(input.issues)
+  // Like node statuses, edge problems wait for a report on the current document, so an edit
+  // never shows the previous report's markers on a changed graph.
+  const { edges: issuesByEdge } = summarizeIssues(input.validated ? input.issues : [])
   return doc.edges.map((edge: Edge) => {
     const source = positions.get(edge.source.nodeId) ?? { x: 0, y: 0 }
     const target = positions.get(edge.target.nodeId) ?? { x: 0, y: 0 }
@@ -198,7 +208,7 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
       source: edge.source.nodeId,
       target: edge.target.nodeId,
       ...edgeHandles(source, target),
-      data: { kind: edge.kind, label, labelOnDemand: input.compact, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null },
+      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null },
       ariaLabel: `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`,
     }, input.previousEdges.get(edge.id))
   })

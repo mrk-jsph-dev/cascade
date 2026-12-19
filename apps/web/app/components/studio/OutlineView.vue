@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { EDGE_KIND_LABEL } from '~/studio/connectionRules'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
-import { nodeSubtitle, summarizeIssues } from '~/studio/projection'
+import { currentIssues, nodeSubtitle, summarizeIssues } from '~/studio/projection'
 
 /**
  * The architecture as a structured list: every component with its outgoing connections. An
@@ -12,7 +12,7 @@ import { nodeSubtitle, summarizeIssues } from '~/studio/projection'
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
-const issues = computed(() => summarizeIssues(studio.validation.report.value?.issues ?? []))
+const issues = computed(() => summarizeIssues(currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value)))
 
 const items = computed(() => doc.value.nodes.map(node => ({
   node,

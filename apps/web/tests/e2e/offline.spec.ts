@@ -46,7 +46,7 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await runButton.click()
   await expect(page.getByTestId('run-status')).toContainText('Simulation completed', { timeout: 60_000 })
 
-  for (const [path, heading] of [['/', /Build it visually/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
+  for (const [path, heading] of [['/', /Architect before/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }

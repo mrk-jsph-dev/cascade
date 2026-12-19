@@ -14,38 +14,34 @@
  *
  * The shadcn-vue primitives read semantic variables (--background, --primary, --ring, …); those
  * are defined in terms of the same palette so restyled primitives and custom components agree.
- * Cascade has a single dark theme; `color-scheme: dark` makes native controls and scrollbars match.
+ * Native controls and scrollbars use the same light color scheme.
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Surfaces, from darkest to lightest. */
-  --cascade-canvas: #14191d;
-  --cascade-panel: #1b2126;
-  --cascade-elevated: #252d32;
-  --cascade-node: #20282d;
-  --cascade-line: #343c42;
-  --cascade-line-strong: #435058;
-  --cascade-grid-dot: #38434a;
-  /* Outline of interactive form controls: ≥ 3:1 against canvas, panel and elevated (WCAG 1.4.11).
-     --cascade-line (1.45:1) is reserved for decorative dividers, which have no contrast requirement. */
-  --cascade-control-border: #647884;
+  --cascade-canvas: #fafbf9;
+  --cascade-panel: #ffffff;
+  --cascade-elevated: #f5f7f2;
+  --cascade-node: #ffffff;
+  --cascade-line: #e3e8e1;
+  --cascade-line-strong: #7b8b81;
+  --cascade-grid-dot: #d7e0d6;
+  --cascade-control-border: #738479;
 
-  /* Text. Lowest ratio of any text token on any surface is 5.2:1 (failure on elevated); WCAG AA needs 4.5:1. */
-  --cascade-text: #f1f5f9;
-  --cascade-text-muted: #a6adb4;
+  --cascade-text: #202923;
+  --cascade-text-muted: #51645a;
 
-  /* Brand accent and the dark ink used for text placed on it (12.3:1 on mint). */
-  --cascade-mint: #91f5cf;
-  --cascade-mint-ink: #14251e;
-  --cascade-mint-soft: rgb(145 245 207 / 0.12);
+  /* Existing accent utilities share these brand and selection roles. */
+  --cascade-mint: #164c36;
+  --cascade-brand-sage: #79a98b;
+  --cascade-mint-ink: #ffffff;
+  --cascade-mint-soft: #eaf3e8;
 
-  /* Semantic categories: component families and runtime states. */
-  --cascade-storage: #7cbce5;
-  --cascade-messaging: #f0b66a;
-  --cascade-failure: #f47777;
-  --cascade-recovery: #b9a6f7;
-  --cascade-healthy: #4fd99b;
+  --cascade-storage: #215a78;
+  --cascade-messaging: #86551d;
+  --cascade-failure: #a63131;
+  --cascade-recovery: #654894;
+  --cascade-healthy: #24734e;
 
   /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
   --cascade-duration-fast: 120ms;

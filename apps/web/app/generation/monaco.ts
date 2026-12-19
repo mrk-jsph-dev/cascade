@@ -48,7 +48,7 @@ export function defineTheme(): void {
   const strip = (color: string): string => color.replace('#', '')
   const alpha = (color: string, opacity: string): string => (color === '' ? '' : `${color}${opacity}`)
   monaco.editor.defineTheme(THEME, {
-    base: 'vs-dark',
+    base: 'vs',
     inherit: true,
     rules: [
       { token: 'comment', foreground: strip(colors.muted), fontStyle: 'italic' },
