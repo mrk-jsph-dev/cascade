@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps } from '@xyflow/vue'
+import { SlidersHorizontal } from '@lucide/vue'
 import { computed } from 'vue'
+import { useStudioContext } from '~/composables/useStudio'
 import type { ArchEdgeData, FlowEdge } from '~/studio/projection'
 
 /**
  * A connection: a rounded orthogonal path with an arrow at the target and a pill label naming its
  * protocol (HTTP, SQL, Publish, Consume, Cache). Asynchronous connections (publish, consume) are
- * dashed, so the label and the stroke pattern distinguish kinds without relying on color.
+ * dashed and draft connections are dotted with a "Draft" label, so the label and the stroke
+ * pattern distinguish kinds without relying on color.
  * Validation problems are marked on the label with text as well as color.
  */
 const props = defineProps<EdgeProps<FlowEdge>>()
+const studio = useStudioContext()
+
+// The Edit action sits in the edge-label layer, which the flow paints below its nodes; the z-index
+// lifts it above a selected node (the flow raises those to 1000) so it stays clickable.
+function editConnection(event: MouseEvent): void {
+  if (event.currentTarget instanceof HTMLElement) studio.connectionEditor.value = { edgeId: props.id, anchor: event.currentTarget }
+}
 
 // Every projected edge carries data; the flow's edge type marks it optional.
 const data = computed<ArchEdgeData>(() => props.data ?? { kind: 'http', label: '', problem: null })
@@ -29,7 +39,7 @@ const stroke = computed(() => props.selected
   : data.value.problem === 'error' ? 'var(--color-failure)' : 'var(--color-line-strong)')
 
 const ASYNC_KINDS: ReadonlySet<ArchEdgeData['kind']> = new Set(['publish', 'consume'])
-const dash = computed(() => ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined)
+const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined)
 </script>
 
 <template>
@@ -43,7 +53,7 @@ const dash = computed(() => ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined
   <EdgeLabelRenderer>
     <div
       class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium text-text"
-      :class="props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border'"
+      :class="[data.kind === 'draft' ? 'border-dashed italic' : '', props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border']"
       :style="{ transform: `translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)` }"
     >
       {{ data.label }}<span
@@ -51,6 +61,34 @@ const dash = computed(() => ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined
         class="ml-1"
         :class="data.problem === 'error' ? 'text-failure' : 'text-messaging'"
       >· {{ data.problem }}</span>
+    </div>
+    <button
+      v-if="props.selected"
+      type="button"
+      class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+      :style="{ transform: `translate(-50%, -100%) translate(${geometry[1]}px, ${geometry[2] - 14}px)` }"
+      :aria-label="`Edit connection ${data.label}`"
+      aria-haspopup="dialog"
+      :aria-expanded="studio.connectionEditor.value?.edgeId === props.id"
+      data-edit-connection
+      @click="editConnection"
+    >
+      <SlidersHorizontal
+        class="size-3"
+        aria-hidden="true"
+      />Edit
+    </button>
+    <div
+      v-if="data.chips?.length"
+      class="nodrag nopan pointer-events-none absolute flex w-max max-w-[240px] flex-col items-center gap-1"
+      :style="{ transform: `translate(-50%, 0) translate(${geometry[1]}px, ${geometry[2] + 14}px)` }"
+    >
+      <DesignChip
+        v-for="chip in data.chips"
+        :key="chip.key"
+        :label="chip.label"
+        :tone="chip.tone"
+      />
     </div>
   </EdgeLabelRenderer>
 </template>

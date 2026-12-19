@@ -90,7 +90,14 @@ export type Probability = number
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Edge".
  */
-export type Edge = HttpEdge | PublishEdge | ConsumeEdge | PersistenceEdge | CacheEdge
+export type Edge = HttpEdge | PublishEdge | ConsumeEdge | PersistenceEdge | CacheEdge | DraftEdge
+/**
+ * One short line of free text.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Statement".
+ */
+export type Statement = string
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Coordinate".
@@ -120,26 +127,87 @@ export type Fault =
  */
 export type CatalogKey = string
 /**
+ * How one deployable application organizes its code. Independent of the system style, so a modular monolith can use vertical slices.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ApplicationOrganization".
+ */
+export type ApplicationOrganization = 'layered' | 'clean' | 'hexagonal' | 'vertical-slice' | 'modular'
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CapabilityGroup".
+ */
+export type CapabilityGroup =
+  | 'language-framework'
+  | 'api-communication'
+  | 'async-messaging'
+  | 'database'
+  | 'cache'
+  | 'storage'
+  | 'search'
+  | 'hosting'
+  | 'data-access'
+  | 'validation'
+  | 'authentication'
+  | 'resilience'
+  | 'observability'
+  | 'testing'
+  | 'api-documentation'
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "EngineeringPattern".
+ */
+export type EngineeringPattern =
+  | 'retry'
+  | 'timeout'
+  | 'circuit-breaker'
+  | 'bulkhead'
+  | 'rate-limiting'
+  | 'cache-aside'
+  | 'transactional-outbox'
+  | 'idempotent-consumer'
+  | 'dead-letter-queue'
+  | 'saga'
+  | 'cqrs'
+  | 'event-sourcing'
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "QualityAttribute".
+ */
+export type QualityAttribute =
+  | 'reliability'
+  | 'security'
+  | 'observability'
+  | 'performance-scaling'
+  | 'data-integrity'
+  | 'maintainability-testability'
+  | 'operations-cost'
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "NodeKind".
  */
 export type NodeKind = 'trafficSource' | 'gateway' | 'service' | 'worker' | 'broker' | 'database' | 'cache' | 'external'
 /**
+ * Kinds of confirmed relationships. A draft edge is not one of them.
+ *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "EdgeKind".
  */
 export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
 
 /**
- * A Cascade architecture document, schema version 1. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
+ * A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 1
+  schemaVersion: 2
   id: Id
   name: DisplayName
   description: Description
-  style: ArchitectureStyle
+  /**
+   * System architecture style, or null while unresolved. design.system.styleDecision records where the value came from.
+   */
+  style: ArchitectureStyle | null
   createdAt: Timestamp
   updatedAt: Timestamp
   createdWith: CreatedWith
@@ -162,6 +230,7 @@ export interface CascadeDocument {
   layout: Layout
   simulation: Simulation
   implementation: Implementation
+  design: Design
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -711,6 +780,28 @@ export interface CacheEdge {
   sim: EdgeSim
 }
 /**
+ * A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DraftEdge".
+ */
+export interface DraftEdge {
+  kind: 'draft'
+  id: Id
+  source: NodeEndpoint
+  target: NodeEndpoint
+  spec: DraftEdgeSpec
+}
+/**
+ * intent is what the user means by the connection, in their own words.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DraftEdgeSpec".
+ */
+export interface DraftEdgeSpec {
+  intent?: Statement
+}
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Group".
  */
@@ -1065,4 +1156,235 @@ export interface DeploymentProfile {
 export interface ServiceMapping {
   nodeId: Id
   mappingId: CatalogKey
+}
+/**
+ * Semantic technical intent. Nothing here affects simulation or scaffold generation.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Design".
+ */
+export interface Design {
+  system: SystemDesign
+  /**
+   * @maxItems 100
+   */
+  components: ComponentDesign[]
+  /**
+   * @maxItems 50
+   */
+  applications: ApplicationDesign[]
+  /**
+   * @maxItems 200
+   */
+  technologies: TechnologySelection[]
+  /**
+   * @maxItems 100
+   */
+  patterns: PatternSelection[]
+  /**
+   * @maxItems 100
+   */
+  qualityRequirements: QualityRequirement[]
+  /**
+   * @maxItems 100
+   */
+  decisions: DesignDecision[]
+  /**
+   * @maxItems 50
+   */
+  constraints: DesignNote[]
+  /**
+   * @maxItems 50
+   */
+  assumptions: DesignNote[]
+}
+/**
+ * System-level intent. styleDecision records the provenance of the document's top-level style.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "SystemDesign".
+ */
+export interface SystemDesign {
+  styleDecision: Decision
+  summary: Description
+}
+/**
+ * Where a technical choice came from and whether it is settled. confirmed: the user chose or accepted it (source user or recommendation). proposed: a value exists but nobody confirmed it (source inherited, default or recommendation). unresolved: no value yet. delegated: the coding agent decides during planning. Unresolved and delegated decisions carry no value and no source.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Decision".
+ */
+export interface Decision {
+  status: 'confirmed' | 'proposed' | 'unresolved' | 'delegated'
+  /**
+   * user: entered by the user. inherited: carried over from an earlier schema version or another part of the model. default: filled in by Cascade. recommendation: suggested by a supported rule.
+   */
+  source?: 'user' | 'inherited' | 'default' | 'recommendation'
+  strength?: 'required' | 'recommended' | 'optional' | 'preference'
+  rationale?: Description
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ComponentDesign".
+ */
+export interface ComponentDesign {
+  nodeId: Id
+  /**
+   * @maxItems 10
+   */
+  responsibilities: Statement[]
+}
+/**
+ * Specification of one application's internal structure. It describes responsibilities and dependency rules; it does not create folders or projects.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ApplicationDesign".
+ */
+export interface ApplicationDesign {
+  id: Id
+  name: DisplayName
+  /**
+   * @maxItems 100
+   */
+  nodeIds: Id[]
+  organization?: ApplicationOrganization
+  organizationDecision: Decision
+  /**
+   * @maxItems 32
+   */
+  modules: ApplicationModule[]
+  /**
+   * @maxItems 128
+   */
+  dependencyRules: DependencyRule[]
+  /**
+   * Naming, testing organization and cross-cutting conventions.
+   *
+   * @maxItems 20
+   */
+  conventions: Statement[]
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ApplicationModule".
+ */
+export interface ApplicationModule {
+  id: Id
+  name: DisplayName
+  responsibility: Description
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DependencyRule".
+ */
+export interface DependencyRule {
+  id: Id
+  fromModuleId: Id
+  toModuleId: Id
+  rule: 'allowed' | 'forbidden'
+}
+/**
+ * A technology choice for one capability. choice is present exactly when the decision is confirmed or proposed.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "TechnologySelection".
+ */
+export interface TechnologySelection {
+  id: Id
+  capability: CapabilityGroup
+  scope: DesignScope
+  choice?: string
+  decision: Decision
+}
+/**
+ * What a design item applies to. targetId names the application, component or connection and is absent for the system scope.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DesignScope".
+ */
+export interface DesignScope {
+  level: 'system' | 'application' | 'component' | 'connection'
+  targetId?: Id
+}
+/**
+ * An opt-in engineering pattern for a scope; purpose is the problem it addresses there. Selecting a pattern records intent, not that it was implemented.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PatternSelection".
+ */
+export interface PatternSelection {
+  id: Id
+  pattern: EngineeringPattern
+  scope: DesignScope
+  purpose: Description
+  decision: Decision
+  /**
+   * @maxItems 10
+   */
+  verification: Statement[]
+}
+/**
+ * A scoped non-functional requirement. The requirement, its optional target, the mechanisms meant to meet it, implementation requirements and verification criteria are separate; a mechanism does not guarantee the attribute.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "QualityRequirement".
+ */
+export interface QualityRequirement {
+  id: Id
+  attribute: QualityAttribute
+  scope: DesignScope
+  requirement: Statement
+  target?: QualityTarget
+  /**
+   * @maxItems 10
+   */
+  mechanisms: Statement[]
+  /**
+   * @maxItems 10
+   */
+  implementation: Statement[]
+  /**
+   * @maxItems 10
+   */
+  verification: Statement[]
+  decision: Decision
+}
+/**
+ * A measurable objective supplied by the user. Cascade never fills one in.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "QualityTarget".
+ */
+export interface QualityTarget {
+  metric: string
+  comparator: 'at-most' | 'at-least' | 'equals'
+  value: number
+  unit: string
+}
+/**
+ * A recorded architecture decision with its rationale. relatedIds name nodes, edges or design items it concerns.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DesignDecision".
+ */
+export interface DesignDecision {
+  id: Id
+  title: DisplayName
+  statement: Description
+  rationale: Description
+  status: 'proposed' | 'accepted' | 'superseded'
+  /**
+   * @maxItems 20
+   */
+  relatedIds: Id[]
+}
+/**
+ * A constraint or assumption.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DesignNote".
+ */
+export interface DesignNote {
+  id: Id
+  statement: Statement
 }

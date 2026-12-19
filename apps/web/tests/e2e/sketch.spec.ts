@@ -274,3 +274,65 @@ test('endpoint drops preserve the edge id, support one-step undo, and reject inc
     }
   }
 })
+
+test('a refused pair can be connected as a draft, which stays unsimulated until its kind is chosen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/app/sketch')
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await page.getByRole('button', { name: 'Project details', exact: true }).click()
+  await expect(inspector.getByTestId('style-provenance')).toHaveText('Not chosen yet')
+  await expect(inspector.getByTestId('design-readiness')).toContainText('Conceptual draft')
+
+  await page.getByRole('combobox', { name: 'View' }).click()
+  await page.getByRole('option', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  const palette = page.getByRole('complementary', { name: 'Components' })
+  await palette.getByRole('button', { name: /^Add Database / }).click()
+  await palette.getByRole('button', { name: /^Add Service / }).click()
+  await palette.getByRole('button', { name: 'Close panel' }).click()
+
+  await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Database', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Connect Database to…' })
+  await expect(dialog.getByRole('button', { name: 'Service', exact: true })).toBeDisabled()
+  await expect(dialog).toContainText('A database has no outgoing connections.')
+  await dialog.getByRole('button', { name: 'Connect to Service as a draft' }).click()
+  await expect(page.getByRole('list', { name: 'Connections from Database' })).toHaveText('Draft → Service')
+
+  // The inspector stayed open and now shows the new draft.
+  await expect(inspector.getByRole('tab', { name: 'Simulation' })).toHaveCount(0)
+  await inspector.getByRole('textbox', { name: 'What it means' }).fill('Nightly order export')
+  await inspector.getByRole('textbox', { name: 'What it means' }).press('Enter')
+  const refine = inspector.getByTestId('refine-draft')
+  await expect(refine).toBeDisabled()
+  await expect(inspector).toContainText('A database has no outgoing connections.')
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('combobox', { name: 'View' }).click()
+  await page.getByRole('option', { name: 'Canvas' }).click()
+  await expect(page.locator('.vue-flow__edge')).toHaveAttribute('aria-label', 'Draft connection from Database to Service: Nightly order export, meaning not chosen')
+})
+
+test('refining a draft keeps its identity and undoes in one step', async ({ page }) => {
+  await page.goto('/app/sketch')
+  await page.getByRole('combobox', { name: 'View' }).click()
+  await page.getByRole('option', { name: 'Outline' }).click()
+  await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  const palette = page.getByRole('complementary', { name: 'Components' })
+  await palette.getByRole('button', { name: /^Add Service / }).click()
+  await palette.getByRole('button', { name: /^Add Database / }).click()
+  await palette.getByRole('button', { name: 'Close panel' }).click()
+  await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Service', exact: true }).click()
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Connect to Database as a draft' }).click()
+  const connections = page.getByRole('list', { name: 'Connections from Service' })
+  await expect(connections).toHaveText('Draft → Database')
+
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await inspector.getByRole('button', { name: 'Make it SQL' }).click()
+  await expect(connections).toHaveText('SQL → Database')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(connections).toHaveText('Draft → Database')
+})

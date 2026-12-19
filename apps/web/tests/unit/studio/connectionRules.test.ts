@@ -1,22 +1,23 @@
 import type { Node, NodeKind } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
-import { checkConnection, edgeKindFor, isAllowedEdge } from '~/studio/connectionRules'
+import { checkConnection, checkDraftConnection, edgeKindFor, isAllowedEdge } from '~/studio/connectionRules'
 import { createNode } from '~/studio/nodeDefaults'
 import { readModelFile } from './helpers'
 
 const KINDS: NodeKind[] = ['trafficSource', 'gateway', 'service', 'worker', 'broker', 'database', 'cache', 'external']
-const EDGE_KINDS = ['http', 'publish', 'consume', 'persistence', 'cache'] as const
+const EDGE_KINDS = ['http', 'publish', 'consume', 'persistence', 'cache', 'draft'] as const
 
 const node = (kind: NodeKind, id: string = kind): Node => createNode(kind, { id, name: id, slug: id.toLowerCase(), channelId: `${id}-ch` })
 
 describe('connection rules', () => {
   it('match the matrix shared with the engine for every triple', () => {
-    const fixture = JSON.parse(readModelFile('fixtures/connection-rules.json')) as { allowed: Array<{ kind: string, source: NodeKind, target: NodeKind }> }
+    const fixture = JSON.parse(readModelFile('fixtures/connection-rules.json')) as { draftLinksAnyPair: boolean, allowed: Array<{ kind: string, source: NodeKind, target: NodeKind }> }
     const allowed = new Set(fixture.allowed.map(a => `${a.kind} ${a.source} ${a.target}`))
     for (const kind of EDGE_KINDS) {
       for (const source of KINDS) {
         for (const target of KINDS) {
-          expect(isAllowedEdge(kind, source, target), `${kind} ${source} → ${target}`).toBe(allowed.has(`${kind} ${source} ${target}`))
+          const expected = kind === 'draft' ? fixture.draftLinksAnyPair : allowed.has(`${kind} ${source} ${target}`)
+          expect(isAllowedEdge(kind, source, target), `${kind} ${source} → ${target}`).toBe(expected)
         }
       }
     }
@@ -27,6 +28,13 @@ describe('connection rules', () => {
     expect(edgeKindFor('broker', 'worker')).toEqual({ ok: true, kind: 'consume' })
     expect(edgeKindFor('database', 'service')).toEqual({ ok: false, reason: 'A database has no outgoing connections.' })
     expect(edgeKindFor('gateway', 'database')).toEqual({ ok: false, reason: 'An API gateway cannot connect to a database.' })
+  })
+
+  it('allow a draft between any two different components, including repeats', () => {
+    const db = node('database')
+    const source = node('trafficSource')
+    expect(checkDraftConnection(db, source)).toEqual({ ok: true })
+    expect(checkDraftConnection(db, db)).toEqual({ ok: false, reason: 'A component cannot connect to itself.' })
   })
 
   it('reject self connections and duplicates', () => {

@@ -57,6 +57,33 @@ public class SimulationRunTests
     }
 
     [Fact]
+    public void Design_intent_and_draft_connections_do_not_change_the_simulated_events()
+    {
+        CascadeDocument doc = Example("ecommerce");
+        string payments = doc.Nodes.Single(node => node.Id == "n-payments").Id;
+        string database = doc.Nodes.Single(node => node.Id == "n-orders-db").Id;
+        var draft = new DraftEdge
+        {
+            Id = "e-draft",
+            Source = new NodeEndpoint { NodeId = database },
+            Target = new NodeEndpoint { NodeId = payments },
+            Spec = new DraftEdgeSpec { Intent = "Reconcile settled payments" },
+        };
+        CascadeDocument sketched = doc with
+        {
+            Style = null,
+            Edges = [.. doc.Edges, draft],
+            Design = doc.Design with
+            {
+                System = new SystemDesign { StyleDecision = new Decision { Status = DecisionStatus.Unresolved }, Summary = "Draft" },
+                Assumptions = [new DesignNote { Id = "a-1", Statement = "Peak traffic is ten times the average" }],
+            },
+        };
+
+        Assert.Equal(SteadyFingerprint, RunRecorder.Run_(sketched, scenarioId: "s-steady").Summary.Fingerprint);
+    }
+
+    [Fact]
     public void Different_seeds_give_different_runs()
     {
         CascadeDocument doc = Example("ecommerce");

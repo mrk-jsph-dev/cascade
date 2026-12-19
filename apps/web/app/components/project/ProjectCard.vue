@@ -20,7 +20,9 @@ const props = defineProps<{
 defineEmits<{ export: [], duplicate: [], delete: [] }>()
 
 const updated = useTimeAgo(() => new Date(props.project.updatedAt))
-const styleLabel = computed(() => ARCHITECTURE_STYLES.find(style => style.value === props.project.style)?.label ?? props.project.style)
+const styleLabel = computed(() => props.project.style === null
+  ? 'Style not chosen'
+  : ARCHITECTURE_STYLES.find(style => style.value === props.project.style)?.label ?? props.project.style)
 </script>
 
 <template>

@@ -11,7 +11,7 @@ public static class ConnectionRules
     /// Returns null when an edge of <paramref name="edgeKind"/> from <paramref name="source"/> to
     /// <paramref name="target"/> is allowed, otherwise the reason it is not.
     /// </summary>
-    /// <param name="edgeKind">Edge kind as serialized: http, publish, consume, persistence or cache.</param>
+    /// <param name="edgeKind">Edge kind as serialized: http, publish, consume, persistence, cache or draft.</param>
     /// <param name="source">Node the edge starts at.</param>
     /// <param name="target">Node the edge ends at.</param>
     public static string? Check(string edgeKind, Node source, Node target)
@@ -38,6 +38,9 @@ public static class ConnectionRules
             "consume" => source is BrokerNode && target is ServiceNode or WorkerNode,
             "persistence" => source is ServiceNode or WorkerNode && target is DatabaseNode,
             "cache" => source is ServiceNode or WorkerNode && target is CacheNode,
+
+            // A draft has no meaning yet, so any two different components may be linked by one.
+            "draft" => true,
             _ => false,
         };
 

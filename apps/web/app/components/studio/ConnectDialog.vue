@@ -2,15 +2,17 @@
 import { computed, ref } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { connect, reconnect } from '~/studio/commands'
+import { connect, connectAsDraft, reconnect } from '~/studio/commands'
 import { checkConnection, EDGE_KIND_LABEL } from '~/studio/connectionRules'
 import { findEdge, findNode } from '~/studio/documentEdits'
+import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 
 /**
  * Keyboard alternative to dragging a connection: lists every other component, says which
- * connection each would get, and explains why the others are not allowed.
+ * connection each would get, and explains why the others are not allowed. Any other component
+ * can also be connected as a draft, whose meaning is chosen later.
  */
 const studio = useStudioContext()
 const doc = useStudioDocument()
@@ -78,6 +80,16 @@ function choose(targetId: string): void {
     studio.focus({ edgeId })
   }
 }
+
+function chooseDraft(targetId: string): void {
+  const from = source.value
+  if (!from) return
+  const { command, edgeId } = connectAsDraft(from.id, targetId)
+  if (studio.execute(command)) {
+    open.value = false
+    studio.focus({ edgeId })
+  }
+}
 </script>
 
 <template>
@@ -89,7 +101,7 @@ function choose(targetId: string): void {
           Choose a compatible replacement endpoint.
         </DialogDescription>
         <DialogDescription v-else>
-          The connection's protocol follows from the two components.
+          The connection's protocol follows from the two components. Connect as a draft to decide its meaning later.
         </DialogDescription>
       </DialogHeader>
       <Input
@@ -125,6 +137,16 @@ function choose(targetId: string): void {
                 class="block text-2xs text-text-muted"
               >{{ target.check.ok ? `${EDGE_KIND_LABEL[target.check.kind]} connection` : target.check.reason }}</span>
             </span>
+            <Button
+              v-if="!editedEdge"
+              variant="ghost"
+              size="sm"
+              class="shrink-0"
+              :aria-label="`Connect to ${target.node.name} as a draft`"
+              @click="chooseDraft(target.node.id)"
+            >
+              As draft
+            </Button>
           </div>
         </li>
       </ul>

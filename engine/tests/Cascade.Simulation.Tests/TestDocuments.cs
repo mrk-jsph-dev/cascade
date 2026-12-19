@@ -123,7 +123,7 @@ internal sealed class TestDocument
         var doc = new JsonObject
         {
             ["format"] = "cascade.architecture",
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = 2,
             ["id"] = "01JF0000000000000000000000",
             ["name"] = "Test",
             ["description"] = "",
@@ -152,6 +152,10 @@ internal sealed class TestDocument
             ["implementation"] = JsonNode.Parse("""
                 {"catalogVersion":"1.0.0","global":{"ecosystem":"dotnet","options":[],"packageVersions":[],"include":{"tests":false,"openTelemetry":false,"ci":false,"devContainer":false,"docs":false,"sampleSeed":false}},
                  "overrides":[],"deployment":{"target":"local","environment":"dev","mapping":[],"iac":"opentofu-hcl","pipeline":"github-actions-oidc"}}
+                """),
+            ["design"] = JsonNode.Parse("""
+                {"system":{"styleDecision":{"status":"confirmed","source":"user"},"summary":""},"components":[],"applications":[],"technologies":[],
+                 "patterns":[],"qualityRequirements":[],"decisions":[],"constraints":[],"assumptions":[]}
                 """),
         };
         return CascadeDocumentSerializer.Deserialize(doc.ToJsonString());

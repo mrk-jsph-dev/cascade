@@ -30,6 +30,39 @@ public sealed class RoundTripTests
     }
 
     [Fact]
+    public void Design_fixture_reads_every_design_record_and_an_unresolved_style()
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(SharedDocuments.Read("fixtures/design.cascade.json"));
+
+        Assert.Null(document.Style);
+        Assert.Equal(DecisionStatus.Unresolved, document.Design.System.StyleDecision.Status);
+        Assert.Null(document.Design.System.StyleDecision.Source);
+        DraftEdge draft = Assert.IsType<DraftEdge>(document.Edges.Single(edge => edge.Id == "e-draft"));
+        Assert.Equal("Nightly export of settled orders", draft.Spec.Intent);
+        Assert.Null(Assert.IsType<DraftEdge>(document.Edges.Single(edge => edge.Id == "e-draft-bare")).Spec.Intent);
+
+        ApplicationDesign orders = document.Design.Applications[0];
+        Assert.Equal(ApplicationOrganization.VerticalSlice, orders.Organization);
+        Assert.Equal(DecisionStrength.Preference, orders.OrganizationDecision.Strength);
+        Assert.Equal(DependencyRuleKind.Forbidden, orders.DependencyRules[1].Rule);
+        Assert.Null(document.Design.Applications[1].Organization);
+        Assert.Equal(DecisionStatus.Delegated, document.Design.Applications[1].OrganizationDecision.Status);
+
+        Assert.Equal(DecisionSource.Recommendation, document.Design.Technologies[0].Decision.Source);
+        Assert.Equal(ScopeLevel.Application, document.Design.Technologies[1].Scope.Level);
+        Assert.Null(document.Design.Technologies[2].Choice);
+        Assert.Equal(EngineeringPattern.TransactionalOutbox, document.Design.Patterns[0].Pattern);
+
+        QualityRequirement latency = document.Design.QualityRequirements[0];
+        Assert.Equal(QualityDimension.PerformanceScaling, latency.Attribute);
+        Assert.Equal(new QualityTarget { Metric = "p95 latency", Comparator = TargetComparator.AtMost, Value = 250, Unit = "ms" }, latency.Target);
+        Assert.Null(document.Design.QualityRequirements[1].Target);
+        Assert.Equal(DesignDecisionStatus.Accepted, document.Design.Decisions[0].Status);
+        Assert.Single(document.Design.Constraints);
+        Assert.Single(document.Design.Assumptions);
+    }
+
+    [Fact]
     public void Full_fixture_deserializes_every_variant_to_its_type()
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(SharedDocuments.Read("fixtures/full.cascade.json"));

@@ -12,7 +12,8 @@ export interface ProjectRecord {
   id: string
   name: string
   description: string
-  style: ArchitectureStyle
+  /** Null while the document leaves its style unresolved or to the coding agent. */
+  style: ArchitectureStyle | null
   createdAt: string
   /** ISO timestamp of the last save; the workspace lists projects by it, newest first. */
   updatedAt: string

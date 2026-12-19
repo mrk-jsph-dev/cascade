@@ -184,3 +184,44 @@ internal static class Identifiers
         return builder.ToString();
     }
 }
+
+internal sealed class DraftNotGeneratedRule() : ValidationRule(
+    "CAS-E206",
+    "Draft connection cannot be generated",
+    RuleScope.Generation,
+    IssueSeverity.Error,
+    "Generated code would have to guess what a draft connection means. Choose its kind or remove it before generating.")
+{
+    public override void Evaluate(ValidationContext context, RuleReport report)
+    {
+        for (int e = 0; e < context.Document.Edges.Count; e++)
+        {
+            if (context.Document.Edges[e] is DraftEdge draft)
+            {
+                report.AddForEdge($"{context.EdgeLabel(draft)} is a draft. Choose its kind or remove it to generate code.", draft.Id, ValidationContext.EdgePath(e));
+            }
+        }
+    }
+}
+
+internal sealed class StyleNotChosenRule() : ValidationRule(
+    "CAS-E207",
+    "Architecture style not chosen",
+    RuleScope.Generation,
+    IssueSeverity.Error,
+    "The scaffold is laid out for one architecture style. Without a chosen style the generator would have to pick one on the user's behalf.")
+{
+    public override void Evaluate(ValidationContext context, RuleReport report)
+    {
+        CascadeDocument doc = context.Document;
+        if (doc.Style is not null)
+        {
+            return;
+        }
+
+        string message = doc.Design.System.StyleDecision.Status == DecisionStatus.Delegated
+            ? "The architecture style is left to the coding agent. Choose a style here to generate code."
+            : "No architecture style is chosen. Choose one to generate code.";
+        report.AddForNode(message, null, "/style");
+    }
+}

@@ -37,7 +37,7 @@ describe('ProjectRepository', () => {
   it('creates, lists and opens a project', async () => {
     const doc = blank()
     const project = await repo.create(doc)
-    expect(project).toMatchObject({ id: doc.id, name: 'Shop', nodeCount: 0, schemaVersion: 1 })
+    expect(project).toMatchObject({ id: doc.id, name: 'Shop', nodeCount: 0, schemaVersion: 2 })
     expect(project.sizeBytes).toBe(serializeDocument(doc).length)
     expect(await repo.list()).toEqual([project])
     expect(await repo.open(doc.id)).toEqual({ status: 'ok', project, document: doc, migratedFrom: null })
@@ -102,6 +102,25 @@ describe('ProjectRepository', () => {
     const [backup] = await repo.revisions(doc.id)
     expect(backup).toMatchObject({ kind: 'backup', schemaVersion: 0, text: v0 })
     expect((await repo.open(doc.id))).toMatchObject({ status: 'ok', migratedFrom: null })
+  })
+
+  it('upgrades a version 1 project, keeping its style as inherited and the original as a backup', async () => {
+    const v1 = readShared('fixtures/full.v1.cascade.json')
+    const current = readShared('fixtures/full.cascade.json')
+    const doc = JSON.parse(current) as CascadeDocument
+    await repo.create(doc)
+    await db.documents.update(doc.id, { text: v1 })
+    await db.projects.update(doc.id, { schemaVersion: 1 })
+
+    const opened = await repo.open(doc.id)
+    expect(opened).toMatchObject({ status: 'ok', migratedFrom: 1 })
+    if (opened.status !== 'ok') return
+    expect(opened.document.style).toBe((JSON.parse(v1) as { style: string }).style)
+    expect(opened.document.design.system.styleDecision).toEqual({ status: 'proposed', source: 'inherited' })
+    expect((await db.documents.get(doc.id))!.text).toBe(current)
+    expect((await db.projects.get(doc.id))!.schemaVersion).toBe(2)
+    const [backup] = await repo.revisions(doc.id)
+    expect(backup).toMatchObject({ kind: 'backup', schemaVersion: 1, text: v1, label: 'Before upgrade from schema version 1' })
   })
 
   it('offers the newest valid revision when the stored document is damaged', async () => {

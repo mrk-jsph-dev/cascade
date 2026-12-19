@@ -22,6 +22,14 @@ export const displayName: FieldRule = text =>
 
 export const description: FieldRule = text => (text.length > 2000 ? 'Use at most 2000 characters.' : null)
 
+/** One line of free text, such as a responsibility or the intent of a draft connection. */
+export const statement: FieldRule = text =>
+  text.trim().length === 0
+    ? 'Enter some text.'
+    : text.length > 500
+      ? 'Use at most 500 characters.'
+      : hasControlCharacter(text) ? 'Remove control characters.' : null
+
 export const slug: FieldRule = text =>
   /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(text) && text.length <= 40
     ? null

@@ -3,7 +3,7 @@
 // (the canvas re-renders only what changed).
 import { reachableOperationIds } from '@cascade/model'
 import type {
-  CascadeDocument, Edge, GroupBounds, Node, NodePosition, Operation, OperationStep,
+  CascadeDocument, Design, DesignScope, Edge, GroupBounds, Node, NodePosition, Operation, OperationStep,
 } from '@cascade/model'
 import { isAllowedEdge } from './connectionRules'
 
@@ -229,8 +229,11 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
     return traffic.length === scenario.traffic.length && faults.length === scenario.faults.length ? scenario : { ...scenario, traffic, faults }
   })
 
+  const design = pruneDesign(doc.design, nodesAfter, edgeById)
+
   const next: CascadeDocument = {
     ...doc,
+    design,
     nodes: withTargets,
     edges,
     groups,
@@ -300,8 +303,54 @@ function pruneOperations(
   return changed ? kept : (operations as Operation[])
 }
 
+/**
+ * Drops design records about components and connections that no longer exist: their
+ * responsibilities, application membership, scoped selections and decision references. A
+ * scoped item has no meaning without its target, so it goes with it; undo restores both.
+ */
+function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: ReadonlyMap<string, Edge>): Design {
+  const applicationIds = new Set(design.applications.map(app => app.id))
+  const inScope = (scope: DesignScope): boolean => {
+    if (scope.level === 'system' || scope.targetId === undefined) return true
+    if (scope.level === 'component') return nodes.has(scope.targetId)
+    if (scope.level === 'connection') return edges.has(scope.targetId)
+    return applicationIds.has(scope.targetId)
+  }
+  const filterIfChanged = <T>(items: T[], keep: (item: T) => boolean): T[] => {
+    const kept = items.filter(keep)
+    return kept.length === items.length ? items : kept
+  }
+
+  const components = filterIfChanged(design.components, c => nodes.has(c.nodeId))
+  const applications = design.applications.map((app) => {
+    const nodeIds = filterIfChanged(app.nodeIds, id => nodes.has(id))
+    return nodeIds === app.nodeIds ? app : { ...app, nodeIds }
+  })
+  const technologies = filterIfChanged(design.technologies, item => inScope(item.scope))
+  const patterns = filterIfChanged(design.patterns, item => inScope(item.scope))
+  const qualityRequirements = filterIfChanged(design.qualityRequirements, item => inScope(item.scope))
+
+  const designIds = new Set([
+    ...applicationIds, ...technologies.map(i => i.id), ...patterns.map(i => i.id), ...qualityRequirements.map(i => i.id),
+    ...design.decisions.map(i => i.id), ...design.constraints.map(i => i.id), ...design.assumptions.map(i => i.id),
+  ])
+  const decisions = design.decisions.map((decision) => {
+    const relatedIds = filterIfChanged(decision.relatedIds, id => nodes.has(id) || edges.has(id) || designIds.has(id))
+    return relatedIds === decision.relatedIds ? decision : { ...decision, relatedIds }
+  })
+
+  const unchanged = components === design.components
+    && applications.every((app, i) => app === design.applications[i])
+    && technologies === design.technologies
+    && patterns === design.patterns
+    && qualityRequirements === design.qualityRequirements
+    && decisions.every((decision, i) => decision === design.decisions[i])
+  return unchanged ? design : { ...design, components, applications, technologies, patterns, qualityRequirements, decisions }
+}
+
 function sameDocument(a: CascadeDocument, b: CascadeDocument): boolean {
-  return a.edges.length === b.edges.length
+  return a.design === b.design
+    && a.edges.length === b.edges.length
     && a.nodes.every((n, i) => n === b.nodes[i])
     && a.groups.length === b.groups.length
     && a.layout.nodes.length === b.layout.nodes.length

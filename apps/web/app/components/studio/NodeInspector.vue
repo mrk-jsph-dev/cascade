@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reachableOperationIds, type Node } from '@cascade/model'
-import { Cable, Trash2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { Cable, ChevronRight, Cpu, FolderOpen, Shield, Trash2 } from '@lucide/vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
@@ -13,6 +13,9 @@ import { FIELD_HELP } from '~/studio/fieldHelp'
 import { displayName, envVar, slug, unique } from '~/studio/fieldRules'
 import { DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
+import { applicationOf } from '~/studio/designCommands'
+import { ORGANIZATION_LABEL, sameScope } from '~/studio/designLabels'
+import { describeDecision } from '~/studio/readiness'
 
 /**
  * Settings of one component, in tabs. Every edit is an undoable command. Settings most designs keep
@@ -56,6 +59,34 @@ const activeTraffic = computed(() => {
   return scenario?.traffic.filter(t => t.sourceNodeId === props.node.id) ?? []
 })
 
+const tab = ref('general')
+watch(() => props.node.id, () => {
+  tab.value = 'general'
+})
+
+const nodeScope = computed(() => ({ level: 'component' as const, targetId: props.node.id }))
+const technologyCount = computed(() => {
+  const items = doc.value.design.technologies.filter(t => sameScope(t.scope, nodeScope.value))
+  const chosen = items.filter(t => t.choice !== undefined).length
+  return items.length === 0 ? 'Not chosen yet' : `${chosen} chosen${items.length > chosen ? ` · ${items.length - chosen} open or delegated` : ''}`
+})
+const requirementCount = computed(() => {
+  const count = doc.value.design.qualityRequirements.filter(r => sameScope(r.scope, nodeScope.value)).length
+    + doc.value.design.patterns.filter(p => sameScope(p.scope, nodeScope.value)).length
+  return count === 0 ? 'None yet' : `${count} configured`
+})
+const hasStructure = computed(() => props.node.kind === 'service' || props.node.kind === 'worker' || props.node.kind === 'gateway')
+const application = computed(() => applicationOf(doc.value, props.node.id))
+const structureSummary = computed(() => {
+  const app = application.value
+  if (!app) return 'Not decided yet'
+  return app.organization ? ORGANIZATION_LABEL[app.organization] : describeDecision(app.organizationDecision)
+})
+const structureOpen = ref(false)
+// WebKit does not focus a button on click, so the dialog cannot rely on the previously focused
+// element and returns focus to the row explicitly.
+const structureRow = useTemplateRef<HTMLButtonElement>('structureRow')
+
 function remove(): void {
   if (studio.execute(deleteElements({ nodeIds: [props.node.id], edgeIds: [] }))) emit('close')
 }
@@ -73,11 +104,17 @@ function remove(): void {
     </template>
     <Tabs
       :key="props.node.id"
-      default-value="configuration"
+      v-model="tab"
     >
       <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
-        <TabsTrigger value="configuration">
-          Configuration
+        <TabsTrigger value="general">
+          General
+        </TabsTrigger>
+        <TabsTrigger value="technology">
+          Technology
+        </TabsTrigger>
+        <TabsTrigger value="requirements">
+          Requirements
         </TabsTrigger>
         <TabsTrigger
           v-if="hasOperations"
@@ -97,7 +134,24 @@ function remove(): void {
       </TabsList>
 
       <TabsContent
-        value="configuration"
+        value="technology"
+        class="pt-4"
+      >
+        <TechnologyTab :node="props.node" />
+      </TabsContent>
+
+      <TabsContent
+        value="requirements"
+        class="pt-4"
+      >
+        <RequirementsEditor
+          :scope="nodeScope"
+          :scope-label="props.node.name"
+        />
+      </TabsContent>
+
+      <TabsContent
+        value="general"
         class="grid gap-4 pt-4"
       >
         <InspectorSection title="General">
@@ -274,6 +328,80 @@ function remove(): void {
             </template>
           </AdvancedGroup>
         </InspectorSection>
+
+        <ul
+          class="grid divide-y divide-line border-y border-line"
+          aria-label="Design"
+        >
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              @click="tab = 'technology'"
+            >
+              <Cpu
+                class="size-5 shrink-0 text-mint"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-text">Technology</span>
+                <span class="block text-xs text-text-muted">{{ technologyCount }}</span>
+              </span>
+              <ChevronRight
+                class="size-4 shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+          <li v-if="hasStructure">
+            <button
+              ref="structureRow"
+              type="button"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              aria-haspopup="dialog"
+              @click="structureOpen = true"
+            >
+              <FolderOpen
+                class="size-5 shrink-0 text-mint"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-text">Project structure</span>
+                <span class="block text-xs text-text-muted">{{ structureSummary }}</span>
+              </span>
+              <ChevronRight
+                class="size-4 shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              @click="tab = 'requirements'"
+            >
+              <Shield
+                class="size-5 shrink-0 text-mint"
+                aria-hidden="true"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block text-sm font-semibold text-text">Non-functional requirements</span>
+                <span class="block text-xs text-text-muted">{{ requirementCount }}</span>
+              </span>
+              <ChevronRight
+                class="size-4 shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+            </button>
+          </li>
+        </ul>
+        <ProjectStructureDialog
+          v-if="hasStructure"
+          v-model:open="structureOpen"
+          :node="props.node"
+          @restore-focus="structureRow?.focus()"
+        />
 
         <InspectorSection
           v-if="props.node.kind === 'broker'"

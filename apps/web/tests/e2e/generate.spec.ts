@@ -138,3 +138,28 @@ test('the export view says what you get, what you still build, what is verified 
   await expect(section('Needs review')).toContainText(/Package versions and known advisories are as of \d{4}-\d{2}-\d{2}\./)
   await expect(page.getByRole('heading', { name: 'Limitations' })).toHaveCount(0)
 })
+
+test('a style left to the coding agent blocks generation until a style is chosen', async ({ page }) => {
+  await openGenerate(page, 'E-commerce Platform')
+  const mode = page.getByRole('navigation', { name: 'Mode' })
+  await mode.getByRole('link', { name: 'Design' }).click()
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await page.getByRole('button', { name: 'Project details', exact: true }).click()
+  await expect(inspector.getByTestId('style-provenance')).toHaveText('Filled in by Cascade, not confirmed')
+  await inspector.getByRole('button', { name: 'Leave to coding agent' }).click()
+  await expect(inspector.getByTestId('style-provenance')).toHaveText('Left to the coding agent')
+
+  await mode.getByRole('link', { name: 'Generate' }).click()
+  const blocking = checks(page).getByRole('region', { name: /^Blocking/ })
+  await expect(blocking).toContainText('CAS-E207', { timeout: 60_000 })
+  await expect(blocking).toContainText('The architecture style is left to the coding agent. Choose a style here to generate code.')
+  await expect(page.getByRole('button', { name: 'Go to export' })).toBeDisabled()
+
+  await mode.getByRole('link', { name: 'Design' }).click()
+  await page.getByRole('button', { name: 'Project details', exact: true }).click()
+  await inspector.getByRole('combobox', { name: 'Style' }).click()
+  await page.getByRole('option', { name: 'Event-driven', exact: true }).click()
+  await expect(inspector.getByTestId('style-provenance')).toHaveText('Chosen by you')
+  await mode.getByRole('link', { name: 'Generate' }).click()
+  await expect(checks(page).getByText('Ready to generate.')).toBeVisible({ timeout: 60_000 })
+})
