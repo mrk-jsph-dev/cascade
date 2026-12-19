@@ -26,7 +26,7 @@ import GroupNode from './GroupNode.vue'
  * rebuilt from the new document.
  */
 const zoom = defineModel<number>('zoom', { default: 1 })
-const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean }>(), { minimap: false, showIssues: false })
+const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean }>(), { minimap: false, showIssues: false })
 const emit = defineEmits<{ announce: [message: string], rename: [] }>()
 
 const studio = useStudioContext()
@@ -265,7 +265,8 @@ useShortcut({ ...shortcut('studio.nudge-down'), when: canNudge, handler: event =
 // The first fit waits for both measured nodes and a non-zero viewport size.
 const nodesReady = shallowRef(false)
 const { width: paneWidth, height: paneHeight } = useElementSize(root)
-let fitted = false
+// A blank sketch already has its viewport. Fit only a graph present when the canvas opens.
+let fitted = doc.value.nodes.length === 0
 
 function onNodesInitialized(): void {
   nodesReady.value = true
@@ -314,15 +315,16 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
       :edge-types="edgeTypes"
       :connection-mode="ConnectionMode.Loose"
       :is-valid-connection="isValidConnection"
-      :nodes-draggable="studio.editable.value"
-      :nodes-connectable="studio.editable.value"
-      :edges-reconnectable="studio.editable.value"
+      :nodes-draggable="studio.editable.value && !props.panMode"
+      :nodes-connectable="studio.editable.value && !props.panMode"
+      :edges-reconnectable="studio.editable.value && !props.panMode"
+      :elements-selectable="!props.panMode"
       :delete-key-code="null"
       :min-zoom="0.1"
       :max-zoom="2"
       :snap-to-grid="!freeDrag"
       :snap-grid="[10, 10]"
-      color-mode="dark"
+      color-mode="light"
       attribution-position="bottom-left"
       aria-label="Architecture canvas"
       @init="onInit"
@@ -349,7 +351,7 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
         zoomable
         :node-color="'var(--color-elevated)'"
         :node-stroke-color="'var(--color-control-border)'"
-        mask-color="rgb(20 25 29 / 0.7)"
+        mask-color="rgb(245 247 242 / 0.8)"
         aria-label="Minimap"
         class="studio-minimap"
       />
@@ -398,6 +400,13 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
 
 .studio-canvas :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) {
   stroke: var(--color-mint);
+}
+
+/* Leave the attribution reachable below the floating canvas controls. */
+.studio-canvas :deep(.vue-flow__attribution a) {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
 }
 
 /* Compact, so it hides as little of the architecture as possible; the SVG scales to its viewBox. */

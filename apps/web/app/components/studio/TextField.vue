@@ -5,7 +5,12 @@ import { Input } from '~/components/ui/input'
 /**
  * Inspector text field that commits on change (blur or Enter) and only when the text is valid.
  * Invalid text stays in the field with its error shown and linked to the input, so nothing invalid
- * ever reaches the document; Escape reverts to the stored value.
+ * ever reaches the document.
+ *
+ * Escape reverts to the stored value, except inside a `[data-preserve-drafts]` container (the
+ * design panels), where Escape closes the panel instead. There the draft is kept uncommitted:
+ * closing hides the focused input, and the resulting blur would otherwise fire `change` and
+ * commit text the user never confirmed. The next Enter, edit or focus ends that hold.
  */
 const props = defineProps<{
   isDefault?: boolean
@@ -28,7 +33,26 @@ watch(() => props.value, (value) => {
   error.value = null
 })
 
+let held = false
+
+function onChange(): void {
+  if (held) {
+    held = false
+    return
+  }
+  commit()
+}
+
+function onEscape(event: KeyboardEvent): void {
+  if (event.target instanceof Element && event.target.closest('[data-preserve-drafts]')) {
+    held = draft.value.trim() !== props.value
+    return
+  }
+  revert()
+}
+
 function commit(): void {
+  held = false
   const text = draft.value.trim()
   if (text === props.value) {
     error.value = null
@@ -60,9 +84,11 @@ function revert(): void {
           :class="props.mono ? 'font-mono text-xs' : ''"
           :aria-invalid="error ? 'true' : undefined"
           :aria-describedby="[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined"
-          @change="commit"
+          @change="onChange"
+          @input="held = false"
+          @focus="held = false"
           @keydown.enter.prevent="commit"
-          @keydown.escape="revert"
+          @keydown.escape="onEscape"
         />
         <p
           v-if="error"

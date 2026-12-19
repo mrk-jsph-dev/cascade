@@ -133,6 +133,9 @@ test('a valid import opens the project; importing it again creates an independen
   await page.goto('/app')
   await importFile(page, 'wallet.cascade.json', text)
   await expect(page.getByText(/imported as a copy because a project with the same id exists/)).toBeVisible()
+  // The import opens the copy after the notice appears; leaving before that navigation lands
+  // would race it.
+  await expect(page).toHaveURL(/\/app\/p\/(?!example-wallet\/)[^/]+\/design$/)
   await page.goto('/app')
   await expect(page.getByRole('link', { name: 'Digital Wallet' })).toHaveCount(2)
 })

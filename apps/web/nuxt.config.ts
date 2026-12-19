@@ -27,8 +27,8 @@ export default defineNuxtConfig({
       title: 'Cascade',
       meta: [
         { name: 'description', content: 'Design distributed systems visually, break them virtually, generate them for real. Free, private, runs in your browser.' },
-        { name: 'color-scheme', content: 'dark' },
-        { name: 'theme-color', content: '#14191d' },
+        { name: 'color-scheme', content: 'light' },
+        { name: 'theme-color', content: '#fafbf9' },
       ],
       link: [
         { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },

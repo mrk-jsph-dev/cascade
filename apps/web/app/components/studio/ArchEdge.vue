@@ -5,8 +5,9 @@ import type { ArchEdgeData, FlowEdge } from '~/studio/projection'
 
 /**
  * A connection: a rounded orthogonal path with an arrow at the target and a pill label naming its
- * protocol (HTTP, SQL, Publish, Consume, Cache). Validation problems are marked on the label with
- * text as well as color.
+ * protocol (HTTP, SQL, Publish, Consume, Cache). Asynchronous connections (publish, consume) are
+ * dashed, so the label and the stroke pattern distinguish kinds without relying on color.
+ * Validation problems are marked on the label with text as well as color.
  */
 const props = defineProps<EdgeProps<FlowEdge>>()
 
@@ -26,6 +27,9 @@ const geometry = computed(() => getSmoothStepPath({
 const stroke = computed(() => props.selected
   ? 'var(--color-mint)'
   : data.value.problem === 'error' ? 'var(--color-failure)' : 'var(--color-line-strong)')
+
+const ASYNC_KINDS: ReadonlySet<ArchEdgeData['kind']> = new Set(['publish', 'consume'])
+const dash = computed(() => ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined)
 </script>
 
 <template>
@@ -33,10 +37,10 @@ const stroke = computed(() => props.selected
     :id="props.id"
     :path="geometry[0]"
     :marker-end="props.markerEnd"
-    :style="{ stroke, strokeWidth: props.selected ? 2 : 1.5 }"
+    :style="{ stroke, strokeWidth: props.selected ? 2 : 1.5, strokeDasharray: dash }"
     :interaction-width="16"
   />
-  <EdgeLabelRenderer v-if="!data.labelOnDemand || props.selected || data.problem">
+  <EdgeLabelRenderer>
     <div
       class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium text-text"
       :class="props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border'"

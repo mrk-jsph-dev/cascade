@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core'
-import { Box, Download, ListTree, Map as MapIcon, Maximize, Plus, Redo2, Settings, Undo2, X } from '@lucide/vue'
+import { useEventListener, useLocalStorage } from '@vueuse/core'
+import { Box, Cable, ClipboardCheck, Download, Hand, ListTree, Map as MapIcon, Maximize, MousePointer2, PanelRight, Plus, Redo2, Settings, Undo2, X } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
+import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
 import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
@@ -29,7 +30,30 @@ onMounted(async () => {
   if (sketch && state.value.status === 'ready') await removeSketchQuery()
 })
 let exported: typeof doc.value
-onBeforeRouteLeave(async () => (await studio.flush()) || (!!doc.value && exported === doc.value))
+let leaveAnyway = false
+const unsavedSinceExport = () => !!doc.value && exported !== doc.value
+
+// A failed write keeps the graph only in this tab, so leaving is held until the save succeeds or
+// the user exports or explicitly discards. The toast says why the navigation did not happen.
+onBeforeRouteLeave(async (to) => {
+  if (leaveAnyway || (await studio.flush()) || !unsavedSinceExport()) return true
+  toast.error('Your latest changes are not saved.', {
+    id: 'design-leave-blocked',
+    description: 'Saving to this browser failed. Export a copy, or leave and lose the unsaved changes.',
+    action: { label: 'Export', onClick: () => void exportProject() },
+    cancel: {
+      label: 'Leave anyway',
+      onClick: () => {
+        leaveAnyway = true
+        void router.push(to.fullPath)
+      },
+    },
+  })
+  return false
+})
+useEventListener(globalThis.window, 'beforeunload', (event: BeforeUnloadEvent) => {
+  if (studio.saveStatus.value.state === 'error' && unsavedSinceExport()) event.preventDefault()
+})
 
 function removeSketchQuery() {
   return router.replace({ path: route.path, query: { ...route.query, sketch: undefined } })
@@ -54,13 +78,17 @@ const views = [
   { value: 'outline', label: 'Outline', icon: ListTree },
 ]
 const zoom = ref(1)
+const panMode = ref(false)
 /** The minimap covers part of the canvas, so it is off until asked for; the choice is remembered. */
 const minimap = useLocalStorage('cascade:studio:minimap', false)
 const canvas = useTemplateRef<{ add: (kind: NodeKind) => void, fitView: () => void }>('canvas')
 
 type Panel = 'components' | 'inspector' | 'validation'
-const panel = ref<Panel>()
-const panelContent = useTemplateRef<HTMLElement>('panelContent')
+const docked = computed(() => tier.value === 'wide')
+const libraryDockOpen = ref(false)
+const rightDock = ref<Exclude<Panel, 'components'>>()
+const drawer = ref<Panel>()
+const activeDock = ref<Panel>()
 const inspectorButton = useTemplateRef<{ focus: () => void }>('inspectorButton')
 const renameRevision = ref(0)
 const openers: Partial<Record<Panel, HTMLElement>> = {}
@@ -70,31 +98,77 @@ const issueCount = computed(() => {
   return (counts?.errors ?? 0) + (counts?.warnings ?? 0)
 })
 
-async function togglePanel(next: Panel, event: MouseEvent): Promise<void> {
-  if (panel.value === next) {
-    await closePanel()
+const rightPanel = computed(() => docked.value
+  ? rightDock.value
+  : drawer.value === 'components' ? undefined : drawer.value)
+const componentsOpen = computed({
+  get: () => docked.value ? libraryDockOpen.value : drawer.value === 'components',
+  set: (open) => {
+    if (docked.value) libraryDockOpen.value = open
+    else if (open) drawer.value = 'components'
+    else if (drawer.value === 'components') drawer.value = undefined
+  },
+})
+const rightOpen = computed({
+  get: () => rightPanel.value !== undefined,
+  set: (open) => {
+    if (!open && rightPanel.value) void closePanel(rightPanel.value)
+  },
+})
+const currentRight = ref<Exclude<Panel, 'components'>>('inspector')
+watch(rightPanel, (panel) => {
+  if (panel) currentRight.value = panel
+})
+const panelId = (panel: Panel) => panel === 'components' ? 'design-library' : 'design-details'
+watch(docked, () => {
+  drawer.value = undefined
+})
+
+async function togglePanel(panel: Panel, event: MouseEvent): Promise<void> {
+  if (panel === 'components' ? componentsOpen.value : rightPanel.value === panel) {
+    await closePanel(panel)
     return
   }
-  if (event.currentTarget instanceof HTMLElement) openers[next] = event.currentTarget
-  panel.value = next
-  await focusPanel()
+  if (event.currentTarget instanceof HTMLElement) openers[panel] = event.currentTarget
+  openPanel(panel)
+  if (docked.value) await focusPanel(panel)
 }
 
-async function focusPanel(): Promise<void> {
+function openPanel(panel: Panel): void {
+  if (docked.value) {
+    activeDock.value = panel
+    if (panel === 'components') libraryDockOpen.value = true
+    else rightDock.value = panel
+  }
+  else {
+    drawer.value = panel
+  }
+  if (panel !== 'components') currentRight.value = panel
+}
+
+async function focusPanel(panel: Panel): Promise<void> {
   await nextTick()
-  const target = panel.value === 'components'
-    ? panelContent.value?.querySelector<HTMLElement>('input')
-    : panelContent.value
+  const container = globalThis.document.getElementById(panelId(panel))
+  const target = panel === 'components' ? container?.querySelector('input') : container
   target?.focus()
 }
 
-async function closePanel(): Promise<void> {
-  const closing = panel.value
-  const opener = closing && openers[closing]
-  panel.value = undefined
-  await nextTick()
+function restorePanelFocus(panel: Panel): void {
+  const opener = openers[panel]
   if (opener?.isConnected) opener.focus()
-  else if (closing === 'inspector') inspectorButton.value?.focus()
+  else if (panel === 'inspector') inspectorButton.value?.focus()
+}
+
+async function closePanel(panel: Panel): Promise<void> {
+  if (panel === 'components') componentsOpen.value = false
+  else if (docked.value) rightDock.value = undefined
+  else if (drawer.value === panel) drawer.value = undefined
+
+  if (docked.value) {
+    activeDock.value = panel === 'components' ? rightDock.value : (libraryDockOpen.value ? 'components' : undefined)
+    await nextTick()
+    restorePanelFocus(panel)
+  }
 }
 const inspectorTab = ref<string | undefined>()
 const announcement = ref('')
@@ -132,7 +206,7 @@ function addFromPalette(kind: NodeKind): void {
       announce(`Added ${NODE_KIND_INFO[kind].label}.`)
     }
   }
-  if (tier.value === 'narrow') void closePanel()
+  if (!docked.value) void closePanel('components')
 }
 
 function deleteSelection(): void {
@@ -153,13 +227,14 @@ function groupSelection(): void {
 async function editSelectedName(): Promise<void> {
   if (!selectedNode.value || !editable.value) return
   const trigger = globalThis.document.activeElement
-  if (panel.value !== 'inspector' || !panelContent.value?.contains(trigger)) {
+  if (rightPanel.value !== 'inspector' || !globalThis.document.getElementById(panelId('inspector'))?.contains(trigger)) {
     openers.inspector = trigger instanceof HTMLElement && trigger !== globalThis.document.body ? trigger : undefined
   }
   renameRevision.value++
-  panel.value = 'inspector'
+  openPanel('inspector')
   await nextTick()
-  const input = panelContent.value?.querySelector<HTMLInputElement>('[data-component-name] input')
+  const input = globalThis.document.getElementById(panelId('inspector'))
+    ?.querySelector<HTMLInputElement>('[data-component-name] input')
   input?.focus()
   input?.select()
 }
@@ -182,8 +257,8 @@ async function showContracts(): Promise<void> {
   studio.select(EMPTY_SELECTION)
   inspectorTab.value = 'contracts'
   openers.inspector = openers.validation
-  panel.value = 'inspector'
-  await focusPanel()
+  openPanel('inspector')
+  await focusPanel('inspector')
 }
 
 const clipboard = ref<ComponentClipboard>()
@@ -211,26 +286,55 @@ function duplicateSelection(): void {
 }
 
 useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName() })
-useShortcut({ ...shortcut('studio.copy'), handler: copySelection })
-useShortcut({ ...shortcut('studio.paste'), handler: () => pasteSelection() })
-useShortcut({ ...shortcut('studio.duplicate'), handler: duplicateSelection })
+// The dispatcher prevents the browser default once a shortcut matches, so these bind only when
+// they have something to act on. Otherwise ⌘/Ctrl+C copies selected page text (messages, names,
+// help) and the browser keeps its own paste and duplicate behavior.
+const hasTextSelection = () => !!globalThis.getSelection?.()?.toString()
+useShortcut({ ...shortcut('studio.copy'), when: () => !hasTextSelection() && selectedIds.value.length > 0, handler: copySelection })
+useShortcut({ ...shortcut('studio.paste'), when: () => !!clipboard.value && editable.value, handler: () => pasteSelection() })
+useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && selectedIds.value.length > 0 && editable.value, handler: duplicateSelection })
 useShortcut({ ...shortcut('studio.undo'), handler: undo })
 useShortcut({ ...shortcut('studio.redo'), handler: redo })
 useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
 useShortcut({ ...shortcut('studio.delete'), handler: deleteSelection })
 useShortcut({ ...shortcut('studio.delete-alt'), handler: deleteSelection })
 useShortcut({ ...shortcut('studio.group'), handler: groupSelection })
-useShortcut({ ...shortcut('studio.connect'), handler: () => {
-  if (selectedNode.value && editable.value) studio.connectFrom.value = selectedNode.value.id
-} })
+useShortcut({ ...shortcut('studio.connect'), handler: () => connectSelection() })
+
+function connectSelection(event?: MouseEvent): void {
+  if (!selectedNode.value || !editable.value) return
+  // Pointer activation does not always focus a button before the dialog records its opener.
+  if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
+  studio.connectFrom.value = selectedNode.value.id
+}
+
+function focusedDockPanel(target: EventTarget | null): Panel | undefined {
+  if (!docked.value || !(target instanceof Element)) return undefined
+  if (target.closest('#design-library')) return 'components'
+  return target.closest('#design-details') ? rightPanel.value : undefined
+}
+
 useShortcut({
   ...shortcut('studio.deselect'),
   allowInInputs: true,
-  when: event => panel.value === 'components'
-    || !(event.target instanceof HTMLElement && (event.target.matches('input, textarea, select') || event.target.isContentEditable)),
-  handler: () => {
-    if (panel.value) void closePanel()
-    else studio.select(EMPTY_SELECTION)
+  when: (event) => {
+    const target = event.target
+    if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [aria-haspopup][aria-expanded="true"]'))) return false
+    return focusedDockPanel(target) !== undefined
+      || !(target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))
+  },
+  handler: (event) => {
+    const panel = focusedDockPanel(event.target) ?? (docked.value ? activeDock.value : undefined)
+    if (panel) {
+      // This capture-phase handler runs before the focused field sees Escape. Closing is deferred
+      // until dispatch ends: hiding the panel sooner blurs the field, whose `change` would commit
+      // the draft before TextField marks it as held. The docked inspector then handles Escape
+      // like the drawer, where the dialog closes after the field's own handler.
+      setTimeout(() => void closePanel(panel))
+    }
+    else {
+      studio.select(EMPTY_SELECTION)
+    }
   },
 })
 
@@ -248,7 +352,7 @@ async function exportProject(): Promise<void> {
 
 <template>
   <div class="flex h-dvh flex-col bg-canvas">
-    <header class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2 sm:gap-4">
+    <header class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:min-h-16 sm:gap-4">
       <Button
         variant="ghost"
         size="sm"
@@ -257,8 +361,10 @@ async function exportProject(): Promise<void> {
         <NuxtLink
           to="/app"
           aria-label="Back to projects"
+          class="gap-1.5"
         >
-          Projects
+          <CascadeLogo :with-wordmark="false" />
+          <span class="hidden sm:inline">Projects</span>
         </NuxtLink>
       </Button>
       <h1
@@ -325,45 +431,17 @@ async function exportProject(): Promise<void> {
         class="relative flex min-h-0 flex-1 flex-col outline-none"
       >
         <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <Button
-            variant="outline"
-            size="sm"
-            :aria-expanded="panel === 'components'"
-            @click="togglePanel('components', $event)"
-          >
-            <Plus aria-hidden="true" /> Add component
-          </Button>
           <ViewSwitcher
             v-model="view"
             :views="views"
           />
           <Button
-            ref="inspectorButton"
+            v-if="view === 'outline' && selectedNode && editable"
             variant="ghost"
             size="sm"
-            :aria-expanded="panel === 'inspector'"
-            @click="inspectorTab = undefined; togglePanel('inspector', $event)"
-          >
-            {{ selectedNode || selectedEdge || multiple ? 'Edit details' : 'Project details' }}
-          </Button>
-          <Button
-            v-if="selectedNode && editable"
-            variant="ghost"
-            size="sm"
-            @click="studio.connectFrom.value = selectedNode.id"
+            @click="connectSelection"
           >
             Connect
-          </Button>
-          <Button
-            v-if="!studio.draft.value"
-            variant="ghost"
-            size="sm"
-            :aria-expanded="panel === 'validation'"
-            @click="togglePanel('validation', $event)"
-          >
-            Check<template v-if="issueCount">
-              ({{ issueCount }})
-            </template>
           </Button>
           <div class="ml-auto flex items-center gap-1">
             <IconButton
@@ -380,19 +458,6 @@ async function exportProject(): Promise<void> {
               :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
               @click="redo"
             />
-            <IconButton
-              v-if="view === 'studio'"
-              label="Fit canvas"
-              :icon="Maximize"
-              @click="canvas?.fitView()"
-            />
-            <IconButton
-              v-if="view === 'studio'"
-              :label="minimap ? 'Hide minimap' : 'Show minimap'"
-              :icon="MapIcon"
-              :pressed="minimap"
-              @click="minimap = !minimap"
-            />
             <Button
               v-if="editable && selectedIds.length > 0"
               variant="ghost"
@@ -402,81 +467,181 @@ async function exportProject(): Promise<void> {
               Duplicate
             </Button>
             <FullscreenToggle />
-            <ZoomControl
-              v-if="view === 'studio'"
-              v-model="zoom"
-              :min="0.1"
-              :max="2"
-            />
           </div>
         </div>
-        <div class="relative min-h-0 flex-1 bg-dot-grid">
-          <StudioCanvas
-            v-if="view === 'studio'"
-            ref="canvas"
-            v-model:zoom="zoom"
-            :minimap="minimap"
-            :show-issues="panel === 'validation'"
-            @announce="announce"
-            @rename="editSelectedName"
-          />
-          <OutlineView v-else />
-
-          <aside
-            v-if="panel"
-            ref="panelContent"
-            :aria-label="panel === 'components' ? 'Components' : panel === 'inspector' ? 'Inspector' : 'Design check'"
-            class="absolute inset-y-2 z-10 overflow-hidden rounded-lg border border-line bg-panel shadow-lg outline-none"
-            :class="panel === 'components' ? 'left-2 w-[min(18rem,calc(100%-1rem))]' : 'right-2 w-[min(25rem,calc(100%-1rem))]'"
-            tabindex="-1"
+        <div class="flex min-h-0 flex-1 flex-col min-[1280px]:flex-row">
+          <nav
+            aria-label="Canvas panels"
+            class="flex shrink-0 items-center gap-1 border-b border-line bg-panel p-2 min-[1280px]:w-15 min-[1280px]:flex-col min-[1280px]:border-r min-[1280px]:border-b-0"
           >
-            <PanelBoundary :label="panel === 'components' ? 'Components' : panel === 'inspector' ? 'Inspector' : 'Design check'">
+            <IconButton
+              label="Add component"
+              :icon="Plus"
+              controls="design-library"
+              :expanded="componentsOpen"
+              @click="togglePanel('components', $event)"
+            />
+            <IconButton
+              ref="inspectorButton"
+              :label="selectedNode || selectedEdge || multiple ? 'Edit details' : 'Project details'"
+              :icon="PanelRight"
+              controls="design-details"
+              :expanded="rightPanel === 'inspector'"
+              @click="togglePanel('inspector', $event)"
+            />
+            <IconButton
+              v-if="!studio.draft.value"
+              :label="issueCount ? `Check (${issueCount})` : 'Check'"
+              :icon="ClipboardCheck"
+              controls="design-details"
+              :expanded="rightPanel === 'validation'"
+              @click="togglePanel('validation', $event)"
+            />
+          </nav>
+          <div class="flex min-h-0 min-w-0 flex-1">
+            <DesignPanel
+              id="design-library"
+              v-model:open="componentsOpen"
+              label="Components"
+              side="left"
+              :docked="docked"
+              @activated="focusPanel('components')"
+              @restore-focus="restorePanelFocus('components')"
+            >
               <ComponentPalette
-                v-if="panel === 'components'"
                 closable
                 @add="addFromPalette"
-                @close="closePanel"
+                @close="closePanel('components')"
               />
+            </DesignPanel>
+
+            <div class="relative min-h-0 min-w-0 flex-1 bg-dot-grid">
+              <StudioCanvas
+                v-if="view === 'studio'"
+                ref="canvas"
+                v-model:zoom="zoom"
+                :minimap="minimap"
+                :pan-mode="panMode"
+                :show-issues="rightPanel === 'validation'"
+                @announce="announce"
+                @rename="editSelectedName"
+              />
+              <OutlineView v-else />
               <div
-                v-else-if="panel === 'validation'"
+                v-if="view === 'studio'"
+                class="pointer-events-none absolute inset-x-2 bottom-8 z-5 flex flex-wrap items-end justify-between gap-2 sm:inset-x-4"
+              >
+                <div
+                  role="group"
+                  aria-label="Canvas tools"
+                  class="pointer-events-auto flex items-center gap-1 rounded-xl border border-line bg-panel p-1 shadow-sm"
+                >
+                  <IconButton
+                    label="Select"
+                    :icon="MousePointer2"
+                    :pressed="!panMode"
+                    @click="panMode = false"
+                  />
+                  <IconButton
+                    label="Pan"
+                    :icon="Hand"
+                    :pressed="panMode"
+                    @click="panMode = true"
+                  />
+                  <IconButton
+                    label="Quick add component"
+                    :icon="Plus"
+                    controls="design-library"
+                    :expanded="componentsOpen"
+                    @click="togglePanel('components', $event)"
+                  />
+                  <IconButton
+                    v-if="selectedNode && editable"
+                    label="Connect"
+                    :icon="Cable"
+                    @click="connectSelection"
+                  />
+                  <IconButton
+                    :label="minimap ? 'Hide minimap' : 'Show minimap'"
+                    :icon="MapIcon"
+                    :pressed="minimap"
+                    @click="minimap = !minimap"
+                  />
+                </div>
+                <div
+                  role="group"
+                  aria-label="Canvas zoom"
+                  class="pointer-events-auto flex items-center gap-1 rounded-xl border border-line bg-panel p-1 shadow-sm"
+                >
+                  <IconButton
+                    label="Fit canvas"
+                    :icon="Maximize"
+                    @click="canvas?.fitView()"
+                  />
+                  <ZoomControl
+                    v-model="zoom"
+                    :min="0.1"
+                    :max="2"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <DesignPanel
+              id="design-details"
+              v-model:open="rightOpen"
+              :label="currentRight === 'inspector' ? 'Inspector' : 'Design check'"
+              side="right"
+              :docked="docked"
+              @activated="focusPanel(currentRight)"
+              @restore-focus="restorePanelFocus(currentRight)"
+            >
+              <div
+                v-show="currentRight === 'validation'"
                 class="flex h-full min-h-0 flex-col gap-3 p-4"
               >
                 <IconButton
                   label="Close panel"
                   :icon="X"
                   class="ml-auto"
-                  @click="closePanel"
+                  @click="closePanel('validation')"
                 />
                 <ValidationPanel
+                  v-if="rightPanel === 'validation'"
                   class="min-h-0 flex-1"
                   @show-contracts="showContracts"
-                  @show-target="closePanel"
+                  @show-target="closePanel('validation')"
                 />
               </div>
-              <NodeInspector
-                v-else-if="selectedNode"
-                :key="renameRevision"
-                :node="selectedNode"
-                @close="closePanel"
-              />
-              <EdgeInspector
-                v-else-if="selectedEdge"
-                :edge="selectedEdge"
-                @close="closePanel"
-              />
-              <SelectionInspector
-                v-else-if="multiple"
-                :selection="selection"
-                @close="closePanel"
-              />
-              <DocumentInspector
-                v-else
-                :key="inspectorTab ?? 'overview'"
-                :tab="inspectorTab"
-                @close="closePanel"
-              />
-            </PanelBoundary>
-          </aside>
+              <div
+                v-show="currentRight === 'inspector'"
+                class="h-full min-h-0"
+              >
+                <NodeInspector
+                  v-if="selectedNode"
+                  :key="renameRevision"
+                  :node="selectedNode"
+                  @close="closePanel('inspector')"
+                />
+                <EdgeInspector
+                  v-else-if="selectedEdge"
+                  :edge="selectedEdge"
+                  @close="closePanel('inspector')"
+                />
+                <SelectionInspector
+                  v-else-if="multiple"
+                  :selection="selection"
+                  @close="closePanel('inspector')"
+                />
+                <DocumentInspector
+                  v-else
+                  :key="inspectorTab ?? 'overview'"
+                  :tab="inspectorTab"
+                  @close="closePanel('inspector')"
+                />
+              </div>
+            </DesignPanel>
+          </div>
         </div>
       </main>
       <ConnectDialog />

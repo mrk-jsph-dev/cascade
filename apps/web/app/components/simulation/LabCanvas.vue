@@ -166,7 +166,7 @@ function onViewportChange(viewport: { zoom: number }): void {
       :delete-key-code="null"
       :min-zoom="0.1"
       :max-zoom="2"
-      color-mode="dark"
+      color-mode="light"
       aria-label="Simulated architecture"
       @init="onInit"
       @nodes-initialized="nodesReady = true"
