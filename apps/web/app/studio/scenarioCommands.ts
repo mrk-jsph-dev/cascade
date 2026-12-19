@@ -151,11 +151,11 @@ export function setTrafficPattern(scenarioId: string, trafficId: string, pattern
   }
 }
 
-/** Components a fault type can target, in document order. */
+/** Components and connections a fault type can target, in document order. Draft connections are not simulated, so no fault can target one. */
 export function faultTargets(doc: CascadeDocument, type: FaultType): Array<{ value: string, label: string, kind: 'node' | 'edge' }> {
   const names = new Map(doc.nodes.map(n => [n.id, n.name]))
   const nodes = (predicate: (n: Node) => boolean) => doc.nodes.filter(predicate).map(n => ({ value: n.id, label: n.name, kind: 'node' as const }))
-  const edges = () => doc.edges.map(e => ({ value: e.id, label: `${names.get(e.source.nodeId)} → ${names.get(e.target.nodeId)}`, kind: 'edge' as const }))
+  const edges = () => doc.edges.filter(e => e.kind !== 'draft').map(e => ({ value: e.id, label: `${names.get(e.source.nodeId)} → ${names.get(e.target.nodeId)}`, kind: 'edge' as const }))
   switch (type) {
     case 'crash': return nodes(n => n.kind !== 'trafficSource')
     case 'brokerDelay': return nodes(n => n.kind === 'broker')

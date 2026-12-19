@@ -1,0 +1,208 @@
+<script setup lang="ts">
+import type { CapabilityGroup, Node } from '@cascade/model'
+import { ChevronLeft, ChevronRight, LoaderCircle } from '@lucide/vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
+import { useCatalog } from '~/composables/useCatalog'
+import { useLayoutTier } from '~/composables/useLayoutTier'
+import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
+import { setTechnology, type TechnologyValue } from '~/studio/designCommands'
+import { describeDecision } from '~/studio/readiness'
+import { capabilitiesFor, choiceLabel, selectionFor, type CapabilityChoices } from '~/studio/technologyOptions'
+
+/**
+ * The component's technology choices, one row per capability the catalog covers for its kind.
+ * Each row shows the current choice and where it came from. On wide layouts the picker opens in a
+ * popover anchored to the row; in a drawer it replaces the list, so only one overlay is open.
+ */
+const props = defineProps<{ node: Node }>()
+const studio = useStudioContext()
+const doc = useStudioDocument()
+const { catalog, failed } = useCatalog()
+const tier = useLayoutTier()
+const docked = computed(() => tier.value === 'wide')
+const disabled = computed(() => !studio.editable.value)
+
+const rows = computed(() => (catalog.value ? capabilitiesFor(props.node, catalog.value) : []))
+const current = (capability: CapabilityGroup) => selectionFor(doc.value.design.technologies, props.node.id, capability)
+
+function valueText(row: CapabilityChoices): string {
+  const selection = current(row.capability)
+  if (!selection) return 'Not chosen yet'
+  if (selection.choice !== undefined) return choiceLabel(row, selection.choice)
+  return selection.decision.status === 'delegated' ? 'Left to the coding agent' : 'Not chosen yet'
+}
+
+function provenance(row: CapabilityChoices): string {
+  const selection = current(row.capability)
+  if (selection) return describeDecision(selection.decision)
+  const fallback = row.catalogDefault && row.options.find(o => o.id === row.catalogDefault)
+  return fallback ? `Not chosen yet · catalog default ${fallback.label}` : 'Not chosen yet'
+}
+
+const openCapability = ref<CapabilityGroup>()
+const inlineRow = computed(() => (docked.value ? undefined : rows.value.find(r => r.capability === openCapability.value)))
+const root = useTemplateRef<HTMLElement>('root')
+
+function choose(row: CapabilityChoices, value: TechnologyValue): void {
+  if (studio.execute(setTechnology({ level: 'component', targetId: props.node.id }, row.capability, value))) void closePicker()
+}
+
+async function closePicker(): Promise<void> {
+  const capability = openCapability.value
+  openCapability.value = undefined
+  if (docked.value || !capability) return
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(`[data-capability="${capability}"]`)?.focus()
+}
+
+function onInlineKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return
+  // Escape closes the picker only, not the drawer around it.
+  event.stopPropagation()
+  void closePicker()
+}
+
+async function openInline(capability: CapabilityGroup): Promise<void> {
+  openCapability.value = capability
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('[data-picker-heading]')?.focus()
+}
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="grid gap-3"
+  >
+    <p
+      v-if="!catalog"
+      class="flex items-center gap-2 text-sm text-text-muted"
+      role="status"
+    >
+      <template v-if="failed">
+        The catalog is unavailable, so technologies cannot be chosen right now.
+      </template>
+      <template v-else>
+        <LoaderCircle
+          class="size-4 animate-spin"
+          aria-hidden="true"
+        />Loading the catalog…
+      </template>
+    </p>
+    <p
+      v-else-if="rows.length === 0"
+      class="text-sm text-text-muted"
+    >
+      The catalog has no technology choices for this kind of component.
+    </p>
+
+    <section
+      v-else-if="inlineRow"
+      class="grid gap-3"
+      aria-labelledby="technology-picker-heading"
+      @keydown="onInlineKeydown"
+    >
+      <div class="flex items-center gap-1">
+        <IconButton
+          label="Back to technologies"
+          :icon="ChevronLeft"
+          size="icon-sm"
+          @click="closePicker"
+        />
+        <h3
+          id="technology-picker-heading"
+          data-picker-heading
+          tabindex="-1"
+          class="text-sm font-semibold text-text outline-none"
+        >
+          Choose {{ inlineRow.label.toLowerCase() }}
+        </h3>
+      </div>
+      <TechnologyPicker
+        :choices="inlineRow"
+        :current="current(inlineRow.capability)"
+        :disabled="disabled"
+        @choose="v => choose(inlineRow!, v)"
+      />
+    </section>
+
+    <ul
+      v-else
+      class="grid gap-3"
+      aria-label="Technologies"
+    >
+      <li
+        v-for="row in rows"
+        :key="row.capability"
+        class="grid gap-1.5"
+      >
+        <span
+          :id="`tech-${props.node.id}-${row.capability}`"
+          class="text-xs font-semibold text-text"
+        >{{ row.label }}</span>
+        <Popover
+          v-if="docked"
+          :open="openCapability === row.capability"
+          @update:open="v => openCapability = v ? row.capability : undefined"
+        >
+          <PopoverTrigger as-child>
+            <button
+              type="button"
+              class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              :aria-label="`${row.label}: ${valueText(row)}`"
+              :data-capability="row.capability"
+            >
+              <span
+                :id="`tech-${props.node.id}-${row.capability}-value`"
+                class="min-w-0 flex-1 truncate"
+              >{{ valueText(row) }}</span>
+              <ChevronRight
+                class="size-4 shrink-0 text-text-muted"
+                aria-hidden="true"
+              />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="left"
+            align="start"
+            :side-offset="12"
+            :collision-padding="16"
+            class="w-96 border-line bg-panel"
+          >
+            <h3
+              :id="`tech-${props.node.id}-${row.capability}-picker`"
+              class="mb-3 text-sm font-semibold text-text"
+            >
+              Choose {{ row.label.toLowerCase() }}
+            </h3>
+            <TechnologyPicker
+              :choices="row"
+              :current="current(row.capability)"
+              :disabled="disabled"
+              @choose="v => choose(row, v)"
+            />
+          </PopoverContent>
+        </Popover>
+        <button
+          v-else
+          type="button"
+          class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+          :aria-label="`${row.label}: ${valueText(row)}`"
+          :data-capability="row.capability"
+          @click="openInline(row.capability)"
+        >
+          <span
+            :id="`tech-${props.node.id}-${row.capability}-value`"
+            class="min-w-0 flex-1 truncate"
+          >{{ valueText(row) }}</span>
+          <ChevronRight
+            class="size-4 shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+        </button>
+        <span class="text-xs text-text-muted">{{ provenance(row) }}</span>
+      </li>
+    </ul>
+  </div>
+</template>

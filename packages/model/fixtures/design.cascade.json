@@ -1,0 +1,1236 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 2,
+  "id": "fixture-full",
+  "name": "Design",
+  "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",
+  "style": null,
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-src",
+      "name": "Load — “peak” ✓",
+      "slug": "load",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "trafficSource",
+      "id": "n-src2",
+      "name": "Load 2",
+      "slug": "load-two",
+      "spec": {
+        "operationId": "op-create"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gw",
+      "name": "Gateway",
+      "slug": "gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 100,
+          "burst": 0
+        }
+      },
+      "sim": {
+        "latency": {
+          "type": "fixed",
+          "valueUs": 500
+        }
+      }
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gw2",
+      "name": "Gateway without limit",
+      "slug": "gateway-two",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 0,
+          "maxUs": 3600000000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-svc",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 1,
+        "concurrency": 1,
+        "queueCapacity": 0,
+        "operations": [
+          {
+            "id": "op-create",
+            "name": "Create",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/items/{id}/sub_path.v1",
+              "requestContractId": "c-req",
+              "responseContractId": "c-res"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-svc-ext",
+                "operationId": "op-ext"
+              },
+              {
+                "type": "call",
+                "edgeId": "e-svc-third"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-svc-db",
+                "mode": "write"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-svc-db",
+                "mode": "read"
+              },
+              {
+                "type": "cacheGet",
+                "edgeId": "e-svc-cache"
+              },
+              {
+                "type": "cacheSet",
+                "edgeId": "e-svc-cache"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-svc-pub",
+                "contractId": "c-msg",
+                "delivery": "direct"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-svc-pub",
+                "contractId": "c-msg",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-list",
+            "name": "List",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/"
+            },
+            "steps": []
+          },
+          {
+            "id": "op-put",
+            "name": "Put",
+            "trigger": {
+              "type": "http",
+              "method": "PUT",
+              "path": "/x"
+            },
+            "steps": []
+          },
+          {
+            "id": "op-patch",
+            "name": "Patch",
+            "trigger": {
+              "type": "http",
+              "method": "PATCH",
+              "path": "/x"
+            },
+            "steps": []
+          },
+          {
+            "id": "op-delete",
+            "name": "Delete",
+            "trigger": {
+              "type": "http",
+              "method": "DELETE",
+              "path": "/x"
+            },
+            "steps": []
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 1,
+          "retry": {
+            "enabled": false,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": false,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 1,
+          "p99Us": 2
+        },
+        "errorProbability": 0
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-ext",
+      "name": "Internal callee",
+      "slug": "callee",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-ext",
+            "name": "Ext",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/ext"
+            },
+            "steps": []
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 1
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "n-wrk",
+      "name": "Worker",
+      "slug": "worker",
+      "groupId": "g-1",
+      "spec": {
+        "replicas": 50,
+        "concurrency": 1024,
+        "operations": [
+          {
+            "id": "op-consume",
+            "name": "Consume",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-consume",
+              "contractId": "c-msg"
+            },
+            "steps": []
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 15000,
+          "p99Us": 120000
+        },
+        "errorProbability": 0.01
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-brk",
+      "name": "Broker",
+      "slug": "broker",
+      "groupId": "g-1",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "ch-q",
+            "name": "q",
+            "type": "queue",
+            "capacity": 1,
+            "overflow": "drop-oldest",
+            "maxDeliveries": 1,
+            "deadLetter": false
+          },
+          {
+            "id": "ch-t",
+            "name": "a.b-c",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db",
+      "name": "Postgres",
+      "slug": "postgres",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 1
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db2",
+      "name": "SQL Server",
+      "slug": "sql-server",
+      "spec": {
+        "family": "sqlserver",
+        "poolSize": 1000
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "n-cache",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 1
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 1
+      }
+    },
+    {
+      "kind": "external",
+      "id": "n-third",
+      "name": "Third party",
+      "slug": "third-party",
+      "spec": {
+        "baseUrlEnvVar": "THIRD_PARTY_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.125
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-src-gw",
+      "source": {
+        "nodeId": "n-src"
+      },
+      "target": {
+        "nodeId": "n-gw"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "fixed",
+          "valueUs": 0
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-src2-svc",
+      "source": {
+        "nodeId": "n-src2"
+      },
+      "target": {
+        "nodeId": "n-svc"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-gw-svc",
+      "source": {
+        "nodeId": "n-gw"
+      },
+      "target": {
+        "nodeId": "n-svc"
+      },
+      "spec": {
+        "timeoutMs": 600000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        },
+        "dropProbability": 0.001
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-svc-ext",
+      "source": {
+        "nodeId": "n-svc"
+      },
+      "target": {
+        "nodeId": "n-ext"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-svc-third",
+      "source": {
+        "nodeId": "n-svc"
+      },
+      "target": {
+        "nodeId": "n-third"
+      },
+      "spec": {
+        "timeoutMs": 1
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-svc-db",
+      "source": {
+        "nodeId": "n-svc"
+      },
+      "target": {
+        "nodeId": "n-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-wrk-db2",
+      "source": {
+        "nodeId": "n-wrk"
+      },
+      "target": {
+        "nodeId": "n-db2"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "lognormal",
+          "p50Us": 10,
+          "p99Us": 20
+        },
+        "dropProbability": 0
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "e-svc-cache",
+      "source": {
+        "nodeId": "n-svc"
+      },
+      "target": {
+        "nodeId": "n-cache"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-svc-pub",
+      "source": {
+        "nodeId": "n-svc"
+      },
+      "target": {
+        "nodeId": "n-brk",
+        "channelId": "ch-q"
+      },
+      "spec": {},
+      "sim": {
+        "dropProbability": 1e-7
+      }
+    },
+    {
+      "kind": "consume",
+      "id": "e-consume",
+      "source": {
+        "nodeId": "n-brk",
+        "channelId": "ch-q"
+      },
+      "target": {
+        "nodeId": "n-wrk"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-consume-none",
+      "source": {
+        "nodeId": "n-brk",
+        "channelId": "ch-t"
+      },
+      "target": {
+        "nodeId": "n-wrk"
+      },
+      "spec": {
+        "idempotency": "none"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "draft",
+      "id": "e-draft",
+      "source": {
+        "nodeId": "n-db"
+      },
+      "target": {
+        "nodeId": "n-third"
+      },
+      "spec": {
+        "intent": "Nightly export of settled orders"
+      }
+    },
+    {
+      "kind": "draft",
+      "id": "e-draft-bare",
+      "source": {
+        "nodeId": "n-cache"
+      },
+      "target": {
+        "nodeId": "n-wrk"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-1",
+      "name": "Group one"
+    },
+    {
+      "id": "g-2",
+      "name": "Empty group"
+    }
+  ],
+  "contracts": [
+    {
+      "id": "c-item",
+      "name": "Item",
+      "kind": "entity",
+      "version": 2,
+      "fields": [
+        {
+          "name": "id",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "count",
+          "type": "long",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "price",
+          "type": "decimal",
+          "list": false,
+          "required": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "tags",
+          "type": "string",
+          "list": true,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-req",
+      "name": "CreateRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "items",
+          "type": "ref",
+          "refContractId": "c-item",
+          "list": true,
+          "required": true
+        },
+        {
+          "name": "at",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "n",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-res",
+      "name": "CreateResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "id",
+          "type": "guid",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-msg",
+      "name": "Created",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "item",
+          "type": "ref",
+          "refContractId": "c-item",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "layout": {
+    "nodes": [
+      {
+        "nodeId": "n-src",
+        "x": -100000,
+        "y": 100000
+      },
+      {
+        "nodeId": "n-src2",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "nodeId": "n-gw",
+        "x": 10,
+        "y": -10
+      },
+      {
+        "nodeId": "n-gw2",
+        "x": 20,
+        "y": 20
+      },
+      {
+        "nodeId": "n-svc",
+        "x": 300,
+        "y": 0
+      },
+      {
+        "nodeId": "n-ext",
+        "x": 300,
+        "y": 200
+      },
+      {
+        "nodeId": "n-wrk",
+        "x": 600,
+        "y": 0
+      },
+      {
+        "nodeId": "n-brk",
+        "x": 600,
+        "y": 200
+      },
+      {
+        "nodeId": "n-db",
+        "x": 900,
+        "y": 0
+      },
+      {
+        "nodeId": "n-db2",
+        "x": 900,
+        "y": 200
+      },
+      {
+        "nodeId": "n-cache",
+        "x": 900,
+        "y": 400
+      },
+      {
+        "nodeId": "n-third",
+        "x": 1200,
+        "y": 0
+      }
+    ],
+    "groups": [
+      {
+        "groupId": "g-1",
+        "x": 560,
+        "y": -40,
+        "width": 300,
+        "height": 1
+      }
+    ],
+    "viewport": {
+      "x": -250,
+      "y": 120,
+      "zoom": 0.75
+    }
+  },
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "s-1",
+        "name": "All traffic patterns",
+        "seed": 4294967295,
+        "durationMs": 3600000,
+        "traffic": [
+          {
+            "id": "t-c",
+            "sourceNodeId": "n-src",
+            "pattern": {
+              "type": "constant",
+              "rps": 0.5
+            }
+          },
+          {
+            "id": "t-r",
+            "sourceNodeId": "n-src",
+            "pattern": {
+              "type": "ramp",
+              "fromRps": 0,
+              "toRps": 100000
+            }
+          },
+          {
+            "id": "t-s",
+            "sourceNodeId": "n-src2",
+            "pattern": {
+              "type": "step",
+              "fromRps": 1,
+              "toRps": 2.25,
+              "atMs": 0
+            }
+          },
+          {
+            "id": "t-b",
+            "sourceNodeId": "n-src2",
+            "pattern": {
+              "type": "burst",
+              "baseRps": 10,
+              "burstRps": 1000,
+              "periodMs": 1,
+              "burstMs": 3600000
+            }
+          },
+          {
+            "id": "t-p",
+            "sourceNodeId": "n-src2",
+            "pattern": {
+              "type": "poisson",
+              "meanRps": 33.3
+            }
+          }
+        ],
+        "faults": [
+          {
+            "type": "crash",
+            "id": "f-crash",
+            "nodeId": "n-svc",
+            "startMs": 0,
+            "durationMs": 1
+          },
+          {
+            "type": "latency",
+            "id": "f-lat-node",
+            "target": {
+              "nodeId": "n-svc"
+            },
+            "startMs": 1,
+            "durationMs": 2,
+            "addedUs": 3600000000
+          },
+          {
+            "type": "latency",
+            "id": "f-lat-edge",
+            "target": {
+              "edgeId": "e-gw-svc"
+            },
+            "startMs": 1,
+            "durationMs": 2,
+            "addedUs": 0
+          },
+          {
+            "type": "errorRate",
+            "id": "f-err",
+            "target": {
+              "nodeId": "n-third"
+            },
+            "startMs": 5,
+            "durationMs": 5,
+            "probability": 1
+          },
+          {
+            "type": "partition",
+            "id": "f-part",
+            "edgeId": "e-consume",
+            "startMs": 10,
+            "durationMs": 10
+          },
+          {
+            "type": "brokerDelay",
+            "id": "f-brk",
+            "nodeId": "n-brk",
+            "startMs": 10,
+            "durationMs": 10,
+            "addedUs": 1500
+          },
+          {
+            "type": "dbSlowdown",
+            "id": "f-db",
+            "nodeId": "n-db",
+            "startMs": 10,
+            "durationMs": 10,
+            "factor": 2.5
+          }
+        ]
+      },
+      {
+        "id": "s-2",
+        "name": "Second",
+        "seed": 0,
+        "durationMs": 1000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "s-1"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [
+        {
+          "category": "messaging.transport",
+          "option": "rabbitmq"
+        },
+        {
+          "category": "persistence.orm",
+          "option": "ef-core"
+        }
+      ],
+      "packageVersions": [
+        {
+          "packageId": "Npgsql.EntityFrameworkCore.PostgreSQL",
+          "version": "10.0.0"
+        },
+        {
+          "packageId": "Some_Package",
+          "version": "1.2.3-preview.1+build.5"
+        }
+      ],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [
+      {
+        "nodeId": "n-svc",
+        "options": [],
+        "packageVersions": [
+          {
+            "packageId": "Polly.Core",
+            "version": "8.6.4"
+          }
+        ]
+      },
+      {
+        "nodeId": "n-wrk",
+        "options": [
+          {
+            "category": "persistence.orm",
+            "option": "dapper"
+          }
+        ],
+        "packageVersions": []
+      }
+    ],
+    "deployment": {
+      "target": "local",
+      "region": "westeurope",
+      "environment": "dev",
+      "mapping": [
+        {
+          "nodeId": "n-svc",
+          "mappingId": "container-app"
+        },
+        {
+          "nodeId": "n-brk",
+          "mappingId": "service-bus"
+        }
+      ],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": "Order intake with asynchronous fulfilment."
+    },
+    "components": [
+      {
+        "nodeId": "n-svc",
+        "responsibilities": [
+          "Accept and validate orders",
+          "Publish order events"
+        ]
+      },
+      {
+        "nodeId": "n-wrk",
+        "responsibilities": []
+      }
+    ],
+    "applications": [
+      {
+        "id": "app-orders",
+        "name": "Orders",
+        "nodeIds": [
+          "n-svc",
+          "n-wrk"
+        ],
+        "organization": "vertical-slice",
+        "organizationDecision": {
+          "status": "confirmed",
+          "source": "user",
+          "strength": "preference",
+          "rationale": "Features change independently."
+        },
+        "modules": [
+          {
+            "id": "m-intake",
+            "name": "Intake",
+            "responsibility": "Order submission"
+          },
+          {
+            "id": "m-shared",
+            "name": "Shared kernel",
+            "responsibility": ""
+          }
+        ],
+        "dependencyRules": [
+          {
+            "id": "r-1",
+            "fromModuleId": "m-intake",
+            "toModuleId": "m-shared",
+            "rule": "allowed"
+          },
+          {
+            "id": "r-2",
+            "fromModuleId": "m-shared",
+            "toModuleId": "m-intake",
+            "rule": "forbidden"
+          }
+        ],
+        "conventions": [
+          "Tests mirror feature folders"
+        ]
+      },
+      {
+        "id": "app-edge",
+        "name": "Edge",
+        "nodeIds": [],
+        "organizationDecision": {
+          "status": "delegated"
+        },
+        "modules": [],
+        "dependencyRules": [],
+        "conventions": []
+      }
+    ],
+    "technologies": [
+      {
+        "id": "t-db",
+        "capability": "database",
+        "scope": {
+          "level": "component",
+          "targetId": "n-db"
+        },
+        "choice": "PostgreSQL",
+        "decision": {
+          "status": "proposed",
+          "source": "recommendation",
+          "strength": "recommended"
+        }
+      },
+      {
+        "id": "t-lang",
+        "capability": "language-framework",
+        "scope": {
+          "level": "application",
+          "targetId": "app-orders"
+        },
+        "choice": ".NET",
+        "decision": {
+          "status": "confirmed",
+          "source": "user",
+          "strength": "required"
+        }
+      },
+      {
+        "id": "t-obs",
+        "capability": "observability",
+        "scope": {
+          "level": "system"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "t-auth",
+        "capability": "authentication",
+        "scope": {
+          "level": "system"
+        },
+        "decision": {
+          "status": "delegated",
+          "rationale": "Depends on the existing identity provider."
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "p-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "connection",
+          "targetId": "e-svc-pub"
+        },
+        "purpose": "Publish order events only when the order is stored.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "An order saved without its event is detected by a test"
+        ]
+      },
+      {
+        "id": "p-cqrs",
+        "pattern": "cqrs",
+        "scope": {
+          "level": "application",
+          "targetId": "app-orders"
+        },
+        "purpose": "",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-latency",
+        "attribute": "performance-scaling",
+        "scope": {
+          "level": "component",
+          "targetId": "n-svc"
+        },
+        "requirement": "Order submission responds quickly under peak load",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 250,
+          "unit": "ms"
+        },
+        "mechanisms": [
+          "Cache product lookups"
+        ],
+        "implementation": [
+          "Avoid synchronous calls to the third-party API"
+        ],
+        "verification": [
+          "Load test at the expected peak"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-avail",
+        "attribute": "reliability",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "Orders are not lost when the broker is unavailable",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "d-1",
+        "title": "Use an outbox for order events",
+        "statement": "Order events are written with the order.",
+        "rationale": "Avoids dual writes.",
+        "status": "accepted",
+        "relatedIds": [
+          "p-outbox",
+          "n-svc",
+          "e-svc-pub"
+        ]
+      }
+    ],
+    "constraints": [
+      {
+        "id": "c-1",
+        "statement": "Runs in a single cloud region"
+      }
+    ],
+    "assumptions": [
+      {
+        "id": "a-1",
+        "statement": "Peak traffic is about ten times the daily average"
+      }
+    ]
+  }
+}

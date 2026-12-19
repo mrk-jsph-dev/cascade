@@ -70,6 +70,14 @@ internal static class Violations
         ["CAS-E105"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]!.AsArray().Add(
             JsonNode.Parse("""{"type":"brokerDelay","id":"f-wrong","nodeId":"n-orders-db","startMs":1000,"durationMs":1000,"addedUs":5000}"""))),
         ["CAS-W101"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]![0]!["startMs"] = 100_000),
+        ["CAS-I001"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
+        ["CAS-W103"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
+        ["CAS-E206"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
+        ["CAS-E207"] = () => Examples.Ecommerce_(d =>
+        {
+            d["style"] = null;
+            d["design"]!["system"]!["styleDecision"] = new JsonObject { ["status"] = "unresolved" };
+        }),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 
         // Generation
@@ -114,6 +122,16 @@ internal static class Violations
         ["CAS-P012"] = () => Examples.Ecommerce_(d => d.Operation("n-inventory", "op-reserve-stock")["trigger"]!["contractId"] = "c-payment-completed"),
         ["CAS-P013"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders-cache")["spec"]!["ttlMs"] = 90_000_000),
     };
+
+    public static JsonNode Draft(string id, string source, string target) =>
+        new JsonObject
+        {
+            ["kind"] = "draft",
+            ["id"] = id,
+            ["source"] = new JsonObject { ["nodeId"] = source },
+            ["target"] = new JsonObject { ["nodeId"] = target },
+            ["spec"] = new JsonObject(),
+        };
 
     public static JsonNode Http(string id, string source, string target, int? timeoutMs = null)
     {

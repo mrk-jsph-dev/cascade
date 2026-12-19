@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "01JF0000000000000000000000",
   "name": "Blank",
   "description": "",
@@ -50,5 +50,22 @@
       "iac": "opentofu-hcl",
       "pipeline": "github-actions-oidc"
     }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "inherited"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
   }
 }

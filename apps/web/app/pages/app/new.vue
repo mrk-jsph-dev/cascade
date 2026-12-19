@@ -23,6 +23,8 @@ const template = computed(() => (startFrom.value === BLANK ? undefined : findTem
 const name = ref(template.value ? template.value.document.name : '')
 const description = ref('')
 const style = ref<ArchitectureStyle>('event-driven')
+// The form starts with a style selected; only a style the user picks is recorded as their choice.
+const styleChosen = ref(false)
 const submitted = ref(false)
 
 // The name follows the chosen template until the user types a name of their own.
@@ -49,7 +51,11 @@ async function submit(): Promise<void> {
         ...(description.value.trim() ? { description: description.value.trim() } : {}),
       })
     : await workspace.create(createBlankDocument({
-        name: trimmedName, description: description.value.trim(), style: style.value, provenance: versions,
+        name: trimmedName,
+        description: description.value.trim(),
+        style: style.value,
+        ...(styleChosen.value ? {} : { styleDecision: { status: 'proposed', source: 'default' } as const }),
+        provenance: versions,
       }))
   if (project) await navigateTo(`/app/p/${encodeURIComponent(project.id)}/design`)
 }
@@ -165,7 +171,7 @@ async function submit(): Promise<void> {
               <Select
                 :model-value="effectiveStyle"
                 :disabled="!!template"
-                @update:model-value="value => (style = value as ArchitectureStyle)"
+                @update:model-value="value => { style = value as ArchitectureStyle; styleChosen = true }"
               >
                 <SelectTrigger
                   id="project-style"

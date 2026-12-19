@@ -9,7 +9,7 @@ const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspe
 const validation = (page: Page) => page.getByRole('region', { name: 'Validation' })
 
 async function openCheck(page: Page): Promise<void> {
-  if (!await validation(page).isVisible()) await page.getByRole('button', { name: /^Check/ }).click()
+  if (!await validation(page).isVisible()) await page.getByRole('button', { name: /^Design review/ }).click()
 }
 
 async function openInspector(page: Page): Promise<void> {
@@ -263,8 +263,8 @@ test('validation issues can be revealed and fixed with an undoable command', asy
   await expect(issue).toContainText(/Blocks simulation runs:\s*No/)
   await issue.getByRole('button', { name: /^Show:/ }).click()
   await expect(page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Payment Service', exact: true })).toHaveAttribute('aria-current', 'true')
-  await expect(validation(page)).toBeHidden()
-  await openCheck(page)
+  // The docked review stays open while its items are followed, so the next one is a click away.
+  await expect(validation(page)).toBeVisible()
   await issue.getByRole('button', { name: 'Enable circuit breaker' }).click()
   await expect(validation(page).getByText('No issues found')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()

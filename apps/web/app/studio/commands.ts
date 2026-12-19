@@ -3,14 +3,14 @@
 // command and hand it to the DocumentStore, which records it for undo/redo.
 import { createId } from '@cascade/model'
 import type {
-  ArchitectureStyle, CascadeDocument, Channel, Contract, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
+  ArchitectureStyle, CascadeDocument, Channel, Contract, Decision, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
 } from '@cascade/model'
-import { checkConnection, edgeChannelId } from './connectionRules'
+import { checkConnection, checkDraftConnection, edgeChannelId } from './connectionRules'
 import {
   findEdge, findNode, isServiceLike, NODE_HEIGHT, NODE_WIDTH, operationsOf, pruneDangling, replaceEdge, replaceNode,
   replaceOperation, setPositions, slugify, toIdentifier, uniqueName, uniqueSlug, withGroupId,
 } from './documentEdits'
-import { createEdge, createNode, DEFAULT_NODE_NAME, defaultChannel } from './nodeDefaults'
+import { createDraftEdge, createEdge, createNode, DEFAULT_NODE_NAME, defaultChannel } from './nodeDefaults'
 
 export interface Command {
   /** Shown in the undo/redo tooltips, e.g. "Add Service". */
@@ -121,6 +121,55 @@ export function connect(sourceId: string, targetId: string, options: { channelId
   }
 }
 
+/**
+ * Links two components without choosing what the link means. Any two different components may be
+ * linked this way; the draft stays out of simulation and generation until it is refined.
+ */
+export function connectAsDraft(sourceId: string, targetId: string, options: { intent?: string, newId?: IdSource } = {}): { command: Command, edgeId: string } {
+  const edgeId = (options.newId ?? createId)()
+  return {
+    edgeId,
+    command: {
+      label: 'Connect as draft',
+      apply(doc) {
+        const source = expectEntity(findNode(doc, sourceId), 'The source component')
+        const target = expectEntity(findNode(doc, targetId), 'The target component')
+        const check = checkDraftConnection(source, target)
+        if (!check.ok) throw new CommandError(check.reason)
+        return { ...doc, edges: [...doc.edges, createDraftEdge({ id: edgeId, source, target }, options.intent)] }
+      },
+    },
+  }
+}
+
+/**
+ * Turns a draft into the connection kind its endpoints allow, keeping its id and position in the
+ * edge list so references and undo stay one step. Refused, with the matrix's reason, when the
+ * endpoints have no allowed kind or the pair is already connected that way.
+ */
+export function refineDraft(edgeId: string): Command {
+  return {
+    label: 'Choose connection kind',
+    apply(doc) {
+      const edge = expectEntity(findEdge(doc, edgeId), 'The connection')
+      if (edge.kind !== 'draft') throw new CommandError('This connection already has a kind.')
+      const source = expectEntity(findNode(doc, edge.source.nodeId), 'The source component')
+      const target = expectEntity(findNode(doc, edge.target.nodeId), 'The target component')
+      const check = checkConnection(source, target, doc.edges.filter(item => item.id !== edgeId))
+      if (!check.ok) throw new CommandError(check.reason)
+      return replaceEdge(doc, edgeId, () => createEdge(check.kind, { id: edgeId, source, target, channelId: check.channelId }))
+    },
+  }
+}
+
+/** Records what the user means by a draft connection; an empty text removes it. */
+export function setDraftIntent(edgeId: string, intent: string): Command {
+  return updateEdge(edgeId, intent ? 'Describe draft connection' : 'Clear draft description', (edge) => {
+    if (edge.kind !== 'draft') return edge
+    return { ...edge, spec: intent ? { intent } : {} }
+  }, 'intent')
+}
+
 export function reconnect(edgeId: string, sourceId: string, targetId: string): Command {
   return {
     label: 'Reconnect components',
@@ -129,6 +178,11 @@ export function reconnect(edgeId: string, sourceId: string, targetId: string): C
       if (edge.source.nodeId === sourceId && edge.target.nodeId === targetId) return doc
       const source = expectEntity(findNode(doc, sourceId), 'The source component')
       const target = expectEntity(findNode(doc, targetId), 'The target component')
+      if (edge.kind === 'draft') {
+        const draftCheck = checkDraftConnection(source, target)
+        if (!draftCheck.ok) throw new CommandError(draftCheck.reason)
+        return replaceEdge(doc, edgeId, current => ({ ...current, source: { nodeId: sourceId }, target: { nodeId: targetId } }) as Edge)
+      }
       if ((edge.kind === 'publish' && edge.target.nodeId !== targetId)
         || (edge.kind === 'consume' && edge.source.nodeId !== sourceId)) {
         throw new CommandError('This connection refers to a specific broker channel. Choose the channel explicitly by creating a new connection.')
@@ -214,12 +268,55 @@ export function renameGroup(groupId: string, name: string): Command {
   }
 }
 
-export function updateDocumentInfo(info: { name?: string, description?: string, style?: ArchitectureStyle }): Command {
+export function updateDocumentInfo(info: { name?: string, description?: string }): Command {
   const field = Object.keys(info)[0] ?? 'info'
   return {
     label: 'Edit architecture details',
     coalesceKey: `document:${field}`,
     apply: doc => ({ ...doc, ...info }),
+  }
+}
+
+/** What the user does with the architecture style, and the provenance each choice records. */
+export type StyleChoice
+  = | { action: 'choose', style: ArchitectureStyle }
+    | { action: 'confirm' }
+    | { action: 'clear' }
+    | { action: 'delegate' }
+
+/**
+ * Sets the style together with its provenance, so the two never disagree. Choosing a style or
+ * confirming the current one records the user's decision; clearing leaves it unresolved; and
+ * delegating leaves it to the coding agent, which also means no value.
+ */
+export function setStyle(choice: StyleChoice): Command {
+  const labels = { choose: 'Choose architecture style', confirm: 'Confirm architecture style', clear: 'Clear architecture style', delegate: 'Leave architecture style to the coding agent' }
+  return {
+    label: labels[choice.action],
+    apply(doc) {
+      let style: ArchitectureStyle | null
+      let decision: Decision
+      switch (choice.action) {
+        case 'choose':
+          style = choice.style
+          decision = { status: 'confirmed', source: 'user' }
+          break
+        case 'confirm':
+          if (doc.style === null) throw new CommandError('There is no architecture style to confirm.')
+          style = doc.style
+          decision = { status: 'confirmed', source: 'user' }
+          break
+        case 'clear':
+          style = null
+          decision = { status: 'unresolved' }
+          break
+        case 'delegate':
+          style = null
+          decision = { status: 'delegated' }
+          break
+      }
+      return { ...doc, style, design: { ...doc.design, system: { ...doc.design.system, styleDecision: decision } } }
+    },
   }
 }
 

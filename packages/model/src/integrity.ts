@@ -2,7 +2,7 @@
 // reference resolves to an entity of the right kind. Semantic rules (which connections are
 // allowed, practice rules) belong to the engine's validator and are not checked here.
 import { MAX_REPORTED_ISSUES } from './limits'
-import type { CascadeDocument, Edge, Node, Operation, OperationStep } from './generated/types'
+import type { CascadeDocument, Decision, DesignScope, Edge, Node, Operation, OperationStep } from './generated/types'
 
 export interface IntegrityIssue {
   /** JSON Pointer to the offending value. */
@@ -69,6 +69,115 @@ export function reachableOperations(sourceId: string, edges: readonly Edge[], no
 /** Reachable operation IDs used by integrity checks and existing document commands. */
 export function reachableOperationIds(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): Set<string> {
   return new Set(reachableOperations(sourceId, edges, nodes).map(operation => operation.operationId))
+}
+
+/** Decision statuses that carry a value (a style, organization or technology choice). */
+export function decisionHasValue(decision: Decision): boolean {
+  return decision.status === 'confirmed' || decision.status === 'proposed'
+}
+
+/**
+ * Provenance rules shared by every decision: only the user or an accepted recommendation can
+ * confirm, an unconfirmed value says where it came from, and an open decision names no source.
+ * When `hasValue` is given, the value must be present exactly when the status carries one.
+ */
+function checkDecision(issues: IssueList, decision: Decision, path: string, hasValue?: boolean): void {
+  const { status, source } = decision
+  if (status === 'confirmed' && source !== 'user' && source !== 'recommendation') {
+    issues.add(`${path}/source`, 'A confirmed decision must come from the user or an accepted recommendation.')
+  }
+  else if (status === 'proposed' && (source === undefined || source === 'user')) {
+    issues.add(`${path}/source`, 'A proposed decision must say whether it was inherited, defaulted or recommended.')
+  }
+  else if ((status === 'unresolved' || status === 'delegated') && source !== undefined) {
+    issues.add(`${path}/source`, `A ${status} decision has no source.`)
+  }
+  if (hasValue !== undefined && hasValue !== decisionHasValue(decision)) {
+    issues.add(`${path}/status`, hasValue ? `A ${status} decision cannot have a value.` : `A ${status} decision needs a value.`)
+  }
+}
+
+function checkDesign(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, edges: ReadonlyMap<string, Edge>): void {
+  const design = doc.design
+  checkDecision(issues, design.system.styleDecision, '/design/system/styleDecision', doc.style !== null)
+
+  const described = new Set<string>()
+  design.components.forEach((component, c) => {
+    const path = `/design/components/${c}/nodeId`
+    if (!nodes.has(component.nodeId)) issues.add(path, `Node "${component.nodeId}" does not exist.`)
+    else if (described.has(component.nodeId)) issues.add(path, `Node "${component.nodeId}" is described twice.`)
+    described.add(component.nodeId)
+  })
+
+  // Design items share one id namespace so that decisions can refer to any of them.
+  const designIds = new Set<string>()
+  const claim = (id: string, path: string): void => {
+    if (designIds.has(id)) issues.add(path, `Duplicate design item id "${id}".`)
+    designIds.add(id)
+  }
+  design.applications.forEach((app, a) => claim(app.id, `/design/applications/${a}/id`))
+  for (const key of ['technologies', 'patterns', 'qualityRequirements', 'decisions', 'constraints', 'assumptions'] as const) {
+    design[key].forEach((item, i) => claim(item.id, `/design/${key}/${i}/id`))
+  }
+  const applicationIds = new Set(design.applications.map(app => app.id))
+
+  const assigned = new Set<string>()
+  design.applications.forEach((app, a) => {
+    const path = `/design/applications/${a}`
+    app.nodeIds.forEach((nodeId, n) => {
+      if (!nodes.has(nodeId)) issues.add(`${path}/nodeIds/${n}`, `Node "${nodeId}" does not exist.`)
+      else if (assigned.has(nodeId)) issues.add(`${path}/nodeIds/${n}`, `Node "${nodeId}" belongs to more than one application.`)
+      assigned.add(nodeId)
+    })
+    checkDecision(issues, app.organizationDecision, `${path}/organizationDecision`, app.organization !== undefined)
+    const moduleIds = checkUnique(issues, app.modules, `${path}/modules`, 'module')
+    checkUnique(issues, app.dependencyRules, `${path}/dependencyRules`, 'dependency rule')
+    app.dependencyRules.forEach((rule, r) => {
+      const rulePath = `${path}/dependencyRules/${r}`
+      for (const key of ['fromModuleId', 'toModuleId'] as const) {
+        if (!moduleIds.has(rule[key])) issues.add(`${rulePath}/${key}`, `Module "${rule[key]}" does not exist in this application.`)
+      }
+      if (rule.fromModuleId === rule.toModuleId) issues.add(rulePath, 'A dependency rule needs two different modules.')
+    })
+  })
+
+  const checkScope = (scope: DesignScope, path: string): void => {
+    const { level, targetId } = scope
+    if (level === 'system') {
+      if (targetId !== undefined) issues.add(`${path}/targetId`, 'A system scope has no target.')
+      return
+    }
+    const exists = level === 'application' ? applicationIds.has.bind(applicationIds) : level === 'component' ? nodes.has.bind(nodes) : edges.has.bind(edges)
+    if (targetId === undefined) issues.add(path, `A ${level} scope must name its target.`)
+    else if (!exists(targetId)) issues.add(`${path}/targetId`, `The ${level} "${targetId}" does not exist.`)
+  }
+
+  design.technologies.forEach((technology, i) => {
+    const path = `/design/technologies/${i}`
+    checkScope(technology.scope, `${path}/scope`)
+    checkDecision(issues, technology.decision, `${path}/decision`, technology.choice !== undefined)
+  })
+  design.patterns.forEach((pattern, i) => {
+    const path = `/design/patterns/${i}`
+    checkScope(pattern.scope, `${path}/scope`)
+    checkDecision(issues, pattern.decision, `${path}/decision`)
+  })
+  design.qualityRequirements.forEach((requirement, i) => {
+    const path = `/design/qualityRequirements/${i}`
+    checkScope(requirement.scope, `${path}/scope`)
+    checkDecision(issues, requirement.decision, `${path}/decision`)
+    // Targets are never filled in by Cascade, so one can only exist as the user's confirmed input.
+    if (requirement.target !== undefined && (requirement.decision.status !== 'confirmed' || requirement.decision.source !== 'user')) {
+      issues.add(`${path}/target`, 'A quality target must be confirmed by the user.')
+    }
+  })
+  design.decisions.forEach((decision, i) => {
+    decision.relatedIds.forEach((id, r) => {
+      if (!nodes.has(id) && !edges.has(id) && !designIds.has(id)) {
+        issues.add(`/design/decisions/${i}/relatedIds/${r}`, `"${id}" is not a component, connection or design item.`)
+      }
+    })
+  })
 }
 
 /** Returns up to MAX_REPORTED_ISSUES problems; an empty list means every reference resolves. */
@@ -216,6 +325,7 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
       const edgeRef = 'edgeId' in fault ? fault.edgeId : 'target' in fault ? fault.target.edgeId : undefined
       if (nodeRef !== undefined && !nodes.has(nodeRef)) issues.add(faultPath, `Node "${nodeRef}" does not exist.`)
       if (edgeRef !== undefined && !edges.has(edgeRef)) issues.add(faultPath, `Edge "${edgeRef}" does not exist.`)
+      else if (edgeRef !== undefined && edges.get(edgeRef)?.kind === 'draft') issues.add(faultPath, `Edge "${edgeRef}" is a draft connection, which is not simulated.`)
       if (fault.type === 'brokerDelay' && nodes.get(fault.nodeId)?.kind !== 'broker') {
         issues.add(`${faultPath}/nodeId`, `Node "${fault.nodeId}" is not a broker.`)
       }
@@ -237,6 +347,8 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
       issues.add(`/implementation/deployment/mapping/${i}/nodeId`, `Node "${mapping.nodeId}" does not exist.`)
     }
   })
+
+  checkDesign(issues, doc, nodes, edges)
 
   return issues.items
 }

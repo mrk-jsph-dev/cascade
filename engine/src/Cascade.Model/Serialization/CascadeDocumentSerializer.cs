@@ -22,7 +22,7 @@ public static class CascadeDocumentSerializer
     public const string Format = "cascade.architecture";
 
     /// <summary>The only schema version this engine reads.</summary>
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     private static readonly JsonTypeInfo<CascadeDocument> TypeInfo = CreateTypeInfo();
 
@@ -136,6 +136,17 @@ public static class CascadeDocumentSerializer
         options.Converters.Add(new JsonStringEnumConverter<PublishDelivery>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<QueryMode>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<RetryBackoff>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<ApplicationOrganization>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<CapabilityGroup>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DecisionSource>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DecisionStatus>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DecisionStrength>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DependencyRuleKind>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DesignDecisionStatus>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<EngineeringPattern>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<QualityDimension>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<ScopeLevel>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<TargetComparator>(namingPolicy: null, allowIntegerValues: false));
         options.MakeReadOnly();
         return (JsonTypeInfo<CascadeDocument>)options.GetTypeInfo(typeof(CascadeDocument));
     }

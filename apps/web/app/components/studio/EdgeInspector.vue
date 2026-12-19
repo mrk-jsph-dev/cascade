@@ -6,9 +6,10 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { deleteElements, setEdgeChannel, updateEdge } from '~/studio/commands'
-import { EDGE_KIND_LABEL, edgeChannelId } from '~/studio/connectionRules'
+import { deleteElements, refineDraft, setDraftIntent, setEdgeChannel, updateEdge } from '~/studio/commands'
+import { checkConnection, EDGE_KIND_LABEL, edgeChannelId } from '~/studio/connectionRules'
 import { findNode, operationsOf } from '~/studio/documentEdits'
+import { statement } from '~/studio/fieldRules'
 
 /** Settings of one connection: endpoints and protocol settings, and simulation parameters. */
 const props = defineProps<{ edge: Edge }>()
@@ -32,8 +33,17 @@ const usedBy = computed(() => doc.value.nodes.flatMap(node => operationsOf(node)
   .filter(op => op.steps.some(s => s.edgeId === props.edge.id) || (op.trigger.type === 'message' && op.trigger.edgeId === props.edge.id))
   .map(op => `${node.name}.${op.name}`)))
 
+/** The edge when it has a chosen kind; drafts have no simulation parameters to edit. */
+const typed = computed(() => props.edge.kind === 'draft' ? undefined : props.edge)
+
+/** What refining the draft would produce, or why it cannot be refined. */
+const refinement = computed(() => {
+  if (props.edge.kind !== 'draft' || !source.value || !target.value) return undefined
+  return checkConnection(source.value, target.value, doc.value.edges.filter(e => e.id !== props.edge.id))
+})
+
 function patchSim(label: string, key: string, update: (sim: EdgeSim) => EdgeSim): void {
-  studio.execute(updateEdge(props.edge.id, label, e => ({ ...e, sim: update(e.sim) }) as Edge, `sim.${key}`))
+  studio.execute(updateEdge(props.edge.id, label, e => (e.kind === 'draft' ? e : { ...e, sim: update(e.sim) }) as Edge, `sim.${key}`))
 }
 
 function withoutLatency({ dropProbability }: EdgeSim): EdgeSim {
@@ -72,7 +82,10 @@ function remove(): void {
         <TabsTrigger value="connection">
           Connection
         </TabsTrigger>
-        <TabsTrigger value="simulation">
+        <TabsTrigger
+          v-if="typed"
+          value="simulation"
+        >
           Simulation
         </TabsTrigger>
         <TabsTrigger value="advanced">
@@ -101,7 +114,7 @@ function remove(): void {
               Protocol
             </dt>
             <dd class="text-text">
-              {{ EDGE_KIND_LABEL[props.edge.kind] }}
+              {{ props.edge.kind === 'draft' ? 'Not chosen' : EDGE_KIND_LABEL[props.edge.kind] }}
             </dd>
           </dl>
           <div
@@ -131,6 +144,37 @@ function remove(): void {
             :disabled="disabled"
             @commit="v => studio.execute(setEdgeChannel(props.edge.id, v))"
           />
+        </InspectorSection>
+        <InspectorSection
+          v-if="props.edge.kind === 'draft'"
+          title="Draft"
+        >
+          <p class="text-xs text-text-muted">
+            A draft records that these components are related without saying how. It is not simulated, generated or reported as a verified relationship until you choose its kind.
+          </p>
+          <TextField
+            label="What it means"
+            :value="props.edge.spec.intent ?? ''"
+            placeholder="For example: sends settled orders nightly"
+            :validate="text => text === '' ? null : statement(text)"
+            :disabled="disabled"
+            @commit="v => studio.execute(setDraftIntent(props.edge.id, v.trim()))"
+          />
+          <DisabledReason
+            v-slot="{ describedBy }"
+            :reason="disabled ? 'Editing is unavailable here.' : refinement && !refinement.ok ? refinement.reason : undefined"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="disabled || !refinement?.ok"
+              :aria-describedby="describedBy"
+              data-testid="refine-draft"
+              @click="studio.execute(refineDraft(props.edge.id))"
+            >
+              {{ refinement?.ok ? `Make it ${EDGE_KIND_LABEL[refinement.kind]}` : 'Choose connection kind' }}
+            </Button>
+          </DisabledReason>
         </InspectorSection>
         <InspectorSection
           v-if="props.edge.kind === 'http'"
@@ -170,7 +214,10 @@ function remove(): void {
             @commit="v => studio.execute(updateEdge(props.edge.id, 'Change idempotency', e => (e.kind === 'consume' ? { ...e, spec: { idempotency: v as 'none' | 'inbox' } } : e)))"
           />
         </InspectorSection>
-        <InspectorSection title="Used by">
+        <InspectorSection
+          v-if="typed"
+          title="Used by"
+        >
           <ul
             v-if="usedBy.length > 0"
             class="grid gap-1 font-mono text-xs text-text"
@@ -191,26 +238,27 @@ function remove(): void {
         </InspectorSection>
       </TabsContent>
       <TabsContent
+        v-if="typed"
         value="simulation"
         class="grid gap-4 pt-4"
       >
         <InspectorSection title="Network">
           <SwitchField
             label="Network latency"
-            :value="props.edge.sim.networkLatency !== undefined"
+            :value="typed.sim.networkLatency !== undefined"
             :disabled="disabled"
             @commit="v => patchSim(v ? 'Add network latency' : 'Remove network latency', 'latency.on', s => v ? { ...s, networkLatency: { type: 'uniform', minUs: 300, maxUs: 1200 } } : withoutLatency(s))"
           />
           <DistributionField
-            v-if="props.edge.sim.networkLatency"
+            v-if="typed.sim.networkLatency"
             label="Latency"
-            :value="props.edge.sim.networkLatency"
+            :value="typed.sim.networkLatency"
             :disabled="disabled"
             @commit="v => patchSim('Change network latency', 'latency', s => ({ networkLatency: v, ...(s.dropProbability !== undefined ? { dropProbability: s.dropProbability } : {}) }))"
           />
           <PercentField
             label="Drop probability"
-            :value="props.edge.sim.dropProbability ?? 0"
+            :value="typed.sim.dropProbability ?? 0"
             :disabled="disabled"
             help="Chance a request or message is lost in transit."
             @commit="v => patchSim('Change drop probability', 'drop', s => (v === 0 ? withoutDrop(s) : { ...s, dropProbability: v }))"

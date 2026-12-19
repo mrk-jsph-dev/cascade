@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps, type Edge } from '@xyflow/vue'
-import type { EdgeKind } from '@cascade/model'
+import type { ConnectionKind } from '~/studio/connectionRules'
 import { computed } from 'vue'
 
 export interface LabEdgeData extends Record<string, unknown> {
-  kind: EdgeKind
+  kind: ConnectionKind
   label: string
   /** Requests or messages sent over the connection in the displayed second. */
   count: number
@@ -23,7 +23,8 @@ export type LabFlowEdge = Edge<LabEdgeData, 'lab'>
  * A connection in the Simulation Lab. Traffic is drawn as dots moving along the path, spaced by
  * the real count of requests or messages in the displayed second: more traffic, denser dots, and
  * no dots without traffic. Failures tint the dots and the stroke. The label always states the
- * rate in text, which is what remains when motion is reduced.
+ * rate in text, which is what remains when motion is reduced. Draft connections are not
+ * simulated: they stay dotted and say so instead of showing a rate.
  */
 const props = defineProps<EdgeProps<LabFlowEdge>>()
 
@@ -56,7 +57,7 @@ const breakerText = { none: '', closed: '', open: 'breaker open', halfOpen: 'bre
     :id="props.id"
     :path="geometry[0]"
     :marker-end="props.markerEnd"
-    :style="{ stroke, strokeWidth: data.breaker === 'open' ? 2 : 1.5, strokeDasharray: data.breaker === 'open' ? '6 4' : undefined }"
+    :style="{ stroke, strokeWidth: data.breaker === 'open' ? 2 : 1.5, strokeDasharray: data.kind === 'draft' ? '2 4' : data.breaker === 'open' ? '6 4' : undefined }"
   />
   <path
     v-if="data.count > 0"
@@ -72,7 +73,10 @@ const breakerText = { none: '', closed: '', open: 'breaker open', halfOpen: 'bre
       :class="data.breaker === 'open' || failing ? 'border-failure' : 'border-control-border'"
       :style="{ transform: `translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)` }"
     >
-      {{ data.label }}<template v-if="data.active">
+      {{ data.label }}<span
+        v-if="data.kind === 'draft'"
+        class="text-text-muted"
+      > · not simulated</span><template v-else-if="data.active">
         <span class="font-mono text-text-muted"> · {{ data.count }}/s</span>
         <span
           v-if="data.errors > 0"

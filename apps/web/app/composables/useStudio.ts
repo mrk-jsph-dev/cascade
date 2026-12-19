@@ -49,6 +49,8 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   /** Component whose connect dialog is open (keyboard alternative to dragging a connection). */
   const connectFrom = shallowRef<string | null>(null)
   const reconnectEnd = shallowRef<{ edgeId: string, end: 'source' | 'target' } | null>(null)
+  /** Connection whose popover is open, with the element it is anchored to and returns focus to. */
+  const connectionEditor = shallowRef<{ edgeId: string, anchor: HTMLElement } | null>(null)
 
   /** The Design workspace supports compact editing. Other modes still use wide editing controls. */
   const lockedElsewhere = computed(() => open.readOnly.value)
@@ -83,7 +85,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
 
     const initial = state.status === 'ready'
       ? state.document
-      : createBlankDocument({ id: projectId, name: 'Untitled', style: 'modular-monolith', provenance: versions })
+      : createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
     let project: ProjectRecord | undefined = state.status === 'ready' ? state.project : undefined
     const status = localStatus
     const controller = new AutosaveController({
@@ -109,7 +111,9 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
         if (next.state === 'error' && !disposed) {
           toast.error(next.error?.quota
             ? 'Browser storage is full. Your changes are kept in this tab; export the project or free up space.'
-            : `Saving failed: ${next.error?.message ?? 'unknown error'}. Your changes are kept in this tab.`)
+            : `Saving failed: ${next.error?.message ?? 'unknown error'}. Your changes are kept in this tab.`,
+          // A fixed id replaces the previous failure toast instead of stacking a copy per retry.
+          { id: 'project-save-error' })
         }
       },
     })
@@ -197,6 +201,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     reveal,
     connectFrom,
     reconnectEnd,
+    connectionEditor,
     lockedElsewhere,
     narrow,
     editable,

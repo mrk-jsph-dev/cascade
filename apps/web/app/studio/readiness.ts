@@ -1,0 +1,115 @@
+// Design readiness: how far a design is from being a planning input, and which decisions are
+// still open. Derived from the document and the latest validation report; nothing is stored.
+import { ARCHITECTURE_STYLES, type CascadeDocument, type Decision } from '@cascade/model'
+import type { ValidationIssue } from '~/engine/protocol'
+import { CAPABILITY_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
+
+/**
+ * contradiction: the model has blocking errors. conceptual-draft: no components yet, or some
+ * connections have no chosen meaning. configured: every connection has a kind, but decisions are
+ * open. planning-ready: nothing is open; delegated decisions do not count as open, because the
+ * coding agent settles them while planning.
+ */
+export type ReadinessLevel = 'contradiction' | 'conceptual-draft' | 'configured' | 'planning-ready'
+
+export interface OpenItem {
+  /** Stable key for lists. */
+  key: string
+  label: string
+  /** unresolved: nothing chosen. unconfirmed: a value exists that the user has not confirmed. */
+  state: 'unresolved' | 'unconfirmed' | 'draft'
+  /** What selecting the item should focus, when it is a canvas element. */
+  target?: { nodeId?: string, edgeId?: string }
+}
+
+export interface Readiness {
+  level: ReadinessLevel
+  open: OpenItem[]
+  delegated: number
+  contradictions: number
+}
+
+export const READINESS_LABEL: Record<ReadinessLevel, string> = {
+  'contradiction': 'Blocking contradiction',
+  'conceptual-draft': 'Conceptual draft',
+  'configured': 'Configured, decisions open',
+  'planning-ready': 'Planning-ready',
+}
+
+const SOURCE_PHRASE: Record<NonNullable<Decision['source']>, string> = {
+  user: 'chosen by you',
+  inherited: 'carried over, not confirmed',
+  default: 'filled in by Cascade, not confirmed',
+  recommendation: 'recommended, not confirmed',
+}
+
+/** Plain-language provenance of a decision, as shown next to its value. */
+export function describeDecision(decision: Decision): string {
+  switch (decision.status) {
+    case 'confirmed': return decision.source === 'recommendation' ? 'Recommendation accepted by you' : 'Chosen by you'
+    case 'proposed': return decision.source ? capitalize(SOURCE_PHRASE[decision.source]) : 'Not confirmed'
+    case 'unresolved': return 'Not chosen yet'
+    case 'delegated': return 'Left to the coding agent'
+  }
+}
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function openState(decision: Decision): OpenItem['state'] | null {
+  if (decision.status === 'unresolved') return 'unresolved'
+  if (decision.status === 'proposed') return 'unconfirmed'
+  return null
+}
+
+export function assessReadiness(doc: CascadeDocument, issues: readonly ValidationIssue[]): Readiness {
+  const open: OpenItem[] = []
+  const names = new Map(doc.nodes.map(node => [node.id, node.name]))
+  let delegated = 0
+  const visit = (decision: Decision, item: Omit<OpenItem, 'state'>): void => {
+    if (decision.status === 'delegated') delegated++
+    const state = openState(decision)
+    if (state) open.push({ ...item, state })
+  }
+
+  const styleLabel = doc.style === null ? 'Architecture style' : `Architecture style: ${ARCHITECTURE_STYLES.find(s => s.value === doc.style)?.label ?? doc.style}`
+  visit(doc.design.system.styleDecision, { key: 'style', label: styleLabel })
+
+  let drafts = 0
+  for (const edge of doc.edges) {
+    if (edge.kind !== 'draft') continue
+    drafts++
+    const ends = `${names.get(edge.source.nodeId) ?? edge.source.nodeId} → ${names.get(edge.target.nodeId) ?? edge.target.nodeId}`
+    open.push({ key: `edge:${edge.id}`, label: `Draft connection ${ends}`, state: 'draft', target: { edgeId: edge.id } })
+  }
+
+  for (const app of doc.design.applications) {
+    const nodeId = app.nodeIds.length === 1 ? app.nodeIds[0] : undefined
+    visit(app.organizationDecision, { key: `app:${app.id}`, label: `Code organization of ${app.name}`, ...(nodeId ? { target: { nodeId } } : {}) })
+  }
+  const scoped = (scope: Parameters<typeof scopeTarget>[0]) => {
+    const target = scopeTarget(scope)
+    return { where: scopeName(doc, scope), ...(target ? { target } : {}) }
+  }
+  for (const item of doc.design.technologies) {
+    const { where, ...target } = scoped(item.scope)
+    visit(item.decision, { key: `technology:${item.id}`, label: `${CAPABILITY_LABEL[item.capability]} · ${where}`, ...target })
+  }
+  for (const item of doc.design.patterns) {
+    const { where, ...target } = scoped(item.scope)
+    visit(item.decision, { key: `pattern:${item.id}`, label: `${PATTERN_LABEL[item.pattern]} · ${where}`, ...target })
+  }
+  for (const item of doc.design.qualityRequirements) {
+    const { where, ...target } = scoped(item.scope)
+    visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
+  }
+
+  const contradictions = issues.filter(issue => issue.severity === 'error' && issue.scope === 'model').length
+  const level: ReadinessLevel = contradictions > 0
+    ? 'contradiction'
+    : doc.nodes.length === 0 || drafts > 0
+      ? 'conceptual-draft'
+      : open.length > 0 ? 'configured' : 'planning-ready'
+  return { level, open, delegated, contradictions }
+}

@@ -1,19 +1,22 @@
 // Projects the document onto the canvas: one flow node per component, one background node per
 // group, one flow edge per connection. The canvas owns transient state (measured sizes, selection,
 // in-progress drags); everything else is derived from the document on each change.
-import type { CascadeDocument, Edge, EdgeKind, Node as ModelNode, NodeKind } from '@cascade/model'
+import type { CascadeDocument, Edge, Node as ModelNode, NodeKind } from '@cascade/model'
 import type { Edge as FlowEdgeBase, Node } from '@xyflow/vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import type { ValidationIssue } from '~/engine/protocol'
-import { EDGE_KIND_LABEL } from './connectionRules'
+import { EDGE_KIND_LABEL, type ConnectionKind } from './connectionRules'
 import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 import { NODE_KIND_INFO } from './nodeKinds'
+import type { OverlayChip } from './overlays'
 
 export interface ArchNodeData extends Record<string, unknown> {
   kind: NodeKind
   name: string
   subtitle: string
   status: { kind: StatusKind, label: string } | null
+  /** Overlay or review annotations shown under the card. */
+  chips?: readonly OverlayChip[]
 }
 
 export interface GroupNodeData extends Record<string, unknown> {
@@ -21,14 +24,28 @@ export interface GroupNodeData extends Record<string, unknown> {
 }
 
 export interface ArchEdgeData extends Record<string, unknown> {
-  kind: EdgeKind
+  kind: ConnectionKind
   label: string
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
+  chips?: readonly OverlayChip[]
+}
+
+export interface BoundaryNodeData extends Record<string, unknown> {
+  name: string
+}
+
+/** Annotations layered over the architecture by an overlay or the design review; never stored. */
+export interface CanvasAnnotations {
+  nodes: ReadonlyMap<string, readonly OverlayChip[]>
+  edges: ReadonlyMap<string, readonly OverlayChip[]>
+  boundaries: ReadonlyArray<{ id: string, name: string, nodeIds: readonly string[] }>
 }
 
 /** Group background nodes use this id prefix, so they never collide with component ids. */
 export const GROUP_NODE_PREFIX = 'group:'
+/** Boundary nodes drawn by an overlay; like groups they are not components. */
+export const BOUNDARY_NODE_PREFIX = 'boundary:'
 
 /** Fields of a flow node or edge the canvas maintains; carried over when the projection is rebuilt. */
 export interface CanvasState {
@@ -40,7 +57,8 @@ export interface CanvasState {
 
 export type ArchFlowNode = Node<ArchNodeData, 'arch'>
 export type GroupFlowNode = Node<GroupNodeData, 'archGroup'>
-export type FlowNode = ArchFlowNode | GroupFlowNode
+export type BoundaryFlowNode = Node<BoundaryNodeData, 'archBoundary'>
+export type FlowNode = ArchFlowNode | GroupFlowNode | BoundaryFlowNode
 export type FlowEdge = FlowEdgeBase<ArchEdgeData, 'arch'>
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -136,6 +154,7 @@ export interface ProjectionInput {
   validated: boolean
   editable: boolean
   compact?: boolean
+  annotations?: CanvasAnnotations
   previousNodes: ReadonlyMap<string, CanvasState>
   previousEdges: ReadonlyMap<string, CanvasState>
 }
@@ -144,6 +163,10 @@ function carry<T extends CanvasState>(item: T, previous: CanvasState | undefined
   if (previous?.selected) item.selected = true
   if (previous?.measured) item.measured = previous.measured
   return item
+}
+
+function chipText(chips: readonly OverlayChip[] | undefined): string {
+  return chips?.length ? `, ${chips.map(c => c.label).join(', ')}` : ''
 }
 
 export function projectNodes(input: ProjectionInput): FlowNode[] {
@@ -170,6 +193,31 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
     }, input.previousNodes.get(id)))
   }
 
+  const BOUNDARY_PADDING = 32
+  const BOUNDARY_LABEL = 36
+  for (const boundary of input.annotations?.boundaries ?? []) {
+    const placed = boundary.nodeIds.flatMap(id => positions.get(id) ?? [])
+    if (placed.length === 0) continue
+    const left = Math.min(...placed.map(p => p.x)) - BOUNDARY_PADDING
+    const top = Math.min(...placed.map(p => p.y)) - BOUNDARY_PADDING - BOUNDARY_LABEL
+    const right = Math.max(...placed.map(p => p.x)) + NODE_WIDTH + BOUNDARY_PADDING
+    // Room below the cards for their overlay chips.
+    const bottom = Math.max(...placed.map(p => p.y)) + NODE_HEIGHT + BOUNDARY_PADDING + 24
+    result.push({
+      id: `${BOUNDARY_NODE_PREFIX}${boundary.id}`,
+      type: 'archBoundary',
+      position: { x: left, y: top },
+      data: { name: boundary.name },
+      width: right - left,
+      height: bottom - top,
+      draggable: false,
+      connectable: false,
+      selectable: false,
+      focusable: false,
+      zIndex: -2,
+    })
+  }
+
   doc.nodes.forEach((node, index) => {
     const position = positions.get(node.id) ?? { x: index * 280, y: 0 }
     const status = nodeStatus(issuesByNode.get(node.id), input.validated)
@@ -177,14 +225,14 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       id: node.id,
       type: 'arch',
       position: { x: position.x, y: position.y },
-      data: { kind: node.kind, name: node.name, subtitle: input.compact ? NODE_KIND_INFO[node.kind].label : nodeSubtitle(node, doc), status },
+      data: { kind: node.kind, name: node.name, subtitle: input.compact ? NODE_KIND_INFO[node.kind].label : nodeSubtitle(node, doc), status, chips: input.annotations?.nodes.get(node.id) },
       // The card has a fixed size. Declaring it lets the flow lay out and show the node at once,
       // including after the projection is rebuilt, instead of hiding it until it is re-measured.
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       draggable: editable,
       connectable: editable,
-      ariaLabel: `${node.name}, ${node.kind}${status ? `, ${status.label}` : ''}`,
+      ariaLabel: `${node.name}, ${node.kind}${status ? `, ${status.label}` : ''}${chipText(input.annotations?.nodes.get(node.id))}`,
     }, input.previousNodes.get(node.id)))
   })
   return result
@@ -208,8 +256,13 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
       source: edge.source.nodeId,
       target: edge.target.nodeId,
       ...edgeHandles(source, target),
-      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null },
-      ariaLabel: `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`,
+      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null, chips: input.annotations?.edges.get(edge.id) },
+      // @xyflow/vue 2.1.0 writes `tabIndex` on the edge's SVG group, where attribute names are
+      // case-sensitive, so the edge is not focusable. A lowercase tabindex makes it reachable.
+      domAttributes: { tabindex: 0 },
+      ariaLabel: (edge.kind === 'draft'
+        ? `Draft connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}${edge.spec.intent ? `: ${edge.spec.intent}` : ''}, meaning not chosen`
+        : `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`) + chipText(input.annotations?.edges.get(edge.id)),
     }, input.previousEdges.get(edge.id))
   })
 }
