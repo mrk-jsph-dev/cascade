@@ -75,7 +75,7 @@ function remove(): void {
       :key="props.node.id"
       default-value="configuration"
     >
-      <TabsList>
+      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
         <TabsTrigger value="configuration">
           Configuration
         </TabsTrigger>
@@ -102,6 +102,7 @@ function remove(): void {
       >
         <InspectorSection title="General">
           <TextField
+            data-component-name
             label="Name"
             :value="props.node.name"
             :validate="nameRule"

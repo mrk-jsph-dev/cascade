@@ -68,7 +68,7 @@ function remove(): void {
       :key="props.edge.id"
       default-value="connection"
     >
-      <TabsList>
+      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
         <TabsTrigger value="connection">
           Connection
         </TabsTrigger>
@@ -104,6 +104,25 @@ function remove(): void {
               {{ EDGE_KIND_LABEL[props.edge.kind] }}
             </dd>
           </dl>
+          <div
+            v-if="!disabled"
+            class="flex flex-wrap gap-2"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              @click="studio.reconnectEnd.value = { edgeId: props.edge.id, end: 'source' }"
+            >
+              Change source
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              @click="studio.reconnectEnd.value = { edgeId: props.edge.id, end: 'target' }"
+            >
+              Change target
+            </Button>
+          </div>
           <SelectField
             v-if="broker"
             label="Channel"

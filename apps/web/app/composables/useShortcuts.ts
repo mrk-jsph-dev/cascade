@@ -28,6 +28,7 @@ export interface ShortcutDefinition {
   handler: (event: KeyboardEvent) => void
   allowInInputs?: boolean
   allowInDialogs?: boolean
+  when?: (event: KeyboardEvent) => boolean
 }
 
 interface ParsedKeys {
@@ -116,7 +117,7 @@ function handleKeydown(event: KeyboardEvent): void {
   const typing = isTextEntry(event.target)
   const scope = dialogScope(event.target)
   const candidates = [...registry.values()].reverse()
-  const match = candidates.find(s => (!typing || s.allowInInputs) && !blockedByDialog(s, scope) && matchesShortcut(event, s.keys))
+  const match = candidates.find(s => (!typing || s.allowInInputs) && !blockedByDialog(s, scope) && matchesShortcut(event, s.keys) && (s.when?.(event) ?? true))
   if (!match) return
   event.preventDefault()
   match.handler(event)

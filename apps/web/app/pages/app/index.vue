@@ -101,7 +101,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
           v-if="status !== 'unavailable'"
           as-child
         >
-          <NuxtLink to="/app/new">
+          <NuxtLink to="/app/sketch">
             <FilePlus2 aria-hidden="true" />
             New project
           </NuxtLink>
@@ -164,7 +164,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
             variant="outline"
             as-child
           >
-            <NuxtLink to="/app/new">
+            <NuxtLink to="/app/sketch">
               <FilePlus2 aria-hidden="true" />
               Blank project
             </NuxtLink>

@@ -7,6 +7,7 @@ import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import type { ValidationIssue } from '~/engine/protocol'
 import { EDGE_KIND_LABEL } from './connectionRules'
 import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
+import { NODE_KIND_INFO } from './nodeKinds'
 
 export interface ArchNodeData extends Record<string, unknown> {
   kind: NodeKind
@@ -82,6 +83,15 @@ export interface IssueSummary {
   warnings: number
 }
 
+/**
+ * The issues of `report` when it was produced for `doc`, otherwise none. Views that mark
+ * components or connections use this, so an edit never shows the previous report's results
+ * on a changed graph while the next check runs.
+ */
+export function currentIssues(report: { readonly issues: readonly ValidationIssue[] } | null | undefined, validatedDoc: unknown, doc: unknown): readonly ValidationIssue[] {
+  return validatedDoc === doc ? report?.issues ?? [] : []
+}
+
 /** Issue counts per node id and per edge id. */
 export function summarizeIssues(issues: readonly ValidationIssue[]): { nodes: Map<string, IssueSummary>, edges: Map<string, IssueSummary> } {
   const nodes = new Map<string, IssueSummary>()
@@ -125,6 +135,7 @@ export interface ProjectionInput {
   /** False until the first report for this document arrives; statuses are hidden until then. */
   validated: boolean
   editable: boolean
+  compact?: boolean
   previousNodes: ReadonlyMap<string, CanvasState>
   previousEdges: ReadonlyMap<string, CanvasState>
 }
@@ -166,7 +177,7 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       id: node.id,
       type: 'arch',
       position: { x: position.x, y: position.y },
-      data: { kind: node.kind, name: node.name, subtitle: nodeSubtitle(node, doc), status },
+      data: { kind: node.kind, name: node.name, subtitle: input.compact ? NODE_KIND_INFO[node.kind].label : nodeSubtitle(node, doc), status },
       // The card has a fixed size. Declaring it lets the flow lay out and show the node at once,
       // including after the projection is rebuilt, instead of hiding it until it is re-measured.
       width: NODE_WIDTH,
@@ -183,7 +194,9 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
   const { doc } = input
   const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
   const names = new Map(doc.nodes.map(n => [n.id, n.name]))
-  const { edges: issuesByEdge } = summarizeIssues(input.issues)
+  // Like node statuses, edge problems wait for a report on the current document, so an edit
+  // never shows the previous report's markers on a changed graph.
+  const { edges: issuesByEdge } = summarizeIssues(input.validated ? input.issues : [])
   return doc.edges.map((edge: Edge) => {
     const source = positions.get(edge.source.nodeId) ?? { x: 0, y: 0 }
     const target = positions.get(edge.target.nodeId) ?? { x: 0, y: 0 }

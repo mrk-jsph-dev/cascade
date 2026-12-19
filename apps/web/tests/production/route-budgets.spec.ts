@@ -15,7 +15,10 @@ async function measureColdRoute(page: Page, path: string, heading: string | RegE
   })
   await page.goto(path)
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
-  if (studio) await expect(page.getByRole('region', { name: 'Validation' }).getByText('No issues found')).toBeVisible()
+  if (studio) {
+    await page.getByRole('button', { name: /^Check/ }).click()
+    await expect(page.getByRole('region', { name: 'Validation' }).getByText('No issues found')).toBeVisible()
+  }
   await page.waitForLoadState('networkidle')
   expect(scripts.size).toBeGreaterThan(0)
   let bytes = 0
@@ -27,7 +30,7 @@ async function measureColdRoute(page: Page, path: string, heading: string | RegE
 }
 
 test('cold landing fits the production JavaScript budget', async ({ page }) => {
-  expect(await measureColdRoute(page, '/', /Build it visually/)).toBeLessThanOrEqual(150_000)
+  expect(await measureColdRoute(page, '/', /Architect before/)).toBeLessThanOrEqual(150_000)
 })
 
 test('opening a saved Design project fits the production JavaScript budget', async ({ page, context }) => {

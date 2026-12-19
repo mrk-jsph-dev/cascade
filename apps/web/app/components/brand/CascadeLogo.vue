@@ -1,31 +1,44 @@
 <script setup lang="ts">
-// Cascade mark: three stacked, offset chevrons, a stream passing through successive stages.
-// Inline SVG keeps it crisp at every size and colorable through `currentColor`.
 withDefaults(defineProps<{ withWordmark?: boolean }>(), { withWordmark: true })
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-2.5 text-mint">
+  <span class="inline-flex items-center gap-2">
     <svg
-      viewBox="0 0 32 32"
+      viewBox="0 0 100 100"
       class="size-8 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2.25"
-      stroke-linecap="round"
-      stroke-linejoin="round"
       aria-hidden="true"
     >
-      <path d="M6 8 16 13l10-5" />
-      <path
-        d="M6 15.5 16 20.5l10-5"
-        opacity="0.75"
+      <rect
+        x="13"
+        y="14"
+        width="34"
+        height="34"
+        rx="10"
+        fill="var(--cascade-mint)"
       />
       <path
-        d="M6 23 16 28l10-5"
-        opacity="0.5"
+        d="M47 31h15c11 0 19 8 19 19v5"
+        fill="none"
+        stroke="var(--cascade-mint)"
+        stroke-width="9"
+        stroke-linecap="round"
       />
-      <path d="M16 4v24" />
+      <rect
+        x="64"
+        y="53"
+        width="34"
+        height="34"
+        rx="10"
+        fill="var(--cascade-brand-sage)"
+      />
+      <path
+        d="M30 48v13c0 11 9 19 20 19h14"
+        fill="none"
+        stroke="var(--cascade-brand-sage)"
+        stroke-width="9"
+        stroke-linecap="round"
+      />
     </svg>
     <span
       v-if="withWordmark"
