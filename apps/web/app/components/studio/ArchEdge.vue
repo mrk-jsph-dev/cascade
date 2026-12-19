@@ -36,7 +36,7 @@ const stroke = computed(() => props.selected
     :style="{ stroke, strokeWidth: props.selected ? 2 : 1.5 }"
     :interaction-width="16"
   />
-  <EdgeLabelRenderer>
+  <EdgeLabelRenderer v-if="!data.labelOnDemand || props.selected || data.problem">
     <div
       class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium text-text"
       :class="props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border'"

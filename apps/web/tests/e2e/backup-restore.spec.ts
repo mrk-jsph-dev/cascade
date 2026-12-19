@@ -89,7 +89,8 @@ test('Clear all data is available after a client-side navigation from an open pr
 test('clearing removes the panel sizes the studio saved and keeps unrelated keys', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
   // Panel sizes are saved by reka-ui's SplitterGroup once a drag changes the layout.
-  const handle = (await page.getByRole('separator', { name: 'Resize Components' }).boundingBox())!
+  await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
+  const handle = (await page.getByRole('separator', { name: 'Resize Simulation settings' }).boundingBox())!
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
   await page.mouse.down()
   await page.mouse.move(handle.x + 60, handle.y + handle.height / 2, { steps: 5 })

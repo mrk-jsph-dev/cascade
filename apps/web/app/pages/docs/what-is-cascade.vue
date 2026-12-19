@@ -7,6 +7,13 @@
     </p>
 
     <h2>What you do with it</h2>
+    <p>
+      Choose <strong>Start sketching</strong> to open a blank canvas. Add a component to save the
+      project locally. Use <strong>Edit details</strong> to refine a selection, or
+      <strong>Check</strong> to inspect validation. The Outline view lets you select, edit, and
+      connect components without dragging. On the canvas, hold Alt while moving a component to
+      bypass snapping.
+    </p>
     <ol>
       <li>
         <strong>Design the system.</strong> Place components (gateways, services, workers, message

@@ -32,13 +32,13 @@ test.describe('landing page', () => {
     await expect(skip).toBeVisible()
   })
 
-  test('the studio and templates entries lead to the workspace and the template gallery', async ({ page }) => {
+  test('the sketch and templates links open the canvas and gallery', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
     await page.goto('/')
-    await page.getByRole('main').getByRole('link', { name: 'Open studio' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: 'Start sketching' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
   })
 })
 

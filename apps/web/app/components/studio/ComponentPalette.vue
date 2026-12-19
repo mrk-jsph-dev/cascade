@@ -11,7 +11,8 @@ import { NODE_KINDS, PALETTE_DRAG_TYPE, PALETTE_GROUPS } from '~/studio/nodeKind
  * component near the centre of the canvas, and dragging it drops the component where it is
  * released. Both paths run the same add command.
  */
-const emit = defineEmits<{ add: [kind: NodeKind] }>()
+const props = defineProps<{ closable?: boolean }>()
+const emit = defineEmits<{ add: [kind: NodeKind], close: [] }>()
 const studio = useStudioContext()
 const search = ref('')
 
@@ -29,7 +30,11 @@ function onDragStart(event: DragEvent, kind: NodeKind): void {
 </script>
 
 <template>
-  <SidePanel title="Components">
+  <SidePanel
+    title="Components"
+    :closable="props.closable"
+    @close="emit('close')"
+  >
     <template #toolbar>
       <div class="relative">
         <Search

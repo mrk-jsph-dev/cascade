@@ -2,10 +2,11 @@ import type { CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import {
   addChannel, addContract, addMessageHandler, addNode, addOperation, connect, contractUsages, deleteChannel, deleteContract,
-  deleteElements, deleteOperation, groupNodes, moveNodes, nextFreePosition, renameNode, setTrafficTarget, ungroup, type Command,
+  deleteElements, deleteOperation, groupNodes, moveNodes, nextFreePosition, reconnect, renameNode, setTrafficTarget, ungroup, type Command,
 } from '~/studio/commands'
+import { arrangeComponents, copyComponents, pasteComponents } from '~/studio/selectionCommands'
 import { NODE_HEIGHT, NODE_WIDTH, slugify, toIdentifier, uniqueName, uniqueSlug } from '~/studio/documentEdits'
-import { blank, example, expectLoadable, sequentialIds } from './helpers'
+import { blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
 
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
 
@@ -76,6 +77,85 @@ describe('connect', () => {
     const worker = addNode('worker', { x: 300, y: 0 }, ids)
     const doc = run(blank(), broker.command, worker.command, connect(broker.nodeId, worker.nodeId, { newId: ids }).command)
     expect(doc.edges[0]).toMatchObject({ kind: 'consume', source: { nodeId: broker.nodeId, channelId: 'id-2' }, spec: { idempotency: 'inbox' } })
+  })
+})
+
+describe('reconnect', () => {
+  it('keeps the edge id and settings and preserves undo history', () => {
+    const initial = example('ecommerce')
+    const original = initial.edges.find(edge => edge.id === 'e-gateway-orders')!
+    const store = createStore(initial)
+    const unusedService = addNode('service', { x: 500, y: 500 }, sequentialIds())
+    expect(store.execute(unusedService.command)).toEqual({ ok: true })
+    // The existing traffic source names an operation on Orders. Reconnecting would strand it.
+    expect(store.execute(reconnect(original.id, original.source.nodeId, unusedService.nodeId)).ok).toBe(false)
+    expect(store.document.value.edges.find(edge => edge.id === original.id)).toEqual(original)
+
+    const ids = sequentialIds('extra')
+    const gateway = addNode('gateway', { x: 300, y: 100 }, ids)
+    const call = connect(gateway.nodeId, unusedService.nodeId, { newId: ids })
+    expect(store.execute(gateway.command).ok).toBe(true)
+    expect(store.execute(call.command).ok).toBe(true)
+    const before = store.document.value
+    expect(store.execute(reconnect(call.edgeId, gateway.nodeId, original.target.nodeId)).ok).toBe(true)
+    expect(store.document.value.edges.at(-1)).toMatchObject({ id: call.edgeId, target: original.target, spec: { timeoutMs: 3000 } })
+    expect(store.undo()).toBe(true)
+    expect(store.document.value).toBe(before)
+  })
+})
+
+describe('component clipboard', () => {
+  it('preserves internal edges and operations while allocating new ids', () => {
+    const doc = example('ecommerce')
+    const clipboard = copyComponents(doc, doc.nodes.map(node => node.id))
+    const paste = pasteComponents(clipboard, sequentialIds('copy'))
+    const after = paste.command.apply(doc)
+    const newIds = new Set(paste.nodeIds)
+    const copies = after.edges.filter(edge => newIds.has(edge.source.nodeId))
+    expect(copies).toHaveLength(doc.edges.length)
+    expect(copies.every(edge => newIds.has(edge.target.nodeId))).toBe(true)
+    expect(new Set(after.edges.map(edge => edge.id)).size).toBe(after.edges.length)
+    expectLoadable(after)
+  })
+
+  it('remaps the reachable operation when two components share an operation ID', () => {
+    const doc = example('ecommerce')
+    const traffic = doc.nodes.find(node => node.id === 'n-shoppers')!
+    const orders = doc.nodes.find(node => node.id === 'n-orders')!
+    if (traffic.kind !== 'trafficSource' || orders.kind !== 'service') throw new Error('Unexpected example nodes')
+    const unrelated = {
+      ...orders, id: 'n-unrelated', name: 'Unrelated', slug: 'unrelated',
+      spec: { ...orders.spec, operations: orders.spec.operations.map(operation => ({ ...operation, steps: [] })) },
+    }
+    const existing = { ...doc, nodes: [unrelated, ...doc.nodes] }
+    expectLoadable(existing)
+    const clipboard = copyComponents(existing, existing.nodes.map(node => node.id))
+    const paste = pasteComponents(clipboard, sequentialIds('copy'))
+    const after = paste.command.apply(existing)
+    expectLoadable(after)
+    const copiedTraffic = after.nodes.find(node => node.id === paste.nodeIds[1])!
+    const destination = after.nodes.find(node => node.name === 'Order Service copy')!
+    expect(copiedTraffic.kind === 'trafficSource' && copiedTraffic.spec.operationId).toBe(destination.kind === 'service' && destination.spec.operations[0]!.id)
+  })
+
+  it('omits outbound references that leave the selected subgraph', () => {
+    const doc = example('ecommerce')
+    const clipboard = copyComponents(doc, ['n-orders'])
+    expect(clipboard.edges).toHaveLength(0)
+    const after = pasteComponents(clipboard, sequentialIds('copy')).command.apply(doc)
+    const node = after.nodes.at(-1)!
+    expect(node.kind === 'service' && node.spec.operations.every(operation => operation.steps.length === 0)).toBe(true)
+    expectLoadable(after)
+  })
+
+  it('distributes selected components without moving the endpoints', () => {
+    const doc = example('ecommerce')
+    const selected = doc.layout.nodes.slice(0, 3).map(position => position.nodeId)
+    const after = arrangeComponents(doc, selected, 'distribute-y').apply(doc)
+    const coordinates = doc.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
+    const actual = after.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
+    expect(actual).toEqual([coordinates[0], Math.round((coordinates[0]! + coordinates[2]!) / 2), coordinates[2]])
+    expect(after.layout.nodes.slice(3)).toEqual(doc.layout.nodes.slice(3))
   })
 })
 

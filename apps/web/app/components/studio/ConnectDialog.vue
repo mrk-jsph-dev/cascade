@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { connect } from '~/studio/commands'
+import { connect, reconnect } from '~/studio/commands'
 import { checkConnection, EDGE_KIND_LABEL } from '~/studio/connectionRules'
-import { findNode } from '~/studio/documentEdits'
+import { findEdge, findNode } from '~/studio/documentEdits'
+import { Input } from '~/components/ui/input'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 
 /**
@@ -14,29 +15,66 @@ import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
+const search = ref('')
+const changedEnd = computed(() => studio.reconnectEnd.value?.end)
+const editedEdge = computed(() => studio.reconnectEnd.value ? findEdge(doc.value, studio.reconnectEnd.value.edgeId) : undefined)
 const source = computed(() => (studio.connectFrom.value ? findNode(doc.value, studio.connectFrom.value) : undefined))
 const open = computed({
-  get: () => source.value !== undefined,
+  get: () => source.value !== undefined || editedEdge.value !== undefined,
   set: (value: boolean) => {
-    if (!value) studio.connectFrom.value = null
+    if (value) return
+    studio.connectFrom.value = null
+    studio.reconnectEnd.value = null
+    search.value = ''
   },
 })
 
 const targets = computed(() => {
   const from = source.value
+  const edge = editedEdge.value
+  const term = search.value.trim().toLowerCase()
+  const matches = doc.value.nodes.filter(node => node.name.toLowerCase().includes(term))
+  if (edge && changedEnd.value) {
+    const end = changedEnd.value
+    const previous = edge[end].nodeId
+    const fixed = edge[end === 'source' ? 'target' : 'source'].nodeId
+    return matches.filter(node => node.id !== previous && node.id !== fixed).map((node) => {
+      const command = reconnect(edge.id, end === 'source' ? node.id : fixed, end === 'target' ? node.id : fixed)
+      let reason: string | null = null
+      try {
+        reason = studio.store.value?.check(command.apply(doc.value)) ?? null
+      }
+      catch (error) {
+        reason = error instanceof Error ? error.message : String(error)
+      }
+      const check = reason ? { ok: false as const, reason } : { ok: true as const, kind: edge.kind }
+      return { node, info: NODE_KIND_INFO[node.kind], check }
+    })
+  }
   if (!from) return []
-  return doc.value.nodes.filter(n => n.id !== from.id).map((node) => {
+  return matches.filter(n => n.id !== from.id).map((node) => {
     const check = checkConnection(from, node, doc.value.edges)
     return { node, info: NODE_KIND_INFO[node.kind], check }
   })
 })
 
 function choose(targetId: string): void {
+  const edge = editedEdge.value
+  const end = changedEnd.value
+  if (edge && end) {
+    const command = reconnect(edge.id, end === 'source' ? targetId : edge.source.nodeId, end === 'target' ? targetId : edge.target.nodeId)
+    if (studio.execute(command)) {
+      open.value = false
+      studio.focus({ edgeId: edge.id })
+    }
+    return
+  }
+
   const from = source.value
   if (!from) return
   const { command, edgeId } = connect(from.id, targetId)
   if (studio.execute(command)) {
-    studio.connectFrom.value = null
+    open.value = false
     studio.focus({ edgeId })
   }
 }
@@ -46,9 +84,20 @@ function choose(targetId: string): void {
   <Dialog v-model:open="open">
     <DialogContent class="max-w-lg">
       <DialogHeader>
-        <DialogTitle>Connect {{ source?.name }} to…</DialogTitle>
-        <DialogDescription>The connection's protocol follows from the two components.</DialogDescription>
+        <DialogTitle>{{ editedEdge ? `Change ${changedEnd}` : `Connect ${source?.name} to…` }}</DialogTitle>
+        <DialogDescription v-if="editedEdge">
+          Choose a compatible replacement endpoint.
+        </DialogDescription>
+        <DialogDescription v-else>
+          The connection's protocol follows from the two components.
+        </DialogDescription>
       </DialogHeader>
+      <Input
+        v-model="search"
+        type="search"
+        aria-label="Find a component"
+        placeholder="Find a component…"
+      />
       <ul
         class="grid max-h-[60vh] gap-1 overflow-y-auto"
         aria-label="Connection targets"
@@ -83,7 +132,7 @@ function choose(targetId: string): void {
         v-if="targets.length === 0"
         class="text-sm text-text-muted"
       >
-        Add another component to connect to.
+        {{ search ? 'No matching components.' : 'Add another component to connect to.' }}
       </p>
     </DialogContent>
   </Dialog>
