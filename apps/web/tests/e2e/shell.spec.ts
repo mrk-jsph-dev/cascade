@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test'
 test.describe('landing page', () => {
   test('is prerendered: the HTML already contains the content without running JavaScript', async ({ request }) => {
     const html = await (await request.get('/')).text()
-    expect(html).toContain('Build it visually.')
+    expect(html).toContain('Architect before')
     expect(html).toContain('Simulations are models, not benchmarks.')
   })
 
   test('states the product in plain language and claims only shipped capabilities', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\s*Build it visually\.\s*Break it virtually\.\s*Generate it for real\.\s*$/)
-    await expect(page.getByText('Design how a software system should work, see how it behaves when parts fail, and generate the foundation developers build on. Runs in your browser; no account.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\s*Architect before\s+you vibe\.\s*$/)
+    await expect(page.getByText('Sketch a software architecture, refine its connections and explore how it behaves when parts fail. Cascade runs locally in your browser with no account.')).toBeVisible()
     const pillars = page.getByRole('region', { name: 'How it works' }).getByRole('heading', { level: 3 })
     await expect(pillars).toHaveText(['Design visually', 'See how it behaves', 'Catch problems early', 'Generate the foundation'])
     for (const term of ['Architecture modeling', 'Deterministic simulation', 'Validation', 'Verified .NET scaffold']) {
@@ -32,13 +32,13 @@ test.describe('landing page', () => {
     await expect(skip).toBeVisible()
   })
 
-  test('the studio and templates entries lead to the workspace and the template gallery', async ({ page }) => {
+  test('the sketch and templates links open the canvas and gallery', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
     await page.goto('/')
-    await page.getByRole('main').getByRole('link', { name: 'Open studio' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: 'Start sketching' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
   })
 })
 

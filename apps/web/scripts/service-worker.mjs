@@ -14,8 +14,8 @@ const EXCLUDED_FILES = new Set(['staticwebapp.config.json', 'sw.js'])
 const COMPRESSED = /\.(br|gz)$/
 const ENGINE_LOADER = '/_framework/dotnet.js'
 
-/** Theme colors of the manifest; they match --cascade-canvas and --cascade-mint in main.css. */
-const CANVAS = '#14191d'
+/** Match the shell background in main.css. */
+const CANVAS = '#fafbf9'
 
 function* files(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

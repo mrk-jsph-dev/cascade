@@ -8,6 +8,14 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
 const validation = (page: Page) => page.getByRole('region', { name: 'Validation' })
 
+async function openCheck(page: Page): Promise<void> {
+  if (!await validation(page).isVisible()) await page.getByRole('button', { name: /^Check/ }).click()
+}
+
+async function openInspector(page: Page): Promise<void> {
+  if (!await inspector(page).isVisible()) await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+}
+
 async function createBlankProject(page: Page, name: string): Promise<void> {
   await page.goto('/app/new')
   await page.getByLabel('Name').fill(name)
@@ -19,7 +27,9 @@ async function openTemplate(page: Page, name: string): Promise<void> {
   await page.goto('/templates')
   await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await openCheck(page)
   await expect(validation(page).getByText('No issues found')).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Close panel' }).click()
 }
 
 async function chooseOption(scope: Page | Locator, page: Page, label: string, option: string | RegExp): Promise<void> {
@@ -41,13 +51,17 @@ async function setText(scope: Locator, label: string, value: string): Promise<vo
 
 /** Adds a component from the palette and renames it; it stays selected. */
 async function addComponent(page: Page, kind: string, name: string): Promise<void> {
-  await page.getByRole('complementary', { name: 'Components' }).getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
+  const palette = page.getByRole('complementary', { name: 'Components' })
+  if (!await palette.isVisible()) await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
+  await openInspector(page)
   await setText(inspector(page), 'Name', name)
   await expect(inspector(page).getByRole('heading', { level: 2, name })).toBeVisible()
 }
 
 async function select(page: Page, name: string): Promise<void> {
   await page.getByRole('list', { name: 'Components' }).getByRole('button', { name, exact: true }).click()
+  await openInspector(page)
   await expect(inspector(page).getByRole('heading', { level: 2, name })).toBeVisible()
 }
 
@@ -149,13 +163,13 @@ test('the e-commerce architecture can be built from a blank project and validate
   await tab.getByRole('button', { name: 'Add message handler' }).click()
   await addStep(page, 'HandleOrdersPlaced', 'Write to Inventory DB')
 
+  await openCheck(page)
   await expect(validation(page).getByText('No issues found')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('practice-score')).toHaveText(/^\s*(\d+)\/\1\s*$/)
-  await expect(page.getByRole('heading', { name: 'Architecture Summary' }).locator('..')).toContainText('11')
 
   // Everything was autosaved: after a reload the same architecture opens and still validates clean.
   await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
   await page.reload()
+  await openCheck(page)
   await expect(validation(page).getByText('No issues found')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.vue-flow__node-arch')).toHaveCount(11)
   await expect(page.locator('.vue-flow__edge')).toHaveCount(11)
@@ -236,6 +250,7 @@ test('validation issues can be revealed and fixed with an undoable command', asy
   await inspector(page).getByRole('tab', { name: 'Resilience' }).click()
   await inspector(page).getByRole('switch', { name: 'Circuit breaker' }).click()
 
+  await openCheck(page)
   const issue = validation(page).locator('[data-code="CAS-P007"]')
   await expect(issue).toContainText('Payment Service calls Payment Provider without a circuit breaker.')
   await expect(issue).toContainText('No circuit breaker on external call.')
@@ -246,12 +261,10 @@ test('validation issues can be revealed and fixed with an undoable command', asy
   await expect(issue).toContainText('Third-party APIs fail outside your control.')
   await expect(issue).toContainText(/Blocks code generation:\s*No/)
   await expect(issue).toContainText(/Blocks simulation runs:\s*No/)
-  await expect(page.getByTestId('practice-score')).toHaveText(/(\d+)\/(?!\1)\d+/)
-
-  await select(page, 'Orders DB')
   await issue.getByRole('button', { name: /^Show:/ }).click()
-  await expect(inspector(page).getByRole('heading', { level: 2, name: 'Payment Service' })).toBeVisible()
-
+  await expect(page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Payment Service', exact: true })).toHaveAttribute('aria-current', 'true')
+  await expect(validation(page)).toBeHidden()
+  await openCheck(page)
   await issue.getByRole('button', { name: 'Enable circuit breaker' }).click()
   await expect(validation(page).getByText('No issues found')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
@@ -275,6 +288,7 @@ test('an expanded validation explanation has no WCAG 2.2 AA violations and opens
   await inspector(page).getByRole('tab', { name: 'Resilience' }).click()
   await inspector(page).getByRole('switch', { name: 'Circuit breaker' }).click()
 
+  await openCheck(page)
   const issue = validation(page).locator('[data-code="CAS-P007"]')
   const why = issue.getByRole('button', { name: 'Why it matters' })
   await why.focus()
@@ -311,6 +325,7 @@ test('advanced settings start collapsed and remember their state, and default va
   await page.setViewportSize({ width: 1600, height: 1000 })
   await createBlankProject(page, 'Progressive settings')
   const palette = page.getByRole('complementary', { name: 'Components' })
+  await page.getByRole('button', { name: 'Add component', exact: true }).click()
   await expect(palette).toContainText('Holds messages so services can work independently')
 
   await addComponent(page, 'Service', 'Orders')

@@ -5,7 +5,7 @@ import { createId } from '@cascade/model'
 import type {
   ArchitectureStyle, CascadeDocument, Channel, Contract, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
 } from '@cascade/model'
-import { checkConnection } from './connectionRules'
+import { checkConnection, edgeChannelId } from './connectionRules'
 import {
   findEdge, findNode, isServiceLike, NODE_HEIGHT, NODE_WIDTH, operationsOf, pruneDangling, replaceEdge, replaceNode,
   replaceOperation, setPositions, slugify, toIdentifier, uniqueName, uniqueSlug, withGroupId,
@@ -117,6 +117,32 @@ export function connect(sourceId: string, targetId: string, options: { channelId
         const edge = createEdge(check.kind, { id: edgeId, source, target, channelId: check.channelId })
         return { ...doc, edges: [...doc.edges, edge] }
       },
+    },
+  }
+}
+
+export function reconnect(edgeId: string, sourceId: string, targetId: string): Command {
+  return {
+    label: 'Reconnect components',
+    apply(doc) {
+      const edge = expectEntity(findEdge(doc, edgeId), 'The connection')
+      if (edge.source.nodeId === sourceId && edge.target.nodeId === targetId) return doc
+      const source = expectEntity(findNode(doc, sourceId), 'The source component')
+      const target = expectEntity(findNode(doc, targetId), 'The target component')
+      if ((edge.kind === 'publish' && edge.target.nodeId !== targetId)
+        || (edge.kind === 'consume' && edge.source.nodeId !== sourceId)) {
+        throw new CommandError('This connection refers to a specific broker channel. Choose the channel explicitly by creating a new connection.')
+      }
+      const check = checkConnection(source, target, doc.edges.filter(item => item.id !== edgeId), edgeChannelId(edge))
+      if (!check.ok) throw new CommandError(check.reason)
+      if (check.kind !== edge.kind) throw new CommandError('These endpoints use a different connection type.')
+      // Keep the connection identity, its settings and any channel reference. The store checks
+      // operation and scenario references before committing the replacement.
+      return replaceEdge(doc, edgeId, current => ({
+        ...current,
+        source: { ...current.source, nodeId: sourceId },
+        target: { ...current.target, nodeId: targetId },
+      }) as Edge)
     },
   }
 }

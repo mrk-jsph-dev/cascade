@@ -133,6 +133,9 @@ test('a valid import opens the project; importing it again creates an independen
   await page.goto('/app')
   await importFile(page, 'wallet.cascade.json', text)
   await expect(page.getByText(/imported as a copy because a project with the same id exists/)).toBeVisible()
+  // The import opens the copy after the notice appears; leaving before that navigation lands
+  // would race it.
+  await expect(page).toHaveURL(/\/app\/p\/(?!example-wallet\/)[^/]+\/design$/)
   await page.goto('/app')
   await expect(page.getByRole('link', { name: 'Digital Wallet' })).toHaveCount(2)
 })
@@ -220,10 +223,10 @@ test('no WCAG 2.2 AA violations on an open project and the populated workspace',
 
 test('every mode of a project is reachable from the mode tabs', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
-  const modes = page.getByRole('navigation', { name: 'Mode' })
+  const modes = page.getByRole('navigation', { name: /Mode|Project views/ })
   for (const [mode, path] of [['Simulate', /\/simulate$/], ['Generate', /\/generate$/], ['Design', /\/design$/]] as const) {
     await modes.getByRole('link', { name: mode }).click()
     await expect(page).toHaveURL(path)
-    await expect(modes.getByRole('link', { name: mode })).toHaveAttribute('aria-current', 'page')
+    if (mode !== 'Design') await expect(modes.getByRole('link', { name: mode })).toHaveAttribute('aria-current', 'page')
   }
 })

@@ -29,3 +29,30 @@ test('design system gallery', async ({ page }) => {
     mask: [page.locator('.animate-spin')],
   })
 })
+
+test('Connected Flow canvas and independent panels', async ({ page }) => {
+  const screenshot = { animations: 'disabled', caret: 'hide' } as const
+  await page.goto('/app/sketch')
+  const add = page.getByRole('button', { name: 'Add component', exact: true })
+  await expect(add).toBeVisible()
+  await expect(page).toHaveScreenshot('connected-flow-empty.png', screenshot)
+
+  const library = page.getByRole('complementary', { name: 'Components' })
+  await add.click()
+  await library.getByRole('button', { name: /^Add Service / }).click()
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+  await page.mouse.move(900, 250)
+  await expect(page).toHaveScreenshot('connected-flow-library.png', screenshot)
+
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  await page.mouse.move(900, 250)
+  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  await expect(inspector).toBeVisible()
+  await expect(page).toHaveScreenshot('connected-flow-both-panels.png', screenshot)
+
+  await library.getByRole('button', { name: 'Close panel' }).click()
+  await expect(page).toHaveScreenshot('connected-flow-inspector.png', screenshot)
+
+  await inspector.getByRole('button', { name: 'Close panel' }).click()
+  await expect(page).toHaveScreenshot('connected-flow-canvas.png', screenshot)
+})

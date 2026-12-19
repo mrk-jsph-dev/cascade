@@ -7,7 +7,7 @@ export type LayoutTier = 'wide' | 'medium' | 'narrow'
  * Responsive tier of the studio layout:
  *   wide   ≥ 1280px  side panels sit beside the center and can be resized
  *   medium ≥ 1024px  side panels are slide-over drawers; full editing
- *   narrow < 1024px  side panels are drawers; pages switch to read-only views
+ *   narrow < 1024px  side panels are drawers for workspaces that use the split layout
  * Backed by matchMedia listeners, so it updates on resize and orientation change.
  */
 export function useLayoutTier(): ComputedRef<LayoutTier> {

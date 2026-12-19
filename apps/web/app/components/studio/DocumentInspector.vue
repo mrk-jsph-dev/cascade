@@ -35,7 +35,7 @@ function commitDescription(): void {
     @close="emit('close')"
   >
     <Tabs :default-value="props.tab ?? 'overview'">
-      <TabsList>
+      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
         <TabsTrigger value="overview">
           Overview
         </TabsTrigger>

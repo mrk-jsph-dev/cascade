@@ -28,7 +28,7 @@ const audiences = [
 
 <template>
   <div class="min-h-dvh bg-canvas">
-    <header class="mx-auto flex max-w-6xl items-center gap-8 px-6 py-5">
+    <header class="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-5 lg:gap-8">
       <CascadeLogo />
       <nav
         aria-label="Page sections"
@@ -60,12 +60,12 @@ const audiences = [
       <div class="ml-auto flex items-center gap-3">
         <a
           :href="REPOSITORY_URL"
-          class="text-sm text-text-muted hover:text-text"
+          class="hidden text-sm text-text-muted hover:text-text sm:inline"
           rel="noopener"
         >Source code</a>
         <Button as-child>
-          <NuxtLink to="/app">
-            Open studio
+          <NuxtLink to="/app/sketch">
+            Start sketching
           </NuxtLink>
         </Button>
       </div>
@@ -80,22 +80,21 @@ const audiences = [
           >
             In development · free · no account
           </Badge>
-          <h1 class="text-4xl leading-tight font-semibold tracking-tight text-text md:text-5xl">
-            Build it visually.<br>
-            Break it virtually.<br>
-            <span class="text-mint">Generate it for real.</span>
+          <h1 class="text-4xl leading-tight font-semibold tracking-tight text-text md:text-6xl">
+            Architect before<br class="hidden sm:inline">
+            you <span class="text-mint">vibe.</span>
           </h1>
           <p class="max-w-xl text-base text-text-muted">
-            Design how a software system should work, see how it behaves when parts fail, and
-            generate the foundation developers build on. Runs in your browser; no account.
+            Sketch a software architecture, refine its connections and explore how it behaves
+            when parts fail. Cascade runs locally in your browser with no account.
           </p>
           <div class="flex flex-wrap gap-3">
             <Button
               size="lg"
               as-child
             >
-              <NuxtLink to="/app">
-                Open studio
+              <NuxtLink to="/app/sketch">
+                Start sketching
               </NuxtLink>
             </Button>
             <Button

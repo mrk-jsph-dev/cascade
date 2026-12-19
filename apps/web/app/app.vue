@@ -23,7 +23,7 @@ useMotionAttribute()
     </ClientOnly>
     <Toaster
       position="bottom-right"
-      :theme="'dark'"
+      theme="light"
     />
   </TooltipProvider>
 </template>

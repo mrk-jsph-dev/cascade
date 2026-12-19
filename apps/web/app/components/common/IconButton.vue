@@ -22,10 +22,11 @@ const props = withDefaults(defineProps<{
   disabledReason?: string
   pressed?: boolean
   expanded?: boolean
+  controls?: string
   variant?: ButtonVariants['variant']
   size?: 'icon' | 'icon-sm' | 'icon-xs' | 'icon-lg'
   to?: string
-}>(), { variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, to: undefined })
+}>(), { variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, controls: undefined, to: undefined })
 
 defineEmits<{ click: [event: MouseEvent] }>()
 
@@ -65,10 +66,11 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
             :aria-label="props.label"
             :aria-pressed="props.pressed"
             :aria-expanded="props.expanded"
+            :aria-controls="props.controls"
             :aria-describedby="describedBy"
             :aria-keyshortcuts="props.shortcut ? toAriaKeyShortcuts(props.shortcut) : undefined"
             :disabled="!!props.disabledReason"
-            :class="props.pressed ? 'bg-elevated text-mint' : undefined"
+            :class="props.pressed || props.expanded ? 'bg-elevated text-mint' : undefined"
             @click="$emit('click', $event)"
           >
             <component

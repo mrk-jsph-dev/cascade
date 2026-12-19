@@ -2,14 +2,15 @@
 import type { NodeKind } from '@cascade/model'
 import {
   Background, ConnectionMode, MarkerType, MiniMap, VueFlow,
-  type Connection, type ConnectEndEvent, type NodeDragEvent, type SelectionChangeEvent, type VueFlowInstance,
+  type Connection, type ConnectEndEvent, type EdgeReconnectEndEvent, type EdgeReconnectEvent, type NodeMouseEvent, type NodeDragEvent, type SelectionChangeEvent, type VueFlowInstance,
 } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
-import { useElementSize } from '@vueuse/core'
+import { useElementSize, useEventListener } from '@vueuse/core'
 import { computed, markRaw, shallowRef, useTemplateRef, watch } from 'vue'
 import { toast } from 'vue-sonner'
+import { shortcut } from '~/shell/shortcutCatalog'
 import { EMPTY_SELECTION, useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addNode, connect, moveNodes, nextFreePosition } from '~/studio/commands'
+import { addNode, connect, moveNodes, nextFreePosition, reconnect } from '~/studio/commands'
 import { checkConnection } from '~/studio/connectionRules'
 import { findNode, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
 import { NODE_KIND_INFO, PALETTE_DRAG_TYPE } from '~/studio/nodeKinds'
@@ -25,8 +26,8 @@ import GroupNode from './GroupNode.vue'
  * rebuilt from the new document.
  */
 const zoom = defineModel<number>('zoom', { default: 1 })
-const props = withDefaults(defineProps<{ minimap?: boolean }>(), { minimap: false })
-const emit = defineEmits<{ announce: [message: string] }>()
+const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean }>(), { minimap: false, showIssues: false })
+const emit = defineEmits<{ announce: [message: string], rename: [] }>()
 
 const studio = useStudioContext()
 const doc = useStudioDocument()
@@ -36,15 +37,33 @@ const edgeTypes = { arch: markRaw(ArchEdge) }
 
 const flowNodes = shallowRef<FlowNode[]>([])
 const flowEdges = shallowRef<FlowEdge[]>([])
+const freeDrag = shallowRef(false)
+const guides = shallowRef<{ x?: number, y?: number }>({})
+
+useEventListener(globalThis.window, 'keydown', (event) => {
+  if (event.key === 'Alt') {
+    freeDrag.value = true
+    guides.value = {}
+  }
+})
+useEventListener(globalThis.window, 'keyup', (event) => {
+  if (event.key === 'Alt') freeDrag.value = false
+})
+useEventListener(globalThis.window, 'blur', () => {
+  freeDrag.value = false
+  guides.value = {}
+})
 let flow: VueFlowInstance | null = null
+let reconnecting = false
 
 const canvasState = <T extends CanvasState & { id: string }>(items: readonly T[]) => new Map(items.map(i => [i.id, i as CanvasState]))
 
 function rebuild(): void {
   const input = {
     doc: doc.value,
-    issues: studio.validation.report.value?.issues ?? [],
-    validated: studio.validation.report.value !== null,
+    issues: props.showIssues ? studio.validation.report.value?.issues ?? [] : [],
+    validated: props.showIssues && studio.validation.validated.value === doc.value,
+    compact: true,
     editable: studio.editable.value,
     previousNodes: canvasState(flowNodes.value),
     previousEdges: canvasState(flowEdges.value),
@@ -67,7 +86,7 @@ function applySelection(): void {
   }
 }
 
-watch([doc, studio.validation.report, studio.editable], rebuild, { immediate: true })
+watch([doc, studio.validation.report, studio.editable, () => props.showIssues], rebuild, { immediate: true })
 watch(studio.selection, applySelection)
 
 function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
@@ -84,7 +103,33 @@ function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
   if (!same) studio.select(next.nodeIds.length || next.edgeIds.length || next.groupId ? next : EMPTY_SELECTION)
 }
 
+function onNodeDoubleClick({ node }: NodeMouseEvent): void {
+  if (!studio.editable.value || node.id.startsWith(GROUP_NODE_PREFIX)) return
+  studio.select({ nodeIds: [node.id], edgeIds: [] })
+  emit('rename')
+}
+
+function onNodeDrag({ node, nodes }: NodeDragEvent): void {
+  if (freeDrag.value || !flow) return
+  const moving = new Set(nodes.map(item => item.id))
+  const viewport = flow.getViewport()
+  const tolerance = 6 / viewport.zoom
+  let snapX: number | undefined
+  let snapY: number | undefined
+  for (const position of doc.value.layout.nodes) {
+    if (moving.has(position.nodeId)) continue
+    if (Math.abs(node.position.x - position.x) <= tolerance) snapX ??= position.x
+    if (Math.abs(node.position.y - position.y) <= tolerance) snapY ??= position.y
+    if (snapX !== undefined && snapY !== undefined) break
+  }
+  guides.value = {
+    x: snapX === undefined ? undefined : snapX * viewport.zoom + viewport.x,
+    y: snapY === undefined ? undefined : snapY * viewport.zoom + viewport.y,
+  }
+}
+
 function onDragStop({ nodes }: NodeDragEvent): void {
+  guides.value = {}
   const moved = nodes.filter(n => !n.id.startsWith(GROUP_NODE_PREFIX)).map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
   if (moved.length > 0) studio.execute(moveNodes(moved))
 }
@@ -99,7 +144,7 @@ function connectionCheck(connection: { source: string, target: string }) {
 // Projected edges come from the document, which the store has already validated, and they are
 // the only ones with an id; checking them would reject each one as a duplicate of itself.
 const isValidConnection = (connection: Connection | { id?: string, source: string, target: string }) =>
-  ('id' in connection && connection.id !== undefined) || (studio.editable.value && connectionCheck(connection).ok)
+  ('id' in connection && connection.id !== undefined) || (studio.editable.value && (reconnecting || connectionCheck(connection).ok))
 
 function onConnect(connection: Connection): void {
   const { command, edgeId } = connect(connection.source, connection.target)
@@ -115,13 +160,8 @@ function onConnect(connection: Connection): void {
  * pointer, so users can aim at the whole component. Refused connections are explained.
  */
 function onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
-  if (connectionState.isValid === true || !connectionState.fromNode) return
-  let targetId = connectionState.toNode?.id
-  if (!targetId) {
-    const point = 'changedTouches' in event ? event.changedTouches[0] : event
-    const element = point ? document.elementFromPoint(point.clientX, point.clientY) : null
-    targetId = element?.closest('.vue-flow__node')?.getAttribute('data-id') ?? undefined
-  }
+  if (reconnecting || connectionState.isValid === true || !connectionState.fromNode) return
+  const targetId = droppedComponent(event, connectionState.toNode?.id)
   if (!targetId || targetId === connectionState.fromNode.id || targetId.startsWith(GROUP_NODE_PREFIX)) return
   const connection = { source: connectionState.fromNode.id, target: targetId }
   const check = connectionCheck(connection)
@@ -133,6 +173,30 @@ function onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
     toast.error(check.reason)
     emit('announce', check.reason)
   }
+}
+
+function droppedComponent(event: ConnectEndEvent['event'], snappedId?: string): string | undefined {
+  if (snappedId) return snappedId
+  const point = 'changedTouches' in event ? event.changedTouches[0] : event
+  const element = point ? document.elementFromPoint(point.clientX, point.clientY) : null
+  return element?.closest('.vue-flow__node')?.getAttribute('data-id') ?? undefined
+}
+
+function moveEndpoint(edgeId: string, sourceId: string, targetId: string): void {
+  if (studio.execute(reconnect(edgeId, sourceId, targetId))) emit('announce', 'Reconnected.')
+}
+
+function onReconnect({ edge, connection }: EdgeReconnectEvent): void {
+  moveEndpoint(edge.id, connection.source, connection.target)
+}
+
+function onReconnectEnd({ edge, event, handleType, connectionState }: EdgeReconnectEndEvent): void {
+  reconnecting = false
+  if (connectionState.isValid) return
+  const chosen = droppedComponent(event, connectionState.toNode?.id)
+  if (!chosen || chosen.startsWith(GROUP_NODE_PREFIX)) return
+  const fixedSource = handleType === 'source'
+  moveEndpoint(edge.id, fixedSource ? edge.source : chosen, fixedSource ? chosen : edge.target)
 }
 
 function onDragOver(event: DragEvent): void {
@@ -172,13 +236,37 @@ function onInit(instance: VueFlowInstance): void {
   }
 }
 
-// The first fit waits until the nodes are initialized and the canvas has a size. The resizable
-// panels lay out after mount, so the pane is briefly zero-sized, and a fit computed then clamps
-// to the minimum zoom. The extra frame lets the flow's own size measurement catch up.
 const root = useTemplateRef<HTMLElement>('root')
+
+function canNudge(event: KeyboardEvent): boolean {
+  return studio.editable.value
+    && event.target instanceof Element
+    && !!root.value?.contains(event.target)
+    && !!event.target.closest('.vue-flow__node.selected')
+    && studio.selection.value.nodeIds.length > 0
+}
+
+function nudgeSelection(event: KeyboardEvent, dx: number, dy: number): void {
+  // Vue Flow handles arrow keys on the wrapper by moving only its transient view.
+  event.stopPropagation()
+  const ids = new Set(studio.selection.value.nodeIds)
+  const positions = flowNodes.value
+    .filter(node => ids.has(node.id))
+    .map(node => ({ nodeId: node.id, x: node.position.x + dx, y: node.position.y + dy }))
+  const command = moveNodes(positions)
+  if (studio.execute({ ...command, coalesceKey: `nudge:${[...ids].sort().join(',')}` })) emit('announce', 'Moved selection.')
+}
+
+useShortcut({ ...shortcut('studio.nudge-left'), when: canNudge, handler: event => nudgeSelection(event, -10, 0) })
+useShortcut({ ...shortcut('studio.nudge-right'), when: canNudge, handler: event => nudgeSelection(event, 10, 0) })
+useShortcut({ ...shortcut('studio.nudge-up'), when: canNudge, handler: event => nudgeSelection(event, 0, -10) })
+useShortcut({ ...shortcut('studio.nudge-down'), when: canNudge, handler: event => nudgeSelection(event, 0, 10) })
+
+// The first fit waits for both measured nodes and a non-zero viewport size.
 const nodesReady = shallowRef(false)
 const { width: paneWidth, height: paneHeight } = useElementSize(root)
-let fitted = false
+// A blank sketch already has its viewport. Fit only a graph present when the canvas opens.
+let fitted = doc.value.nodes.length === 0
 
 function onNodesInitialized(): void {
   nodesReady.value = true
@@ -227,22 +315,29 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
       :edge-types="edgeTypes"
       :connection-mode="ConnectionMode.Loose"
       :is-valid-connection="isValidConnection"
-      :nodes-draggable="studio.editable.value"
-      :nodes-connectable="studio.editable.value"
+      :nodes-draggable="studio.editable.value && !props.panMode"
+      :nodes-connectable="studio.editable.value && !props.panMode"
+      :edges-reconnectable="studio.editable.value && !props.panMode"
+      :elements-selectable="!props.panMode"
       :delete-key-code="null"
       :min-zoom="0.1"
       :max-zoom="2"
-      :snap-to-grid="true"
+      :snap-to-grid="!freeDrag"
       :snap-grid="[10, 10]"
-      color-mode="dark"
+      color-mode="light"
       attribution-position="bottom-left"
       aria-label="Architecture canvas"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"
       @selection-change="onSelectionChange"
+      @node-double-click="onNodeDoubleClick"
+      @node-drag="onNodeDrag"
       @node-drag-stop="onDragStop"
       @connect="onConnect"
       @connect-end="onConnectEnd"
+      @reconnect-start="reconnecting = true"
+      @reconnect="onReconnect"
+      @reconnect-end="onReconnectEnd"
       @viewport-change="onViewportChange"
     >
       <Background
@@ -256,11 +351,23 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
         zoomable
         :node-color="'var(--color-elevated)'"
         :node-stroke-color="'var(--color-control-border)'"
-        mask-color="rgb(20 25 29 / 0.7)"
+        mask-color="rgb(245 247 242 / 0.8)"
         aria-label="Minimap"
         class="studio-minimap"
       />
     </VueFlow>
+    <div
+      v-if="guides.x !== undefined"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-y-0 z-1 border-l border-dashed border-mint"
+      :style="{ left: `${guides.x}px` }"
+    />
+    <div
+      v-if="guides.y !== undefined"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 z-1 border-t border-dashed border-mint"
+      :style="{ top: `${guides.y}px` }"
+    />
     <div
       v-if="empty"
       class="pointer-events-none absolute inset-0 grid place-items-center"
@@ -269,7 +376,7 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
         kind="empty"
         title="Start your architecture"
         :description="studio.editable.value
-          ? 'Drag a component from the palette, or select one and press Enter to add it here.'
+          ? 'Choose Add component to place the first item.'
           : 'This architecture has no components yet.'"
       />
     </div>
@@ -293,6 +400,13 @@ defineExpose({ add, fitView: () => flow?.fitView({ padding: 0.15, maxZoom: 1 }) 
 
 .studio-canvas :deep(.vue-flow__edge:focus-visible .vue-flow__edge-path) {
   stroke: var(--color-mint);
+}
+
+/* Leave the attribution reachable below the floating canvas controls. */
+.studio-canvas :deep(.vue-flow__attribution a) {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
 }
 
 /* Compact, so it hides as little of the architecture as possible; the SVG scales to its viewBox. */
