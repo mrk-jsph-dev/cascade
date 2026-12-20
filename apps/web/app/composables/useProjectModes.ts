@@ -6,6 +6,6 @@ export function useProjectModes(projectId: string) {
   return [
     { id: 'design', label: 'Design', icon: PencilRuler, to: `${base}/design` },
     { id: 'simulate', label: 'Simulate', icon: Play, to: `${base}/simulate` },
-    { id: 'generate', label: 'Generate', icon: Code, to: `${base}/generate` },
+    { id: 'generate', label: 'Code scaffold', icon: Code, to: `${base}/generate` },
   ]
 }

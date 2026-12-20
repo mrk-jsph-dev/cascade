@@ -1,0 +1,203 @@
+{
+  "empty": {
+    "modelErrors": [],
+    "level": "conceptual-draft",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "style",
+        "state": "unconfirmed"
+      }
+    ]
+  },
+  "simple-ready": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": []
+  },
+  "style-null": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "style",
+        "state": "unresolved"
+      }
+    ]
+  },
+  "delegated-only": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 2,
+    "contradictions": 0,
+    "open": []
+  },
+  "draft-only": {
+    "modelErrors": [],
+    "level": "conceptual-draft",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "edge:e-draft-only",
+        "state": "draft",
+        "target": {
+          "edgeId": "e-draft-only"
+        }
+      }
+    ]
+  },
+  "contradiction": {
+    "modelErrors": [
+      "CAS-E001"
+    ],
+    "level": "contradiction",
+    "delegated": 0,
+    "contradictions": 1,
+    "open": []
+  },
+  "complex": {
+    "modelErrors": [],
+    "level": "conceptual-draft",
+    "delegated": 2,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "style",
+        "state": "unresolved"
+      },
+      {
+        "key": "edge:e-draft",
+        "state": "draft",
+        "target": {
+          "edgeId": "e-draft"
+        }
+      },
+      {
+        "key": "edge:e-draft-bare",
+        "state": "draft",
+        "target": {
+          "edgeId": "e-draft-bare"
+        }
+      },
+      {
+        "key": "technology:t-db",
+        "state": "unconfirmed",
+        "target": {
+          "nodeId": "n-db"
+        }
+      },
+      {
+        "key": "technology:t-obs",
+        "state": "unresolved"
+      },
+      {
+        "key": "pattern:p-cqrs",
+        "state": "unresolved"
+      },
+      {
+        "key": "quality:q-avail",
+        "state": "unresolved"
+      }
+    ]
+  },
+  "configured": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 2,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "style",
+        "state": "unresolved"
+      },
+      {
+        "key": "technology:t-db",
+        "state": "unconfirmed",
+        "target": {
+          "nodeId": "n-db"
+        }
+      },
+      {
+        "key": "technology:t-obs",
+        "state": "unresolved"
+      },
+      {
+        "key": "pattern:p-cqrs",
+        "state": "unresolved"
+      },
+      {
+        "key": "quality:q-avail",
+        "state": "unresolved"
+      }
+    ]
+  },
+  "open-scopes": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "app:app-single",
+        "state": "unresolved",
+        "target": {
+          "nodeId": "n-orders"
+        }
+      },
+      {
+        "key": "app:app-multi",
+        "state": "unconfirmed"
+      },
+      {
+        "key": "technology:t-edge",
+        "state": "unresolved",
+        "target": {
+          "edgeId": "e-orders-publish"
+        }
+      },
+      {
+        "key": "pattern:p-edge",
+        "state": "unresolved",
+        "target": {
+          "edgeId": "e-orders-publish"
+        }
+      },
+      {
+        "key": "quality:q-node",
+        "state": "unresolved",
+        "target": {
+          "nodeId": "n-payments"
+        }
+      },
+      {
+        "key": "quality:q-app",
+        "state": "unresolved"
+      }
+    ]
+  },
+  "contradiction-open": {
+    "modelErrors": [
+      "CAS-E001",
+      "CAS-E001",
+      "CAS-E002",
+      "CAS-E002",
+      "CAS-E002",
+      "CAS-E011"
+    ],
+    "level": "contradiction",
+    "delegated": 0,
+    "contradictions": 6,
+    "open": [
+      {
+        "key": "style",
+        "state": "unresolved"
+      }
+    ]
+  }
+}

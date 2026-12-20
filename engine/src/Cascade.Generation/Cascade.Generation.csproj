@@ -22,5 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cascade.Generation.Tests" />
+    <!-- The plan package reuses the free-text escaping and slug rules so both outputs name and escape alike. -->
+    <InternalsVisibleTo Include="Cascade.Planning" />
   </ItemGroup>
 </Project>

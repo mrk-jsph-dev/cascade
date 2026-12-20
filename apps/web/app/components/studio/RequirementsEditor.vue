@@ -8,7 +8,7 @@ import { Label } from '~/components/ui/label'
 import { Switch } from '~/components/ui/switch'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import {
-  addQualityRequirement, removeQualityRequirement, setPattern, updateQualityRequirement, type UserDecision,
+  addQualityRequirement, editorDecision, removeQualityRequirement, setPattern, updateQualityRequirement, type UserDecision,
 } from '~/studio/designCommands'
 import { COMPARATOR_LABEL, formatTarget, PATTERNS, QUALITY_ATTRIBUTE_LABEL, QUALITY_ATTRIBUTES, sameScope } from '~/studio/designLabels'
 import { statement } from '~/studio/fieldRules'
@@ -109,6 +109,8 @@ const form = reactive({
   purpose: '',
 })
 const errors = reactive<Record<string, string | null>>({})
+// The edited item was proposed (not confirmed); the form starts it as "Not decided yet".
+const wasProposed = ref(false)
 
 const lines = (text: string) => text.split('\n').map(l => l.trim()).filter(Boolean)
 const joined = (items: readonly string[]) => items.join('\n')
@@ -126,8 +128,10 @@ function startRequirement(event: Event, existing?: QualityRequirement): void {
     mechanisms: joined(existing?.mechanisms ?? []),
     implementation: joined(existing?.implementation ?? []),
     verification: joined(existing?.verification ?? []),
-    decision: (existing?.decision.status === 'proposed' ? 'unresolved' : existing?.decision.status) ?? 'confirmed',
   })
+  const start = editorDecision(existing?.decision)
+  form.decision = start.decision
+  wasProposed.value = start.wasProposed
   for (const key of Object.keys(errors)) errors[key] = null
   editing.value = { kind: 'requirement', id: existing?.id }
   void focusHeading()
@@ -139,8 +143,10 @@ function startPattern(event: Event, pattern: EngineeringPattern): void {
   Object.assign(form, {
     purpose: existing?.purpose ?? '',
     verification: joined(existing?.verification ?? []),
-    decision: (existing?.decision.status === 'proposed' ? 'unresolved' : existing?.decision.status) ?? 'confirmed',
   })
+  const start = editorDecision(existing?.decision)
+  form.decision = start.decision
+  wasProposed.value = start.wasProposed
   for (const key of Object.keys(errors)) errors[key] = null
   editing.value = { kind: 'pattern', pattern }
   void focusHeading()
@@ -262,6 +268,11 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
         v-model="form.decision"
         label="Decision"
         :options="DECISIONS"
+      />
+      <ProposedNotice
+        v-if="wasProposed && form.decision !== 'confirmed'"
+        :decision="form.decision"
+        @confirm="form.decision = 'confirmed'"
       />
       <div class="grid gap-2 rounded-lg border border-line p-3">
         <div class="flex items-center justify-between gap-2">
@@ -419,6 +430,11 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
         v-model="form.decision"
         label="Decision"
         :options="DECISIONS"
+      />
+      <ProposedNotice
+        v-if="wasProposed && form.decision !== 'confirmed'"
+        :decision="form.decision"
+        @confirm="form.decision = 'confirmed'"
       />
       <LinesField
         v-model="form.verification"

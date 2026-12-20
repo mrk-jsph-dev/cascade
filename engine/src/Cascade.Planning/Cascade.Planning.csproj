@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Technical and non-functional plan package: readiness and export, shared by the browser engine and the CLI. -->
+  <PropertyGroup>
+    <RootNamespace>Cascade.Planning</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
+    <ProjectReference Include="../Cascade.Validation/Cascade.Validation.csproj" />
+    <!-- Packaging (deterministic ZIP, safe paths) and the shared escaping rules. -->
+    <ProjectReference Include="../Cascade.Generation/Cascade.Generation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Cascade.Model" />
+    <Using Include="Cascade.Validation" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Planning.Tests" />
+  </ItemGroup>
+</Project>

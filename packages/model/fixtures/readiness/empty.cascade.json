@@ -1,0 +1,71 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 2,
+  "id": "01JF0000000000000000000000",
+  "name": "Blank",
+  "description": "",
+  "style": "modular-monolith",
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [],
+  "edges": [],
+  "groups": [],
+  "contracts": [],
+  "layout": {
+    "nodes": [],
+    "groups": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "inherited"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
+  }
+}
