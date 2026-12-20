@@ -12,5 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cascade.Validation.Tests" />
+    <!-- The plan package reads connection endpoints the same way the rules do. -->
+    <InternalsVisibleTo Include="Cascade.Planning" />
   </ItemGroup>
 </Project>

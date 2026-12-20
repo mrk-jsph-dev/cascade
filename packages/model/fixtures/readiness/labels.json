@@ -1,0 +1,72 @@
+{
+  "capability": {
+    "language-framework": "Language and framework",
+    "api-communication": "API style",
+    "async-messaging": "Messaging",
+    "database": "Database",
+    "cache": "Cache client",
+    "storage": "Storage",
+    "search": "Search",
+    "hosting": "Hosting",
+    "data-access": "Data access",
+    "validation": "Request validation",
+    "authentication": "Authentication",
+    "resilience": "Resilience",
+    "observability": "Logging and telemetry",
+    "testing": "Testing",
+    "api-documentation": "API documentation"
+  },
+  "pattern": {
+    "timeout": "Timeout",
+    "retry": "Retry",
+    "circuit-breaker": "Circuit breaker",
+    "bulkhead": "Bulkhead",
+    "dead-letter-queue": "Dead-letter queue",
+    "idempotent-consumer": "Idempotent consumer",
+    "transactional-outbox": "Transactional outbox",
+    "saga": "Saga",
+    "rate-limiting": "Rate limiting",
+    "cache-aside": "Cache-aside",
+    "cqrs": "CQRS",
+    "event-sourcing": "Event sourcing"
+  },
+  "quality": {
+    "performance-scaling": "Scalability",
+    "reliability": "Reliability",
+    "observability": "Observability",
+    "security": "Security",
+    "data-integrity": "Data consistency",
+    "maintainability-testability": "Maintainability",
+    "operations-cost": "Operations and cost"
+  },
+  "organization": {
+    "vertical-slice": "Vertical Slice",
+    "layered": "Layered",
+    "clean": "Clean Architecture",
+    "hexagonal": "Hexagonal (ports and adapters)",
+    "modular": "Modular"
+  },
+  "style": {
+    "event-driven": "Event-driven",
+    "microservices": "Microservices",
+    "modular-monolith": "Modular monolith"
+  },
+  "nodeKind": {
+    "trafficSource": "Traffic source",
+    "gateway": "API gateway",
+    "service": "Service",
+    "worker": "Worker",
+    "broker": "Message broker",
+    "database": "Database",
+    "cache": "Cache",
+    "external": "External API"
+  },
+  "edgeKind": {
+    "http": "HTTP",
+    "publish": "Publish",
+    "consume": "Consume",
+    "persistence": "SQL",
+    "cache": "Cache",
+    "draft": "Draft"
+  }
+}

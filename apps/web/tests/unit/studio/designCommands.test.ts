@@ -213,3 +213,14 @@ describe('canvas annotations', () => {
     expect(edge.domAttributes).toEqual({ tabindex: 0 })
   })
 })
+
+describe('editor decision for existing items', () => {
+  it('starts a proposed item as not decided and flags it, and keeps other states', async () => {
+    const { editorDecision } = await import('~/studio/designCommands')
+    expect(editorDecision({ status: 'proposed', source: 'recommendation' })).toEqual({ decision: 'unresolved', wasProposed: true })
+    expect(editorDecision({ status: 'confirmed', source: 'user' })).toEqual({ decision: 'confirmed', wasProposed: false })
+    expect(editorDecision({ status: 'delegated' })).toEqual({ decision: 'delegated', wasProposed: false })
+    expect(editorDecision({ status: 'unresolved' })).toEqual({ decision: 'unresolved', wasProposed: false })
+    expect(editorDecision(undefined)).toEqual({ decision: 'confirmed', wasProposed: false })
+  })
+})

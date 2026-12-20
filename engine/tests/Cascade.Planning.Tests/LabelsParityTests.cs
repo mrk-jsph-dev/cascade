@@ -1,0 +1,58 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Cascade.Planning.Labels;
+
+namespace Cascade.Planning.Tests;
+
+/// <summary>PlanLabels against labels.json, which the web app's label tables are also checked against.</summary>
+public sealed class LabelsParityTests
+{
+    private static readonly JsonSerializerOptions WireNames = new() { Converters = { new JsonStringEnumConverter() } };
+
+    private static readonly JsonObject Labels = JsonNode.Parse(File.ReadAllText(Path.Combine(Fixtures.Root, "labels.json")))!.AsObject();
+
+    [Fact]
+    public void Enum_labels_match_for_every_value()
+    {
+        Check<CapabilityGroup>("capability", PlanLabels.Capability);
+        Check<EngineeringPattern>("pattern", PlanLabels.Pattern);
+        Check<QualityDimension>("quality", PlanLabels.Quality);
+        Check<ApplicationOrganization>("organization", PlanLabels.Organization);
+        Check<ArchitectureStyle>("style", PlanLabels.Style);
+    }
+
+    [Theory]
+    [InlineData("complex")]
+    [InlineData("simple-ready")]
+    public void Node_and_edge_kind_labels_match(string name)
+    {
+        JsonObject json = JsonNode.Parse(Fixtures.Text(name))!.AsObject();
+        CascadeDocument document = Fixtures.Load(name);
+        for (int i = 0; i < document.Nodes.Count; i++)
+        {
+            string kind = (string)json["nodes"]![i]!["kind"]!;
+            Assert.Equal((string)Labels["nodeKind"]![kind]!, PlanLabels.NodeKind(document.Nodes[i]));
+        }
+
+        for (int i = 0; i < document.Edges.Count; i++)
+        {
+            string kind = (string)json["edges"]![i]!["kind"]!;
+            Assert.Equal((string)Labels["edgeKind"]![kind]!, PlanLabels.EdgeKind(document.Edges[i]));
+        }
+    }
+
+    private static void Check<T>(string table, Func<T, string> label)
+        where T : struct, Enum
+    {
+        JsonObject expected = Labels[table]!.AsObject();
+        T[] values = Enum.GetValues<T>();
+        Assert.Equal(expected.Count, values.Length);
+        foreach (T value in values)
+        {
+            string wire = JsonSerializer.Deserialize<string>(JsonSerializer.Serialize(value, WireNames))!;
+            Assert.True(expected.ContainsKey(wire), $"{table}: labels.json has no entry for {wire}");
+            Assert.Equal((string)expected[wire]!, label(value));
+        }
+    }
+}

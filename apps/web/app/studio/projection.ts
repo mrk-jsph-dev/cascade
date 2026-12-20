@@ -29,6 +29,56 @@ export interface ArchEdgeData extends Record<string, unknown> {
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
   chips?: readonly OverlayChip[]
+  /** Areas under cards taken by their chips; the label moves below any it would land in. */
+  avoid?: readonly ChipBlock[]
+}
+
+/** A card's chip column in flow coordinates. */
+export interface ChipBlock {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+// Chip column geometry, matching ArchNode: centered under the card after an 8 px gap, at most
+// 280 px wide, one 24 px chip per row with 4 px between rows.
+const CHIP_GAP = 8
+const CHIP_COLUMN_WIDTH = 280
+const CHIP_ROW = 28
+// Half the size of a connection label pill, with a little clearance.
+const LABEL_HALF_WIDTH = 40
+const LABEL_HALF_HEIGHT = 12
+
+/** Where each annotated card's chips sit. */
+export function chipBlocks(doc: CascadeDocument, annotations: CanvasAnnotations | undefined): ChipBlock[] {
+  if (!annotations) return []
+  const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
+  const blocks: ChipBlock[] = []
+  for (const [nodeId, chips] of annotations.nodes) {
+    const position = positions.get(nodeId)
+    if (!position || chips.length === 0) continue
+    const center = position.x + NODE_WIDTH / 2
+    const top = position.y + NODE_HEIGHT + CHIP_GAP
+    blocks.push({ left: center - CHIP_COLUMN_WIDTH / 2, top, right: center + CHIP_COLUMN_WIDTH / 2, bottom: top + chips.length * CHIP_ROW })
+  }
+  return blocks
+}
+
+/**
+ * A label position that does not overlap any chip column: a label that would land in one moves
+ * straight down to just below it. Repeats in case that spot is inside another column; each move
+ * clears one block, so it ends after at most `blocks.length` moves.
+ */
+export function clearOfChips(point: { x: number, y: number }, blocks: readonly ChipBlock[]): { x: number, y: number } {
+  const { x } = point
+  let { y } = point
+  for (let moves = 0; moves < blocks.length; moves++) {
+    const hit = blocks.find(b => x + LABEL_HALF_WIDTH > b.left && x - LABEL_HALF_WIDTH < b.right && y + LABEL_HALF_HEIGHT > b.top && y - LABEL_HALF_HEIGHT < b.bottom)
+    if (!hit) break
+    y = hit.bottom + LABEL_HALF_HEIGHT + 4
+  }
+  return { x, y }
 }
 
 export interface BoundaryNodeData extends Record<string, unknown> {
@@ -245,6 +295,7 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
   // Like node statuses, edge problems wait for a report on the current document, so an edit
   // never shows the previous report's markers on a changed graph.
   const { edges: issuesByEdge } = summarizeIssues(input.validated ? input.issues : [])
+  const avoid = chipBlocks(doc, input.annotations)
   return doc.edges.map((edge: Edge) => {
     const source = positions.get(edge.source.nodeId) ?? { x: 0, y: 0 }
     const target = positions.get(edge.target.nodeId) ?? { x: 0, y: 0 }
@@ -256,7 +307,7 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
       source: edge.source.nodeId,
       target: edge.target.nodeId,
       ...edgeHandles(source, target),
-      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null, chips: input.annotations?.edges.get(edge.id) },
+      data: { kind: edge.kind, label, problem: issues?.errors ? 'error' : issues?.warnings ? 'warning' : null, chips: input.annotations?.edges.get(edge.id), ...(avoid.length > 0 ? { avoid } : {}) },
       // @xyflow/vue 2.1.0 writes `tabIndex` on the edge's SVG group, where attribute names are
       // case-sensitive, so the edge is not focusable. A lowercase tabindex makes it reachable.
       domAttributes: { tabindex: 0 },

@@ -5,8 +5,9 @@
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
 import type { CatalogBundle, GenerationPreview } from './generation'
+import type { PlanPreview } from './plan'
 
-export const PROTOCOL_VERSION = 5
+export const PROTOCOL_VERSION = 6
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -145,6 +146,8 @@ export type EngineRequest
     | { type: 'catalog', requestId: number }
     | { type: 'generate.preview', requestId: number, document: string }
     | { type: 'generate.archive', requestId: number, document: string }
+    | { type: 'plan.preview', requestId: number, document: string }
+    | { type: 'plan.archive', requestId: number, document: string }
 
 export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }
@@ -158,6 +161,8 @@ export type EngineResponse
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
     | { type: 'generate.preview', requestId: number, preview: GenerationPreview, ms: number }
     | { type: 'generate.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
+    | { type: 'plan.preview', requestId: number, preview: PlanPreview, ms: number }
+    | { type: 'plan.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
     /**
      * `fatal`: the runtime is unusable after this error; the page replaces the worker.
      * `load`: the runtime's files could not be loaded (during init), for example while offline

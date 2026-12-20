@@ -18,6 +18,16 @@ export function userDecision(status: UserDecision): Decision {
   return status === 'confirmed' ? { status, source: 'user' } : { status }
 }
 
+/**
+ * The editor's starting decision for an existing item. A proposed value (from a recommendation,
+ * an import or a default) has no editor state of its own: it starts as "Not decided yet" and is
+ * flagged so the editor can say so and offer to confirm it as is. Nothing is confirmed silently.
+ */
+export function editorDecision(decision: Decision | undefined): { decision: UserDecision, wasProposed: boolean } {
+  if (!decision) return { decision: 'confirmed', wasProposed: false }
+  return decision.status === 'proposed' ? { decision: 'unresolved', wasProposed: true } : { decision: decision.status, wasProposed: false }
+}
+
 function withDesign(doc: CascadeDocument, patch: Partial<CascadeDocument['design']>): CascadeDocument {
   return { ...doc, design: { ...doc.design, ...patch } }
 }

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { settleToasts } from './helpers'
 
 // Connection legibility, draft handling, clipboard shortcuts and save-failure recovery in the
 // Connected Flow design workspace, against the static build.
@@ -23,19 +24,6 @@ async function failProjectWrites(page: Page): Promise<void> {
       return original.apply(this, args)
     }
   })
-}
-
-/**
- * Waits until no toast is mid-transition. Sonner fades and slides toasts in over 400 ms, and axe
- * blends colors through ancestor opacity, so a toast sampled mid-fade reports a contrast ratio the
- * settled toast does not have.
- */
-async function settleToasts(page: Page): Promise<void> {
-  await expect.poll(() => page.locator('[data-sonner-toaster]').evaluate(async (toaster) => {
-    const running = toaster.getAnimations({ subtree: true })
-    await Promise.all(running.map(animation => animation.finished.catch(() => {})))
-    return running.length
-  })).toBe(0)
 }
 
 test('connection kinds stay distinguishable without selection or color', async ({ page }) => {

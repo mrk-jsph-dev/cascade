@@ -3,7 +3,7 @@ import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps } from '
 import { SlidersHorizontal } from '@lucide/vue'
 import { computed } from 'vue'
 import { useStudioContext } from '~/composables/useStudio'
-import type { ArchEdgeData, FlowEdge } from '~/studio/projection'
+import { clearOfChips, type ArchEdgeData, type FlowEdge } from '~/studio/projection'
 
 /**
  * A connection: a rounded orthogonal path with an arrow at the target and a pill label naming its
@@ -34,6 +34,9 @@ const geometry = computed(() => getSmoothStepPath({
   borderRadius: 10,
 }))
 
+// The label, its Edit action and its chips stay clear of the cards' overlay chips.
+const labelPoint = computed(() => clearOfChips({ x: geometry.value[1], y: geometry.value[2] }, data.value.avoid ?? []))
+
 const stroke = computed(() => props.selected
   ? 'var(--color-mint)'
   : data.value.problem === 'error' ? 'var(--color-failure)' : 'var(--color-line-strong)')
@@ -54,7 +57,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
     <div
       class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium text-text"
       :class="[data.kind === 'draft' ? 'border-dashed italic' : '', props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border']"
-      :style="{ transform: `translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)` }"
+      :style="{ transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px)` }"
     >
       {{ data.label }}<span
         v-if="data.problem"
@@ -66,7 +69,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
       v-if="props.selected"
       type="button"
       class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
-      :style="{ transform: `translate(-50%, -100%) translate(${geometry[1]}px, ${geometry[2] - 14}px)` }"
+      :style="{ transform: `translate(-50%, -100%) translate(${labelPoint.x}px, ${labelPoint.y - 14}px)` }"
       :aria-label="`Edit connection ${data.label}`"
       aria-haspopup="dialog"
       :aria-expanded="studio.connectionEditor.value?.edgeId === props.id"
@@ -81,7 +84,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
     <div
       v-if="data.chips?.length"
       class="nodrag nopan pointer-events-none absolute flex w-max max-w-[240px] flex-col items-center gap-1"
-      :style="{ transform: `translate(-50%, 0) translate(${geometry[1]}px, ${geometry[2] + 14}px)` }"
+      :style="{ transform: `translate(-50%, 0) translate(${labelPoint.x}px, ${labelPoint.y + 14}px)` }"
     >
       <DesignChip
         v-for="chip in data.chips"

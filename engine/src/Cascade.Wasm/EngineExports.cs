@@ -10,6 +10,8 @@ using Cascade.Generation.Pipeline;
 using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
+using Cascade.Planning;
+using Cascade.Planning.Package;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
 using Cascade.Simulation.Runtime;
@@ -222,6 +224,30 @@ public static partial class EngineExports
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
         return GenerationPipeline.CreateArchive(GenerationPipeline.Generate(document, GeneratorVersion()));
+    }
+
+    /// <summary>
+    /// Builds the plan package for a document and returns its <see cref="PlanPreview"/> (archive
+    /// name, readiness and file list) as camel-case JSON.
+    /// </summary>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    [JSExport]
+    public static string PlanPreview(string documentJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        return JsonSerializer.Serialize(PlanPackageBuilder.Preview(PlanPackageBuilder.Build(document)), PlanningJsonContext.Default.PlanPreview);
+    }
+
+    /// <summary>
+    /// Builds the plan package's deterministic ZIP archive: byte-identical to
+    /// <c>cascade plan --out file.zip</c> for the same document.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The design has blocking errors.</exception>
+    [JSExport]
+    public static byte[] PlanArchive(string documentJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document));
     }
 
     // Three components, as the CLI reports it, so banners and manifests match across hosts.

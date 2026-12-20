@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <!-- The product builds with invariant globalization. The tests load real cultures so the
+         determinism tests can prove the package does not depend on the current culture. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Cascade.Planning/Cascade.Planning.csproj" />
+  </ItemGroup>
+  <!-- Readiness fixtures shared with the web app's readiness.ts tests; copied next to the test assembly. -->
+  <ItemGroup>
+    <None Include="../../../packages/model/fixtures/readiness/*.json" LinkBase="fixtures/readiness" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Cascade.Model" />
+    <Using Include="Cascade.Validation" />
+    <Using Include="Cascade.Planning.Readiness" />
+  </ItemGroup>
+</Project>
