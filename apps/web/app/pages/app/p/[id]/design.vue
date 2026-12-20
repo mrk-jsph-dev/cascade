@@ -211,6 +211,25 @@ async function hideOverlay(): Promise<void> {
   layersButton.value?.$el?.focus()
 }
 
+// Plan package export. Focus returns to whichever control opened the dialog (header or review
+// panel). The opener comes from the click event: WebKit does not focus a button on click, so
+// document.activeElement would be the body there. The dialog is a lazy component mounted on first
+// open, so its code stays out of the Design route's initial JavaScript; it stays mounted afterwards
+// so closing can animate.
+const planOpen = ref(false)
+const planMounted = ref(false)
+let planOpener: HTMLElement | null = null
+function openPlanExport(event: MouseEvent): void {
+  const target = event.currentTarget
+  planOpener = target instanceof HTMLElement ? target : document.activeElement instanceof HTMLElement ? document.activeElement : null
+  planMounted.value = true
+  planOpen.value = true
+}
+function restorePlanFocus(): void {
+  planOpener?.focus()
+  planOpener = null
+}
+
 const reviewOpen = computed(() => rightPanel.value === 'validation')
 const readiness = computed(() => doc.value
   ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
@@ -478,6 +497,14 @@ async function exportProject(): Promise<void> {
           <NuxtLink :to="mode.to">{{ mode.label }}</NuxtLink>
         </Button>
       </nav>
+      <Button
+        v-if="ready && doc"
+        size="sm"
+        data-testid="generate-plan"
+        @click="openPlanExport($event)"
+      >
+        <Download aria-hidden="true" /> Generate plan
+      </Button>
       <IconButton
         label="Export project"
         :icon="Download"
@@ -767,6 +794,7 @@ async function exportProject(): Promise<void> {
                   @close="closePanel('validation')"
                   @show-contracts="showContracts"
                   @show-target="docked ? undefined : closePanel('validation')"
+                  @generate-plan="openPlanExport"
                 />
               </div>
               <div
@@ -877,5 +905,11 @@ async function exportProject(): Promise<void> {
         </template>
       </StateMessage>
     </main>
+    <LazyPlanExportDialog
+      v-if="doc && planMounted"
+      v-model:open="planOpen"
+      :doc="doc"
+      @restore-focus="restorePlanFocus"
+    />
   </div>
 </template>

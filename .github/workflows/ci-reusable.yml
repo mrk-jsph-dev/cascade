@@ -165,6 +165,15 @@ jobs:
         run: pnpm --filter @cascade/web test:e2e
         env:
           CI: 'true'
+      # Timing-sensitive journeys, repeated without retries so that a rare failure fails the run
+      # instead of being absorbed by a retry.
+      - name: Repeat timing-sensitive journeys (Chromium, WebKit)
+        if: inputs.browser-tests
+        run: >-
+          pnpm --filter @cascade/web test:e2e --project=chromium --project=webkit --retries=0 --repeat-each=10
+          -g "a failed save explains blocked navigation|endpoint drops preserve the edge id"
+        env:
+          CI: 'true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && inputs.browser-tests
         with:

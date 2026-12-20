@@ -1,0 +1,54 @@
+using Cascade.Model.Serialization;
+
+namespace Cascade.Planning.Tests;
+
+public sealed class PackageReadinessTests
+{
+    private static readonly string Root = Path.Combine(AppContext.BaseDirectory, "fixtures", "readiness");
+
+    [Theory]
+    [InlineData("empty", true)]
+    [InlineData("draft-only", true)]
+    [InlineData("configured", true)]
+    [InlineData("simple-ready", true)]
+    [InlineData("delegated-only", true)]
+    [InlineData("contradiction", false)]
+    public void Only_a_contradiction_blocks_the_package(string name, bool exportable)
+    {
+        PackageReadiness readiness = Package(name);
+
+        Assert.Equal(exportable, readiness.Exportable);
+        Assert.Equal(exportable, readiness.BlockedReason is null);
+    }
+
+    [Theory]
+    [InlineData("simple-ready")]
+    [InlineData("contradiction")]
+    public void Reference_artifacts_are_unsupported_whatever_the_package_readiness(string name)
+    {
+        PackageReadiness readiness = Package(name);
+
+        Assert.Equal(["infrastructure", "pipeline"], readiness.Artifacts.Select(a => a.Id));
+        Assert.All(readiness.Artifacts, a =>
+        {
+            Assert.Equal(ArtifactStatus.Unsupported, a.Status);
+            Assert.Equal(PlanReadiness.UnqualifiedArtifactReason, a.Reason);
+        });
+    }
+
+    [Fact]
+    public void Delegated_decisions_keep_a_design_planning_ready()
+    {
+        PackageReadiness readiness = Package("delegated-only");
+
+        Assert.Equal(ReadinessLevel.PlanningReady, readiness.Design.Level);
+        Assert.Equal(2, readiness.Design.Delegated);
+        Assert.Empty(readiness.Design.Open);
+    }
+
+    private static PackageReadiness Package(string name)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, $"{name}.cascade.json")));
+        return PlanReadiness.Package(document, ArchitectureValidator.Validate(document));
+    }
+}

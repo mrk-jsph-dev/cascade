@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { importDocument, settleToasts } from './helpers'
 
 // Semantic design editing in the Design workspace: the connection popover, technology picker,
 // project structure, quality requirements, overlays and the design review, against the static
@@ -19,15 +22,6 @@ async function expectAccessible(page: Page, selector: string): Promise<void> {
   })).toBe(0)
   const results = await new AxeBuilder({ page }).include(selector).withTags(WCAG).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => `${n.target.join(' ')} (${n.failureSummary})`).join(', ')}`)).toEqual([])
-}
-
-/** Waits until no toast is mid-transition (see connected-flow.spec.ts). */
-async function settleToasts(page: Page): Promise<void> {
-  await expect.poll(() => page.locator('[data-sonner-toaster]').evaluate(async (toaster) => {
-    const running = toaster.getAnimations({ subtree: true })
-    await Promise.all(running.map(animation => animation.finished.catch(() => {})))
-    return running.length
-  })).toBe(0)
 }
 
 async function openWallet(page: Page, width = 1440): Promise<void> {
@@ -281,7 +275,7 @@ test('the security overlay draws an application boundary once a structure exists
   await expect(page.locator('.vue-flow__node-archBoundary')).toHaveText('Wallet Service · trust boundary')
 })
 
-test('the design review lists open decisions that focus their target and keeps plan export disabled', async ({ page }) => {
+test('the design review lists open decisions that focus their target and keeps plan export available', async ({ page }) => {
   await openWallet(page)
   const panel = await openInspectorFor(page, 'Fraud Screening')
   await panel.getByRole('tab', { name: 'Technology' }).click()
@@ -296,8 +290,7 @@ test('the design review lists open decisions that focus their target and keeps p
   await expect(page.getByTestId('canvas-status')).toHaveText(/open decisions?$/)
   await expect(node(page, 'Fraud Screening').locator('[data-tone="open"]')).toHaveText('Hosting · undecided')
   const generate = review.getByRole('button', { name: 'Generate plan' })
-  await expect(generate).toBeDisabled()
-  await expect(generate).toHaveAccessibleDescription(/Available in Stage 3/)
+  await expect(generate).toBeEnabled()
   await expect(review.getByTestId('review-readiness')).toContainText('not production validation')
   await expectAccessible(page, '#design-details')
 
@@ -343,3 +336,69 @@ for (const width of [850, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
+
+// A requirement whose decision was proposed (here, recommended) but never confirmed. The model
+// allows a target only on a confirmed requirement, so the proposal carries none.
+function proposedLatency(): { name: string } {
+  const doc = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../packages/model/fixtures/readiness/simple-ready.cascade.json'), 'utf8'))
+  doc.design.qualityRequirements = [{
+    id: 'q-latency',
+    attribute: 'performance-scaling',
+    scope: { level: 'component', targetId: 'n-orders' },
+    requirement: 'Order submission responds quickly under peak load',
+    mechanisms: [],
+    implementation: [],
+    verification: ['Load test at the expected peak'],
+    decision: { status: 'proposed', source: 'recommendation' },
+  }]
+  return doc
+}
+
+const latencyRow = (panel: Locator) => panel.getByRole('list', { name: 'Requirements' }).getByRole('listitem').filter({ hasText: 'Order submission' })
+
+async function editLatency(page: Page, panel: Locator): Promise<Locator> {
+  await panel.getByRole('button', { name: /^Edit requirement: Order submission/ }).click()
+  return panel.getByRole('form', { name: /Edit requirement/ })
+}
+
+test('editing a proposed requirement explains the consequence, and keep, save-unresolved and cancel each undo cleanly', async ({ page }) => {
+  await importDocument(page, proposedLatency())
+  const panel = await openInspectorFor(page, 'Order Service')
+  await panel.getByRole('tab', { name: 'Requirements' }).click()
+  await panel.locator('[data-attribute="performance-scaling"]').click()
+  const row = latencyRow(panel)
+  await expect(row).toContainText('Recommended, not confirmed')
+  const undo = page.getByRole('button', { name: 'Undo' })
+
+  // The notice follows the selected open state; Cancel changes nothing.
+  let form = await editLatency(page, panel)
+  const notice = form.getByTestId('proposed-notice')
+  await expect(notice).toContainText('This was proposed, not decided by you. Saving it as "Not decided yet" records it as an open decision.')
+  await form.getByRole('combobox', { name: 'Decision' }).click()
+  await page.getByRole('option', { name: 'Leave to the coding agent' }).click()
+  await expect(notice).toContainText('Saving it as "Leave to the coding agent" hands the decision to the agent instead.')
+  await expectAccessible(page, '#design-details')
+  await form.getByRole('combobox', { name: 'Decision' }).click()
+  await page.getByRole('option', { name: 'Not decided yet' }).click()
+  await form.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toContainText('Recommended, not confirmed')
+
+  // Saving as not decided records an open decision; undo restores the proposal.
+  form = await editLatency(page, panel)
+  await form.getByRole('button', { name: 'Save requirement' }).click()
+  await expect(row).toContainText('Not chosen yet')
+  await undo.click()
+  await expect(row).toContainText('Recommended, not confirmed')
+
+  // Keeping it confirms the proposal; undo returns it to proposed, and the notice comes back.
+  form = await editLatency(page, panel)
+  await form.getByTestId('proposed-notice').getByRole('button', { name: 'Keep as decided by you' }).click()
+  await expect(form.getByTestId('proposed-notice')).toHaveCount(0)
+  await expect(form.getByRole('switch', { name: 'Measurable target' })).toBeEnabled()
+  await form.getByRole('button', { name: 'Save requirement' }).click()
+  await expect(row).toContainText(/Chosen by you|Recommendation accepted by you/)
+  await undo.click()
+  await expect(row).toContainText('Recommended, not confirmed')
+  form = await editLatency(page, panel)
+  await expect(form.getByTestId('proposed-notice')).toBeVisible()
+})
