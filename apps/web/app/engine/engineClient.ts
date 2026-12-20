@@ -4,6 +4,7 @@
 // have requests in flight. At most one simulation runs at a time: starting one cancels the other.
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
 import type { CatalogBundle, GeneratedArchive, GenerationPreview } from './generation'
+import type { PlanPreview } from './plan'
 import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type SimulationSummary, type SliceStatus, type ValidationReport } from './protocol'
 
 export class EngineUnavailableError extends Error {}
@@ -113,6 +114,16 @@ class EngineClient {
   /** Reports, profiles, manifest and file contents of the project `doc` generates. */
   generatePreview(doc: CascadeDocument): Promise<GenerationPreview> {
     return this.request<GenerationPreview>(requestId => ({ type: 'generate.preview', requestId, document: serializeDocument(doc) }))
+  }
+
+  /** Archive name, readiness and file list of the plan package for `doc`. */
+  planPreview(doc: CascadeDocument): Promise<PlanPreview> {
+    return this.request<PlanPreview>(requestId => ({ type: 'plan.preview', requestId, document: serializeDocument(doc) }))
+  }
+
+  /** The plan package's deterministic ZIP archive. Rejects when the design has blocking errors. */
+  planArchive(doc: CascadeDocument): Promise<GeneratedArchive> {
+    return this.request<GeneratedArchive>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc) }))
   }
 
   /** The deterministic ZIP archive of the project `doc` generates. Rejects when generation is blocked. */
@@ -225,7 +236,11 @@ class EngineClient {
         this.settle(message.requestId, message.preview)
         break
       case 'generate.archive':
+      case 'plan.archive':
         this.settle(message.requestId, { bytes: message.archive, sha256: message.sha256 } satisfies GeneratedArchive)
+        break
+      case 'plan.preview':
+        this.settle(message.requestId, message.preview)
         break
       case 'sim.batch':
         if (run?.runId !== message.runId) return

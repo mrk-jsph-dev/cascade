@@ -12,7 +12,7 @@ import { READINESS_LABEL, type OpenItem, type Readiness } from '~/studio/readine
  * readiness of an exported plan package and of optional reference artifacts is assessed at export.
  */
 const props = defineProps<{ readiness: Readiness }>()
-const emit = defineEmits<{ close: [], showContracts: [], showTarget: [] }>()
+const emit = defineEmits<{ close: [], showContracts: [], showTarget: [], generatePlan: [event: MouseEvent] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
@@ -193,18 +193,12 @@ function focus(item: OpenItem): void {
       />
     </div>
     <template #footer>
-      <DisabledReason
-        v-slot="{ describedBy }"
-        reason="Available in Stage 3 (plan package export)."
+      <Button
+        class="w-full"
+        @click="emit('generatePlan', $event)"
       >
-        <Button
-          class="w-full"
-          disabled
-          :aria-describedby="describedBy"
-        >
-          <Download aria-hidden="true" /> Generate plan
-        </Button>
-      </DisabledReason>
+        <Download aria-hidden="true" /> Generate plan
+      </Button>
     </template>
   </SidePanel>
 </template>

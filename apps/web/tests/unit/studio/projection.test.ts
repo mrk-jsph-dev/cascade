@@ -51,3 +51,34 @@ describe('currentIssues', () => {
     expect(currentIssues(null, doc, doc)).toEqual([])
   })
 })
+
+describe('edge labels and overlay chips', () => {
+  it('place a chip column under each annotated card and move a label below the column it would overlap', async () => {
+    const { chipBlocks, clearOfChips } = await import('~/studio/projection')
+    const { NODE_HEIGHT, NODE_WIDTH } = await import('~/studio/documentEdits')
+    const doc = example('ecommerce')
+    const nodeId = doc.layout.nodes[0]!.nodeId
+    const position = doc.layout.nodes[0]!
+    const chip = { key: 'k', label: 'Scaling target undecided', tone: 'open' as const }
+    const blocks = chipBlocks(doc, { nodes: new Map([[nodeId, [chip, { ...chip, key: 'k2' }]]]), edges: new Map(), boundaries: [] })
+
+    expect(blocks).toEqual([{
+      left: position.x + NODE_WIDTH / 2 - 140,
+      right: position.x + NODE_WIDTH / 2 + 140,
+      top: position.y + NODE_HEIGHT + 8,
+      bottom: position.y + NODE_HEIGHT + 8 + 56,
+    }])
+    const inside = { x: position.x + NODE_WIDTH / 2, y: position.y + NODE_HEIGHT + 20 }
+    expect(clearOfChips(inside, blocks)).toEqual({ x: inside.x, y: blocks[0]!.bottom + 16 })
+    // Just clear of the column (label half height 12): unchanged.
+    const below = { x: inside.x, y: blocks[0]!.bottom + 12 }
+    expect(clearOfChips(below, blocks)).toEqual(below)
+    expect(clearOfChips(inside, [])).toEqual(inside)
+  })
+
+  it('stops after one move per block even when columns stack', async () => {
+    const { clearOfChips } = await import('~/studio/projection')
+    const blocks = [{ left: 0, right: 100, top: 0, bottom: 50 }, { left: 0, right: 100, top: 60, bottom: 120 }]
+    expect(clearOfChips({ x: 50, y: 10 }, blocks)).toEqual({ x: 50, y: 136 })
+  })
+})

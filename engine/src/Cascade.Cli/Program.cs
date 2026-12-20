@@ -11,6 +11,7 @@ using Cascade.Generation.Pipeline;
 using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
+using Cascade.Planning.Package;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
 using Cascade.Simulation.Runtime;
@@ -24,6 +25,7 @@ using Cascade.Validation;
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //   cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]
+//   cascade plan <document.cascade.json> --out <dir|file.zip>
 //   cascade scan-practices <dir>
 //   cascade rules [--out file.json]
 //
@@ -37,6 +39,7 @@ try
         "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
         "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
         "generate" when args.Length >= 2 => GenerateDocument(args[1], new CliOptions(args[2..])),
+        "plan" when args.Length >= 2 => PlanDocument(args[1], new CliOptions(args[2..])),
         "scan-practices" when args.Length == 2 => ScanPractices(args[1]),
         "rules" => WriteRules(new CliOptions(args[1..])),
         _ => Usage(),
@@ -179,6 +182,40 @@ static int GenerateDocument(string path, CliOptions options)
     return 0;
 }
 
+// Writes the technical and non-functional plan package; prints its root, file count, size and SHA-256.
+// The archive bytes equal the browser engine's for the same document.
+static int PlanDocument(string path, CliOptions options)
+{
+    string output = options.GetString("--out") ?? throw new UsageException("--out is required");
+    CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
+    PlanPackage package = PlanPackageBuilder.Build(document);
+    if (!package.Readiness.Exportable)
+    {
+        Console.Error.WriteLine($"error: {package.Readiness.BlockedReason}");
+        return 1;
+    }
+
+    byte[] archive = PlanPackageBuilder.CreateArchive(package);
+    if (output.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+    {
+        File.WriteAllBytes(output, archive);
+    }
+    else
+    {
+        foreach (PlanFile file in package.Files)
+        {
+            string target = Path.Combine(output, package.Root, file.Path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.WriteAllText(target, file.Content, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+    }
+
+    string sha256 = Convert.ToHexStringLower(SHA256.HashData(archive));
+    string level = package.Readiness.Design.Level.ToString();
+    Console.WriteLine($$"""{"root":"{{package.Root}}","files":{{package.Files.Count}},"bytes":{{archive.Length}},"sha256":"{{sha256}}","readiness":"{{level}}"}""");
+    return 0;
+}
+
 // Checks a generated directory against the practices baseline; prints findings and fails on any.
 static int ScanPractices(string directory)
 {
@@ -228,6 +265,7 @@ static int Usage()
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
         "       cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]\n" +
+        "       cascade plan <document.cascade.json> --out <dir|file.zip>\n" +
         "       cascade scan-practices <dir>\n" +
         "       cascade rules [--out file.json]");
     return 2;

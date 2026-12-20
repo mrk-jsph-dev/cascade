@@ -10,6 +10,7 @@
 // and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
 // that falls behind never accumulates an unbounded backlog of messages.
 import type { CatalogBundle, GenerationPreview } from './generation'
+import type { PlanPreview } from './plan'
 import { isFatalEngineError } from './fatalError'
 import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
 
@@ -32,6 +33,8 @@ interface EngineExports {
   Catalog(): string
   GeneratePreview(documentJson: string): string
   GenerateArchive(documentJson: string): Uint8Array
+  PlanPreview(documentJson: string): string
+  PlanArchive(documentJson: string): Uint8Array
 }
 
 const MAX_UNACKED_BATCHES = 4
@@ -210,6 +213,13 @@ async function generateArchive(request: Extract<EngineRequest, { type: 'generate
   post({ type: 'generate.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
 }
 
+async function planArchive(request: Extract<EngineRequest, { type: 'plan.archive' }>): Promise<void> {
+  const started = performance.now()
+  const archive = toTransferable(requireEngine().PlanArchive(request.document))
+  const sha256 = await sha256Hex(archive)
+  post({ type: 'plan.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
+}
+
 // The handler must be registered with addEventListener, never by assigning `self.onmessage`.
 // When dotnet.js is evaluated inside a worker, it flags itself as a "sidecar" runtime
 // (`globalThis.dotnetSidecar = true`) only if `onmessage` is unset. With a handler assigned, the
@@ -252,6 +262,15 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       }
       case 'generate.archive':
         await generateArchive(request)
+        break
+      case 'plan.preview': {
+        const started = performance.now()
+        const preview = JSON.parse(requireEngine().PlanPreview(request.document)) as PlanPreview
+        post({ type: 'plan.preview', requestId: request.requestId, preview, ms: performance.now() - started })
+        break
+      }
+      case 'plan.archive':
+        await planArchive(request)
         break
     }
   }
