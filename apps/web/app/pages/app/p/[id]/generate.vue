@@ -259,7 +259,7 @@ const statusLabel = computed(() => {
           <main
             id="main"
             tabindex="0"
-            class="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mint"
+            class="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
           >
             <h2 class="mb-4 text-lg font-semibold text-text">
               {{ views.find(v => v.value === view)?.label }}

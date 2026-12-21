@@ -197,10 +197,11 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "e9fbe2290fdacf8b5202f038573362c37018c9442da1464c693802ec36b976b3")]
-    [InlineData("delegated-only", "131ca53bed340eb8c19554b68d6bcd253708506bc504bd5ef14780f265c4873b")]
-    [InlineData("draft-only", "df1666b89692fe8fbd0e66ab17e535cb596d3b36a3a8d43af20e03a1469638c6")]
-    [InlineData("complex", "ab6afd71bacd249befa7884b5da1a5cf6a08b44c7d72a390898892dff894b0e9")]
+    [InlineData("simple-ready", "2536a50080a73492d7944e5f31d7773d3f5fb677580d8cb6f9d19b9a507d7e20")]
+    [InlineData("delegated-only", "f325f502c23a4474db388128e45b02b9deafa8c8ec02d6bf2efd3fc322a3aadb")]
+    [InlineData("draft-only", "f34b6c30041068e883fc451ab873977e18c87882d0cfeabbe825a770aebd3d6b")]
+    [InlineData("complex", "3e7be59b5ca3ed3796eb6bfc5ff5805bfe6c0b7871f52dbdc27a4be58436bb3a")]
+    [InlineData("delivery", "9fc17ce558bcfee544397aa0067a397bab7fb9940195d0e8b410273262eb3795")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

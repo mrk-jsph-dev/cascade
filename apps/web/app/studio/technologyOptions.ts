@@ -42,7 +42,7 @@ function unavailable(status: SupportStatus, reason: string | undefined): string 
 }
 
 /** Deployment-target mapping key for a component, as used in providers.json. */
-function hostingSemantics(node: Node): string | undefined {
+export function hostingSemantics(node: Node): string | undefined {
   switch (node.kind) {
     case 'service':
     case 'worker':

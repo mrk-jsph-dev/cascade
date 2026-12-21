@@ -38,7 +38,7 @@ var require_ucs2length = __commonJS({
 // validateDocument.standalone.js
 var validate = validate52;
 var validateDocument_standalone_default = validate52;
-var schema19 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://cascade.local/schema/cascade.architecture.v2.json", "title": "CascadeDocument", "description": "A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].", "type": "object", "additionalProperties": false, "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "layout", "simulation", "implementation", "design"], "properties": { "format": { "const": "cascade.architecture" }, "schemaVersion": { "const": 2 }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "description": { "$ref": "#/$defs/Description" }, "style": { "description": "System architecture style, or null while unresolved. design.system.styleDecision records where the value came from.", "oneOf": [{ "$ref": "#/$defs/ArchitectureStyle" }, { "type": "null" }] }, "createdAt": { "$ref": "#/$defs/Timestamp" }, "updatedAt": { "$ref": "#/$defs/Timestamp" }, "createdWith": { "$ref": "#/$defs/CreatedWith" }, "nodes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Node" } }, "edges": { "type": "array", "maxItems": 300, "items": { "$ref": "#/$defs/Edge" } }, "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Group" } }, "contracts": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Contract" } }, "layout": { "$ref": "#/$defs/Layout" }, "simulation": { "$ref": "#/$defs/Simulation" }, "implementation": { "$ref": "#/$defs/Implementation" }, "design": { "$ref": "#/$defs/Design" } }, "$defs": { "Id": { "title": "Id", "description": "Stable identifier, unique within its collection in the document.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" }, "DisplayName": { "title": "DisplayName", "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "Description": { "title": "Description", "type": "string", "maxLength": 2e3, "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$" }, "Slug": { "title": "Slug", "description": "Lower-case kebab-case name used to derive generated identifiers.", "type": "string", "maxLength": 40, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }, "Identifier": { "title": "Identifier", "description": "Name that becomes a code identifier (operation, contract or field name).", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,63}$" }, "Timestamp": { "title": "Timestamp", "description": "UTC instant in ISO 8601 form, e.g. 2026-12-15T09:30:00.000Z.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$" }, "VersionString": { "title": "VersionString", "type": "string", "maxLength": 64, "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" }, "Probability": { "title": "Probability", "type": "number", "minimum": 0, "maximum": 1 }, "Rate": { "title": "Rate", "description": "Requests per second.", "type": "number", "minimum": 0, "maximum": 1e5 }, "DurationMs": { "title": "DurationMs", "type": "integer", "minimum": 0, "maximum": 36e5 }, "DurationUs": { "title": "DurationUs", "type": "integer", "minimum": 0, "maximum": 36e8 }, "ArchitectureStyle": { "title": "ArchitectureStyle", "type": "string", "enum": ["event-driven", "microservices", "modular-monolith"] }, "CreatedWith": { "title": "CreatedWith", "type": "object", "additionalProperties": false, "required": ["app", "engine"], "properties": { "app": { "$ref": "#/$defs/VersionString" }, "engine": { "$ref": "#/$defs/VersionString" } } }, "Distribution": { "title": "Distribution", "description": "Latency distribution sampled by the simulation.", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/FixedDistribution" }, { "$ref": "#/$defs/UniformDistribution" }, { "$ref": "#/$defs/LogNormalDistribution" }] }, "FixedDistribution": { "title": "FixedDistribution", "type": "object", "additionalProperties": false, "required": ["type", "valueUs"], "properties": { "type": { "const": "fixed" }, "valueUs": { "$ref": "#/$defs/DurationUs" } } }, "UniformDistribution": { "title": "UniformDistribution", "type": "object", "additionalProperties": false, "required": ["type", "minUs", "maxUs"], "properties": { "type": { "const": "uniform" }, "minUs": { "$ref": "#/$defs/DurationUs" }, "maxUs": { "$ref": "#/$defs/DurationUs" } } }, "LogNormalDistribution": { "title": "LogNormalDistribution", "description": "Log-normal distribution parameterized by its median and 99th percentile.", "type": "object", "additionalProperties": false, "required": ["type", "p50Us", "p99Us"], "properties": { "type": { "const": "lognormal" }, "p50Us": { "$ref": "#/$defs/DurationUs" }, "p99Us": { "$ref": "#/$defs/DurationUs" } } }, "Resilience": { "title": "Resilience", "description": "Policies applied to the outbound calls a component makes.", "type": "object", "additionalProperties": false, "required": ["timeoutMs", "retry", "circuitBreaker"], "properties": { "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 6e5 }, "retry": { "$ref": "#/$defs/RetryPolicy" }, "circuitBreaker": { "$ref": "#/$defs/CircuitBreakerPolicy" } } }, "RetryPolicy": { "title": "RetryPolicy", "type": "object", "additionalProperties": false, "required": ["enabled", "maxAttempts", "backoff", "initialMs", "maxMs", "jitter"], "properties": { "enabled": { "type": "boolean" }, "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 10 }, "backoff": { "type": "string", "enum": ["fixed", "exponential"] }, "initialMs": { "$ref": "#/$defs/DurationMs" }, "maxMs": { "$ref": "#/$defs/DurationMs" }, "jitter": { "type": "boolean" } } }, "CircuitBreakerPolicy": { "title": "CircuitBreakerPolicy", "type": "object", "additionalProperties": false, "required": ["enabled", "failureRatio", "minThroughput", "windowMs", "breakMs"], "properties": { "enabled": { "type": "boolean" }, "failureRatio": { "$ref": "#/$defs/Probability" }, "minThroughput": { "type": "integer", "minimum": 1, "maximum": 1e4 }, "windowMs": { "type": "integer", "minimum": 100, "maximum": 36e5 }, "breakMs": { "type": "integer", "minimum": 100, "maximum": 36e5 } } }, "Operation": { "title": "Operation", "type": "object", "additionalProperties": false, "required": ["id", "name", "trigger", "steps"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/Identifier" }, "trigger": { "$ref": "#/$defs/OperationTrigger" }, "steps": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/OperationStep" } } } }, "OperationTrigger": { "title": "OperationTrigger", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/HttpTrigger" }, { "$ref": "#/$defs/MessageTrigger" }] }, "HttpTrigger": { "title": "HttpTrigger", "type": "object", "additionalProperties": false, "required": ["type", "method", "path"], "properties": { "type": { "const": "http" }, "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] }, "path": { "type": "string", "maxLength": 200, "pattern": "^/[A-Za-z0-9/_{}.-]*$" }, "requestContractId": { "$ref": "#/$defs/Id" }, "responseContractId": { "$ref": "#/$defs/Id" } } }, "MessageTrigger": { "title": "MessageTrigger", "description": "Runs the operation for each message delivered over a consume edge.", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "contractId"], "properties": { "type": { "const": "message" }, "edgeId": { "$ref": "#/$defs/Id" }, "contractId": { "$ref": "#/$defs/Id" } } }, "OperationStep": { "title": "OperationStep", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/CallStep" }, { "$ref": "#/$defs/PublishStep" }, { "$ref": "#/$defs/QueryStep" }, { "$ref": "#/$defs/CacheGetStep" }, { "$ref": "#/$defs/CacheSetStep" }] }, "CallStep": { "title": "CallStep", "description": "Calls the target of an http edge. operationId names the called operation when the target is a service; external APIs have no modelled operations, so it is omitted for them.", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "call" }, "edgeId": { "$ref": "#/$defs/Id" }, "operationId": { "$ref": "#/$defs/Id" } } }, "PublishStep": { "title": "PublishStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "contractId", "delivery"], "properties": { "type": { "const": "publish" }, "edgeId": { "$ref": "#/$defs/Id" }, "contractId": { "$ref": "#/$defs/Id" }, "delivery": { "description": "transactional-outbox stores the message in the same transaction as the operation's database writes.", "type": "string", "enum": ["direct", "transactional-outbox"] } } }, "QueryStep": { "title": "QueryStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "mode"], "properties": { "type": { "const": "query" }, "edgeId": { "$ref": "#/$defs/Id" }, "mode": { "type": "string", "enum": ["read", "write"] } } }, "CacheGetStep": { "title": "CacheGetStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "cacheGet" }, "edgeId": { "$ref": "#/$defs/Id" } } }, "CacheSetStep": { "title": "CacheSetStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "cacheSet" }, "edgeId": { "$ref": "#/$defs/Id" } } }, "Node": { "title": "Node", "type": "object", "discriminator": { "propertyName": "kind" }, "oneOf": [{ "$ref": "#/$defs/TrafficSourceNode" }, { "$ref": "#/$defs/GatewayNode" }, { "$ref": "#/$defs/ServiceNode" }, { "$ref": "#/$defs/WorkerNode" }, { "$ref": "#/$defs/BrokerNode" }, { "$ref": "#/$defs/DatabaseNode" }, { "$ref": "#/$defs/CacheNode" }, { "$ref": "#/$defs/ExternalNode" }] }, "NodeKind": { "title": "NodeKind", "type": "string", "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external"] }, "TrafficSourceNode": { "title": "TrafficSourceNode", "description": "Generates simulated load; never generated as code.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "trafficSource" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/TrafficSourceSpec" }, "sim": { "$ref": "#/$defs/EmptySim" } } }, "TrafficSourceSpec": { "title": "TrafficSourceSpec", "description": "operationId names the operation invoked on the node at the other end of this source's http edge.", "type": "object", "additionalProperties": false, "properties": { "operationId": { "$ref": "#/$defs/Id" } } }, "EmptySim": { "title": "EmptySim", "type": "object", "additionalProperties": false, "properties": {} }, "GatewayNode": { "title": "GatewayNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "gateway" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/GatewaySpec" }, "sim": { "$ref": "#/$defs/LatencySim" } } }, "GatewaySpec": { "title": "GatewaySpec", "description": "Routes are derived from the gateway's outgoing http edges.", "type": "object", "additionalProperties": false, "properties": { "rateLimit": { "$ref": "#/$defs/RateLimit" } } }, "RateLimit": { "title": "RateLimit", "type": "object", "additionalProperties": false, "required": ["permitsPerSecond", "burst"], "properties": { "permitsPerSecond": { "type": "integer", "minimum": 1, "maximum": 1e5 }, "burst": { "type": "integer", "minimum": 0, "maximum": 1e5 } } }, "LatencySim": { "title": "LatencySim", "type": "object", "additionalProperties": false, "required": ["latency"], "properties": { "latency": { "$ref": "#/$defs/Distribution" } } }, "ServiceNode": { "title": "ServiceNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "service" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/ServiceSpec" }, "sim": { "$ref": "#/$defs/ProcessingSim" } } }, "ServiceSpec": { "title": "ServiceSpec", "type": "object", "additionalProperties": false, "required": ["replicas", "concurrency", "queueCapacity", "operations", "resilience"], "properties": { "replicas": { "type": "integer", "minimum": 1, "maximum": 50 }, "concurrency": { "description": "Requests processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 }, "queueCapacity": { "description": "Requests waiting per replica before new ones are rejected.", "type": "integer", "minimum": 0, "maximum": 1e5 }, "operations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Operation" } }, "resilience": { "$ref": "#/$defs/Resilience" } } }, "ProcessingSim": { "title": "ProcessingSim", "type": "object", "additionalProperties": false, "required": ["processingTime", "errorProbability"], "properties": { "processingTime": { "$ref": "#/$defs/Distribution" }, "errorProbability": { "$ref": "#/$defs/Probability" } } }, "WorkerNode": { "title": "WorkerNode", "description": "Background processor driven by messages; it has no inbound http operations.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "worker" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/WorkerSpec" }, "sim": { "$ref": "#/$defs/ProcessingSim" } } }, "WorkerSpec": { "title": "WorkerSpec", "type": "object", "additionalProperties": false, "required": ["replicas", "concurrency", "operations", "resilience"], "properties": { "replicas": { "type": "integer", "minimum": 1, "maximum": 50 }, "concurrency": { "description": "Messages processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 }, "operations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Operation" } }, "resilience": { "$ref": "#/$defs/Resilience" } } }, "BrokerNode": { "title": "BrokerNode", "description": "Provider-neutral message broker; the product is chosen by the deployment target.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "broker" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/BrokerSpec" }, "sim": { "$ref": "#/$defs/BrokerSim" } } }, "BrokerSpec": { "title": "BrokerSpec", "type": "object", "additionalProperties": false, "required": ["delivery", "ordering", "channels"], "properties": { "delivery": { "const": "at-least-once" }, "ordering": { "type": "string", "enum": ["none", "per-key"] }, "channels": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/Channel" } } } }, "Channel": { "title": "Channel", "type": "object", "additionalProperties": false, "required": ["id", "name", "type", "capacity", "overflow", "maxDeliveries", "deadLetter"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$" }, "type": { "description": "A queue delivers each message to one consumer; a topic to every subscription.", "type": "string", "enum": ["queue", "topic"] }, "capacity": { "type": "integer", "minimum": 1, "maximum": 1e6 }, "overflow": { "type": "string", "enum": ["reject", "drop-oldest"] }, "maxDeliveries": { "type": "integer", "minimum": 1, "maximum": 100 }, "deadLetter": { "type": "boolean" } } }, "BrokerSim": { "title": "BrokerSim", "type": "object", "additionalProperties": false, "required": ["deliveryLatency"], "properties": { "deliveryLatency": { "$ref": "#/$defs/Distribution" } } }, "DatabaseNode": { "title": "DatabaseNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "database" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/DatabaseSpec" }, "sim": { "$ref": "#/$defs/DatabaseSim" } } }, "DatabaseSpec": { "title": "DatabaseSpec", "type": "object", "additionalProperties": false, "required": ["family", "poolSize"], "properties": { "family": { "type": "string", "enum": ["postgresql", "sqlserver"] }, "poolSize": { "description": "Connections available to each owning replica.", "type": "integer", "minimum": 1, "maximum": 1e3 } } }, "DatabaseSim": { "title": "DatabaseSim", "type": "object", "additionalProperties": false, "required": ["readLatency", "writeLatency"], "properties": { "readLatency": { "$ref": "#/$defs/Distribution" }, "writeLatency": { "$ref": "#/$defs/Distribution" } } }, "CacheNode": { "title": "CacheNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "cache" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/CacheSpec" }, "sim": { "$ref": "#/$defs/CacheSim" } } }, "CacheSpec": { "title": "CacheSpec", "type": "object", "additionalProperties": false, "required": ["family", "ttlMs"], "properties": { "family": { "const": "redis-compatible" }, "ttlMs": { "type": "integer", "minimum": 1, "maximum": 6048e5 } } }, "CacheSim": { "title": "CacheSim", "type": "object", "additionalProperties": false, "required": ["latency", "hitProbability"], "properties": { "latency": { "$ref": "#/$defs/Distribution" }, "hitProbability": { "$ref": "#/$defs/Probability" } } }, "ExternalNode": { "title": "ExternalNode", "description": "Third-party HTTP API outside the generated system.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "external" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/ExternalSpec" }, "sim": { "$ref": "#/$defs/ExternalSim" } } }, "ExternalSpec": { "title": "ExternalSpec", "type": "object", "additionalProperties": false, "required": ["baseUrlEnvVar"], "properties": { "baseUrlEnvVar": { "description": "Environment variable that holds the API's base URL in generated code.", "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" } } }, "ExternalSim": { "title": "ExternalSim", "type": "object", "additionalProperties": false, "required": ["latency", "errorProbability"], "properties": { "latency": { "$ref": "#/$defs/Distribution" }, "errorProbability": { "$ref": "#/$defs/Probability" } } }, "Edge": { "title": "Edge", "type": "object", "discriminator": { "propertyName": "kind" }, "oneOf": [{ "$ref": "#/$defs/HttpEdge" }, { "$ref": "#/$defs/PublishEdge" }, { "$ref": "#/$defs/ConsumeEdge" }, { "$ref": "#/$defs/PersistenceEdge" }, { "$ref": "#/$defs/CacheEdge" }, { "$ref": "#/$defs/DraftEdge" }] }, "EdgeKind": { "title": "EdgeKind", "description": "Kinds of confirmed relationships. A draft edge is not one of them.", "type": "string", "enum": ["http", "publish", "consume", "persistence", "cache"] }, "NodeEndpoint": { "title": "NodeEndpoint", "type": "object", "additionalProperties": false, "required": ["nodeId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" } } }, "ChannelEndpoint": { "title": "ChannelEndpoint", "description": "A channel on a broker node.", "type": "object", "additionalProperties": false, "required": ["nodeId", "channelId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "channelId": { "$ref": "#/$defs/Id" } } }, "EdgeSim": { "title": "EdgeSim", "type": "object", "additionalProperties": false, "properties": { "networkLatency": { "$ref": "#/$defs/Distribution" }, "dropProbability": { "$ref": "#/$defs/Probability" } } }, "EmptySpec": { "title": "EmptySpec", "type": "object", "additionalProperties": false, "properties": {} }, "HttpEdge": { "title": "HttpEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "http" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/HttpEdgeSpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "HttpEdgeSpec": { "title": "HttpEdgeSpec", "type": "object", "additionalProperties": false, "properties": { "timeoutMs": { "description": "Overrides the caller's resilience timeout for this connection.", "type": "integer", "minimum": 1, "maximum": 6e5 } } }, "PublishEdge": { "title": "PublishEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "publish" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/ChannelEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "ConsumeEdge": { "title": "ConsumeEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "consume" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/ChannelEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/ConsumeEdgeSpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "ConsumeEdgeSpec": { "title": "ConsumeEdgeSpec", "type": "object", "additionalProperties": false, "required": ["idempotency"], "properties": { "idempotency": { "description": "inbox records processed message ids so redelivered messages are skipped.", "type": "string", "enum": ["none", "inbox"] } } }, "PersistenceEdge": { "title": "PersistenceEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "persistence" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "CacheEdge": { "title": "CacheEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "cache" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "DraftEdge": { "title": "DraftEdge", "description": "A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec"], "properties": { "kind": { "const": "draft" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/DraftEdgeSpec" } } }, "DraftEdgeSpec": { "title": "DraftEdgeSpec", "description": "intent is what the user means by the connection, in their own words.", "type": "object", "additionalProperties": false, "properties": { "intent": { "$ref": "#/$defs/Statement" } } }, "Group": { "title": "Group", "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" } } }, "Contract": { "title": "Contract", "description": "Data shape exchanged between components. Serialized as camelCase JSON; carries no business rules.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "version", "fields"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/Identifier" }, "kind": { "type": "string", "enum": ["request", "response", "message", "entity"] }, "version": { "type": "integer", "minimum": 1, "maximum": 1e3 }, "fields": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ContractField" } } } }, "ContractField": { "title": "ContractField", "description": "refContractId names the referenced contract when type is ref.", "type": "object", "additionalProperties": false, "required": ["name", "type", "list", "required"], "properties": { "name": { "$ref": "#/$defs/Identifier" }, "type": { "type": "string", "enum": ["string", "int", "long", "decimal", "bool", "datetime", "guid", "ref"] }, "refContractId": { "$ref": "#/$defs/Id" }, "list": { "type": "boolean" }, "required": { "type": "boolean" } } }, "Layout": { "title": "Layout", "description": "Visual placement only; never affects simulation or generation.", "type": "object", "additionalProperties": false, "required": ["nodes", "groups", "viewport"], "properties": { "nodes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/NodePosition" } }, "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GroupBounds" } }, "viewport": { "$ref": "#/$defs/Viewport" } } }, "Coordinate": { "title": "Coordinate", "type": "integer", "minimum": -1e5, "maximum": 1e5 }, "NodePosition": { "title": "NodePosition", "type": "object", "additionalProperties": false, "required": ["nodeId", "x", "y"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" } } }, "GroupBounds": { "title": "GroupBounds", "type": "object", "additionalProperties": false, "required": ["groupId", "x", "y", "width", "height"], "properties": { "groupId": { "$ref": "#/$defs/Id" }, "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" }, "width": { "type": "integer", "minimum": 1, "maximum": 1e5 }, "height": { "type": "integer", "minimum": 1, "maximum": 1e5 } } }, "Viewport": { "title": "Viewport", "type": "object", "additionalProperties": false, "required": ["x", "y", "zoom"], "properties": { "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" }, "zoom": { "type": "number", "minimum": 0.1, "maximum": 4 } } }, "Simulation": { "title": "Simulation", "type": "object", "additionalProperties": false, "required": ["scenarios"], "properties": { "scenarios": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Scenario" } }, "activeScenarioId": { "$ref": "#/$defs/Id" } } }, "Scenario": { "title": "Scenario", "type": "object", "additionalProperties": false, "required": ["id", "name", "seed", "durationMs", "traffic", "faults"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 }, "durationMs": { "type": "integer", "minimum": 1e3, "maximum": 36e5 }, "traffic": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/TrafficProfile" } }, "faults": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Fault" } } } }, "TrafficProfile": { "title": "TrafficProfile", "type": "object", "additionalProperties": false, "required": ["id", "sourceNodeId", "pattern"], "properties": { "id": { "$ref": "#/$defs/Id" }, "sourceNodeId": { "$ref": "#/$defs/Id" }, "pattern": { "$ref": "#/$defs/TrafficPattern" } } }, "TrafficPattern": { "title": "TrafficPattern", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/ConstantTraffic" }, { "$ref": "#/$defs/RampTraffic" }, { "$ref": "#/$defs/StepTraffic" }, { "$ref": "#/$defs/BurstTraffic" }, { "$ref": "#/$defs/PoissonTraffic" }] }, "ConstantTraffic": { "title": "ConstantTraffic", "description": "Evenly spaced arrivals.", "type": "object", "additionalProperties": false, "required": ["type", "rps"], "properties": { "type": { "const": "constant" }, "rps": { "$ref": "#/$defs/Rate" } } }, "RampTraffic": { "title": "RampTraffic", "description": "Rate changes linearly over the scenario duration.", "type": "object", "additionalProperties": false, "required": ["type", "fromRps", "toRps"], "properties": { "type": { "const": "ramp" }, "fromRps": { "$ref": "#/$defs/Rate" }, "toRps": { "$ref": "#/$defs/Rate" } } }, "StepTraffic": { "title": "StepTraffic", "type": "object", "additionalProperties": false, "required": ["type", "fromRps", "toRps", "atMs"], "properties": { "type": { "const": "step" }, "fromRps": { "$ref": "#/$defs/Rate" }, "toRps": { "$ref": "#/$defs/Rate" }, "atMs": { "$ref": "#/$defs/DurationMs" } } }, "BurstTraffic": { "title": "BurstTraffic", "description": "Base rate with a burst of burstMs at the start of every periodMs.", "type": "object", "additionalProperties": false, "required": ["type", "baseRps", "burstRps", "periodMs", "burstMs"], "properties": { "type": { "const": "burst" }, "baseRps": { "$ref": "#/$defs/Rate" }, "burstRps": { "$ref": "#/$defs/Rate" }, "periodMs": { "type": "integer", "minimum": 1, "maximum": 36e5 }, "burstMs": { "$ref": "#/$defs/DurationMs" } } }, "PoissonTraffic": { "title": "PoissonTraffic", "description": "Exponentially distributed inter-arrival times.", "type": "object", "additionalProperties": false, "required": ["type", "meanRps"], "properties": { "type": { "const": "poisson" }, "meanRps": { "$ref": "#/$defs/Rate" } } }, "FaultTarget": { "title": "FaultTarget", "description": "Exactly one of nodeId or edgeId.", "type": "object", "additionalProperties": false, "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "edgeId": { "$ref": "#/$defs/Id" } }, "minProperties": 1, "maxProperties": 1 }, "Fault": { "title": "Fault", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/CrashFault" }, { "$ref": "#/$defs/LatencyFault" }, { "$ref": "#/$defs/ErrorRateFault" }, { "$ref": "#/$defs/PartitionFault" }, { "$ref": "#/$defs/BrokerDelayFault" }, { "$ref": "#/$defs/DatabaseSlowdownFault" }] }, "CrashFault": { "title": "CrashFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs"], "properties": { "type": { "const": "crash" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" } } }, "LatencyFault": { "title": "LatencyFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "target", "startMs", "durationMs", "addedUs"], "properties": { "type": { "const": "latency" }, "id": { "$ref": "#/$defs/Id" }, "target": { "$ref": "#/$defs/FaultTarget" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "addedUs": { "$ref": "#/$defs/DurationUs" } } }, "ErrorRateFault": { "title": "ErrorRateFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "target", "startMs", "durationMs", "probability"], "properties": { "type": { "const": "errorRate" }, "id": { "$ref": "#/$defs/Id" }, "target": { "$ref": "#/$defs/FaultTarget" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "probability": { "$ref": "#/$defs/Probability" } } }, "PartitionFault": { "title": "PartitionFault", "description": "Every message or request over the edge is lost while the fault is active.", "type": "object", "additionalProperties": false, "required": ["type", "id", "edgeId", "startMs", "durationMs"], "properties": { "type": { "const": "partition" }, "id": { "$ref": "#/$defs/Id" }, "edgeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" } } }, "BrokerDelayFault": { "title": "BrokerDelayFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs", "addedUs"], "properties": { "type": { "const": "brokerDelay" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "addedUs": { "$ref": "#/$defs/DurationUs" } } }, "DatabaseSlowdownFault": { "title": "DatabaseSlowdownFault", "description": "Multiplies the database's read and write latency.", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs", "factor"], "properties": { "type": { "const": "dbSlowdown" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "factor": { "type": "number", "minimum": 1, "maximum": 100 } } }, "Implementation": { "title": "Implementation", "type": "object", "additionalProperties": false, "required": ["catalogVersion", "global", "overrides", "deployment"], "properties": { "catalogVersion": { "$ref": "#/$defs/VersionString" }, "global": { "$ref": "#/$defs/ImplementationProfile" }, "overrides": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/NodeOverride" } }, "deployment": { "$ref": "#/$defs/DeploymentProfile" } } }, "CatalogKey": { "title": "CatalogKey", "type": "string", "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$", "maxLength": 64 }, "OptionChoice": { "title": "OptionChoice", "type": "object", "additionalProperties": false, "required": ["category", "option"], "properties": { "category": { "$ref": "#/$defs/CatalogKey" }, "option": { "$ref": "#/$defs/CatalogKey" } } }, "PackagePin": { "title": "PackagePin", "type": "object", "additionalProperties": false, "required": ["packageId", "version"], "properties": { "packageId": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$" }, "version": { "$ref": "#/$defs/VersionString" } } }, "IncludeOptions": { "title": "IncludeOptions", "type": "object", "additionalProperties": false, "required": ["tests", "openTelemetry", "ci", "devContainer", "docs", "sampleSeed"], "properties": { "tests": { "type": "boolean" }, "openTelemetry": { "type": "boolean" }, "ci": { "type": "boolean" }, "devContainer": { "type": "boolean" }, "docs": { "type": "boolean" }, "sampleSeed": { "type": "boolean" } } }, "ImplementationProfile": { "title": "ImplementationProfile", "type": "object", "additionalProperties": false, "required": ["ecosystem", "options", "packageVersions", "include"], "properties": { "ecosystem": { "const": "dotnet" }, "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/OptionChoice" } }, "packageVersions": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/PackagePin" } }, "include": { "$ref": "#/$defs/IncludeOptions" } } }, "NodeOverride": { "title": "NodeOverride", "description": "Per-node changes applied over the global implementation profile.", "type": "object", "additionalProperties": false, "required": ["nodeId", "options", "packageVersions"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/OptionChoice" } }, "packageVersions": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/PackagePin" } } } }, "DeploymentProfile": { "title": "DeploymentProfile", "type": "object", "additionalProperties": false, "required": ["target", "environment", "mapping", "iac", "pipeline"], "properties": { "target": { "type": "string", "enum": ["local", "azure", "aws", "gcp"] }, "region": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" }, "environment": { "type": "string", "enum": ["dev", "prod"] }, "mapping": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ServiceMapping" } }, "iac": { "const": "opentofu-hcl" }, "pipeline": { "const": "github-actions-oidc" } } }, "ServiceMapping": { "title": "ServiceMapping", "type": "object", "additionalProperties": false, "required": ["nodeId", "mappingId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "mappingId": { "$ref": "#/$defs/CatalogKey" } } }, "Statement": { "title": "Statement", "description": "One short line of free text.", "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "Decision": { "title": "Decision", "description": "Where a technical choice came from and whether it is settled. confirmed: the user chose or accepted it (source user or recommendation). proposed: a value exists but nobody confirmed it (source inherited, default or recommendation). unresolved: no value yet. delegated: the coding agent decides during planning. Unresolved and delegated decisions carry no value and no source.", "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "type": "string", "enum": ["confirmed", "proposed", "unresolved", "delegated"] }, "source": { "description": "user: entered by the user. inherited: carried over from an earlier schema version or another part of the model. default: filled in by Cascade. recommendation: suggested by a supported rule.", "type": "string", "enum": ["user", "inherited", "default", "recommendation"] }, "strength": { "type": "string", "enum": ["required", "recommended", "optional", "preference"] }, "rationale": { "$ref": "#/$defs/Description" } } }, "DesignScope": { "title": "DesignScope", "description": "What a design item applies to. targetId names the application, component or connection and is absent for the system scope.", "type": "object", "additionalProperties": false, "required": ["level"], "properties": { "level": { "type": "string", "enum": ["system", "application", "component", "connection"] }, "targetId": { "$ref": "#/$defs/Id" } } }, "Design": { "title": "Design", "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.", "type": "object", "additionalProperties": false, "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions"], "properties": { "system": { "$ref": "#/$defs/SystemDesign" }, "components": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ComponentDesign" } }, "applications": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/ApplicationDesign" } }, "technologies": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/TechnologySelection" } }, "patterns": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/PatternSelection" } }, "qualityRequirements": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/QualityRequirement" } }, "decisions": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/DesignDecision" } }, "constraints": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "assumptions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } } } }, "SystemDesign": { "title": "SystemDesign", "description": "System-level intent. styleDecision records the provenance of the document's top-level style.", "type": "object", "additionalProperties": false, "required": ["styleDecision", "summary"], "properties": { "styleDecision": { "$ref": "#/$defs/Decision" }, "summary": { "$ref": "#/$defs/Description" } } }, "ComponentDesign": { "title": "ComponentDesign", "type": "object", "additionalProperties": false, "required": ["nodeId", "responsibilities"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "responsibilities": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } } } }, "ApplicationOrganization": { "title": "ApplicationOrganization", "description": "How one deployable application organizes its code. Independent of the system style, so a modular monolith can use vertical slices.", "type": "string", "enum": ["layered", "clean", "hexagonal", "vertical-slice", "modular"] }, "ApplicationDesign": { "title": "ApplicationDesign", "description": "Specification of one application's internal structure. It describes responsibilities and dependency rules; it does not create folders or projects.", "type": "object", "additionalProperties": false, "required": ["id", "name", "nodeIds", "organizationDecision", "modules", "dependencyRules", "conventions"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "nodeIds": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Id" } }, "organization": { "$ref": "#/$defs/ApplicationOrganization" }, "organizationDecision": { "$ref": "#/$defs/Decision" }, "modules": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/ApplicationModule" } }, "dependencyRules": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/DependencyRule" } }, "conventions": { "description": "Naming, testing organization and cross-cutting conventions.", "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Statement" } } } }, "ApplicationModule": { "title": "ApplicationModule", "type": "object", "additionalProperties": false, "required": ["id", "name", "responsibility"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "responsibility": { "$ref": "#/$defs/Description" } } }, "DependencyRule": { "title": "DependencyRule", "type": "object", "additionalProperties": false, "required": ["id", "fromModuleId", "toModuleId", "rule"], "properties": { "id": { "$ref": "#/$defs/Id" }, "fromModuleId": { "$ref": "#/$defs/Id" }, "toModuleId": { "$ref": "#/$defs/Id" }, "rule": { "type": "string", "enum": ["allowed", "forbidden"] } } }, "CapabilityGroup": { "title": "CapabilityGroup", "type": "string", "enum": ["language-framework", "api-communication", "async-messaging", "database", "cache", "storage", "search", "hosting", "data-access", "validation", "authentication", "resilience", "observability", "testing", "api-documentation"] }, "TechnologySelection": { "title": "TechnologySelection", "description": "A technology choice for one capability. choice is present exactly when the decision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["id", "capability", "scope", "decision"], "properties": { "id": { "$ref": "#/$defs/Id" }, "capability": { "$ref": "#/$defs/CapabilityGroup" }, "scope": { "$ref": "#/$defs/DesignScope" }, "choice": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "decision": { "$ref": "#/$defs/Decision" } } }, "EngineeringPattern": { "title": "EngineeringPattern", "type": "string", "enum": ["retry", "timeout", "circuit-breaker", "bulkhead", "rate-limiting", "cache-aside", "transactional-outbox", "idempotent-consumer", "dead-letter-queue", "saga", "cqrs", "event-sourcing"] }, "PatternSelection": { "title": "PatternSelection", "description": "An opt-in engineering pattern for a scope; purpose is the problem it addresses there. Selecting a pattern records intent, not that it was implemented.", "type": "object", "additionalProperties": false, "required": ["id", "pattern", "scope", "purpose", "decision", "verification"], "properties": { "id": { "$ref": "#/$defs/Id" }, "pattern": { "$ref": "#/$defs/EngineeringPattern" }, "scope": { "$ref": "#/$defs/DesignScope" }, "purpose": { "$ref": "#/$defs/Description" }, "decision": { "$ref": "#/$defs/Decision" }, "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } } } }, "QualityAttribute": { "title": "QualityAttribute", "type": "string", "enum": ["reliability", "security", "observability", "performance-scaling", "data-integrity", "maintainability-testability", "operations-cost"] }, "QualityTarget": { "title": "QualityTarget", "description": "A measurable objective supplied by the user. Cascade never fills one in.", "type": "object", "additionalProperties": false, "required": ["metric", "comparator", "value", "unit"], "properties": { "metric": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "comparator": { "type": "string", "enum": ["at-most", "at-least", "equals"] }, "value": { "type": "number", "minimum": 0, "maximum": 1e12 }, "unit": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" } } }, "QualityRequirement": { "title": "QualityRequirement", "description": "A scoped non-functional requirement. The requirement, its optional target, the mechanisms meant to meet it, implementation requirements and verification criteria are separate; a mechanism does not guarantee the attribute.", "type": "object", "additionalProperties": false, "required": ["id", "attribute", "scope", "requirement", "mechanisms", "implementation", "verification", "decision"], "properties": { "id": { "$ref": "#/$defs/Id" }, "attribute": { "$ref": "#/$defs/QualityAttribute" }, "scope": { "$ref": "#/$defs/DesignScope" }, "requirement": { "$ref": "#/$defs/Statement" }, "target": { "$ref": "#/$defs/QualityTarget" }, "mechanisms": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "implementation": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "decision": { "$ref": "#/$defs/Decision" } } }, "DesignDecision": { "title": "DesignDecision", "description": "A recorded architecture decision with its rationale. relatedIds name nodes, edges or design items it concerns.", "type": "object", "additionalProperties": false, "required": ["id", "title", "statement", "rationale", "status", "relatedIds"], "properties": { "id": { "$ref": "#/$defs/Id" }, "title": { "$ref": "#/$defs/DisplayName" }, "statement": { "$ref": "#/$defs/Description" }, "rationale": { "$ref": "#/$defs/Description" }, "status": { "type": "string", "enum": ["proposed", "accepted", "superseded"] }, "relatedIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Id" } } } }, "DesignNote": { "title": "DesignNote", "description": "A constraint or assumption.", "type": "object", "additionalProperties": false, "required": ["id", "statement"], "properties": { "id": { "$ref": "#/$defs/Id" }, "statement": { "$ref": "#/$defs/Statement" } } } } };
+var schema19 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://cascade.local/schema/cascade.architecture.v2.json", "title": "CascadeDocument", "description": "A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].", "type": "object", "additionalProperties": false, "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "layout", "simulation", "implementation", "design"], "properties": { "format": { "const": "cascade.architecture" }, "schemaVersion": { "const": 3 }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "description": { "$ref": "#/$defs/Description" }, "style": { "description": "System architecture style, or null while unresolved. design.system.styleDecision records where the value came from.", "oneOf": [{ "$ref": "#/$defs/ArchitectureStyle" }, { "type": "null" }] }, "createdAt": { "$ref": "#/$defs/Timestamp" }, "updatedAt": { "$ref": "#/$defs/Timestamp" }, "createdWith": { "$ref": "#/$defs/CreatedWith" }, "nodes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Node" } }, "edges": { "type": "array", "maxItems": 300, "items": { "$ref": "#/$defs/Edge" } }, "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Group" } }, "contracts": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Contract" } }, "layout": { "$ref": "#/$defs/Layout" }, "simulation": { "$ref": "#/$defs/Simulation" }, "implementation": { "$ref": "#/$defs/Implementation" }, "design": { "$ref": "#/$defs/Design" } }, "$defs": { "Id": { "title": "Id", "description": "Stable identifier, unique within its collection in the document.", "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$" }, "DisplayName": { "title": "DisplayName", "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "Description": { "title": "Description", "type": "string", "maxLength": 2e3, "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$" }, "Slug": { "title": "Slug", "description": "Lower-case kebab-case name used to derive generated identifiers.", "type": "string", "maxLength": 40, "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }, "Identifier": { "title": "Identifier", "description": "Name that becomes a code identifier (operation, contract or field name).", "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,63}$" }, "Timestamp": { "title": "Timestamp", "description": "UTC instant in ISO 8601 form, e.g. 2026-12-15T09:30:00.000Z.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$" }, "VersionString": { "title": "VersionString", "type": "string", "maxLength": 64, "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$" }, "Probability": { "title": "Probability", "type": "number", "minimum": 0, "maximum": 1 }, "Rate": { "title": "Rate", "description": "Requests per second.", "type": "number", "minimum": 0, "maximum": 1e5 }, "DurationMs": { "title": "DurationMs", "type": "integer", "minimum": 0, "maximum": 36e5 }, "DurationUs": { "title": "DurationUs", "type": "integer", "minimum": 0, "maximum": 36e8 }, "ArchitectureStyle": { "title": "ArchitectureStyle", "type": "string", "enum": ["event-driven", "microservices", "modular-monolith"] }, "CreatedWith": { "title": "CreatedWith", "type": "object", "additionalProperties": false, "required": ["app", "engine"], "properties": { "app": { "$ref": "#/$defs/VersionString" }, "engine": { "$ref": "#/$defs/VersionString" } } }, "Distribution": { "title": "Distribution", "description": "Latency distribution sampled by the simulation.", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/FixedDistribution" }, { "$ref": "#/$defs/UniformDistribution" }, { "$ref": "#/$defs/LogNormalDistribution" }] }, "FixedDistribution": { "title": "FixedDistribution", "type": "object", "additionalProperties": false, "required": ["type", "valueUs"], "properties": { "type": { "const": "fixed" }, "valueUs": { "$ref": "#/$defs/DurationUs" } } }, "UniformDistribution": { "title": "UniformDistribution", "type": "object", "additionalProperties": false, "required": ["type", "minUs", "maxUs"], "properties": { "type": { "const": "uniform" }, "minUs": { "$ref": "#/$defs/DurationUs" }, "maxUs": { "$ref": "#/$defs/DurationUs" } } }, "LogNormalDistribution": { "title": "LogNormalDistribution", "description": "Log-normal distribution parameterized by its median and 99th percentile.", "type": "object", "additionalProperties": false, "required": ["type", "p50Us", "p99Us"], "properties": { "type": { "const": "lognormal" }, "p50Us": { "$ref": "#/$defs/DurationUs" }, "p99Us": { "$ref": "#/$defs/DurationUs" } } }, "Resilience": { "title": "Resilience", "description": "Policies applied to the outbound calls a component makes.", "type": "object", "additionalProperties": false, "required": ["timeoutMs", "retry", "circuitBreaker"], "properties": { "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 6e5 }, "retry": { "$ref": "#/$defs/RetryPolicy" }, "circuitBreaker": { "$ref": "#/$defs/CircuitBreakerPolicy" } } }, "RetryPolicy": { "title": "RetryPolicy", "type": "object", "additionalProperties": false, "required": ["enabled", "maxAttempts", "backoff", "initialMs", "maxMs", "jitter"], "properties": { "enabled": { "type": "boolean" }, "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 10 }, "backoff": { "type": "string", "enum": ["fixed", "exponential"] }, "initialMs": { "$ref": "#/$defs/DurationMs" }, "maxMs": { "$ref": "#/$defs/DurationMs" }, "jitter": { "type": "boolean" } } }, "CircuitBreakerPolicy": { "title": "CircuitBreakerPolicy", "type": "object", "additionalProperties": false, "required": ["enabled", "failureRatio", "minThroughput", "windowMs", "breakMs"], "properties": { "enabled": { "type": "boolean" }, "failureRatio": { "$ref": "#/$defs/Probability" }, "minThroughput": { "type": "integer", "minimum": 1, "maximum": 1e4 }, "windowMs": { "type": "integer", "minimum": 100, "maximum": 36e5 }, "breakMs": { "type": "integer", "minimum": 100, "maximum": 36e5 } } }, "Operation": { "title": "Operation", "type": "object", "additionalProperties": false, "required": ["id", "name", "trigger", "steps"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/Identifier" }, "trigger": { "$ref": "#/$defs/OperationTrigger" }, "steps": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/OperationStep" } } } }, "OperationTrigger": { "title": "OperationTrigger", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/HttpTrigger" }, { "$ref": "#/$defs/MessageTrigger" }] }, "HttpTrigger": { "title": "HttpTrigger", "type": "object", "additionalProperties": false, "required": ["type", "method", "path"], "properties": { "type": { "const": "http" }, "method": { "type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] }, "path": { "type": "string", "maxLength": 200, "pattern": "^/[A-Za-z0-9/_{}.-]*$" }, "requestContractId": { "$ref": "#/$defs/Id" }, "responseContractId": { "$ref": "#/$defs/Id" } } }, "MessageTrigger": { "title": "MessageTrigger", "description": "Runs the operation for each message delivered over a consume edge.", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "contractId"], "properties": { "type": { "const": "message" }, "edgeId": { "$ref": "#/$defs/Id" }, "contractId": { "$ref": "#/$defs/Id" } } }, "OperationStep": { "title": "OperationStep", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/CallStep" }, { "$ref": "#/$defs/PublishStep" }, { "$ref": "#/$defs/QueryStep" }, { "$ref": "#/$defs/CacheGetStep" }, { "$ref": "#/$defs/CacheSetStep" }] }, "CallStep": { "title": "CallStep", "description": "Calls the target of an http edge. operationId names the called operation when the target is a service; external APIs have no modelled operations, so it is omitted for them.", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "call" }, "edgeId": { "$ref": "#/$defs/Id" }, "operationId": { "$ref": "#/$defs/Id" } } }, "PublishStep": { "title": "PublishStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "contractId", "delivery"], "properties": { "type": { "const": "publish" }, "edgeId": { "$ref": "#/$defs/Id" }, "contractId": { "$ref": "#/$defs/Id" }, "delivery": { "description": "transactional-outbox stores the message in the same transaction as the operation's database writes.", "type": "string", "enum": ["direct", "transactional-outbox"] } } }, "QueryStep": { "title": "QueryStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId", "mode"], "properties": { "type": { "const": "query" }, "edgeId": { "$ref": "#/$defs/Id" }, "mode": { "type": "string", "enum": ["read", "write"] } } }, "CacheGetStep": { "title": "CacheGetStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "cacheGet" }, "edgeId": { "$ref": "#/$defs/Id" } } }, "CacheSetStep": { "title": "CacheSetStep", "type": "object", "additionalProperties": false, "required": ["type", "edgeId"], "properties": { "type": { "const": "cacheSet" }, "edgeId": { "$ref": "#/$defs/Id" } } }, "Node": { "title": "Node", "type": "object", "discriminator": { "propertyName": "kind" }, "oneOf": [{ "$ref": "#/$defs/TrafficSourceNode" }, { "$ref": "#/$defs/GatewayNode" }, { "$ref": "#/$defs/ServiceNode" }, { "$ref": "#/$defs/WorkerNode" }, { "$ref": "#/$defs/BrokerNode" }, { "$ref": "#/$defs/DatabaseNode" }, { "$ref": "#/$defs/CacheNode" }, { "$ref": "#/$defs/ExternalNode" }] }, "NodeKind": { "title": "NodeKind", "type": "string", "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external"] }, "TrafficSourceNode": { "title": "TrafficSourceNode", "description": "Generates simulated load; never generated as code.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "trafficSource" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/TrafficSourceSpec" }, "sim": { "$ref": "#/$defs/EmptySim" } } }, "TrafficSourceSpec": { "title": "TrafficSourceSpec", "description": "operationId names the operation invoked on the node at the other end of this source's http edge.", "type": "object", "additionalProperties": false, "properties": { "operationId": { "$ref": "#/$defs/Id" } } }, "EmptySim": { "title": "EmptySim", "type": "object", "additionalProperties": false, "properties": {} }, "GatewayNode": { "title": "GatewayNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "gateway" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/GatewaySpec" }, "sim": { "$ref": "#/$defs/LatencySim" } } }, "GatewaySpec": { "title": "GatewaySpec", "description": "Routes are derived from the gateway's outgoing http edges.", "type": "object", "additionalProperties": false, "properties": { "rateLimit": { "$ref": "#/$defs/RateLimit" } } }, "RateLimit": { "title": "RateLimit", "type": "object", "additionalProperties": false, "required": ["permitsPerSecond", "burst"], "properties": { "permitsPerSecond": { "type": "integer", "minimum": 1, "maximum": 1e5 }, "burst": { "type": "integer", "minimum": 0, "maximum": 1e5 } } }, "LatencySim": { "title": "LatencySim", "type": "object", "additionalProperties": false, "required": ["latency"], "properties": { "latency": { "$ref": "#/$defs/Distribution" } } }, "ServiceNode": { "title": "ServiceNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "service" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/ServiceSpec" }, "sim": { "$ref": "#/$defs/ProcessingSim" } } }, "ServiceSpec": { "title": "ServiceSpec", "type": "object", "additionalProperties": false, "required": ["replicas", "concurrency", "queueCapacity", "operations", "resilience"], "properties": { "replicas": { "type": "integer", "minimum": 1, "maximum": 50 }, "concurrency": { "description": "Requests processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 }, "queueCapacity": { "description": "Requests waiting per replica before new ones are rejected.", "type": "integer", "minimum": 0, "maximum": 1e5 }, "operations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Operation" } }, "resilience": { "$ref": "#/$defs/Resilience" } } }, "ProcessingSim": { "title": "ProcessingSim", "type": "object", "additionalProperties": false, "required": ["processingTime", "errorProbability"], "properties": { "processingTime": { "$ref": "#/$defs/Distribution" }, "errorProbability": { "$ref": "#/$defs/Probability" } } }, "WorkerNode": { "title": "WorkerNode", "description": "Background processor driven by messages; it has no inbound http operations.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "worker" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/WorkerSpec" }, "sim": { "$ref": "#/$defs/ProcessingSim" } } }, "WorkerSpec": { "title": "WorkerSpec", "type": "object", "additionalProperties": false, "required": ["replicas", "concurrency", "operations", "resilience"], "properties": { "replicas": { "type": "integer", "minimum": 1, "maximum": 50 }, "concurrency": { "description": "Messages processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 }, "operations": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Operation" } }, "resilience": { "$ref": "#/$defs/Resilience" } } }, "BrokerNode": { "title": "BrokerNode", "description": "Provider-neutral message broker; the product is chosen by the deployment target.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "broker" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/BrokerSpec" }, "sim": { "$ref": "#/$defs/BrokerSim" } } }, "BrokerSpec": { "title": "BrokerSpec", "type": "object", "additionalProperties": false, "required": ["delivery", "ordering", "channels"], "properties": { "delivery": { "const": "at-least-once" }, "ordering": { "type": "string", "enum": ["none", "per-key"] }, "channels": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/Channel" } } } }, "Channel": { "title": "Channel", "type": "object", "additionalProperties": false, "required": ["id", "name", "type", "capacity", "overflow", "maxDeliveries", "deadLetter"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$" }, "type": { "description": "A queue delivers each message to one consumer; a topic to every subscription.", "type": "string", "enum": ["queue", "topic"] }, "capacity": { "type": "integer", "minimum": 1, "maximum": 1e6 }, "overflow": { "type": "string", "enum": ["reject", "drop-oldest"] }, "maxDeliveries": { "type": "integer", "minimum": 1, "maximum": 100 }, "deadLetter": { "type": "boolean" } } }, "BrokerSim": { "title": "BrokerSim", "type": "object", "additionalProperties": false, "required": ["deliveryLatency"], "properties": { "deliveryLatency": { "$ref": "#/$defs/Distribution" } } }, "DatabaseNode": { "title": "DatabaseNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "database" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/DatabaseSpec" }, "sim": { "$ref": "#/$defs/DatabaseSim" } } }, "DatabaseSpec": { "title": "DatabaseSpec", "type": "object", "additionalProperties": false, "required": ["family", "poolSize"], "properties": { "family": { "type": "string", "enum": ["postgresql", "sqlserver"] }, "poolSize": { "description": "Connections available to each owning replica.", "type": "integer", "minimum": 1, "maximum": 1e3 } } }, "DatabaseSim": { "title": "DatabaseSim", "type": "object", "additionalProperties": false, "required": ["readLatency", "writeLatency"], "properties": { "readLatency": { "$ref": "#/$defs/Distribution" }, "writeLatency": { "$ref": "#/$defs/Distribution" } } }, "CacheNode": { "title": "CacheNode", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "cache" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/CacheSpec" }, "sim": { "$ref": "#/$defs/CacheSim" } } }, "CacheSpec": { "title": "CacheSpec", "type": "object", "additionalProperties": false, "required": ["family", "ttlMs"], "properties": { "family": { "const": "redis-compatible" }, "ttlMs": { "type": "integer", "minimum": 1, "maximum": 6048e5 } } }, "CacheSim": { "title": "CacheSim", "type": "object", "additionalProperties": false, "required": ["latency", "hitProbability"], "properties": { "latency": { "$ref": "#/$defs/Distribution" }, "hitProbability": { "$ref": "#/$defs/Probability" } } }, "ExternalNode": { "title": "ExternalNode", "description": "Third-party HTTP API outside the generated system.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "name", "slug", "spec", "sim"], "properties": { "kind": { "const": "external" }, "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "slug": { "$ref": "#/$defs/Slug" }, "groupId": { "$ref": "#/$defs/Id" }, "spec": { "$ref": "#/$defs/ExternalSpec" }, "sim": { "$ref": "#/$defs/ExternalSim" } } }, "ExternalSpec": { "title": "ExternalSpec", "type": "object", "additionalProperties": false, "required": ["baseUrlEnvVar"], "properties": { "baseUrlEnvVar": { "description": "Environment variable that holds the API's base URL in generated code.", "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$" } } }, "ExternalSim": { "title": "ExternalSim", "type": "object", "additionalProperties": false, "required": ["latency", "errorProbability"], "properties": { "latency": { "$ref": "#/$defs/Distribution" }, "errorProbability": { "$ref": "#/$defs/Probability" } } }, "Edge": { "title": "Edge", "type": "object", "discriminator": { "propertyName": "kind" }, "oneOf": [{ "$ref": "#/$defs/HttpEdge" }, { "$ref": "#/$defs/PublishEdge" }, { "$ref": "#/$defs/ConsumeEdge" }, { "$ref": "#/$defs/PersistenceEdge" }, { "$ref": "#/$defs/CacheEdge" }, { "$ref": "#/$defs/DraftEdge" }] }, "EdgeKind": { "title": "EdgeKind", "description": "Kinds of confirmed relationships. A draft edge is not one of them.", "type": "string", "enum": ["http", "publish", "consume", "persistence", "cache"] }, "NodeEndpoint": { "title": "NodeEndpoint", "type": "object", "additionalProperties": false, "required": ["nodeId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" } } }, "ChannelEndpoint": { "title": "ChannelEndpoint", "description": "A channel on a broker node.", "type": "object", "additionalProperties": false, "required": ["nodeId", "channelId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "channelId": { "$ref": "#/$defs/Id" } } }, "EdgeSim": { "title": "EdgeSim", "type": "object", "additionalProperties": false, "properties": { "networkLatency": { "$ref": "#/$defs/Distribution" }, "dropProbability": { "$ref": "#/$defs/Probability" } } }, "EmptySpec": { "title": "EmptySpec", "type": "object", "additionalProperties": false, "properties": {} }, "HttpEdge": { "title": "HttpEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "http" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/HttpEdgeSpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "HttpEdgeSpec": { "title": "HttpEdgeSpec", "type": "object", "additionalProperties": false, "properties": { "timeoutMs": { "description": "Overrides the caller's resilience timeout for this connection.", "type": "integer", "minimum": 1, "maximum": 6e5 } } }, "PublishEdge": { "title": "PublishEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "publish" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/ChannelEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "ConsumeEdge": { "title": "ConsumeEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "consume" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/ChannelEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/ConsumeEdgeSpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "ConsumeEdgeSpec": { "title": "ConsumeEdgeSpec", "type": "object", "additionalProperties": false, "required": ["idempotency"], "properties": { "idempotency": { "description": "inbox records processed message ids so redelivered messages are skipped.", "type": "string", "enum": ["none", "inbox"] } } }, "PersistenceEdge": { "title": "PersistenceEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "persistence" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "CacheEdge": { "title": "CacheEdge", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec", "sim"], "properties": { "kind": { "const": "cache" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/EmptySpec" }, "sim": { "$ref": "#/$defs/EdgeSim" } } }, "DraftEdge": { "title": "DraftEdge", "description": "A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.", "type": "object", "additionalProperties": false, "required": ["kind", "id", "source", "target", "spec"], "properties": { "kind": { "const": "draft" }, "id": { "$ref": "#/$defs/Id" }, "source": { "$ref": "#/$defs/NodeEndpoint" }, "target": { "$ref": "#/$defs/NodeEndpoint" }, "spec": { "$ref": "#/$defs/DraftEdgeSpec" } } }, "DraftEdgeSpec": { "title": "DraftEdgeSpec", "description": "intent is what the user means by the connection, in their own words.", "type": "object", "additionalProperties": false, "properties": { "intent": { "$ref": "#/$defs/Statement" } } }, "Group": { "title": "Group", "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" } } }, "Contract": { "title": "Contract", "description": "Data shape exchanged between components. Serialized as camelCase JSON; carries no business rules.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "version", "fields"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/Identifier" }, "kind": { "type": "string", "enum": ["request", "response", "message", "entity"] }, "version": { "type": "integer", "minimum": 1, "maximum": 1e3 }, "fields": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ContractField" } } } }, "ContractField": { "title": "ContractField", "description": "refContractId names the referenced contract when type is ref.", "type": "object", "additionalProperties": false, "required": ["name", "type", "list", "required"], "properties": { "name": { "$ref": "#/$defs/Identifier" }, "type": { "type": "string", "enum": ["string", "int", "long", "decimal", "bool", "datetime", "guid", "ref"] }, "refContractId": { "$ref": "#/$defs/Id" }, "list": { "type": "boolean" }, "required": { "type": "boolean" } } }, "Layout": { "title": "Layout", "description": "Visual placement only; never affects simulation or generation.", "type": "object", "additionalProperties": false, "required": ["nodes", "groups", "viewport"], "properties": { "nodes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/NodePosition" } }, "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GroupBounds" } }, "viewport": { "$ref": "#/$defs/Viewport" } } }, "Coordinate": { "title": "Coordinate", "type": "integer", "minimum": -1e5, "maximum": 1e5 }, "NodePosition": { "title": "NodePosition", "type": "object", "additionalProperties": false, "required": ["nodeId", "x", "y"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" } } }, "GroupBounds": { "title": "GroupBounds", "type": "object", "additionalProperties": false, "required": ["groupId", "x", "y", "width", "height"], "properties": { "groupId": { "$ref": "#/$defs/Id" }, "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" }, "width": { "type": "integer", "minimum": 1, "maximum": 1e5 }, "height": { "type": "integer", "minimum": 1, "maximum": 1e5 } } }, "Viewport": { "title": "Viewport", "type": "object", "additionalProperties": false, "required": ["x", "y", "zoom"], "properties": { "x": { "$ref": "#/$defs/Coordinate" }, "y": { "$ref": "#/$defs/Coordinate" }, "zoom": { "type": "number", "minimum": 0.1, "maximum": 4 } } }, "Simulation": { "title": "Simulation", "type": "object", "additionalProperties": false, "required": ["scenarios"], "properties": { "scenarios": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Scenario" } }, "activeScenarioId": { "$ref": "#/$defs/Id" } } }, "Scenario": { "title": "Scenario", "type": "object", "additionalProperties": false, "required": ["id", "name", "seed", "durationMs", "traffic", "faults"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295 }, "durationMs": { "type": "integer", "minimum": 1e3, "maximum": 36e5 }, "traffic": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/TrafficProfile" } }, "faults": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/Fault" } } } }, "TrafficProfile": { "title": "TrafficProfile", "type": "object", "additionalProperties": false, "required": ["id", "sourceNodeId", "pattern"], "properties": { "id": { "$ref": "#/$defs/Id" }, "sourceNodeId": { "$ref": "#/$defs/Id" }, "pattern": { "$ref": "#/$defs/TrafficPattern" } } }, "TrafficPattern": { "title": "TrafficPattern", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/ConstantTraffic" }, { "$ref": "#/$defs/RampTraffic" }, { "$ref": "#/$defs/StepTraffic" }, { "$ref": "#/$defs/BurstTraffic" }, { "$ref": "#/$defs/PoissonTraffic" }] }, "ConstantTraffic": { "title": "ConstantTraffic", "description": "Evenly spaced arrivals.", "type": "object", "additionalProperties": false, "required": ["type", "rps"], "properties": { "type": { "const": "constant" }, "rps": { "$ref": "#/$defs/Rate" } } }, "RampTraffic": { "title": "RampTraffic", "description": "Rate changes linearly over the scenario duration.", "type": "object", "additionalProperties": false, "required": ["type", "fromRps", "toRps"], "properties": { "type": { "const": "ramp" }, "fromRps": { "$ref": "#/$defs/Rate" }, "toRps": { "$ref": "#/$defs/Rate" } } }, "StepTraffic": { "title": "StepTraffic", "type": "object", "additionalProperties": false, "required": ["type", "fromRps", "toRps", "atMs"], "properties": { "type": { "const": "step" }, "fromRps": { "$ref": "#/$defs/Rate" }, "toRps": { "$ref": "#/$defs/Rate" }, "atMs": { "$ref": "#/$defs/DurationMs" } } }, "BurstTraffic": { "title": "BurstTraffic", "description": "Base rate with a burst of burstMs at the start of every periodMs.", "type": "object", "additionalProperties": false, "required": ["type", "baseRps", "burstRps", "periodMs", "burstMs"], "properties": { "type": { "const": "burst" }, "baseRps": { "$ref": "#/$defs/Rate" }, "burstRps": { "$ref": "#/$defs/Rate" }, "periodMs": { "type": "integer", "minimum": 1, "maximum": 36e5 }, "burstMs": { "$ref": "#/$defs/DurationMs" } } }, "PoissonTraffic": { "title": "PoissonTraffic", "description": "Exponentially distributed inter-arrival times.", "type": "object", "additionalProperties": false, "required": ["type", "meanRps"], "properties": { "type": { "const": "poisson" }, "meanRps": { "$ref": "#/$defs/Rate" } } }, "FaultTarget": { "title": "FaultTarget", "description": "Exactly one of nodeId or edgeId.", "type": "object", "additionalProperties": false, "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "edgeId": { "$ref": "#/$defs/Id" } }, "minProperties": 1, "maxProperties": 1 }, "Fault": { "title": "Fault", "type": "object", "discriminator": { "propertyName": "type" }, "oneOf": [{ "$ref": "#/$defs/CrashFault" }, { "$ref": "#/$defs/LatencyFault" }, { "$ref": "#/$defs/ErrorRateFault" }, { "$ref": "#/$defs/PartitionFault" }, { "$ref": "#/$defs/BrokerDelayFault" }, { "$ref": "#/$defs/DatabaseSlowdownFault" }] }, "CrashFault": { "title": "CrashFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs"], "properties": { "type": { "const": "crash" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" } } }, "LatencyFault": { "title": "LatencyFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "target", "startMs", "durationMs", "addedUs"], "properties": { "type": { "const": "latency" }, "id": { "$ref": "#/$defs/Id" }, "target": { "$ref": "#/$defs/FaultTarget" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "addedUs": { "$ref": "#/$defs/DurationUs" } } }, "ErrorRateFault": { "title": "ErrorRateFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "target", "startMs", "durationMs", "probability"], "properties": { "type": { "const": "errorRate" }, "id": { "$ref": "#/$defs/Id" }, "target": { "$ref": "#/$defs/FaultTarget" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "probability": { "$ref": "#/$defs/Probability" } } }, "PartitionFault": { "title": "PartitionFault", "description": "Every message or request over the edge is lost while the fault is active.", "type": "object", "additionalProperties": false, "required": ["type", "id", "edgeId", "startMs", "durationMs"], "properties": { "type": { "const": "partition" }, "id": { "$ref": "#/$defs/Id" }, "edgeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" } } }, "BrokerDelayFault": { "title": "BrokerDelayFault", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs", "addedUs"], "properties": { "type": { "const": "brokerDelay" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "addedUs": { "$ref": "#/$defs/DurationUs" } } }, "DatabaseSlowdownFault": { "title": "DatabaseSlowdownFault", "description": "Multiplies the database's read and write latency.", "type": "object", "additionalProperties": false, "required": ["type", "id", "nodeId", "startMs", "durationMs", "factor"], "properties": { "type": { "const": "dbSlowdown" }, "id": { "$ref": "#/$defs/Id" }, "nodeId": { "$ref": "#/$defs/Id" }, "startMs": { "$ref": "#/$defs/DurationMs" }, "durationMs": { "$ref": "#/$defs/DurationMs" }, "factor": { "type": "number", "minimum": 1, "maximum": 100 } } }, "Implementation": { "title": "Implementation", "type": "object", "additionalProperties": false, "required": ["catalogVersion", "global", "overrides", "deployment"], "properties": { "catalogVersion": { "$ref": "#/$defs/VersionString" }, "global": { "$ref": "#/$defs/ImplementationProfile" }, "overrides": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/NodeOverride" } }, "deployment": { "$ref": "#/$defs/DeploymentProfile" } } }, "CatalogKey": { "title": "CatalogKey", "type": "string", "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$", "maxLength": 64 }, "OptionChoice": { "title": "OptionChoice", "type": "object", "additionalProperties": false, "required": ["category", "option"], "properties": { "category": { "$ref": "#/$defs/CatalogKey" }, "option": { "$ref": "#/$defs/CatalogKey" } } }, "PackagePin": { "title": "PackagePin", "type": "object", "additionalProperties": false, "required": ["packageId", "version"], "properties": { "packageId": { "type": "string", "maxLength": 100, "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$" }, "version": { "$ref": "#/$defs/VersionString" } } }, "IncludeOptions": { "title": "IncludeOptions", "type": "object", "additionalProperties": false, "required": ["tests", "openTelemetry", "ci", "devContainer", "docs", "sampleSeed"], "properties": { "tests": { "type": "boolean" }, "openTelemetry": { "type": "boolean" }, "ci": { "type": "boolean" }, "devContainer": { "type": "boolean" }, "docs": { "type": "boolean" }, "sampleSeed": { "type": "boolean" } } }, "ImplementationProfile": { "title": "ImplementationProfile", "type": "object", "additionalProperties": false, "required": ["ecosystem", "options", "packageVersions", "include"], "properties": { "ecosystem": { "const": "dotnet" }, "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/OptionChoice" } }, "packageVersions": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/PackagePin" } }, "include": { "$ref": "#/$defs/IncludeOptions" } } }, "NodeOverride": { "title": "NodeOverride", "description": "Per-node changes applied over the global implementation profile.", "type": "object", "additionalProperties": false, "required": ["nodeId", "options", "packageVersions"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/OptionChoice" } }, "packageVersions": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/PackagePin" } } } }, "DeploymentProfile": { "title": "DeploymentProfile", "type": "object", "additionalProperties": false, "required": ["target", "environment", "mapping", "iac", "pipeline"], "properties": { "target": { "type": "string", "enum": ["local", "azure", "aws", "gcp"] }, "region": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9][a-z0-9-]*$" }, "environment": { "type": "string", "enum": ["dev", "prod"] }, "mapping": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ServiceMapping" } }, "iac": { "const": "opentofu-hcl" }, "pipeline": { "const": "github-actions-oidc" } } }, "ServiceMapping": { "title": "ServiceMapping", "type": "object", "additionalProperties": false, "required": ["nodeId", "mappingId"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "mappingId": { "$ref": "#/$defs/CatalogKey" } } }, "Statement": { "title": "Statement", "description": "One short line of free text.", "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "Decision": { "title": "Decision", "description": "Where a technical choice came from and whether it is settled. confirmed: the user chose or accepted it (source user or recommendation). proposed: a value exists but nobody confirmed it (source inherited, default or recommendation). unresolved: no value yet. delegated: the coding agent decides during planning. Unresolved and delegated decisions carry no value and no source.", "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "type": "string", "enum": ["confirmed", "proposed", "unresolved", "delegated"] }, "source": { "description": "user: entered by the user. inherited: carried over from an earlier schema version or another part of the model. default: filled in by Cascade. recommendation: suggested by a supported rule.", "type": "string", "enum": ["user", "inherited", "default", "recommendation"] }, "strength": { "type": "string", "enum": ["required", "recommended", "optional", "preference"] }, "rationale": { "$ref": "#/$defs/Description" } } }, "DesignScope": { "title": "DesignScope", "description": "What a design item applies to. targetId names the application, component or connection and is absent for the system scope.", "type": "object", "additionalProperties": false, "required": ["level"], "properties": { "level": { "type": "string", "enum": ["system", "application", "component", "connection"] }, "targetId": { "$ref": "#/$defs/Id" } } }, "Design": { "title": "Design", "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.", "type": "object", "additionalProperties": false, "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions", "delivery"], "properties": { "system": { "$ref": "#/$defs/SystemDesign" }, "components": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ComponentDesign" } }, "applications": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/ApplicationDesign" } }, "technologies": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/TechnologySelection" } }, "patterns": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/PatternSelection" } }, "qualityRequirements": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/QualityRequirement" } }, "decisions": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/DesignDecision" } }, "constraints": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "assumptions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "delivery": { "$ref": "#/$defs/Delivery" } } }, "SystemDesign": { "title": "SystemDesign", "description": "System-level intent. styleDecision records the provenance of the document's top-level style.", "type": "object", "additionalProperties": false, "required": ["styleDecision", "summary"], "properties": { "styleDecision": { "$ref": "#/$defs/Decision" }, "summary": { "$ref": "#/$defs/Description" } } }, "ComponentDesign": { "title": "ComponentDesign", "type": "object", "additionalProperties": false, "required": ["nodeId", "responsibilities"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "responsibilities": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } } } }, "ApplicationOrganization": { "title": "ApplicationOrganization", "description": "How one deployable application organizes its code. Independent of the system style, so a modular monolith can use vertical slices.", "type": "string", "enum": ["layered", "clean", "hexagonal", "vertical-slice", "modular"] }, "ApplicationDesign": { "title": "ApplicationDesign", "description": "Specification of one application's internal structure. It describes responsibilities and dependency rules; it does not create folders or projects.", "type": "object", "additionalProperties": false, "required": ["id", "name", "nodeIds", "organizationDecision", "modules", "dependencyRules", "conventions"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "nodeIds": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Id" } }, "organization": { "$ref": "#/$defs/ApplicationOrganization" }, "organizationDecision": { "$ref": "#/$defs/Decision" }, "modules": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/ApplicationModule" } }, "dependencyRules": { "type": "array", "maxItems": 128, "items": { "$ref": "#/$defs/DependencyRule" } }, "conventions": { "description": "Naming, testing organization and cross-cutting conventions.", "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Statement" } } } }, "ApplicationModule": { "title": "ApplicationModule", "type": "object", "additionalProperties": false, "required": ["id", "name", "responsibility"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "responsibility": { "$ref": "#/$defs/Description" } } }, "DependencyRule": { "title": "DependencyRule", "type": "object", "additionalProperties": false, "required": ["id", "fromModuleId", "toModuleId", "rule"], "properties": { "id": { "$ref": "#/$defs/Id" }, "fromModuleId": { "$ref": "#/$defs/Id" }, "toModuleId": { "$ref": "#/$defs/Id" }, "rule": { "type": "string", "enum": ["allowed", "forbidden"] } } }, "CapabilityGroup": { "title": "CapabilityGroup", "type": "string", "enum": ["language-framework", "api-communication", "async-messaging", "database", "cache", "storage", "search", "hosting", "data-access", "validation", "authentication", "resilience", "observability", "testing", "api-documentation"] }, "TechnologySelection": { "title": "TechnologySelection", "description": "A technology choice for one capability. choice is present exactly when the decision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["id", "capability", "scope", "decision"], "properties": { "id": { "$ref": "#/$defs/Id" }, "capability": { "$ref": "#/$defs/CapabilityGroup" }, "scope": { "$ref": "#/$defs/DesignScope" }, "choice": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "decision": { "$ref": "#/$defs/Decision" } } }, "EngineeringPattern": { "title": "EngineeringPattern", "type": "string", "enum": ["retry", "timeout", "circuit-breaker", "bulkhead", "rate-limiting", "cache-aside", "transactional-outbox", "idempotent-consumer", "dead-letter-queue", "saga", "cqrs", "event-sourcing"] }, "PatternSelection": { "title": "PatternSelection", "description": "An opt-in engineering pattern for a scope; purpose is the problem it addresses there. Selecting a pattern records intent, not that it was implemented.", "type": "object", "additionalProperties": false, "required": ["id", "pattern", "scope", "purpose", "decision", "verification"], "properties": { "id": { "$ref": "#/$defs/Id" }, "pattern": { "$ref": "#/$defs/EngineeringPattern" }, "scope": { "$ref": "#/$defs/DesignScope" }, "purpose": { "$ref": "#/$defs/Description" }, "decision": { "$ref": "#/$defs/Decision" }, "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } } } }, "QualityAttribute": { "title": "QualityAttribute", "type": "string", "enum": ["reliability", "security", "observability", "performance-scaling", "data-integrity", "maintainability-testability", "operations-cost"] }, "QualityTarget": { "title": "QualityTarget", "description": "A measurable objective supplied by the user. Cascade never fills one in.", "type": "object", "additionalProperties": false, "required": ["metric", "comparator", "value", "unit"], "properties": { "metric": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }, "comparator": { "type": "string", "enum": ["at-most", "at-least", "equals"] }, "value": { "type": "number", "minimum": 0, "maximum": 1e12 }, "unit": { "type": "string", "minLength": 1, "maxLength": 24, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" } } }, "QualityRequirement": { "title": "QualityRequirement", "description": "A scoped non-functional requirement. The requirement, its optional target, the mechanisms meant to meet it, implementation requirements and verification criteria are separate; a mechanism does not guarantee the attribute.", "type": "object", "additionalProperties": false, "required": ["id", "attribute", "scope", "requirement", "mechanisms", "implementation", "verification", "decision"], "properties": { "id": { "$ref": "#/$defs/Id" }, "attribute": { "$ref": "#/$defs/QualityAttribute" }, "scope": { "$ref": "#/$defs/DesignScope" }, "requirement": { "$ref": "#/$defs/Statement" }, "target": { "$ref": "#/$defs/QualityTarget" }, "mechanisms": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "implementation": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "verification": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/Statement" } }, "decision": { "$ref": "#/$defs/Decision" } } }, "DesignDecision": { "title": "DesignDecision", "description": "A recorded architecture decision with its rationale. relatedIds name nodes, edges or design items it concerns.", "type": "object", "additionalProperties": false, "required": ["id", "title", "statement", "rationale", "status", "relatedIds"], "properties": { "id": { "$ref": "#/$defs/Id" }, "title": { "$ref": "#/$defs/DisplayName" }, "statement": { "$ref": "#/$defs/Description" }, "rationale": { "$ref": "#/$defs/Description" }, "status": { "type": "string", "enum": ["proposed", "accepted", "superseded"] }, "relatedIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Id" } } } }, "DesignNote": { "title": "DesignNote", "description": "A constraint or assumption.", "type": "object", "additionalProperties": false, "required": ["id", "statement"], "properties": { "id": { "$ref": "#/$defs/Id" }, "statement": { "$ref": "#/$defs/Statement" } } }, "Delivery": { "title": "Delivery", "description": "Deployment and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation or scaffold generation, and Cascade never deploys or runs it.", "type": "object", "additionalProperties": false, "required": ["targetDecision", "environments", "resources", "pipeline"], "properties": { "target": { "type": "string", "enum": ["azure"] }, "targetDecision": { "$ref": "#/$defs/Decision" }, "environments": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DeliveryEnvironment" } }, "resources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/HostingResource" } }, "pipeline": { "$ref": "#/$defs/PipelineDesign" } } }, "DeliveryEnvironment": { "title": "DeliveryEnvironment", "description": "A deployment environment. approval manual means a person approves each deployment to it.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "approval"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "kind": { "type": "string", "enum": ["development", "test", "staging", "production"] }, "approval": { "type": "string", "enum": ["none", "manual"] } } }, "HostingResource": { "title": "HostingResource", "description": "How one component is hosted on the deployment target. mappingId names a mapping of the target in the provider catalog and is present exactly when the decision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["nodeId", "decision"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "mappingId": { "$ref": "#/$defs/CatalogKey" }, "decision": { "$ref": "#/$defs/Decision" }, "scaling": { "$ref": "#/$defs/HostingScaling" }, "ingress": { "description": "Container hosting only. external: reachable from the internet; internal: only from the same environment; none: no HTTP ingress.", "type": "string", "enum": ["external", "internal", "none"] } } }, "HostingScaling": { "title": "HostingScaling", "description": "Replica bounds for container hosting, chosen by the user.", "type": "object", "additionalProperties": false, "required": ["minReplicas", "maxReplicas"], "properties": { "minReplicas": { "type": "integer", "minimum": 0, "maximum": 1e3 }, "maxReplicas": { "type": "integer", "minimum": 1, "maximum": 1e3 } } }, "PipelineDesign": { "title": "PipelineDesign", "description": "CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["platformDecision", "stages"], "properties": { "platform": { "type": "string", "enum": ["github-actions"] }, "platformDecision": { "$ref": "#/$defs/Decision" }, "stages": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/PipelineStage" } } } }, "PipelineStage": { "title": "PipelineStage", "description": "One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "dependsOn", "steps"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "kind": { "type": "string", "enum": ["build", "test", "scan", "deploy", "custom"] }, "dependsOn": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/Id" } }, "environmentId": { "$ref": "#/$defs/Id" }, "steps": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/PipelineStep" } } } }, "PipelineStep": { "title": "PipelineStep", "description": "A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run.", "type": "object", "additionalProperties": false, "required": ["id", "action"], "properties": { "id": { "$ref": "#/$defs/Id" }, "action": { "type": "string", "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "azure-login", "deploy-infrastructure", "run"] }, "name": { "$ref": "#/$defs/DisplayName" }, "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" } } } } };
 var func1 = Object.prototype.hasOwnProperty;
 var pattern3 = new RegExp("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$", "u");
 function validate53(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
@@ -8312,7 +8312,7 @@ function validate391(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 validate391.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-var schema125 = { "title": "Design", "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.", "type": "object", "additionalProperties": false, "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions"], "properties": { "system": { "$ref": "#/$defs/SystemDesign" }, "components": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ComponentDesign" } }, "applications": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/ApplicationDesign" } }, "technologies": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/TechnologySelection" } }, "patterns": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/PatternSelection" } }, "qualityRequirements": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/QualityRequirement" } }, "decisions": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/DesignDecision" } }, "constraints": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "assumptions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } } } };
+var schema125 = { "title": "Design", "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.", "type": "object", "additionalProperties": false, "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions", "delivery"], "properties": { "system": { "$ref": "#/$defs/SystemDesign" }, "components": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ComponentDesign" } }, "applications": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/ApplicationDesign" } }, "technologies": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/TechnologySelection" } }, "patterns": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/PatternSelection" } }, "qualityRequirements": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/QualityRequirement" } }, "decisions": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/DesignDecision" } }, "constraints": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "assumptions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/DesignNote" } }, "delivery": { "$ref": "#/$defs/Delivery" } } };
 var schema127 = { "title": "Decision", "description": "Where a technical choice came from and whether it is settled. confirmed: the user chose or accepted it (source user or recommendation). proposed: a value exists but nobody confirmed it (source inherited, default or recommendation). unresolved: no value yet. delegated: the coding agent decides during planning. Unresolved and delegated decisions carry no value and no source.", "type": "object", "additionalProperties": false, "required": ["status"], "properties": { "status": { "type": "string", "enum": ["confirmed", "proposed", "unresolved", "delegated"] }, "source": { "description": "user: entered by the user. inherited: carried over from an earlier schema version or another part of the model. default: filled in by Cascade. recommendation: suggested by a supported rule.", "type": "string", "enum": ["user", "inherited", "default", "recommendation"] }, "strength": { "type": "string", "enum": ["required", "recommended", "optional", "preference"] }, "rationale": { "$ref": "#/$defs/Description" } } };
 function validate419(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
@@ -9872,6 +9872,796 @@ function validate485(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 validate485.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+var schema143 = { "title": "Delivery", "description": "Deployment and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation or scaffold generation, and Cascade never deploys or runs it.", "type": "object", "additionalProperties": false, "required": ["targetDecision", "environments", "resources", "pipeline"], "properties": { "target": { "type": "string", "enum": ["azure"] }, "targetDecision": { "$ref": "#/$defs/Decision" }, "environments": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DeliveryEnvironment" } }, "resources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/HostingResource" } }, "pipeline": { "$ref": "#/$defs/PipelineDesign" } } };
+var schema144 = { "title": "DeliveryEnvironment", "description": "A deployment environment. approval manual means a person approves each deployment to it.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "approval"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "kind": { "type": "string", "enum": ["development", "test", "staging", "production"] }, "approval": { "type": "string", "enum": ["none", "manual"] } } };
+function validate492(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate492.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.id === void 0 && (missing0 = "id") || data.name === void 0 && (missing0 = "name") || data.kind === void 0 && (missing0 = "kind") || data.approval === void 0 && (missing0 = "approval")) {
+        validate492.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "id" || key0 === "name" || key0 === "kind" || key0 === "approval")) {
+            validate492.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.id !== void 0) {
+            const _errs2 = errors;
+            if (!validate53(data.id, { instancePath: instancePath + "/id", parentData: data, parentDataProperty: "id", rootData, dynamicAnchors })) {
+              vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+              errors = vErrors.length;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.name !== void 0) {
+              const _errs3 = errors;
+              if (!validate55(data.name, { instancePath: instancePath + "/name", parentData: data, parentDataProperty: "name", rootData, dynamicAnchors })) {
+                vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
+                errors = vErrors.length;
+              }
+              var valid0 = _errs3 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.kind !== void 0) {
+                let data2 = data.kind;
+                const _errs4 = errors;
+                if (typeof data2 !== "string") {
+                  validate492.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                  return false;
+                }
+                if (!(data2 === "development" || data2 === "test" || data2 === "staging" || data2 === "production")) {
+                  validate492.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/enum", keyword: "enum", params: { allowedValues: schema144.properties.kind.enum }, message: "must be equal to one of the allowed values" }];
+                  return false;
+                }
+                var valid0 = _errs4 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.approval !== void 0) {
+                  let data3 = data.approval;
+                  const _errs6 = errors;
+                  if (typeof data3 !== "string") {
+                    validate492.errors = [{ instancePath: instancePath + "/approval", schemaPath: "#/properties/approval/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                    return false;
+                  }
+                  if (!(data3 === "none" || data3 === "manual")) {
+                    validate492.errors = [{ instancePath: instancePath + "/approval", schemaPath: "#/properties/approval/enum", keyword: "enum", params: { allowedValues: schema144.properties.approval.enum }, message: "must be equal to one of the allowed values" }];
+                    return false;
+                  }
+                  var valid0 = _errs6 === errors;
+                } else {
+                  var valid0 = true;
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate492.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate492.errors = vErrors;
+  return errors === 0;
+}
+validate492.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+var schema145 = { "title": "HostingResource", "description": "How one component is hosted on the deployment target. mappingId names a mapping of the target in the provider catalog and is present exactly when the decision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["nodeId", "decision"], "properties": { "nodeId": { "$ref": "#/$defs/Id" }, "mappingId": { "$ref": "#/$defs/CatalogKey" }, "decision": { "$ref": "#/$defs/Decision" }, "scaling": { "$ref": "#/$defs/HostingScaling" }, "ingress": { "description": "Container hosting only. external: reachable from the internet; internal: only from the same environment; none: no HTTP ingress.", "type": "string", "enum": ["external", "internal", "none"] } } };
+function validate500(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate500.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.minReplicas === void 0 && (missing0 = "minReplicas") || data.maxReplicas === void 0 && (missing0 = "maxReplicas")) {
+        validate500.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "minReplicas" || key0 === "maxReplicas")) {
+            validate500.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.minReplicas !== void 0) {
+            let data0 = data.minReplicas;
+            const _errs2 = errors;
+            if (!(typeof data0 == "number" && (!(data0 % 1) && !isNaN(data0)) && isFinite(data0))) {
+              validate500.errors = [{ instancePath: instancePath + "/minReplicas", schemaPath: "#/properties/minReplicas/type", keyword: "type", params: { type: "integer" }, message: "must be integer" }];
+              return false;
+            }
+            if (errors === _errs2) {
+              if (typeof data0 == "number" && isFinite(data0)) {
+                if (data0 > 1e3 || isNaN(data0)) {
+                  validate500.errors = [{ instancePath: instancePath + "/minReplicas", schemaPath: "#/properties/minReplicas/maximum", keyword: "maximum", params: { comparison: "<=", limit: 1e3 }, message: "must be <= 1000" }];
+                  return false;
+                } else {
+                  if (data0 < 0 || isNaN(data0)) {
+                    validate500.errors = [{ instancePath: instancePath + "/minReplicas", schemaPath: "#/properties/minReplicas/minimum", keyword: "minimum", params: { comparison: ">=", limit: 0 }, message: "must be >= 0" }];
+                    return false;
+                  }
+                }
+              }
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.maxReplicas !== void 0) {
+              let data1 = data.maxReplicas;
+              const _errs4 = errors;
+              if (!(typeof data1 == "number" && (!(data1 % 1) && !isNaN(data1)) && isFinite(data1))) {
+                validate500.errors = [{ instancePath: instancePath + "/maxReplicas", schemaPath: "#/properties/maxReplicas/type", keyword: "type", params: { type: "integer" }, message: "must be integer" }];
+                return false;
+              }
+              if (errors === _errs4) {
+                if (typeof data1 == "number" && isFinite(data1)) {
+                  if (data1 > 1e3 || isNaN(data1)) {
+                    validate500.errors = [{ instancePath: instancePath + "/maxReplicas", schemaPath: "#/properties/maxReplicas/maximum", keyword: "maximum", params: { comparison: "<=", limit: 1e3 }, message: "must be <= 1000" }];
+                    return false;
+                  } else {
+                    if (data1 < 1 || isNaN(data1)) {
+                      validate500.errors = [{ instancePath: instancePath + "/maxReplicas", schemaPath: "#/properties/maxReplicas/minimum", keyword: "minimum", params: { comparison: ">=", limit: 1 }, message: "must be >= 1" }];
+                      return false;
+                    }
+                  }
+                }
+              }
+              var valid0 = _errs4 === errors;
+            } else {
+              var valid0 = true;
+            }
+          }
+        }
+      }
+    } else {
+      validate500.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate500.errors = vErrors;
+  return errors === 0;
+}
+validate500.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate496(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate496.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.nodeId === void 0 && (missing0 = "nodeId") || data.decision === void 0 && (missing0 = "decision")) {
+        validate496.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "nodeId" || key0 === "mappingId" || key0 === "decision" || key0 === "scaling" || key0 === "ingress")) {
+            validate496.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.nodeId !== void 0) {
+            const _errs2 = errors;
+            if (!validate53(data.nodeId, { instancePath: instancePath + "/nodeId", parentData: data, parentDataProperty: "nodeId", rootData, dynamicAnchors })) {
+              vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+              errors = vErrors.length;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.mappingId !== void 0) {
+              const _errs3 = errors;
+              if (!validate395(data.mappingId, { instancePath: instancePath + "/mappingId", parentData: data, parentDataProperty: "mappingId", rootData, dynamicAnchors })) {
+                vErrors = vErrors === null ? validate395.errors : vErrors.concat(validate395.errors);
+                errors = vErrors.length;
+              }
+              var valid0 = _errs3 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.decision !== void 0) {
+                const _errs4 = errors;
+                if (!validate419(data.decision, { instancePath: instancePath + "/decision", parentData: data, parentDataProperty: "decision", rootData, dynamicAnchors })) {
+                  vErrors = vErrors === null ? validate419.errors : vErrors.concat(validate419.errors);
+                  errors = vErrors.length;
+                }
+                var valid0 = _errs4 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.scaling !== void 0) {
+                  const _errs5 = errors;
+                  if (!validate500(data.scaling, { instancePath: instancePath + "/scaling", parentData: data, parentDataProperty: "scaling", rootData, dynamicAnchors })) {
+                    vErrors = vErrors === null ? validate500.errors : vErrors.concat(validate500.errors);
+                    errors = vErrors.length;
+                  }
+                  var valid0 = _errs5 === errors;
+                } else {
+                  var valid0 = true;
+                }
+                if (valid0) {
+                  if (data.ingress !== void 0) {
+                    let data4 = data.ingress;
+                    const _errs6 = errors;
+                    if (typeof data4 !== "string") {
+                      validate496.errors = [{ instancePath: instancePath + "/ingress", schemaPath: "#/properties/ingress/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                      return false;
+                    }
+                    if (!(data4 === "external" || data4 === "internal" || data4 === "none")) {
+                      validate496.errors = [{ instancePath: instancePath + "/ingress", schemaPath: "#/properties/ingress/enum", keyword: "enum", params: { allowedValues: schema145.properties.ingress.enum }, message: "must be equal to one of the allowed values" }];
+                      return false;
+                    }
+                    var valid0 = _errs6 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate496.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate496.errors = vErrors;
+  return errors === 0;
+}
+validate496.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+var schema147 = { "title": "PipelineDesign", "description": "CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.", "type": "object", "additionalProperties": false, "required": ["platformDecision", "stages"], "properties": { "platform": { "type": "string", "enum": ["github-actions"] }, "platformDecision": { "$ref": "#/$defs/Decision" }, "stages": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/PipelineStage" } } } };
+var schema148 = { "title": "PipelineStage", "description": "One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets.", "type": "object", "additionalProperties": false, "required": ["id", "name", "kind", "dependsOn", "steps"], "properties": { "id": { "$ref": "#/$defs/Id" }, "name": { "$ref": "#/$defs/DisplayName" }, "kind": { "type": "string", "enum": ["build", "test", "scan", "deploy", "custom"] }, "dependsOn": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/Id" } }, "environmentId": { "$ref": "#/$defs/Id" }, "steps": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/PipelineStep" } } } };
+var schema149 = { "title": "PipelineStep", "description": "A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run.", "type": "object", "additionalProperties": false, "required": ["id", "action"], "properties": { "id": { "$ref": "#/$defs/Id" }, "action": { "type": "string", "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "azure-login", "deploy-infrastructure", "run"] }, "name": { "$ref": "#/$defs/DisplayName" }, "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" } } };
+function validate510(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate510.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.id === void 0 && (missing0 = "id") || data.action === void 0 && (missing0 = "action")) {
+        validate510.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "id" || key0 === "action" || key0 === "name" || key0 === "command")) {
+            validate510.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.id !== void 0) {
+            const _errs2 = errors;
+            if (!validate53(data.id, { instancePath: instancePath + "/id", parentData: data, parentDataProperty: "id", rootData, dynamicAnchors })) {
+              vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+              errors = vErrors.length;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.action !== void 0) {
+              let data1 = data.action;
+              const _errs3 = errors;
+              if (typeof data1 !== "string") {
+                validate510.errors = [{ instancePath: instancePath + "/action", schemaPath: "#/properties/action/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                return false;
+              }
+              if (!(data1 === "checkout" || data1 === "setup-dotnet" || data1 === "dotnet-build" || data1 === "dotnet-test" || data1 === "dependency-audit" || data1 === "azure-login" || data1 === "deploy-infrastructure" || data1 === "run")) {
+                validate510.errors = [{ instancePath: instancePath + "/action", schemaPath: "#/properties/action/enum", keyword: "enum", params: { allowedValues: schema149.properties.action.enum }, message: "must be equal to one of the allowed values" }];
+                return false;
+              }
+              var valid0 = _errs3 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.name !== void 0) {
+                const _errs5 = errors;
+                if (!validate55(data.name, { instancePath: instancePath + "/name", parentData: data, parentDataProperty: "name", rootData, dynamicAnchors })) {
+                  vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
+                  errors = vErrors.length;
+                }
+                var valid0 = _errs5 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.command !== void 0) {
+                  let data3 = data.command;
+                  const _errs6 = errors;
+                  if (errors === _errs6) {
+                    if (typeof data3 === "string") {
+                      if (func2(data3) > 500) {
+                        validate510.errors = [{ instancePath: instancePath + "/command", schemaPath: "#/properties/command/maxLength", keyword: "maxLength", params: { limit: 500 }, message: "must NOT have more than 500 characters" }];
+                        return false;
+                      } else {
+                        if (func2(data3) < 1) {
+                          validate510.errors = [{ instancePath: instancePath + "/command", schemaPath: "#/properties/command/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                          return false;
+                        } else {
+                          if (!pattern4.test(data3)) {
+                            validate510.errors = [{ instancePath: instancePath + "/command", schemaPath: "#/properties/command/pattern", keyword: "pattern", params: { pattern: "^[^\\u0000-\\u001f\\u007f]+$" }, message: 'must match pattern "^[^\\u0000-\\u001f\\u007f]+$"' }];
+                            return false;
+                          }
+                        }
+                      }
+                    } else {
+                      validate510.errors = [{ instancePath: instancePath + "/command", schemaPath: "#/properties/command/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                      return false;
+                    }
+                  }
+                  var valid0 = _errs6 === errors;
+                } else {
+                  var valid0 = true;
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate510.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate510.errors = vErrors;
+  return errors === 0;
+}
+validate510.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate505(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate505.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.id === void 0 && (missing0 = "id") || data.name === void 0 && (missing0 = "name") || data.kind === void 0 && (missing0 = "kind") || data.dependsOn === void 0 && (missing0 = "dependsOn") || data.steps === void 0 && (missing0 = "steps")) {
+        validate505.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "id" || key0 === "name" || key0 === "kind" || key0 === "dependsOn" || key0 === "environmentId" || key0 === "steps")) {
+            validate505.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.id !== void 0) {
+            const _errs2 = errors;
+            if (!validate53(data.id, { instancePath: instancePath + "/id", parentData: data, parentDataProperty: "id", rootData, dynamicAnchors })) {
+              vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+              errors = vErrors.length;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.name !== void 0) {
+              const _errs3 = errors;
+              if (!validate55(data.name, { instancePath: instancePath + "/name", parentData: data, parentDataProperty: "name", rootData, dynamicAnchors })) {
+                vErrors = vErrors === null ? validate55.errors : vErrors.concat(validate55.errors);
+                errors = vErrors.length;
+              }
+              var valid0 = _errs3 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.kind !== void 0) {
+                let data2 = data.kind;
+                const _errs4 = errors;
+                if (typeof data2 !== "string") {
+                  validate505.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                  return false;
+                }
+                if (!(data2 === "build" || data2 === "test" || data2 === "scan" || data2 === "deploy" || data2 === "custom")) {
+                  validate505.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/enum", keyword: "enum", params: { allowedValues: schema148.properties.kind.enum }, message: "must be equal to one of the allowed values" }];
+                  return false;
+                }
+                var valid0 = _errs4 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.dependsOn !== void 0) {
+                  let data3 = data.dependsOn;
+                  const _errs6 = errors;
+                  if (errors === _errs6) {
+                    if (Array.isArray(data3)) {
+                      if (data3.length > 12) {
+                        validate505.errors = [{ instancePath: instancePath + "/dependsOn", schemaPath: "#/properties/dependsOn/maxItems", keyword: "maxItems", params: { limit: 12 }, message: "must NOT have more than 12 items" }];
+                        return false;
+                      } else {
+                        var valid1 = true;
+                        const len0 = data3.length;
+                        for (let i0 = 0; i0 < len0; i0++) {
+                          const _errs8 = errors;
+                          if (!validate53(data3[i0], { instancePath: instancePath + "/dependsOn/" + i0, parentData: data3, parentDataProperty: i0, rootData, dynamicAnchors })) {
+                            vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+                            errors = vErrors.length;
+                          }
+                          var valid1 = _errs8 === errors;
+                          if (!valid1) {
+                            break;
+                          }
+                        }
+                      }
+                    } else {
+                      validate505.errors = [{ instancePath: instancePath + "/dependsOn", schemaPath: "#/properties/dependsOn/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                      return false;
+                    }
+                  }
+                  var valid0 = _errs6 === errors;
+                } else {
+                  var valid0 = true;
+                }
+                if (valid0) {
+                  if (data.environmentId !== void 0) {
+                    const _errs9 = errors;
+                    if (!validate53(data.environmentId, { instancePath: instancePath + "/environmentId", parentData: data, parentDataProperty: "environmentId", rootData, dynamicAnchors })) {
+                      vErrors = vErrors === null ? validate53.errors : vErrors.concat(validate53.errors);
+                      errors = vErrors.length;
+                    }
+                    var valid0 = _errs9 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                  if (valid0) {
+                    if (data.steps !== void 0) {
+                      let data6 = data.steps;
+                      const _errs10 = errors;
+                      if (errors === _errs10) {
+                        if (Array.isArray(data6)) {
+                          if (data6.length > 20) {
+                            validate505.errors = [{ instancePath: instancePath + "/steps", schemaPath: "#/properties/steps/maxItems", keyword: "maxItems", params: { limit: 20 }, message: "must NOT have more than 20 items" }];
+                            return false;
+                          } else {
+                            var valid2 = true;
+                            const len1 = data6.length;
+                            for (let i1 = 0; i1 < len1; i1++) {
+                              const _errs12 = errors;
+                              if (!validate510(data6[i1], { instancePath: instancePath + "/steps/" + i1, parentData: data6, parentDataProperty: i1, rootData, dynamicAnchors })) {
+                                vErrors = vErrors === null ? validate510.errors : vErrors.concat(validate510.errors);
+                                errors = vErrors.length;
+                              }
+                              var valid2 = _errs12 === errors;
+                              if (!valid2) {
+                                break;
+                              }
+                            }
+                          }
+                        } else {
+                          validate505.errors = [{ instancePath: instancePath + "/steps", schemaPath: "#/properties/steps/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                          return false;
+                        }
+                      }
+                      var valid0 = _errs10 === errors;
+                    } else {
+                      var valid0 = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate505.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate505.errors = vErrors;
+  return errors === 0;
+}
+validate505.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate503(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate503.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.platformDecision === void 0 && (missing0 = "platformDecision") || data.stages === void 0 && (missing0 = "stages")) {
+        validate503.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "platform" || key0 === "platformDecision" || key0 === "stages")) {
+            validate503.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.platform !== void 0) {
+            let data0 = data.platform;
+            const _errs2 = errors;
+            if (typeof data0 !== "string") {
+              validate503.errors = [{ instancePath: instancePath + "/platform", schemaPath: "#/properties/platform/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+              return false;
+            }
+            if (!(data0 === "github-actions")) {
+              validate503.errors = [{ instancePath: instancePath + "/platform", schemaPath: "#/properties/platform/enum", keyword: "enum", params: { allowedValues: schema147.properties.platform.enum }, message: "must be equal to one of the allowed values" }];
+              return false;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.platformDecision !== void 0) {
+              const _errs4 = errors;
+              if (!validate419(data.platformDecision, { instancePath: instancePath + "/platformDecision", parentData: data, parentDataProperty: "platformDecision", rootData, dynamicAnchors })) {
+                vErrors = vErrors === null ? validate419.errors : vErrors.concat(validate419.errors);
+                errors = vErrors.length;
+              }
+              var valid0 = _errs4 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.stages !== void 0) {
+                let data2 = data.stages;
+                const _errs5 = errors;
+                if (errors === _errs5) {
+                  if (Array.isArray(data2)) {
+                    if (data2.length > 12) {
+                      validate503.errors = [{ instancePath: instancePath + "/stages", schemaPath: "#/properties/stages/maxItems", keyword: "maxItems", params: { limit: 12 }, message: "must NOT have more than 12 items" }];
+                      return false;
+                    } else {
+                      var valid1 = true;
+                      const len0 = data2.length;
+                      for (let i0 = 0; i0 < len0; i0++) {
+                        const _errs7 = errors;
+                        if (!validate505(data2[i0], { instancePath: instancePath + "/stages/" + i0, parentData: data2, parentDataProperty: i0, rootData, dynamicAnchors })) {
+                          vErrors = vErrors === null ? validate505.errors : vErrors.concat(validate505.errors);
+                          errors = vErrors.length;
+                        }
+                        var valid1 = _errs7 === errors;
+                        if (!valid1) {
+                          break;
+                        }
+                      }
+                    }
+                  } else {
+                    validate503.errors = [{ instancePath: instancePath + "/stages", schemaPath: "#/properties/stages/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                    return false;
+                  }
+                }
+                var valid0 = _errs5 === errors;
+              } else {
+                var valid0 = true;
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate503.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate503.errors = vErrors;
+  return errors === 0;
+}
+validate503.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+function validate490(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate490.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (errors === 0) {
+    if (data && typeof data == "object" && !Array.isArray(data)) {
+      let missing0;
+      if (data.targetDecision === void 0 && (missing0 = "targetDecision") || data.environments === void 0 && (missing0 = "environments") || data.resources === void 0 && (missing0 = "resources") || data.pipeline === void 0 && (missing0 = "pipeline")) {
+        validate490.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+        return false;
+      } else {
+        const _errs1 = errors;
+        for (const key0 in data) {
+          if (!(key0 === "target" || key0 === "targetDecision" || key0 === "environments" || key0 === "resources" || key0 === "pipeline")) {
+            validate490.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+            return false;
+            break;
+          }
+        }
+        if (_errs1 === errors) {
+          if (data.target !== void 0) {
+            let data0 = data.target;
+            const _errs2 = errors;
+            if (typeof data0 !== "string") {
+              validate490.errors = [{ instancePath: instancePath + "/target", schemaPath: "#/properties/target/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+              return false;
+            }
+            if (!(data0 === "azure")) {
+              validate490.errors = [{ instancePath: instancePath + "/target", schemaPath: "#/properties/target/enum", keyword: "enum", params: { allowedValues: schema143.properties.target.enum }, message: "must be equal to one of the allowed values" }];
+              return false;
+            }
+            var valid0 = _errs2 === errors;
+          } else {
+            var valid0 = true;
+          }
+          if (valid0) {
+            if (data.targetDecision !== void 0) {
+              const _errs4 = errors;
+              if (!validate419(data.targetDecision, { instancePath: instancePath + "/targetDecision", parentData: data, parentDataProperty: "targetDecision", rootData, dynamicAnchors })) {
+                vErrors = vErrors === null ? validate419.errors : vErrors.concat(validate419.errors);
+                errors = vErrors.length;
+              }
+              var valid0 = _errs4 === errors;
+            } else {
+              var valid0 = true;
+            }
+            if (valid0) {
+              if (data.environments !== void 0) {
+                let data2 = data.environments;
+                const _errs5 = errors;
+                if (errors === _errs5) {
+                  if (Array.isArray(data2)) {
+                    if (data2.length > 8) {
+                      validate490.errors = [{ instancePath: instancePath + "/environments", schemaPath: "#/properties/environments/maxItems", keyword: "maxItems", params: { limit: 8 }, message: "must NOT have more than 8 items" }];
+                      return false;
+                    } else {
+                      var valid1 = true;
+                      const len0 = data2.length;
+                      for (let i0 = 0; i0 < len0; i0++) {
+                        const _errs7 = errors;
+                        if (!validate492(data2[i0], { instancePath: instancePath + "/environments/" + i0, parentData: data2, parentDataProperty: i0, rootData, dynamicAnchors })) {
+                          vErrors = vErrors === null ? validate492.errors : vErrors.concat(validate492.errors);
+                          errors = vErrors.length;
+                        }
+                        var valid1 = _errs7 === errors;
+                        if (!valid1) {
+                          break;
+                        }
+                      }
+                    }
+                  } else {
+                    validate490.errors = [{ instancePath: instancePath + "/environments", schemaPath: "#/properties/environments/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                    return false;
+                  }
+                }
+                var valid0 = _errs5 === errors;
+              } else {
+                var valid0 = true;
+              }
+              if (valid0) {
+                if (data.resources !== void 0) {
+                  let data4 = data.resources;
+                  const _errs8 = errors;
+                  if (errors === _errs8) {
+                    if (Array.isArray(data4)) {
+                      if (data4.length > 100) {
+                        validate490.errors = [{ instancePath: instancePath + "/resources", schemaPath: "#/properties/resources/maxItems", keyword: "maxItems", params: { limit: 100 }, message: "must NOT have more than 100 items" }];
+                        return false;
+                      } else {
+                        var valid2 = true;
+                        const len1 = data4.length;
+                        for (let i1 = 0; i1 < len1; i1++) {
+                          const _errs10 = errors;
+                          if (!validate496(data4[i1], { instancePath: instancePath + "/resources/" + i1, parentData: data4, parentDataProperty: i1, rootData, dynamicAnchors })) {
+                            vErrors = vErrors === null ? validate496.errors : vErrors.concat(validate496.errors);
+                            errors = vErrors.length;
+                          }
+                          var valid2 = _errs10 === errors;
+                          if (!valid2) {
+                            break;
+                          }
+                        }
+                      }
+                    } else {
+                      validate490.errors = [{ instancePath: instancePath + "/resources", schemaPath: "#/properties/resources/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                      return false;
+                    }
+                  }
+                  var valid0 = _errs8 === errors;
+                } else {
+                  var valid0 = true;
+                }
+                if (valid0) {
+                  if (data.pipeline !== void 0) {
+                    const _errs11 = errors;
+                    if (!validate503(data.pipeline, { instancePath: instancePath + "/pipeline", parentData: data, parentDataProperty: "pipeline", rootData, dynamicAnchors })) {
+                      vErrors = vErrors === null ? validate503.errors : vErrors.concat(validate503.errors);
+                      errors = vErrors.length;
+                    }
+                    var valid0 = _errs11 === errors;
+                  } else {
+                    var valid0 = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } else {
+      validate490.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+      return false;
+    }
+  }
+  validate490.errors = vErrors;
+  return errors === 0;
+}
+validate490.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
 function validate417(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -9885,7 +10675,7 @@ function validate417(data, { instancePath = "", parentData, parentDataProperty, 
   if (errors === 0) {
     if (data && typeof data == "object" && !Array.isArray(data)) {
       let missing0;
-      if (data.system === void 0 && (missing0 = "system") || data.components === void 0 && (missing0 = "components") || data.applications === void 0 && (missing0 = "applications") || data.technologies === void 0 && (missing0 = "technologies") || data.patterns === void 0 && (missing0 = "patterns") || data.qualityRequirements === void 0 && (missing0 = "qualityRequirements") || data.decisions === void 0 && (missing0 = "decisions") || data.constraints === void 0 && (missing0 = "constraints") || data.assumptions === void 0 && (missing0 = "assumptions")) {
+      if (data.system === void 0 && (missing0 = "system") || data.components === void 0 && (missing0 = "components") || data.applications === void 0 && (missing0 = "applications") || data.technologies === void 0 && (missing0 = "technologies") || data.patterns === void 0 && (missing0 = "patterns") || data.qualityRequirements === void 0 && (missing0 = "qualityRequirements") || data.decisions === void 0 && (missing0 = "decisions") || data.constraints === void 0 && (missing0 = "constraints") || data.assumptions === void 0 && (missing0 = "assumptions") || data.delivery === void 0 && (missing0 = "delivery")) {
         validate417.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
         return false;
       } else {
@@ -10172,6 +10962,18 @@ function validate417(data, { instancePath = "", parentData, parentDataProperty, 
                           } else {
                             var valid0 = true;
                           }
+                          if (valid0) {
+                            if (data.delivery !== void 0) {
+                              const _errs27 = errors;
+                              if (!validate490(data.delivery, { instancePath: instancePath + "/delivery", parentData: data, parentDataProperty: "delivery", rootData, dynamicAnchors })) {
+                                vErrors = vErrors === null ? validate490.errors : vErrors.concat(validate490.errors);
+                                errors = vErrors.length;
+                              }
+                              var valid0 = _errs27 === errors;
+                            } else {
+                              var valid0 = true;
+                            }
+                          }
                         }
                       }
                     }
@@ -10231,8 +11033,8 @@ function validate52(data, { instancePath = "", parentData, parentDataProperty, r
           if (valid0) {
             if (data.schemaVersion !== void 0) {
               const _errs3 = errors;
-              if (2 !== data.schemaVersion) {
-                validate52.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: 2 }, message: "must be equal to constant" }];
+              if (3 !== data.schemaVersion) {
+                validate52.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: 3 }, message: "must be equal to constant" }];
                 return false;
               }
               var valid0 = _errs3 === errors;

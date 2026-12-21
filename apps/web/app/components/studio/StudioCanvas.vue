@@ -1002,7 +1002,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       class="pointer-events-none absolute inset-x-2 top-16 z-6 flex justify-center"
     >
       <p
-        class="max-w-full rounded-lg border border-mint/50 bg-panel px-3 py-1.5 text-sm text-text shadow-sm"
+        class="max-w-full rounded-lg float-surface px-3 py-1.5 text-sm text-text"
         data-testid="placement-banner"
       >
         <span class="font-semibold">Placing {{ NODE_KIND_INFO[armed].label }}:</span>
@@ -1014,7 +1014,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       class="pointer-events-none absolute inset-x-2 top-16 z-6 flex justify-center"
     >
       <div
-        class="pointer-events-auto flex max-w-full items-center gap-3 rounded-lg border border-mint/50 bg-panel py-1.5 pr-1.5 pl-3 text-sm text-text shadow-sm"
+        class="pointer-events-auto flex max-w-full items-center gap-3 rounded-lg float-surface py-1.5 pr-1.5 pl-3 text-sm text-text"
         data-testid="connect-mode-banner"
       >
         <p class="min-w-0">
@@ -1034,6 +1034,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
     <CanvasWelcome
       v-if="empty && studio.editable.value && !search && !armed"
       :compact="phone"
+      :note="!props.panMode"
     />
     <div
       v-else-if="empty && !studio.editable.value"
@@ -1063,7 +1064,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
 }
 
 .studio-canvas :deep(.vue-flow__node:focus-visible) {
-  outline: 2px solid var(--color-mint);
+  outline: 2px solid var(--color-focus);
   outline-offset: 4px;
 }
 

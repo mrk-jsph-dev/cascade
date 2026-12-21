@@ -112,8 +112,32 @@ const v1ToV2: Migration = document => ({
   },
 })
 
+/**
+ * Version 3 adds the delivery design (deployment target, environments, hosting and pipeline). It
+ * starts empty with every decision unresolved: the scaffold-era `implementation.deployment`
+ * profile is never read into it, because its target was a scaffold option rather than a
+ * deployment decision. A `design` that is not an object is left for the schema validator.
+ */
+const v2ToV3: Migration = document => ({
+  ...document,
+  schemaVersion: 3,
+  ...(isObject(document.design)
+    ? {
+        design: {
+          ...document.design,
+          delivery: {
+            targetDecision: { status: 'unresolved' },
+            environments: [],
+            resources: [],
+            pipeline: { platformDecision: { status: 'unresolved' }, stages: [] },
+          },
+        },
+      }
+    : {}),
+})
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

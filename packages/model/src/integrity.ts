@@ -2,7 +2,7 @@
 // reference resolves to an entity of the right kind. Semantic rules (which connections are
 // allowed, practice rules) belong to the engine's validator and are not checked here.
 import { MAX_REPORTED_ISSUES } from './limits'
-import type { CascadeDocument, Decision, DesignScope, Edge, Node, Operation, OperationStep } from './generated/types'
+import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, Node, Operation, OperationStep } from './generated/types'
 
 export interface IntegrityIssue {
   /** JSON Pointer to the offending value. */
@@ -175,6 +175,46 @@ function checkDesign(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap
     decision.relatedIds.forEach((id, r) => {
       if (!nodes.has(id) && !edges.has(id) && !designIds.has(id)) {
         issues.add(`/design/decisions/${i}/relatedIds/${r}`, `"${id}" is not a component, connection or design item.`)
+      }
+    })
+  })
+  checkDelivery(issues, design.delivery, nodes)
+}
+
+function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap<string, Node>): void {
+  const base = '/design/delivery'
+  checkDecision(issues, delivery.targetDecision, `${base}/targetDecision`, delivery.target !== undefined)
+  const environmentIds = checkUnique(issues, delivery.environments, `${base}/environments`, 'environment')
+
+  const hosted = new Set<string>()
+  delivery.resources.forEach((resource, r) => {
+    const path = `${base}/resources/${r}`
+    if (!nodes.has(resource.nodeId)) issues.add(`${path}/nodeId`, `Node "${resource.nodeId}" does not exist.`)
+    else if (hosted.has(resource.nodeId)) issues.add(`${path}/nodeId`, `Node "${resource.nodeId}" has more than one hosting entry.`)
+    hosted.add(resource.nodeId)
+    checkDecision(issues, resource.decision, `${path}/decision`, resource.mappingId !== undefined)
+    if (resource.scaling && resource.scaling.minReplicas > resource.scaling.maxReplicas) {
+      issues.add(`${path}/scaling`, 'The minimum replica count is above the maximum.')
+    }
+  })
+
+  const pipeline = delivery.pipeline
+  checkDecision(issues, pipeline.platformDecision, `${base}/pipeline/platformDecision`, pipeline.platform !== undefined)
+  const stageIds = checkUnique(issues, pipeline.stages, `${base}/pipeline/stages`, 'pipeline stage')
+  pipeline.stages.forEach((stage, s) => {
+    const path = `${base}/pipeline/stages/${s}`
+    stage.dependsOn.forEach((id, d) => {
+      if (id === stage.id) issues.add(`${path}/dependsOn/${d}`, 'A stage cannot wait for itself.')
+      else if (!stageIds.has(id)) issues.add(`${path}/dependsOn/${d}`, `Stage "${id}" does not exist.`)
+    })
+    if (new Set(stage.dependsOn).size !== stage.dependsOn.length) issues.add(`${path}/dependsOn`, 'A stage lists the same dependency twice.')
+    if (stage.environmentId !== undefined && !environmentIds.has(stage.environmentId)) {
+      issues.add(`${path}/environmentId`, `Environment "${stage.environmentId}" does not exist.`)
+    }
+    checkUnique(issues, stage.steps, `${path}/steps`, 'pipeline step')
+    stage.steps.forEach((step, t) => {
+      if ((step.action === 'run') !== (step.command !== undefined)) {
+        issues.add(`${path}/steps/${t}/command`, step.action === 'run' ? 'A custom step needs a command.' : 'Only a custom step has a command.')
       }
     })
   })

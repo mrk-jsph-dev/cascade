@@ -42,7 +42,7 @@ const TONE_CLASS: Record<ComponentTone, string> = { compute: 'text-mint', messag
 <template>
   <section
     :aria-label="`Selected: ${props.node.name}`"
-    class="nodrag nopan grid w-72 gap-3.5 rounded-xl border border-control-border/60 bg-panel p-4 shadow-sm"
+    class="nodrag nopan grid w-72 gap-3.5 rounded-xl float-surface p-4"
     data-testid="selection-panel"
   >
     <header class="flex min-w-0 items-center gap-2">

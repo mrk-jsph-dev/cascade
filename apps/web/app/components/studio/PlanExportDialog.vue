@@ -7,15 +7,15 @@ import StatusBadge, { type StatusKind } from '~/components/common/StatusBadge.vu
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { useEngineClient } from '~/engine/engineClient'
-import type { PlanPreview, PlanReadinessLevel } from '~/engine/plan'
+import { artifactAvailable, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type ReferenceArtifact } from '~/engine/plan'
 import { downloadBytes, downloadText } from '~/utils/download'
 
 /**
  * Technical and non-functional plan package export. The engine builds the preview (archive name,
  * readiness, the files this design produces) and the archive itself, so what the dialog lists is
  * exactly what the ZIP contains, byte-identical to `cascade plan` for the same document. Optional
- * reference artifacts are shown with their own readiness; none is qualified yet, so their rows
- * stay disabled with the engine's reason.
+ * reference artifacts are shown with their own readiness. One the engine can emit for this design
+ * is an opt-in checkbox, off by default; the others stay disabled with the engine's reason.
  */
 const props = defineProps<{ doc: CascadeDocument }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -25,26 +25,50 @@ const engine = useEngineClient()
 const preview = ref<PlanPreview | null>(null)
 const loading = ref(false)
 const building = ref(false)
+/** Why the archive could not be built. */
 const error = ref<string | null>(null)
+/** Why the file list could not be prepared, or updated after a reference was toggled. */
+const previewError = ref<string | null>(null)
 const sha256 = ref<string | null>(null)
+const references = ref<PlanReferences>({ infrastructure: false, pipeline: false })
+// Only the latest preview request may update the dialog, so quick toggling cannot show a stale list.
+let previewRequest = 0
 
-// Each opening previews the document as it is now; the modal dialog blocks edits meanwhile.
+async function refreshPreview(): Promise<void> {
+  const request = ++previewRequest
+  try {
+    const next = await engine.planPreview(props.doc, { ...references.value })
+    if (request !== previewRequest) return
+    preview.value = next
+    previewError.value = null
+  }
+  catch (cause) {
+    if (request === previewRequest) previewError.value = cause instanceof Error ? cause.message : String(cause)
+  }
+}
+
+// Each opening previews the document as it is now, without references; the modal dialog blocks edits meanwhile.
 watch(open, async (value) => {
   if (!value) return
   preview.value = null
   error.value = null
+  previewError.value = null
   sha256.value = null
+  references.value = { infrastructure: false, pipeline: false }
   loading.value = true
   try {
-    preview.value = await engine.planPreview(props.doc)
-  }
-  catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    await refreshPreview()
   }
   finally {
     loading.value = false
   }
 }, { immediate: true })
+
+function setReference(artifact: ReferenceArtifact, value: boolean): void {
+  references.value = { ...references.value, [artifact.id]: value }
+  sha256.value = null
+  void refreshPreview()
+}
 
 const BADGE: Record<PlanReadinessLevel, { status: StatusKind, label: string }> = {
   'planning-ready': { status: 'healthy', label: 'Ready for planning' },
@@ -78,7 +102,7 @@ async function generate(): Promise<void> {
   building.value = true
   error.value = null
   try {
-    const archive = await engine.planArchive(props.doc)
+    const archive = await engine.planArchive(props.doc, { ...references.value })
     sha256.value = archive.sha256
     downloadBytes(preview.value.fileName, archive.bytes, 'application/zip')
   }
@@ -98,7 +122,9 @@ function exportArchitecture(): void {
 }
 
 const generateReason = computed(() => {
-  if (!preview.value) return error.value ? `The package could not be prepared: ${error.value}` : 'The package is still being prepared.'
+  if (!preview.value) return previewError.value ? `The package could not be prepared: ${previewError.value}` : 'The package is still being prepared.'
+  // The listed files would no longer match the archive the toggles ask for.
+  if (previewError.value) return `The file list could not be updated: ${previewError.value}`
   return readiness.value?.exportable ? undefined : readiness.value?.blockedReason
 })
 </script>
@@ -134,11 +160,11 @@ const generateReason = computed(() => {
           /> Preparing the package…
         </p>
         <p
-          v-else-if="error && !preview"
+          v-else-if="previewError && !preview"
           role="alert"
           class="text-sm text-failure"
         >
-          The package could not be prepared: {{ error }}
+          The package could not be prepared: {{ previewError }}
         </p>
 
         <template v-if="preview && readiness && badge">
@@ -183,7 +209,10 @@ const generateReason = computed(() => {
             </p>
 
             <div class="mt-5 grid gap-6 md:grid-cols-2">
-              <section aria-labelledby="plan-files-title">
+              <section
+                class="min-w-0"
+                aria-labelledby="plan-files-title"
+              >
                 <h3
                   id="plan-files-title"
                   class="text-sm font-semibold text-text"
@@ -197,13 +226,13 @@ const generateReason = computed(() => {
                   <li
                     v-for="path in preview.files"
                     :key="path"
-                    class="flex items-center gap-2.5 text-sm text-text"
+                    class="flex min-w-0 items-start gap-2.5 text-sm text-text"
                   >
                     <component
                       :is="iconFor(path)"
-                      class="size-4 shrink-0 text-mint"
+                      class="mt-0.5 size-4 shrink-0 text-mint"
                       aria-hidden="true"
-                    />{{ path }}
+                    /><span class="min-w-0 [overflow-wrap:anywhere]">{{ path }}</span>
                   </li>
                 </ul>
                 <p class="mt-3 text-xs text-text-muted">
@@ -211,7 +240,10 @@ const generateReason = computed(() => {
                 </p>
               </section>
 
-              <section aria-labelledby="plan-artifacts-title">
+              <section
+                class="min-w-0"
+                aria-labelledby="plan-artifacts-title"
+              >
                 <h3
                   id="plan-artifacts-title"
                   class="text-sm font-semibold text-text"
@@ -223,23 +255,44 @@ const generateReason = computed(() => {
                     v-for="artifact in readiness.artifacts"
                     :key="artifact.id"
                     class="py-3 first:pt-0"
+                    :data-testid="`plan-artifact-${artifact.id}`"
                   >
+                    <label
+                      v-if="artifactAvailable(artifact)"
+                      class="flex min-w-0 cursor-pointer items-start gap-3 text-sm text-text-muted"
+                    >
+                      <input
+                        type="checkbox"
+                        class="mt-0.5 size-4 shrink-0 rounded border-control-border accent-mint"
+                        :checked="references[artifact.id]"
+                        :aria-describedby="`plan-artifact-${artifact.id}-note`"
+                        @change="setReference(artifact, ($event.target as HTMLInputElement).checked)"
+                      >
+                      <span class="grid min-w-0 gap-0.5">
+                        <span class="font-medium text-text">{{ artifact.label }}</span>
+                        <span
+                          :id="`plan-artifact-${artifact.id}-note`"
+                          class="text-xs [overflow-wrap:anywhere]"
+                        >{{ artifact.reason }}</span>
+                      </span>
+                    </label>
                     <DisabledReason
+                      v-else
                       v-slot="{ describedBy }"
                       :reason="artifact.reason ?? 'Not available.'"
                     >
-                      <label class="flex items-start gap-3 text-sm text-text-muted">
+                      <label class="flex min-w-0 items-start gap-3 text-sm text-text-muted">
                         <input
                           type="checkbox"
-                          class="mt-0.5 size-4 rounded border-control-border"
+                          class="mt-0.5 size-4 shrink-0 rounded border-control-border"
                           disabled
                           :aria-describedby="describedBy"
                         >
-                        <span class="grid gap-0.5">
+                        <span class="grid min-w-0 gap-0.5">
                           <span class="font-medium text-text">{{ artifact.label }}</span>
                           <!-- The reason is announced through describedBy; this copy is visual only. -->
                           <span
-                            class="text-xs"
+                            class="text-xs [overflow-wrap:anywhere]"
                             aria-hidden="true"
                           >{{ artifact.reason }}</span>
                         </span>
@@ -272,6 +325,14 @@ const generateReason = computed(() => {
               SHA-256 {{ sha256 }}
             </p>
             <p
+              v-if="previewError"
+              role="alert"
+              class="mt-3 text-sm text-failure"
+              data-testid="plan-preview-error"
+            >
+              The file list could not be updated: {{ previewError }}
+            </p>
+            <p
               v-if="error"
               role="alert"
               class="mt-3 text-sm text-failure"
@@ -297,7 +358,7 @@ const generateReason = computed(() => {
           :reason="generateReason"
         >
           <Button
-            :disabled="!preview || !readiness?.exportable"
+            :disabled="!preview || !readiness?.exportable || !!previewError"
             :aria-describedby="describedBy"
             :aria-busy="building"
             @click="generate"

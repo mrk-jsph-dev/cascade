@@ -19,10 +19,25 @@ export interface PlanReadinessAssessment {
 export type ArtifactStatus = 'unsupported' | 'reference-template' | 'needs-configuration' | 'validated' | 'needs-external-validation'
 
 export interface ReferenceArtifact {
-  id: string
+  id: 'infrastructure' | 'pipeline'
   label: string
   status: ArtifactStatus
   reason?: string
+  /** Whether the package includes it: the export asked for it and it is available. */
+  included: boolean
+}
+
+/** Which optional reference artifacts an export asks for. Each is included only when it is available. */
+export interface PlanReferences {
+  infrastructure: boolean
+  pipeline: boolean
+}
+
+export const NO_REFERENCES: Readonly<PlanReferences> = Object.freeze({ infrastructure: false, pipeline: false })
+
+/** Whether the engine can emit the artifact for this design (the export may still leave it out). */
+export function artifactAvailable(artifact: ReferenceArtifact): boolean {
+  return artifact.status === 'needs-external-validation'
 }
 
 export interface PackageReadiness {

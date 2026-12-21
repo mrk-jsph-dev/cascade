@@ -53,7 +53,7 @@ const options = computed(() => {
         >
           <button
             type="button"
-            class="flex w-full items-start gap-3 rounded-md px-3 py-2 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            class="flex w-full items-start gap-3 rounded-md px-3 py-2 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:hover:bg-transparent"
             :class="props.current?.choice === option.id ? 'bg-mint-soft' : ''"
             :disabled="props.disabled || !!option.disabledReason"
             :aria-pressed="props.current?.choice === option.id"

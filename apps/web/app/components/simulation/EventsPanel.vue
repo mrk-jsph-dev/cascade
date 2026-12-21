@@ -25,7 +25,8 @@ const props = defineProps<{
 }>()
 const nodeFilter = defineModel<string>('node', { default: 'all' })
 
-const ROW_HEIGHT = 28
+/** Two text lines per row: the event, then the component that recorded it. */
+const ROW_HEIGHT = 44
 const OVERSCAN = 8
 const group = ref<string>('all')
 
@@ -114,41 +115,43 @@ const truncatedAt = computed(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-2">
-    <div class="flex gap-2">
-      <Select v-model="group">
-        <SelectTrigger
-          class="h-8 min-w-0 flex-1"
-          aria-label="Event type"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem
-            v-for="option in EVENT_GROUPS"
-            :key="option.value"
-            :value="option.value"
+    <div class="@container">
+      <div class="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+        <Select v-model="group">
+          <SelectTrigger
+            class="h-8 w-full min-w-0"
+            aria-label="Event type"
           >
-            {{ option.label }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
-      <Select v-model="nodeFilter">
-        <SelectTrigger
-          class="h-8 min-w-0 flex-1"
-          aria-label="Component"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem
-            v-for="option in nodeOptions"
-            :key="option.value"
-            :value="option.value"
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="option in EVENT_GROUPS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <Select v-model="nodeFilter">
+          <SelectTrigger
+            class="h-8 w-full min-w-0"
+            aria-label="Component"
           >
-            {{ option.label }}
-          </SelectItem>
-        </SelectContent>
-      </Select>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem
+              v-for="option in nodeOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
     </div>
     <p
       v-if="truncatedAt"
@@ -170,7 +173,7 @@ const truncatedAt = computed(() => {
           Simulated events up to the playback position, oldest first
         </caption>
         <thead class="sticky top-0 z-10 bg-panel text-left text-text-muted">
-          <tr :style="{ height: `${ROW_HEIGHT}px` }">
+          <tr class="h-8">
             <th
               scope="col"
               class="w-24 px-2 font-medium"
@@ -179,15 +182,9 @@ const truncatedAt = computed(() => {
             </th>
             <th
               scope="col"
-              class="w-32 px-2 font-medium"
-            >
-              Component
-            </th>
-            <th
-              scope="col"
               class="px-2 font-medium"
             >
-              Event
+              Event and component
             </th>
           </tr>
         </thead>
@@ -203,25 +200,25 @@ const truncatedAt = computed(() => {
             :style="{ height: `${ROW_HEIGHT}px` }"
             class="border-t border-line/60"
           >
-            <td class="px-2 font-mono text-text-muted tabular-nums">
+            <td class="px-2 align-top pt-1.5 font-mono text-text-muted tabular-nums">
               {{ row.time }}
             </td>
             <td
-              class="truncate px-2 text-text"
-              :title="row.component"
-            >
-              {{ row.component }}
-            </td>
-            <td
-              class="truncate px-2"
-              :class="TEXT[row.category]"
-              :title="row.text"
+              class="max-w-0 px-2 align-top pt-1.5"
+              :title="`${row.text} · ${row.component}`"
             >
               <span
-                class="mr-1.5 inline-block size-1.5 rounded-full align-middle"
-                :class="DOT[row.category]"
-                aria-hidden="true"
-              />{{ row.text }}
+                class="flex items-center gap-1.5 font-medium"
+                :class="TEXT[row.category]"
+              >
+                <span
+                  class="inline-block size-1.5 shrink-0 rounded-full"
+                  :class="DOT[row.category]"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{ row.text }}</span>
+              </span>
+              <span class="block truncate pl-3 text-text-muted">{{ row.component }}</span>
             </td>
           </tr>
           <tr

@@ -194,7 +194,7 @@ async function exportSummary(): Promise<void> {
       class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
       :class="ready ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
     >
-      <div class="island pointer-events-auto flex min-w-0 items-center gap-1 sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:pr-3 sm:shadow-sm">
+      <div class="island pointer-events-auto flex min-w-0 items-center gap-1 sm:rounded-xl sm:float-surface sm:p-1 sm:pr-3">
         <NuxtLink
           to="/"
           aria-label="Cascade home"
@@ -214,7 +214,7 @@ async function exportSummary(): Promise<void> {
       </div>
       <div
         v-if="ready"
-        class="pointer-events-auto flex shrink-0 items-center gap-1 sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm"
+        class="pointer-events-auto flex shrink-0 items-center gap-1 sm:rounded-xl sm:float-surface sm:p-1"
       >
         <nav
           v-if="designMode"
@@ -285,12 +285,17 @@ async function exportSummary(): Promise<void> {
             @select-node="nodeFilter = $event ?? 'all'"
           />
 
-          <!-- Top centre: the run island and what the run is doing. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 top-2 z-5 flex flex-col items-center gap-2 sm:top-[76px] xl:top-4">
+          <!-- Top centre: the run island and what the run is doing. It rises into the header row only
+               on wide screens with the sidebar closed: a docked sidebar narrows and shifts the canvas,
+               and the island would then run under the project bar. -->
+          <div
+            class="canvas-chrome pointer-events-none absolute inset-x-2 top-2 z-5 flex flex-col items-center gap-2 sm:top-[76px]"
+            :class="docked && sidebarOpen ? '' : 'xl:top-4'"
+          >
             <div
               role="toolbar"
               aria-label="Run"
-              class="pointer-events-auto flex items-center gap-1 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm"
+              class="pointer-events-auto flex items-center gap-1 rounded-xl float-surface p-1"
             >
               <Button
                 v-if="lab.running.value"
@@ -306,6 +311,7 @@ async function exportSummary(): Promise<void> {
               >
                 <template #default="{ describedBy }">
                   <Button
+                    variant="soft"
                     size="sm"
                     :disabled="!!runDisabledReason"
                     :aria-describedby="describedBy"
@@ -379,7 +385,7 @@ async function exportSummary(): Promise<void> {
 
           <!-- Bottom: zoom at the left, playback and the timeline in the middle, help at the right. -->
           <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex flex-wrap items-end justify-between gap-3 sm:inset-x-4 sm:bottom-4 lg:flex-nowrap">
-            <div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm max-lg:order-2">
+            <div class="pointer-events-auto flex items-center gap-0.5 rounded-xl float-surface p-1 max-lg:order-2">
               <ZoomControl
                 v-model="zoom"
                 bare
@@ -392,7 +398,7 @@ async function exportSummary(): Promise<void> {
                 class="max-sm:hidden"
               />
             </div>
-            <div class="pointer-events-auto grid w-full gap-2 rounded-xl border border-control-border/60 bg-panel px-3 py-2 shadow-sm max-lg:order-1 lg:max-w-3xl">
+            <div class="pointer-events-auto grid w-full gap-2 rounded-xl float-surface px-3 py-2 max-lg:order-1 lg:max-w-3xl">
               <TransportBar
                 :cursor="lab.cursor.value"
                 :duration="timelineDuration"
@@ -417,7 +423,7 @@ async function exportSummary(): Promise<void> {
                 @seek="lab.seek($event)"
               />
             </div>
-            <div class="pointer-events-auto flex items-center rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm max-lg:order-3">
+            <div class="pointer-events-auto flex items-center rounded-xl float-surface p-1 max-lg:order-3">
               <IconButton
                 label="Help and shortcuts"
                 :icon="CircleHelp"
@@ -453,7 +459,7 @@ async function exportSummary(): Promise<void> {
                   :aria-selected="sidebarTab === tab.id"
                   :aria-controls="`sim-panel-${tab.id}`"
                   :tabindex="sidebarTab === tab.id ? 0 : -1"
-                  class="h-9 flex-1 rounded-md px-2 text-sm font-medium text-text-muted hover:bg-elevated hover:text-text aria-selected:bg-mint-soft aria-selected:text-mint"
+                  class="min-h-9 flex-1 rounded-md px-2 py-1 text-sm leading-tight font-medium text-text-muted hover:bg-elevated hover:text-text aria-selected:bg-mint-soft aria-selected:text-mint"
                   @click="sidebarTab = tab.id"
                 >
                   {{ tab.label }}

@@ -1,0 +1,14 @@
+namespace Cascade.Planning.Package;
+
+/// <summary>What an export adds beyond the plan documents. Reference artifacts are opt-in.</summary>
+public sealed record PlanOptions
+{
+    /// <summary>No reference artifacts: the plan documents only.</summary>
+    public static PlanOptions Default { get; } = new();
+
+    /// <summary>Include the infrastructure reference template when it is available for the design.</summary>
+    public bool IncludeInfrastructure { get; init; }
+
+    /// <summary>Include the pipeline reference workflow when it is available for the design.</summary>
+    public bool IncludePipeline { get; init; }
+}

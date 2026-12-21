@@ -1,5 +1,5 @@
 // Creating, copying, serializing and summarizing documents.
-import type { ArchitectureStyle, CascadeDocument, Decision, Design, NodeKind } from './generated/types'
+import type { ArchitectureStyle, CascadeDocument, Decision, Delivery, Design, NodeKind } from './generated/types'
 import { createId } from './ids'
 import { CURRENT_SCHEMA_VERSION, DOCUMENT_FORMAT } from './limits'
 
@@ -47,6 +47,17 @@ export function createEmptyDesign(styleDecision: Decision): Design {
     decisions: [],
     constraints: [],
     assumptions: [],
+    delivery: createEmptyDelivery(),
+  }
+}
+
+/** A delivery section with nothing decided: no target, environments, hosting or pipeline. */
+export function createEmptyDelivery(): Delivery {
+  return {
+    targetDecision: { status: 'unresolved' },
+    environments: [],
+    resources: [],
+    pipeline: { platformDecision: { status: 'unresolved' }, stages: [] },
   }
 }
 

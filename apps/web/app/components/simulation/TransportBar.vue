@@ -50,7 +50,7 @@ const LEGEND = [
     <IconButton
       :label="props.playing ? 'Pause' : 'Play'"
       :icon="props.playing ? Pause : Play"
-      variant="default"
+      variant="soft"
       size="icon-lg"
       shortcut="k"
       :disabled-reason="props.disabledReason"
@@ -59,12 +59,15 @@ const LEGEND = [
     <IconButton
       :label="props.running ? 'Stop the run' : 'Stop and go to start'"
       :icon="Square"
-      variant="outline"
       size="icon-lg"
       :disabled-reason="props.disabledReason"
       @click="emit('stop')"
     />
-    <div class="flex items-center gap-1 rounded-md border border-line px-1 py-0.5">
+    <span
+      class="h-6 w-px bg-line"
+      aria-hidden="true"
+    />
+    <div class="flex items-center gap-0.5">
       <IconButton
         label="Go to start"
         :icon="SkipBack"
@@ -96,6 +99,10 @@ const LEGEND = [
         @click="emit('end')"
       />
     </div>
+    <span
+      class="h-6 w-px bg-line"
+      aria-hidden="true"
+    />
     <Select v-model="speedModel">
       <SelectTrigger
         class="h-9 w-20"
