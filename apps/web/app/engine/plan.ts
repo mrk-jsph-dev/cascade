@@ -53,3 +53,9 @@ export interface PlanPreview {
   readiness: PackageReadiness
   files: string[]
 }
+
+/** A deterministic ZIP archive from the engine and its SHA-256 (lowercase hex). */
+export interface ArchiveBytes {
+  bytes: ArrayBuffer
+  sha256: string
+}

@@ -5,7 +5,7 @@ import type { NodeKind } from '@cascade/model'
 import { NODE_KINDS, type NodeKindInfo } from '~/studio/nodeKinds'
 
 /** Shown when a search names a browser or client app, which Cascade does not model. */
-export const CLIENT_APP_HINT = 'There is no web-app or client component yet. A Service is the closest fit, but Cascade models it as something that handles requests, not as a browser app, including in simulation, the plan and the scaffold. Name it to say what it is.'
+export const CLIENT_APP_HINT = 'There is no web-app or client component yet. A Service is the closest fit, but Cascade models it as something that handles requests, not as a browser app, including in simulation and the plan. Name it to say what it is.'
 
 interface Alias {
   /** Normalized terms (see `normalize`). */

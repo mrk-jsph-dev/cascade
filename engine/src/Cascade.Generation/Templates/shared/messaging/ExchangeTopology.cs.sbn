@@ -1,7 +1,0 @@
-namespace {{ solution.name }}.Messaging;
-
-/// <summary>An exchange messages are published to.</summary>
-/// <param name="Exchange">Exchange name; the channel name from the architecture.</param>
-/// <param name="ExchangeType">fanout for topics (every subscriber's queue gets a copy), direct for queues.</param>
-/// <param name="RoutingKey">Routing key published with; empty for fanout exchanges, which ignore it.</param>
-public sealed record ExchangeTopology(string Exchange, string ExchangeType, string RoutingKey);

@@ -2,7 +2,7 @@ import type { CascadeDocument, DesignScope } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
-import type { CatalogBundle } from '~/engine/generation'
+import type { CatalogBundle } from '~/engine/catalog'
 import { connectAsDraft, deleteElements, type Command } from '~/studio/commands'
 import {
   addQualityRequirement, applicationOf, removeQualityRequirement, setApplicationStructure, setPattern, setTechnology, updateQualityRequirement,
@@ -122,9 +122,10 @@ describe('capabilitiesFor', () => {
     expect(choices.map(c => c.capability)).toEqual(['language-framework', 'api-communication', 'data-access', 'validation', 'observability', 'async-messaging', 'cache', 'hosting'])
     const hosting = choices.find(c => c.capability === 'hosting')!
     expect(hosting.options.find(o => o.id === 'local')?.disabledReason).toBeUndefined()
-    expect(hosting.options.find(o => o.id === 'azure')?.disabledReason).toMatch(/after v1\.0/)
+    expect(hosting.options.find(o => o.id === 'azure')?.disabledReason).toBeUndefined()
+    expect(hosting.options.find(o => o.id === 'aws')?.disabledReason).toBe('Deployment design covers Azure only in this release.')
     const framework = choices[0]!
-    expect(framework.options.find(o => o.id === 'net11.0')?.disabledReason).toBeDefined()
+    expect(framework.options.map(o => [o.id, o.disabledReason])).toEqual([['net10.0', undefined], ['net11.0', undefined]])
     expect(choiceLabel(hosting, 'unknown-cloud')).toBe('unknown-cloud (not in the catalog)')
   })
 

@@ -1,33 +1,32 @@
 # Cascade
 
-**Design it visually. Break it virtually. Generate it for real.**
+**Map it before you vibe it.**
 
-Cascade is a free, account-free, local-first IDE for distributed systems. Users design an
-architecture on a canvas, run it through a deterministic simulation with failure injection,
-and generate a runnable project from it. Everything runs in the browser: no backend, no
-sign-in, no telemetry.
+Cascade is a free, account-free, local-first tool for designing a software architecture and
+handing it to a coding agent. You place and connect components on a canvas, record the technical
+decisions you have made and the ones still open, and generate a technical plan package that a
+coding agent can plan from. An optional deterministic simulation shows how the parts interact
+under load and failures. Everything runs in the browser: no backend, no sign-in, no telemetry.
 
-> **Status: design, simulation and .NET generation work.** Projects can be created, edited,
-> validated, simulated and turned into a runnable .NET 10 solution with Docker Compose, all in the
-> browser. Cloud deployment targets are not built yet.
+> **Status:** design, Design review, the plan package, deployment and pipeline design, and
+> simulation work in the browser. Cascade does not generate application source code: the coding
+> agent writes it from the plan package and your business requirements.
 
 ## What exists today
 | Area | State |
 |---|---|
-| Canonical document model: JSON Schema v1, generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
-| Workspace: projects in IndexedDB with autosave, revisions, import/export, templates from four curated examples | Implemented |
-| Design studio: canvas, palette, inspectors, connection rules, undo/redo, outline view | Implemented; axe-clean, keyboard-tested |
-| Architecture validation (C#): model, simulation, generation and practice rules with fixes | Implemented; runs in the engine worker |
+| Canonical document model: JSON Schema (version 3), generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
+| Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template and four example architectures | Implemented |
+| Design studio: canvas, component library, inspectors, connection rules and draft connections, technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
+| Design review (C#): model, simulation and practice rules with one-step fixes, open decisions, readiness | Implemented; runs in the engine worker |
+| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, a JSON copy of the design and an SVG diagram, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
+| Deployment and pipeline design: Azure hosting, environments, GitHub Actions stages; optional Bicep and workflow reference files | Implemented. CI builds and lints the references of representative designs with the Bicep CLI and actionlint. Cascade never deploys or runs them. |
 | Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
-| Simulation Lab: scenario, traffic, chaos and resilience settings; graph with live status and traffic-driven flow; playback with pause, step and speed; timeline; throughput, latency and worker metrics; event log; deterministic replay; saved runs | Implemented |
-| .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium, Firefox and WebKit |
-| Static hosting config with strict CSP (per-build script hashes) | Generated per build; Azure Free resource provisioned, live behavior still needs verification |
+| Simulation Lab: scenarios, traffic, faults and resilience settings; playback with pause, step and speed; metrics; event log; deterministic replay; saved runs | Implemented |
+| .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium and WebKit locally; Firefox in CI |
+| Static hosting config with strict CSP (per-build script hashes) | Generated per build; live behavior on Azure Static Web Apps still needs verification |
 | Offline use | The app shell is cached once the service worker controls the page. If you opened a project before it took control, load the project again while online so its engine files can be cached |
-| Dependency catalog (dated package, image and advisory snapshot), tested profiles, practices baseline | Implemented; compiled into the engine |
-| Compatibility checks: tested combinations, versions and advisories, dependency ranges, central package management, licenses, with fixes | Implemented |
-| .NET generation: solution with central package management, one ASP.NET Core project per gateway/service/worker, YARP gateway, typed HTTP clients with resilience pipelines, RabbitMQ quorum queues with dead-lettering, transactional outbox and inbox, EF Core (migrations) or Dapper (SQL scripts) on PostgreSQL or SQL Server, health checks, OpenTelemetry, chiseled images, Compose stack, CI workflow, xUnit v3 contract and smoke tests | Implemented; byte-identical archives in the browser and the CLI; every example on every tested profile is built, run and smoke-tested in CI |
-| Generate views: Scaffold, Dependencies, Compatibility, Code Blueprint (Monaco, loaded on demand), Export (ZIP and architecture JSON) | Implemented |
-| Cloud deployment targets for generated architectures (Azure/AWS/GCP) | **Roadmap** |
+| Catalog (dated technology and advisory snapshot, deployment targets) | Compiled into the engine; technology choices cover C# on .NET only |
 
 ## Repository layout
 ```
@@ -35,16 +34,17 @@ apps/web/           Nuxt 4 app (static). app/components, app/engine (worker), ap
                     commands), app/simulation (run buffer, playback), app/persistence (IndexedDB),
                     app/pages/dev (component gallery, shell preview, benchmarks: dev builds only)
 packages/model/     Document schema, generated types, migrations, import, examples
-engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Catalog, Generation, Wasm host, CLI, tests
-engine/scripts/     verify-generated.sh: generate, build, test, lint, run and smoke-test one example on one profile
-catalog/            catalog.json (packages, options, tested profiles, images), providers.json (deployment targets),
-                    practices.json (Modern Practices Baseline with machine-checked patterns)
+engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Catalog, Planning,
+                    Packaging, Wasm host, CLI, tests
+engine/scripts/     verify-delivery.sh: render and check the Bicep and workflow references of representative designs
+catalog/            catalog.json (technologies, versions, advisories), providers.json (deployment targets),
+                    practices.json
 ```
 
 ## Prerequisites
 - .NET SDK 10.0.403+ with the `wasm-tools` workload (`sudo dotnet workload install wasm-tools`)
 - Node.js 24 and pnpm 12 (`corepack enable pnpm`)
-- Docker (Compose v2+) for verifying generated projects locally (CI also verifies them)
+- For `verify-delivery.sh`: Bicep CLI 0.49.2 and actionlint 1.7.12 (or Docker for actionlint)
 
 ## Common commands
 ```sh
@@ -62,17 +62,16 @@ pnpm --filter @cascade/web test:visual:update         # regenerate screenshot ba
 dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run (kernel benchmark)
 dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
                                                       # native reference run of a document's scenario
-dotnet run --project engine/src/Cascade.Cli -- generate packages/model/examples/ecommerce.cascade.json --out out.zip [--profile recommended]
-                                                      # generate a solution (directory or ZIP)
-dotnet run --project engine/src/Cascade.Cli -- scan-practices <generated-dir>   # check output against the practices baseline
-engine/scripts/verify-generated.sh ecommerce recommended /tmp/verify          # full check of one generated project (Docker)
+dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip [--include infrastructure,pipeline]
+                                                      # write the plan package (directory or ZIP)
+engine/scripts/verify-delivery.sh /tmp/delivery       # render and check the reference files (Bicep, actionlint)
 ```
 
 ## Principles (non-negotiable)
 - Public and free; no authentication, hosted backend, cloud database, paid AI, or server-side computation.
 - All data stays in the browser unless the user exports it.
 - Every metric comes from simulation events and is labelled as simulated. Simulations are not benchmarks.
-- Only CI-verified generation profiles are advertised as supported. Everything else is shown as roadmap.
-- Production hosting target: Azure Static Web Apps (Free); the production deployment is still pending.
+- Only capabilities that ship and are tested are described as supported. Everything else is shown as unavailable, with the reason.
+- Production hosting target: Azure Static Web Apps (Free).
 - The Cascade site deployment is manual from `main` after CI and production-environment approval. It deploys the prebuilt static artifact; Azure does not build the app or run a backend.
 - Offline use depends on cached files and browser storage. Export backups before clearing browser data or moving to another browser.

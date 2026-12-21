@@ -5,9 +5,6 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Cascade.Catalog;
-using Cascade.Generation.Compatibility;
-using Cascade.Generation.Pipeline;
-using Cascade.Generation.Samples;
 using Cascade.Model;
 using Cascade.Model.Serialization;
 using Cascade.Planning;
@@ -169,11 +166,6 @@ public static partial class EngineExports
     [JSExport]
     public static void Cancel() => s_run = null;
 
-    /// <summary>Renders the sample service and returns its deterministic ZIP archive.</summary>
-    /// <param name="endpointCount">Number of endpoints to generate.</param>
-    [JSExport]
-    public static byte[] GenerateSampleArchive(int endpointCount) => SampleServiceScaffold.CreateArchive(endpointCount);
-
     /// <summary>
     /// Validates a document and returns the <see cref="ValidationReport"/> as camel-case JSON.
     /// </summary>
@@ -188,8 +180,8 @@ public static partial class EngineExports
 
     /// <summary>
     /// Returns the catalog compiled into this engine (dependencies, deployment targets, practices and
-    /// the descriptors of every validation and compatibility code) as camel-case JSON, so the UI is
-    /// built from the same data the validator and the generator use.
+    /// the descriptors of every validation code) as camel-case JSON, so the UI is built from the same
+    /// data the validator and the plan package use.
     /// </summary>
     [JSExport]
     public static string Catalog() =>
@@ -200,31 +192,6 @@ public static partial class EngineExports
                 CatalogSet.Embedded.Practices,
                 RuleSet.Current),
             HostJsonContext.Default.CatalogBundle);
-
-    /// <summary>
-    /// Generates a document and returns the <see cref="GenerationPreview"/> as camel-case JSON:
-    /// reports, profiles, manifest and every file's text.
-    /// </summary>
-    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
-    [JSExport]
-    public static string GeneratePreview(string documentJson)
-    {
-        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        GenerationResult result = GenerationPipeline.Generate(document, GeneratorVersion());
-        return JsonSerializer.Serialize(GenerationPipeline.Preview(result), GenerationJsonContext.Default.GenerationPreview);
-    }
-
-    /// <summary>
-    /// Generates a document and returns its deterministic ZIP archive: byte-identical to
-    /// <c>cascade generate --out file.zip</c> for the same document.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">Generation is blocked.</exception>
-    [JSExport]
-    public static byte[] GenerateArchive(string documentJson)
-    {
-        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        return GenerationPipeline.CreateArchive(GenerationPipeline.Generate(document, GeneratorVersion()));
-    }
 
     /// <summary>
     /// Builds the plan package for a document and returns its <see cref="PlanPreview"/> (archive
@@ -255,13 +222,6 @@ public static partial class EngineExports
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
         PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
         return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document, options));
-    }
-
-    // Three components, as the CLI reports it, so banners and manifests match across hosts.
-    private static string GeneratorVersion()
-    {
-        Version? version = typeof(GenerationPipeline).Assembly.GetName().Version;
-        return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
     }
 
     private static long PendingOutputBytes(ISimulationRun run) =>

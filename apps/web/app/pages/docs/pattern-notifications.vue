@@ -28,9 +28,9 @@
 
     <h2>Provider configuration</h2>
     <p>
-      The generated solution uses local provider stubs so it can run without contacting third-party
-      services. Replace them with provider integrations and configure credentials and endpoints
-      outside source control before using a generated project beyond local development.
+      The email and SMS providers are external APIs in the example; their simulated latencies and
+      error rates are inputs you can change. An implementation needs real provider integrations,
+      with credentials and endpoints kept outside source control.
     </p>
 
     <h2>What to adapt</h2>

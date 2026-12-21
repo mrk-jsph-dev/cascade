@@ -37,7 +37,7 @@
       "area": "APIs",
       "kind": "required",
       "text": "Built-in Microsoft.AspNetCore.OpenApi document generation.",
-      "check": { "type": "ci", "description": "Services reference Microsoft.AspNetCore.OpenApi; verified by the generated-project build." }
+      "check": { "type": "ci", "description": "Services reference Microsoft.AspNetCore.OpenApi." }
     },
     {
       "id": "api-swashbuckle",
@@ -191,7 +191,7 @@
       "area": "Containers",
       "kind": "required",
       "text": "Dockerfiles pass hadolint; workflows pass actionlint; the Compose file passes docker compose config.",
-      "check": { "type": "ci", "description": "hadolint, actionlint and docker compose config run in the generated-project matrix." }
+      "check": { "type": "ci", "description": "hadolint, actionlint and docker compose config report nothing." }
     }
   ]
 }

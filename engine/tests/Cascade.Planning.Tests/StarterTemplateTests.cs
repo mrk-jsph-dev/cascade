@@ -18,10 +18,10 @@ public sealed class StarterTemplateTests
     {
         ValidationReport report = ArchitectureValidator.Validate(Load());
 
-        // The style is left for the user to choose and there is no traffic source, so code
-        // generation and simulation report what they need; the design itself has no errors.
+        // There is no traffic source, so simulation reports what it needs; the design itself has no
+        // errors. The open style is a plan decision, not a validation issue.
         Assert.Equal(
-            ["CAS-E101 Simulation", "CAS-E207 Generation"],
+            ["CAS-E101 Simulation"],
             report.Issues.Where(i => i.Severity == IssueSeverity.Error).Select(i => $"{i.Code} {i.Scope}").Order(StringComparer.Ordinal));
         Assert.Equal(4, report.Counts.Warnings);
     }

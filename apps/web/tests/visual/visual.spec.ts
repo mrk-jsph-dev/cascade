@@ -21,8 +21,6 @@ test('landing page', async ({ page }) => {
 test('design system gallery', async ({ page }) => {
   await page.goto('/dev/kitchen-sink')
   await expect(page.getByText('Undo pressed 0×')).toBeVisible()
-  // Rule titles arrive from the engine's catalog after the first paint; wait so the height is final.
-  await expect(page.getByText('Combination not tested')).toBeVisible({ timeout: 30_000 })
   // Loading spinners never reach a stable frame; mask them.
   await expect(page).toHaveScreenshot('kitchen-sink.png', {
     fullPage: true,

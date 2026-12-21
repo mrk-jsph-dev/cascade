@@ -123,7 +123,7 @@ export function connect(sourceId: string, targetId: string, options: { channelId
 
 /**
  * Links two components without choosing what the link means. Any two different components may be
- * linked this way; the draft stays out of simulation and generation until it is refined.
+ * linked this way; the draft stays out of simulation until it is refined, and marks the plan as a draft.
  */
 export function connectAsDraft(sourceId: string, targetId: string, options: { intent?: string, newId?: IdSource } = {}): { command: Command, edgeId: string } {
   const edgeId = (options.newId ?? createId)()

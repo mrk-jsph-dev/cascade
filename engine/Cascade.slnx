@@ -2,8 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/Cascade.Catalog/Cascade.Catalog.csproj" />
     <Project Path="src/Cascade.Cli/Cascade.Cli.csproj" />
-    <Project Path="src/Cascade.Generation/Cascade.Generation.csproj" />
     <Project Path="src/Cascade.Model/Cascade.Model.csproj" />
+    <Project Path="src/Cascade.Packaging/Cascade.Packaging.csproj" />
     <Project Path="src/Cascade.Planning/Cascade.Planning.csproj" />
     <Project Path="src/Cascade.Simulation/Cascade.Simulation.csproj" />
     <Project Path="src/Cascade.Validation/Cascade.Validation.csproj" />
@@ -11,8 +11,8 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Cascade.Catalog.Tests/Cascade.Catalog.Tests.csproj" />
-    <Project Path="tests/Cascade.Generation.Tests/Cascade.Generation.Tests.csproj" />
     <Project Path="tests/Cascade.Model.Tests/Cascade.Model.Tests.csproj" />
+    <Project Path="tests/Cascade.Packaging.Tests/Cascade.Packaging.Tests.csproj" />
     <Project Path="tests/Cascade.Planning.Tests/Cascade.Planning.Tests.csproj" />
     <Project Path="tests/Cascade.Simulation.Tests/Cascade.Simulation.Tests.csproj" />
     <Project Path="tests/Cascade.Validation.Tests/Cascade.Validation.Tests.csproj" />

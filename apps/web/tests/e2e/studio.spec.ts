@@ -277,7 +277,7 @@ test('validation issues can be revealed and fixed with an undoable command', asy
   await why.click()
   await expect(why).toHaveAttribute('aria-expanded', 'true')
   await expect(issue).toContainText('Third-party APIs fail outside your control.')
-  await expect(issue).toContainText(/Blocks code generation:\s*No/)
+  await expect(issue).toContainText(/Blocks the plan package:\s*No/)
   await expect(issue).toContainText(/Blocks simulation runs:\s*No/)
   await issue.getByRole('button', { name: /^Show:/ }).click()
   await expect(page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Payment Service', exact: true })).toHaveAttribute('aria-current', 'true')

@@ -2,12 +2,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import type { EngineBenchmarkResults } from '../../app/types/benchmarks'
 
-// Reference values produced by the native host from the same engine code:
+// Reference value produced by the native host from the same engine code:
 //   dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   → fingerprint
-//   dotnet run --project engine/src/Cascade.Cli -- bench-gen              → sha256
-// Equality proves the WebAssembly build reproduces native results bit-for-bit.
+// Equality proves the WebAssembly build reproduces native results bit-for-bit. Plan archives are
+// compared with the native CLI byte for byte in plan-package.spec.ts and delivery.spec.ts.
 const NATIVE_FINGERPRINT = 'd47c8a8506eef9f4'
-const NATIVE_ARCHIVE_SHA256 = '11e2aedf134d2c72a29d84c59f75fda57216c271c208953191155fd897a53f92'
 const MAX_MESSAGE_BYTES = 1024 * 1024
 
 test('engine runs in a worker, matches native results, and meets budgets', async ({ page, browserName }) => {
@@ -27,7 +26,6 @@ test('engine runs in a worker, matches native results, and meets budgets', async
   expect(foreignRequests).toEqual([])
   expect(results.binary?.fingerprint).toBe(NATIVE_FINGERPRINT)
   expect(results.json?.fingerprint).toBe(NATIVE_FINGERPRINT)
-  expect(results.generation?.sha256).toBe(NATIVE_ARCHIVE_SHA256)
   expect(results.binary?.maxBatchBytes).toBeLessThanOrEqual(MAX_MESSAGE_BYTES)
   expect(results.initMs).toBeLessThanOrEqual(2500)
   expect(results.cancelLatencyMs).toBeLessThan(200)

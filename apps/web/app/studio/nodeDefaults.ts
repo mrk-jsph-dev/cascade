@@ -17,7 +17,7 @@ export const DEFAULT_ROUTE_TIMEOUT_MS = 3000
 
 const lognormal = (p50Us: number, p99Us: number): Distribution => ({ type: 'lognormal', p50Us, p99Us })
 
-/** Default display name of each kind, also used as the base of generated names and slugs. */
+/** Default display name of each kind, also used as the base of derived names and slugs. */
 export const DEFAULT_NODE_NAME: Record<NodeKind, string> = {
   trafficSource: 'Traffic Source',
   gateway: 'API Gateway',

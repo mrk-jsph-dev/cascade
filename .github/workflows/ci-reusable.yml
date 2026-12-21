@@ -1,4 +1,4 @@
-# Reusable CI (workflow_call): engine, web and CodeQL jobs.
+# Reusable CI (workflow_call): engine, plan-package reference, web and CodeQL jobs.
 # On pull requests each job runs only when its area changed; a skipped job still
 # satisfies its required check. Other events (ci-cd dispatch) run every job.
 # The web job uploads the production static site as the "static-site" artifact,
@@ -90,6 +90,16 @@ jobs:
         run: |
           dotnet list engine/Cascade.slnx package --vulnerable --include-transitive 2>&1 | tee vuln.txt
           ! grep -q "has the following vulnerable packages" vuln.txt
+
+  # The optional Bicep and GitHub Actions references of the plan package, checked with their native
+  # tools (delivery-references.yml). This replaces the retired generated-project matrix.
+  references:
+    name: Delivery references
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/delivery-references.yml
 
   web:
     name: Web lint, test and build

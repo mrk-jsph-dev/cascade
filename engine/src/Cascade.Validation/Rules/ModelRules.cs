@@ -71,7 +71,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
     "Missing reference",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Every reference must resolve to an existing entity of the right kind, or simulation and generation cannot interpret it.")
+    "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -327,7 +327,7 @@ internal sealed class DuplicateSlugRule() : ValidationRule(
     "Duplicate slug",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Slugs become project, namespace and resource names in generated code, so they must be unique.")
+    "Slugs name components in the plan package and in resource names of the reference files, so they must be unique.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -486,7 +486,7 @@ internal sealed class ContractKindRule() : ValidationRule(
     "Contract of the wrong kind",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the generated types the wrong role.")
+    "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the contract the wrong role in the design.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -730,7 +730,7 @@ internal sealed class DuplicateConnectionRule() : ValidationRule(
     "Duplicate connection",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and to generated clients.")
+    "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and in the plan package.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -811,7 +811,7 @@ internal sealed class NoOperationsRule() : ValidationRule(
     "Component has no operations",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "Services and workers do their work in operations; without one, a component neither handles requests nor generates endpoints.")
+    "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -831,7 +831,7 @@ internal sealed class UnusedConnectionRule() : ValidationRule(
     "Connection not used by any operation",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and produces no client code.")
+    "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -988,7 +988,7 @@ internal sealed class DraftConnectionRule() : ValidationRule(
     "Draft connection",
     RuleScope.Model,
     IssueSeverity.Info,
-    "A draft connection records that two components are related before deciding how. It is kept out of simulation, generation and verified relationships until its meaning is chosen.")
+    "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {

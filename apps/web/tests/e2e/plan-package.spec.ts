@@ -113,12 +113,8 @@ test('Design review opens the export, and Cancel returns focus to it', async ({ 
   await expect(button).toBeFocused()
 })
 
-test('at 320 px the export fills the screen without horizontal scroll and the code scaffold stays reachable', async ({ page }) => {
+test('at 320 px the export fills the screen without horizontal scroll', async ({ page }) => {
   await openWallet(page, 320)
-  await page.getByTestId('project-menu').click()
-  await expect(page.getByRole('menuitem', { name: 'Code scaffold' })).toBeVisible()
-  await page.keyboard.press('Escape')
-
   await page.getByTestId('generate-plan').click()
   await expect(dialog(page).getByTestId('plan-file-name')).toHaveText(FILE_NAME, { timeout: 60_000 })
   const box = await dialog(page).boundingBox()

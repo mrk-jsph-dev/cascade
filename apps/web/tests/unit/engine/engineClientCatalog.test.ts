@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CatalogBundle } from '~/engine/generation'
+import type { CatalogBundle } from '~/engine/catalog'
 import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse } from '~/engine/protocol'
 
 // A stand-in worker: answers `init` with `ready` and each `catalog` request with whatever the test
