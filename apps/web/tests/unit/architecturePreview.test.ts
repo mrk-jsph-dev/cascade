@@ -17,11 +17,12 @@ describe('previewGeometry', () => {
     expect(geometry.nodes.find(n => n.kind === 'database')!.tone).toBe('storage')
   })
 
-  it('ends edges on box borders and dashes messaging edges', () => {
+  it('routes edges between facing box sides and dashes messaging edges', () => {
     const geometry = previewGeometry(example)
     const http = geometry.edges.find(e => e.id === 'e-shoppers-gateway')!
     // Shoppers at x 0 and the gateway at x 260 share a row: the edge runs between facing sides.
-    expect(http).toMatchObject({ x1: PREVIEW_NODE_WIDTH, y1: 240 + PREVIEW_NODE_HEIGHT / 2, x2: 260, dashed: false })
+    const y = 240 + PREVIEW_NODE_HEIGHT / 2
+    expect(http).toMatchObject({ path: `M${PREVIEW_NODE_WIDTH} ${y}H230V${y}H260`, dashed: false })
     expect(geometry.edges.find(e => e.id === 'e-orders-publish')!.dashed).toBe(true)
   })
 

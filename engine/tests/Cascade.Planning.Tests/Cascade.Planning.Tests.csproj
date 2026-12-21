@@ -14,9 +14,11 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Cascade.Planning/Cascade.Planning.csproj" />
   </ItemGroup>
-  <!-- Readiness fixtures shared with the web app's readiness.ts tests; copied next to the test assembly. -->
+  <!-- Readiness fixtures shared with the web app's readiness.ts tests, and the gallery's starter template; copied next to the test assembly. -->
   <ItemGroup>
     <None Include="../../../packages/model/fixtures/readiness/*.json" LinkBase="fixtures/readiness" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/templates/*.json" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../apps/web/tests/fixtures/landing-example.cascade.json" LinkBase="landing" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

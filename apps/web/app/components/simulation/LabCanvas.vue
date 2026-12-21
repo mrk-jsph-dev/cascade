@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CascadeDocument } from '@cascade/model'
-import { Background, ConnectionMode, MarkerType, VueFlow, type VueFlowInstance } from '@xyflow/vue'
+import { ConnectionMode, MarkerType, VueFlow, type VueFlowInstance } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
 import { useElementSize } from '@vueuse/core'
 import { computed, markRaw, shallowRef, useTemplateRef, watch } from 'vue'
@@ -130,13 +130,27 @@ function onInit(instance: VueFlowInstance): void {
   flow = instance
 }
 
+/**
+ * Space the page's floating controls take along each edge, in pixels, so a fit keeps the
+ * architecture in the area they leave clear: the project and run groups at the top (with the run
+ * status line), which take a second row below 1280 px, and the playback and timeline group at the
+ * bottom, which wraps above the zoom group below 1024 px. On a phone the header is a bar above the
+ * canvas.
+ */
+function clearArea(paneWidth: number) {
+  if (paneWidth < 640) return { top: '96px', bottom: '220px', left: '16px', right: '16px' } as const
+  const top = paneWidth < 1280 ? '170px' : '110px'
+  if (paneWidth < 1024) return { top, bottom: '230px', left: '32px', right: '32px' } as const
+  return { top, bottom: '160px', left: '40px', right: '40px' } as const
+}
+
 // Fit once per displayed document, after the nodes are initialized and the pane has a size. The
 // resizable panels lay out after mount, so the pane is briefly zero-sized, and a fit computed
 // then clamps to the minimum zoom; the extra frame lets the flow's own measurement catch up.
 watch([nodesReady, width, height, () => `${props.doc.id}:${props.doc.nodes.length}`], ([ready, w, h, key]) => {
   if (fittedFor === key || !ready || !flow || w === 0 || h === 0 || props.doc.nodes.length === 0) return
   fittedFor = key
-  requestAnimationFrame(() => void flow?.fitView({ padding: 0.15, maxZoom: 1 }))
+  requestAnimationFrame(() => void flow?.fitView({ padding: clearArea(w), maxZoom: 1 }))
 })
 
 watch(zoom, (value) => {
@@ -173,19 +187,21 @@ function onViewportChange(viewport: { zoom: number }): void {
       @viewport-change="onViewportChange"
       @node-click="emit('selectNode', $event.node.type === 'arch' ? $event.node.id : null)"
       @pane-click="emit('selectNode', null)"
-    >
-      <Background
-        :gap="20"
-        :size="1.5"
-        pattern-color="var(--color-grid-dot)"
-      />
-    </VueFlow>
+    />
   </div>
 </template>
 
 <style scoped>
 .lab-canvas :deep(.vue-flow) {
   background: transparent;
+}
+
+/* The library's default grey link is below 4.5:1 and 12 px tall; muted text and a 24 px target meet both. */
+.lab-canvas :deep(.vue-flow__attribution a) {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  color: var(--color-text-muted);
 }
 
 .lab-canvas :deep(.vue-flow__node-arch),

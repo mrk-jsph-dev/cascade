@@ -1,212 +1,342 @@
 <script setup lang="ts">
 // Public landing page, prerendered to static HTML at build time. Every statement describes a
 // capability that is usable in this build; planned capabilities are not mentioned here.
-import { Code, Cpu, EyeOff, HardDrive, ListChecks, Play, PencilRuler, ShieldCheck, TriangleAlert, Users, Wrench } from '@lucide/vue'
-import { Badge } from '~/components/ui/badge'
-import { Button } from '~/components/ui/button'
+// tests/unit/publicCopy.test.ts scans this file for phrases the copy must never use.
+//
+// The page fills exactly one screen and never scrolls: the introduction beside (below 1024 px,
+// above) a framed example architecture the visitor can move and inspect. The longer explanations live in two drawers, How it works and About Cascade. Their text
+// is part of the prerendered HTML and, before the script runs or without JavaScript, they are
+// ordinary sections below the canvas, so their anchors (#how, #who, #optional, #privacy,
+// #limitations) work either way. With the script, an anchor in the address opens the drawer at
+// that tab; opening and closing replace the address rather than adding history entries.
+import { ArrowRight, Cpu, EyeOff, HardDrive, Info, ShieldCheck, TriangleAlert, Users, Wrench } from '@lucide/vue'
+import { useEventListener } from '@vueuse/core'
+import { onMounted, ref, watch } from 'vue'
+import { Button, buttonVariants } from '~/components/ui/button'
+import {
+  ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, HOW_DRAWER_TITLE, PLAN_PACKAGE_SENTENCE, SCAFFOLD_SENTENCE, SIMULATION_SENTENCE,
+} from '~/utils/publicCopy'
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
 
 useSeoMeta({
-  title: 'Cascade: design, simulate and generate distributed systems',
-  description: 'A free, private distributed systems IDE that runs in your browser: design architectures visually, test them with deterministic simulation and failure injection, and generate runnable .NET projects.',
+  title: 'Cascade: map your software architecture and generate a technical plan',
+  description: 'Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.',
 })
+// `?` lists the current page's shortcuts; this page has none, so the sheet stays closed here.
+definePageMeta({ shortcutSheet: false })
 
-// Plain-language title first; the technical term stays visible as a secondary label.
-const pillars = [
-  { icon: PencilRuler, title: 'Design visually', term: 'Architecture modeling', text: 'Place services, gateways, message brokers, databases and caches on a canvas and connect them. Cascade only allows connections that make sense.' },
-  { icon: Play, title: 'See how it behaves', term: 'Deterministic simulation', text: 'Send simulated traffic through the design, switch parts off or slow them down, and watch timeouts, retries and circuit breakers respond. The same seed always replays the same run.' },
-  { icon: ListChecks, title: 'Catch problems early', term: 'Validation', text: 'Checks run as you edit and point out missing pieces, contradictory settings and patterns that lose data, many with a one-step fix.' },
-  { icon: Code, title: 'Generate the foundation', term: 'Verified .NET scaffold', text: 'Export a .NET solution with services, messaging, persistence, Docker Compose and tests, using library combinations that CI builds and runs.' },
+// The shipped flow in order. Plain-language title first; the technical term stays visible as a
+// secondary label. Every sentence here has an entry in the local copy ledger.
+const steps = [
+  { id: 'how-place', title: 'Place and connect components', term: 'Architecture model', text: `Place gateways, services, workers, message brokers, databases, caches and external APIs on a canvas and connect them. ${CONNECTION_RULE_SENTENCE}` },
+  { id: 'how-detail', title: 'Add detail where you know it', term: 'Technologies, patterns and quality requirements', text: 'Optionally choose technologies, engineering patterns and quality requirements per component or for the whole system. Anything you leave open stays marked as open.' },
+  { id: 'how-review', title: 'Review open decisions', term: 'Design review', text: 'Design review lists errors, warnings and the decisions that are still open, many with a one-step fix.' },
+  { id: 'how-plan', title: 'Generate plan', term: 'Technical plan package', text: PLAN_PACKAGE_SENTENCE },
+]
+const howTabs = steps.map((step, index) => ({ id: step.id, label: `${index + 1}. ${step.title}` }))
+
+// Optional modes beside the plan flow. Neither is required to generate a plan.
+const optional = [
+  { title: 'Simulate (optional)', term: 'A model, not a measurement', text: `${SIMULATION_SENTENCE} The same scenario and seed always replay the same run.` },
+  { title: 'Code scaffold', term: 'Generates .NET projects only', text: `${SCAFFOLD_SENTENCE} It exports a .NET solution with Docker Compose for library profiles that Cascade's CI builds and tests; the business logic in it is sample code.` },
 ]
 
 const audiences = [
-  { icon: Wrench, title: 'Engineers and architects', text: 'Design the system, test how it fails, and start the implementation from a generated project instead of an empty folder.' },
+  { icon: Wrench, title: 'Engineers and architects', text: 'Record the technical design and its open decisions, then give the plan package to the coding agent you use, together with your business requirements.' },
   { icon: Users, title: 'Stakeholders', text: 'Review the design on the canvas or as a text outline of every component and connection.' },
 ]
+const aboutTabs = Object.entries(ABOUT_TABS).map(([id, label]) => ({ id, label }))
+
+type DrawerName = 'how' | 'about'
+const interactive = ref(false)
+const drawer = ref<DrawerName | null>(null)
+const howTab = ref(steps[0]!.id)
+const aboutTab = ref('who')
+let opener: HTMLElement | null = null
+
+function setAddress(hash: string) {
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`)
+}
+function openDrawer(name: DrawerName, tab?: string) {
+  if (document.activeElement instanceof HTMLElement && !document.activeElement.closest('aside')) opener = document.activeElement
+  if (name === 'how' && tab) howTab.value = tab
+  if (name === 'about' && tab) aboutTab.value = tab
+  drawer.value = name
+  setAddress(`#${name === 'how' ? 'how' : aboutTab.value}`)
+}
+function closeDrawer() {
+  drawer.value = null
+  setAddress('')
+  opener?.focus()
+  opener = null
+}
+const route = useRoute()
+function openFromAddress() {
+  const hash = decodeURIComponent(location.hash.slice(1))
+  if (hash === 'how' || steps.some(step => step.id === hash)) openDrawer('how', hash === 'how' ? undefined : hash)
+  else if (hash === 'about' || hash in ABOUT_TABS) openDrawer('about', hash === 'about' ? undefined : hash)
+  else return
+  // Before the script ran, the browser scrolled to the anchor's static section; the drawer now
+  // shows it instead.
+  window.scrollTo(0, 0)
+}
+function onAboutTab(tab: string) {
+  aboutTab.value = tab
+  setAddress(`#${tab}`)
+}
+
+onMounted(() => {
+  interactive.value = true
+  openFromAddress()
+})
+// The router restores the address's anchor just after the page mounts, and links from other pages
+// (/#who) arrive the same way. The route and the address do not change in the same task, so the
+// address is read a frame later; a drawer closed in between is not reopened by a stale route.
+watch(() => route.hash, () => requestAnimationFrame(openFromAddress))
+useEventListener('hashchange', openFromAddress)
+// A press outside the open drawer closes it, except on the control that toggles it.
+useEventListener('pointerdown', (event: PointerEvent) => {
+  const target = event.target as Element | null
+  if (drawer.value && target && !target.closest('aside, [data-drawer-trigger]')) closeDrawer()
+})
+function toggle(name: DrawerName) {
+  if (drawer.value === name) closeDrawer()
+  else openDrawer(name)
+}
 </script>
 
 <template>
-  <div class="min-h-dvh bg-canvas">
-    <header class="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 py-5 lg:gap-8">
-      <CascadeLogo />
-      <nav
-        aria-label="Page sections"
-        class="hidden gap-6 text-sm text-text-muted md:flex"
-      >
-        <a
-          href="#how"
-          class="hover:text-text"
-        >How it works</a>
-        <a
-          href="#who"
-          class="hover:text-text"
-        >Who it's for</a>
-        <a
-          href="#privacy"
-          class="hover:text-text"
-        >Privacy</a>
-        <a
-          href="#limitations"
-          class="hover:text-text"
-        >Limitations</a>
-        <NuxtLink
-          to="/docs"
-          class="hover:text-text"
-        >
-          Docs
-        </NuxtLink>
-      </nav>
-      <div class="ml-auto flex items-center gap-3">
-        <a
-          :href="REPOSITORY_URL"
-          class="hidden text-sm text-text-muted hover:text-text sm:inline"
-          rel="noopener"
-        >Source code</a>
-        <Button as-child>
-          <NuxtLink to="/app/sketch">
-            Start sketching
-          </NuxtLink>
-        </Button>
-      </div>
-    </header>
-
-    <main id="main">
-      <section class="mx-auto grid max-w-6xl items-center gap-12 px-6 pt-16 pb-20 lg:grid-cols-[1.1fr_1fr]">
-        <div class="grid gap-6">
-          <Badge
-            variant="outline"
-            class="text-xs"
+  <div class="bg-canvas">
+    <!-- Exactly one screen high. With the script the drawers are overlays, so nothing scrolls;
+         without it they follow as ordinary sections below. -->
+    <div class="flex h-dvh flex-col">
+      <SiteHeader>
+        <template #actions>
+          <!-- The drawer triggers stay plain anchors, so without JavaScript they jump to the static
+               sections below the canvas. Below 640 px they move to the footer, so the header fits
+               320 px. -->
+          <a
+            href="#how"
+            :class="buttonVariants({ variant: 'ghost', size: 'default' })"
+            class="text-sm max-sm:hidden"
+            data-drawer-trigger
+            :aria-expanded="interactive ? drawer === 'how' : undefined"
+            aria-controls="how"
+            @click.prevent="toggle('how')"
+          >{{ HOW_DRAWER_TITLE }}</a>
+          <a
+            href="#about"
+            :aria-label="ABOUT_DRAWER_TITLE"
+            :class="buttonVariants({ variant: 'ghost', size: 'icon' })"
+            class="max-sm:hidden"
+            data-drawer-trigger
+            :aria-expanded="interactive ? drawer === 'about' : undefined"
+            aria-controls="about"
+            @click.prevent="toggle('about')"
           >
-            In development · free · no account
-          </Badge>
-          <h1 class="text-4xl leading-tight font-semibold tracking-tight text-text md:text-6xl">
-            Architect before<br class="hidden sm:inline">
-            you <span class="text-mint">vibe.</span>
+            <Info aria-hidden="true" />
+          </a>
+        </template>
+      </SiteHeader>
+
+      <!-- One inset for every edge (the header's: 12 px, 32 px from 640 px) and one spacing scale.
+           From 1024 px the introduction takes a third of the width, centred in its column; between
+           640 and 1024 px it is one row above the example (heading left, text and buttons right). -->
+      <main
+        id="main"
+        class="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 px-3 py-4 sm:gap-6 sm:px-8 sm:py-6 lg:grid-cols-[minmax(22rem,1fr)_2fr] lg:grid-rows-1 lg:gap-10 short-screen:gap-4 short-screen:py-4"
+      >
+        <section
+          aria-labelledby="landing-title"
+          class="grid content-center gap-4 sm:max-lg:grid-cols-[auto_1fr] sm:max-lg:items-end sm:max-lg:gap-x-8 lg:max-w-md lg:gap-6 short-screen:gap-4"
+        >
+          <h1
+            id="landing-title"
+            class="text-4xl leading-[1.02] font-bold tracking-tight text-text sm:text-5xl sm:max-lg:row-span-2 xl:text-6xl short-screen:text-5xl"
+          >
+            Map it before<br>
+            you <span class="text-mint">vibe it.</span>
           </h1>
-          <p class="max-w-xl text-base text-text-muted">
-            Sketch a software architecture, refine its connections and explore how it behaves
-            when parts fail. Cascade runs locally in your browser with no account.
+          <p class="text-base leading-relaxed text-text-muted max-sm:hidden">
+            Place and connect components, record the technical decisions you have made and the
+            ones still open, and generate a plan package for your coding agent. Cascade runs
+            locally in your browser with no account.
           </p>
-          <div class="flex flex-wrap gap-3">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               size="lg"
               as-child
             >
               <NuxtLink to="/app/sketch">
-                Start sketching
+                Open the canvas <ArrowRight aria-hidden="true" />
               </NuxtLink>
             </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              as-child
+            <NuxtLink
+              to="/templates"
+              class="flex items-center gap-1.5 text-base font-semibold text-mint hover:underline"
             >
-              <NuxtLink to="/templates">
-                Explore templates
-              </NuxtLink>
-            </Button>
+              Explore templates <ArrowRight
+                class="size-4"
+                aria-hidden="true"
+              />
+            </NuxtLink>
           </div>
-        </div>
-        <ArchitectureIllustration />
-      </section>
+        </section>
+        <LandingCanvas class="min-h-0 rounded-2xl border border-line" />
+      </main>
 
-      <section
-        id="how"
-        aria-labelledby="how-title"
-        class="border-t border-line bg-panel/40"
-      >
-        <div class="mx-auto max-w-6xl px-6 py-16">
-          <h2
-            id="how-title"
-            class="mb-8 text-xl font-semibold text-text"
+      <footer class="flex h-10 shrink-0 items-center gap-x-3 overflow-hidden border-t border-line px-3 text-xs whitespace-nowrap text-text-muted sm:gap-x-5 sm:px-8">
+        <span class="max-sm:hidden">Cascade · free to use</span>
+        <a
+          href="#how"
+          class="hover:text-text sm:hidden"
+          data-drawer-trigger
+          :aria-expanded="interactive ? drawer === 'how' : undefined"
+          aria-controls="how"
+          @click.prevent="toggle('how')"
+        >{{ HOW_DRAWER_TITLE }}</a>
+        <a
+          href="#about"
+          :aria-label="ABOUT_DRAWER_TITLE"
+          class="hover:text-text sm:hidden"
+          data-drawer-trigger
+          :aria-expanded="interactive ? drawer === 'about' : undefined"
+          aria-controls="about"
+          @click.prevent="toggle('about')"
+        >About</a>
+        <a
+          :href="REPOSITORY_URL"
+          class="hover:text-text"
+          rel="noopener"
+        >Source code</a>
+        <a
+          :href="`${REPOSITORY_URL}/security/policy`"
+          class="hover:text-text max-[360px]:hidden"
+          rel="noopener"
+        >Security policy</a>
+        <span class="ml-auto max-md:hidden">Static site. No cookies, no analytics.</span>
+      </footer>
+    </div>
+
+    <LandingDrawer
+      id="how"
+      v-model:active="howTab"
+      :title="HOW_DRAWER_TITLE"
+      :tabs="howTabs"
+      :open="drawer === 'how'"
+      :interactive="interactive"
+      @close="closeDrawer"
+    >
+      <template #default="{ panel }">
+        <section
+          v-for="(step, index) in steps"
+          :key="step.id"
+          v-bind="panel(step.id)"
+          class="grid content-start gap-2"
+        >
+          <p class="text-xs font-semibold tracking-wide text-text-muted uppercase">
+            Step {{ index + 1 }} of {{ steps.length }} · {{ step.term }}
+          </p>
+          <h3
+            :id="`${step.id}-title`"
+            class="text-lg font-semibold text-text"
           >
-            How it works
-          </h2>
-          <ul class="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {{ step.title }}
+          </h3>
+          <p>{{ step.text }}</p>
+        </section>
+      </template>
+    </LandingDrawer>
+
+    <LandingDrawer
+      id="about"
+      :active="aboutTab"
+      :title="ABOUT_DRAWER_TITLE"
+      :tabs="aboutTabs"
+      :open="drawer === 'about'"
+      :interactive="interactive"
+      @update:active="onAboutTab"
+      @close="closeDrawer"
+    >
+      <template #default="{ panel }">
+        <section
+          v-bind="panel('who')"
+          class="grid content-start gap-4"
+        >
+          <h3
+            id="who-title"
+            class="text-lg font-semibold text-text"
+          >
+            {{ ABOUT_TABS.who }}
+          </h3>
+          <ul class="grid gap-4">
             <li
-              v-for="pillar in pillars"
-              :key="pillar.title"
-              class="grid content-start gap-3 rounded-xl border border-line bg-panel p-6"
+              v-for="audience in audiences"
+              :key="audience.title"
+              class="flex gap-3"
             >
-              <div class="flex items-start gap-3">
-                <component
-                  :is="pillar.icon"
-                  class="mt-0.5 size-5 shrink-0 text-mint"
-                  aria-hidden="true"
-                />
-                <h3 class="text-base font-semibold text-text">
-                  {{ pillar.title }}
-                </h3>
-              </div>
-              <p class="text-xs text-text-muted">
-                {{ pillar.term }}
-              </p>
-              <p class="text-sm text-text-muted">
-                {{ pillar.text }}
+              <component
+                :is="audience.icon"
+                class="mt-0.5 size-5 shrink-0 text-mint"
+                aria-hidden="true"
+              />
+              <p>
+                <strong class="text-text">{{ audience.title }}.</strong> {{ audience.text }}
               </p>
             </li>
           </ul>
-        </div>
-      </section>
-
-      <section
-        id="who"
-        aria-labelledby="who-title"
-        class="mx-auto max-w-6xl px-6 pt-16"
-      >
-        <h2
-          id="who-title"
-          class="mb-8 text-xl font-semibold text-text"
+          <p class="text-text">
+            Cascade does not replace engineering review.
+            <NuxtLink
+              to="/docs/who-reviews-what"
+              class="text-mint underline underline-offset-2"
+            >
+              Who reviews what
+            </NuxtLink>
+          </p>
+        </section>
+        <section
+          v-bind="panel('optional')"
+          class="grid content-start gap-4"
         >
-          Who it's for
-        </h2>
-        <ul class="grid gap-5 md:grid-cols-2">
-          <li
-            v-for="audience in audiences"
-            :key="audience.title"
-            class="flex gap-3"
+          <h3
+            id="optional-title"
+            class="text-lg font-semibold text-text"
           >
-            <component
-              :is="audience.icon"
-              class="mt-0.5 size-5 shrink-0 text-mint"
-              aria-hidden="true"
-            />
-            <p class="text-sm text-text-muted">
-              <strong class="text-text">{{ audience.title }}.</strong> {{ audience.text }}
+            {{ ABOUT_TABS.optional }}
+          </h3>
+          <div
+            v-for="mode in optional"
+            :key="mode.title"
+            class="grid gap-1"
+          >
+            <h4 class="font-semibold text-text">
+              {{ mode.title }}
+            </h4>
+            <p class="text-xs">
+              {{ mode.term }}
             </p>
-          </li>
-        </ul>
-        <p class="mt-6 text-sm text-text">
-          Cascade does not replace engineering review.
-          <NuxtLink
-            to="/docs/who-reviews-what"
-            class="text-mint underline underline-offset-2"
-          >
-            Who reviews what
-          </NuxtLink>
-        </p>
-      </section>
-
-      <section
-        id="privacy"
-        aria-labelledby="privacy-title"
-        class="mx-auto grid max-w-6xl gap-10 px-6 py-16 md:grid-cols-2"
-      >
-        <div>
-          <h2
+            <p>{{ mode.text }}</p>
+          </div>
+        </section>
+        <section
+          v-bind="panel('privacy')"
+          class="grid content-start gap-4"
+        >
+          <h3
             id="privacy-title"
-            class="mb-4 text-xl font-semibold text-text"
+            class="text-lg font-semibold text-text"
           >
             Private by design
-          </h2>
-          <ul class="grid gap-4 text-sm text-text-muted">
+          </h3>
+          <ul class="grid gap-4">
             <li class="flex gap-3">
               <Cpu
                 class="mt-0.5 size-4 shrink-0 text-mint"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Runs in your browser.</strong> Simulation and code generation execute on your device in WebAssembly. There is no backend, and once you have opened a project it also works offline.</span>
+              <span><strong class="text-text">Runs in your browser.</strong> Plan generation, simulation and code generation run on your device in WebAssembly. There is no backend, and once you have opened a project it also works offline.</span>
             </li>
             <li class="flex gap-3">
               <EyeOff
@@ -223,12 +353,18 @@ const audiences = [
               <span><strong class="text-text">Your projects stay local.</strong> They are saved in this browser's storage and leave your device only when you export them.</span>
             </li>
           </ul>
-        </div>
-        <div id="limitations">
-          <h2 class="mb-4 text-xl font-semibold text-text">
+        </section>
+        <section
+          v-bind="panel('limitations')"
+          class="grid content-start gap-4"
+        >
+          <h3
+            id="limitations-title"
+            class="text-lg font-semibold text-text"
+          >
             Know the limits
-          </h2>
-          <ul class="grid gap-4 text-sm text-text-muted">
+          </h3>
+          <ul class="grid gap-4">
             <li class="flex gap-3">
               <TriangleAlert
                 class="mt-0.5 size-4 shrink-0 text-messaging"
@@ -248,34 +384,11 @@ const audiences = [
                 class="mt-0.5 size-4 shrink-0 text-messaging"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Generated code is a foundation.</strong> Business logic is placeholder sample code, and only project profiles verified in CI are offered.</span>
+              <span><strong class="text-text">A plan package records technical decisions.</strong> It does not contain your business requirements and does not decide whether the design fits them. Review it before your coding agent relies on it.</span>
             </li>
           </ul>
-        </div>
-      </section>
-    </main>
-
-    <footer class="border-t border-line">
-      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-6 text-xs text-text-muted">
-        <span>Cascade · free to use</span>
-        <NuxtLink
-          to="/docs"
-          class="hover:text-text"
-        >
-          Documentation
-        </NuxtLink>
-        <a
-          :href="REPOSITORY_URL"
-          class="hover:text-text"
-          rel="noopener"
-        >Source code</a>
-        <a
-          :href="`${REPOSITORY_URL}/security/policy`"
-          class="hover:text-text"
-          rel="noopener"
-        >Security policy</a>
-        <span class="ml-auto">Static site. No cookies, no analytics.</span>
-      </div>
-    </footer>
+        </section>
+      </template>
+    </LandingDrawer>
   </div>
 </template>

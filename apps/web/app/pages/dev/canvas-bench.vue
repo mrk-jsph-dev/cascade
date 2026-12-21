@@ -5,7 +5,7 @@
 // frame, whereas animating each edge as its own SVG/DOM element would add style and layout work
 // per edge. Particle counts on this page are fixed per edge, solely to load the renderer;
 // results are published on window.__canvasBench.
-import { Background, MiniMap, VueFlow, type Edge, type Node, type VueFlowInstance, type XYPosition } from '@xyflow/vue'
+import { MiniMap, VueFlow, type Edge, type Node, type VueFlowInstance, type XYPosition } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
 import type { CanvasBenchmarkResults } from '~/types/benchmarks'
 
@@ -114,10 +114,6 @@ async function onInit(instance: VueFlowInstance<ArchNode>): Promise<void> {
       :default-viewport="{ x: 0, y: 0, zoom: 0.6 }"
       @init="onInit"
     >
-      <Background
-        pattern-color="#38434a"
-        :gap="18"
-      />
       <MiniMap />
       <template #node-arch="{ data }">
         <div class="arch-node">

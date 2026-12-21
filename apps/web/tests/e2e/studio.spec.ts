@@ -1,11 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { fromMore, openSidebar, showView, tools, viewOption } from './helpers'
 
 // Design studio flows against the static build, with the real engine validating in its worker.
 // Components are selected through the Outline view, which lists every component as a button
 // regardless of where the canvas is panned, so the tests do not depend on canvas geometry.
 
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Inspector' })
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Details' })
 const validation = (page: Page) => page.getByRole('region', { name: 'Validation' })
 
 async function openCheck(page: Page): Promise<void> {
@@ -13,14 +14,13 @@ async function openCheck(page: Page): Promise<void> {
 }
 
 async function openInspector(page: Page): Promise<void> {
-  if (!await inspector(page).isVisible()) await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  if (!await inspector(page).isVisible()) await openSidebar(page, 'Details')
 }
 
-async function createBlankProject(page: Page, name: string): Promise<void> {
+/** New project opens a blank, unnamed canvas; it is stored once the first component is placed. */
+async function createBlankProject(page: Page): Promise<void> {
   await page.goto('/app/new')
-  await page.getByLabel('Name').fill(name)
-  await page.getByRole('button', { name: 'Create project' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
 }
 
 async function openTemplate(page: Page, name: string): Promise<void> {
@@ -38,7 +38,7 @@ async function chooseOption(scope: Page | Locator, page: Page, label: string, op
 }
 
 async function showOutline(page: Page): Promise<void> {
-  await chooseOption(page, page, 'View', 'Outline')
+  await showView(page, 'Outline')
   await expect(page.getByRole('heading', { name: 'Outline' })).toBeVisible()
 }
 
@@ -52,7 +52,7 @@ async function setText(scope: Locator, label: string, value: string): Promise<vo
 /** Adds a component from the palette and renames it; it stays selected. */
 async function addComponent(page: Page, kind: string, name: string): Promise<void> {
   const palette = page.getByRole('complementary', { name: 'Components' })
-  if (!await palette.isVisible()) await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  if (!await palette.isVisible()) await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
   await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
   await openInspector(page)
   await setText(inspector(page), 'Name', name)
@@ -90,7 +90,7 @@ async function addStep(page: Page, operation: string, step: string | RegExp): Pr
 test('the e-commerce architecture can be built from a blank project and validates clean', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await createBlankProject(page, 'E-commerce Platform')
+  await createBlankProject(page)
   await showOutline(page)
 
   await addComponent(page, 'Traffic source', 'Shoppers')
@@ -163,6 +163,12 @@ test('the e-commerce architecture can be built from a blank project and validate
   await tab.getByRole('button', { name: 'Add message handler' }).click()
   await addStep(page, 'HandleOrdersPlaced', 'Write to Inventory DB')
 
+  // A blank canvas starts with no style; it is chosen in the project's Details, which Rename opens.
+  await fromMore(page, 'Rename')
+  await inspector(page).getByRole('combobox', { name: 'Style' }).click()
+  await page.getByRole('option', { name: 'Event-driven', exact: true }).click()
+  await expect(inspector(page).getByTestId('style-provenance')).toHaveText('Chosen by you')
+
   await openCheck(page)
   await expect(validation(page).getByText('No issues found')).toBeVisible({ timeout: 30_000 })
 
@@ -175,26 +181,38 @@ test('the e-commerce architecture can be built from a blank project and validate
   await expect(page.locator('.vue-flow__edge')).toHaveCount(11)
 })
 
-test('an invalid connection drawn on the canvas is rejected with the reason', async ({ page }) => {
+test('a reversed connection drawn on the canvas is flipped with a message, and drawing it again is refused with the reason', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
   await openTemplate(page, 'E-commerce Platform')
   const database = page.locator('.vue-flow__node-arch').filter({ hasText: 'Orders DB' })
   const service = page.locator('.vue-flow__node-arch').filter({ hasText: 'Inventory Service' })
-  await database.hover()
-  const handle = await database.locator('.vue-flow__handle-right').boundingBox()
-  const target = await service.boundingBox()
-  await page.mouse.move(handle!.x + handle!.width / 2, handle!.y + handle!.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 12 })
-  await page.mouse.up()
+  const drawFromDatabase = async () => {
+    await database.hover()
+    // The handle is a strip on the card edge; its target extends outward, so press just outside.
+    const handle = await database.locator('.vue-flow__handle-right').boundingBox()
+    const target = await service.boundingBox()
+    await page.mouse.move(handle!.x + 6, handle!.y + handle!.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(target!.x + target!.width / 2, target!.y + target!.height / 2, { steps: 12 })
+    await page.mouse.up()
+  }
 
-  await expect(page.getByText('A database has no outgoing connections.').first()).toBeVisible()
-  await expect(page.locator('.vue-flow__edge')).toHaveCount(11)
+  await drawFromDatabase()
+  await expect(page.getByText('Connected Inventory Service → Orders DB (SQL), in the allowed direction.').first()).toBeVisible()
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(12)
+  await expect(page.locator('.vue-flow__edge[aria-label="SQL connection from Inventory Service to Orders DB"]')).toHaveCount(1)
+
+  // The new connection is selected, and a selected connection's end can be dragged to move it;
+  // clearing the selection makes the next drag start a new connection.
+  await page.keyboard.press('Escape')
+  await drawFromDatabase()
+  await expect(page.getByText('Already connected: Inventory Service → Orders DB (SQL).').first()).toBeVisible()
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(12)
 })
 
 test('components can be connected with the keyboard alone, and invalid targets say why', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await createBlankProject(page, 'Keyboard')
+  await createBlankProject(page)
   await showOutline(page)
   await addComponent(page, 'Service', 'Orders')
   await addComponent(page, 'Database', 'Orders DB')
@@ -222,7 +240,7 @@ test('components can be connected with the keyboard alone, and invalid targets s
 
 test('undo and redo restore exact states, including through the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await createBlankProject(page, 'History')
+  await createBlankProject(page)
   await showOutline(page)
   await addComponent(page, 'Service', 'Billing')
   const components = page.getByRole('list', { name: 'Components' })
@@ -306,26 +324,25 @@ test('an expanded validation explanation has no WCAG 2.2 AA violations and opens
   await expect(why).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('the minimap is off by default and its toggle is remembered', async ({ page }) => {
+test('the minimap is off by default and its choice is remembered', async ({ page }) => {
   await openTemplate(page, 'E-commerce Platform')
   const minimap = page.getByRole('img', { name: 'Minimap' })
   await expect(minimap).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Show minimap' }).click()
+  await viewOption(page, 'Show minimap')
   await expect(minimap).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Hide minimap' })).toHaveAttribute('aria-pressed', 'true')
 
   await page.reload()
   await expect(minimap).toBeVisible()
-  await page.getByRole('button', { name: 'Hide minimap' }).click()
+  await viewOption(page, 'Hide minimap')
   await expect(minimap).toHaveCount(0)
 })
 
 test('advanced settings start collapsed and remember their state, and default values are labelled', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await createBlankProject(page, 'Progressive settings')
+  await createBlankProject(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
-  await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
   await expect(palette).toContainText('Holds messages so services can work independently')
 
   await addComponent(page, 'Service', 'Orders')
@@ -348,7 +365,7 @@ test('advanced settings start collapsed and remember their state, and default va
 
   // The open group stays open for the next component and after a reload; the closed one stays closed.
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Progressive settings' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
   await addComponent(page, 'Worker', 'Mailer')
   await expect(inspector(page).getByRole('spinbutton', { name: 'Concurrency (per replica)' })).toBeVisible()
   await expect(inspector(page).getByRole('spinbutton', { name: /^Failure probability/ })).toBeHidden()
@@ -361,7 +378,7 @@ test('advanced settings start collapsed and remember their state, and default va
 
 test('a broker channel keeps capacity and delivery limits in a collapsed group and labels its defaults', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await createBlankProject(page, 'Channel settings')
+  await createBlankProject(page)
   await addComponent(page, 'Message broker', 'Events Broker')
   const channel = inspector(page).getByRole('article', { name: 'Channel events' })
   const rowOf = (control: Locator) => control.locator('xpath=ancestor::div[contains(@class, "grid-cols")][1]')
@@ -401,7 +418,7 @@ test('the ? shortcut sheet opens on the Design page, Enter leaves it open, and E
   await expect(sheet).toBeVisible()
   await expect(sheet).toBeFocused()
 
-  // Focus starts on the sheet itself, so Enter does not activate its "All shortcuts" link.
+  // Focus starts on the sheet itself, so Enter does not switch its view.
   await page.keyboard.press('Enter')
   await expect(sheet).toBeVisible()
   expect(page.url()).toBe(url)

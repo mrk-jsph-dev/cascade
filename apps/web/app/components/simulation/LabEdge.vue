@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps, type Edge } from '@xyflow/vue'
+import { labelAnchor, labelTransform, pathVertices } from '~/utils/edgeLabel'
 import type { ConnectionKind } from '~/studio/connectionRules'
 import { computed } from 'vue'
 
@@ -40,6 +41,10 @@ const geometry = computed(() => getSmoothStepPath({
   borderRadius: 10,
 }))
 
+// On the line, centred on its longest straight run, and lifted above the cards like the studio's
+// labels, so a label never lands on a bend or under a card.
+const labelStyle = computed(() => ({ transform: labelTransform(labelAnchor(pathVertices(geometry.value[0]))) }))
+
 const failing = computed(() => data.value.count > 0 && data.value.errors * 2 >= data.value.count)
 const stroke = computed(() => (data.value.breaker === 'open' || failing.value || data.value.faulted
   ? 'var(--color-failure)'
@@ -69,9 +74,10 @@ const breakerText = { none: '', closed: '', open: 'breaker open', halfOpen: 'bre
   />
   <EdgeLabelRenderer>
     <div
-      class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
+      class="nodrag nopan pointer-events-none absolute z-[1001] rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
       :class="data.breaker === 'open' || failing ? 'border-failure' : 'border-control-border'"
-      :style="{ transform: `translate(-50%, -50%) translate(${geometry[1]}px, ${geometry[2]}px)` }"
+      :style="labelStyle"
+      data-edge-label
     >
       {{ data.label }}<span
         v-if="data.kind === 'draft'"

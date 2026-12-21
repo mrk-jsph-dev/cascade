@@ -156,14 +156,14 @@ const statusLabel = computed(() => {
 
     <template v-if="ready">
       <ProjectBar
-        :title="`${ready.document.name} (Code generation)`"
+        :title="`${ready.document.name} (Code scaffold)`"
         :subtitle="ready.document.description"
         back-to="/app"
         back-label="Back to projects"
       >
         <template #info>
           <p class="text-xs text-text-muted">
-            Generates a runnable .NET solution with Docker Compose from this architecture, in this browser. Business logic is sample code.
+            Code scaffold is still available and generates .NET projects only: a .NET solution with Docker Compose from this architecture, generated in this browser, with sample business logic. The technical plan package comes from Generate plan on the Design page.
           </p>
         </template>
         <template #controls>

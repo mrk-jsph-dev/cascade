@@ -27,24 +27,37 @@ function reload(): void {
         id="main"
         class="grid flex-1 place-items-center px-6 py-10"
       >
+        <NotFoundMessage
+          v-if="notFound"
+          title="Page not found"
+          description="There is no page at this address."
+        >
+          <Button @click="clearError({ redirect: '/app' })">
+            <FolderOpen aria-hidden="true" />
+            Projects
+          </Button>
+          <Button
+            variant="outline"
+            @click="clearError({ redirect: '/' })"
+          >
+            <Home aria-hidden="true" />
+            Home
+          </Button>
+        </NotFoundMessage>
         <StateMessage
+          v-else
           title-tag="h1"
-          :kind="notFound ? 'empty' : 'error'"
-          :title="notFound ? 'Page not found' : 'Something went wrong'"
-          :description="notFound
-            ? 'There is no page at this address.'
-            : `${props.error.message || 'An unexpected error stopped this page.'} Your saved projects are not affected.`"
+          kind="error"
+          title="Something went wrong"
+          :description="`${props.error.message || 'An unexpected error stopped this page.'} Your saved projects are not affected.`"
         >
           <template #actions>
-            <Button
-              v-if="!notFound"
-              @click="reload"
-            >
+            <Button @click="reload">
               <RotateCcw aria-hidden="true" />
               Reload
             </Button>
             <Button
-              :variant="notFound ? 'default' : 'outline'"
+              variant="outline"
               @click="clearError({ redirect: '/app' })"
             >
               <FolderOpen aria-hidden="true" />

@@ -69,6 +69,29 @@ describe('registerServiceWorker', () => {
     expect(offers).toHaveLength(0)
   })
 
+  it('does not offer the first install when its installed state arrives after it claimed the page', async () => {
+    // WebKit can dispatch the first worker's statechange to "installed" after that worker has
+    // already activated and claimed the page, so the page looks controlled at that moment.
+    const { registration, container, offers, handlers } = setup({ controlled: false })
+    await registerServiceWorker(container, handlers)
+    registration.installing = new FakeWorker()
+    registration.fire('updatefound')
+    container.controller = {}
+    container.fire('controllerchange')
+    registration.installing.become('installed')
+    expect(offers).toHaveLength(0)
+  })
+
+  it('does not offer a first install that was already installing when the page registered', async () => {
+    const { registration, container, offers, handlers } = setup({ controlled: false })
+    const first = new FakeWorker()
+    registration.installing = first
+    await registerServiceWorker(container, handlers)
+    container.controller = {}
+    first.become('installed')
+    expect(offers).toHaveLength(0)
+  })
+
   it('offers a worker that finishes installing while the page is controlled', async () => {
     const { registration, container, offers, handlers } = setup({ controlled: true })
     await registerServiceWorker(container, handlers)

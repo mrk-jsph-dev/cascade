@@ -13,7 +13,24 @@ const NATIVE = {
 }
 
 const settings = (page: Page) => page.getByRole('complementary', { name: 'Simulation settings' })
-const events = (page: Page) => page.getByRole('complementary', { name: 'Events' })
+/** The run island at the top centre: Run or Stop, and the button that opens the settings. */
+const runIsland = (page: Page) => page.getByRole('toolbar', { name: 'Run' })
+const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Results and events' })
+const events = sidebar
+
+/** Opens the scenario settings panel from the run island, if it is closed. */
+async function openSettings(page: Page): Promise<void> {
+  const button = runIsland(page).getByRole('button', { name: /simulation settings$/ })
+  if (await button.getAttribute('aria-expanded') !== 'true') await button.click()
+  await expect(settings(page)).toBeVisible()
+}
+
+/** Shows a tab of the results sidebar, opening the sidebar if it is closed. */
+async function showTab(page: Page, tab: 'Results' | 'Events and replay'): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Results and events', exact: true })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+  await sidebar(page).getByRole('tab', { name: tab }).click()
+}
 const clock = (page: Page) => page.getByTestId('lab-clock')
 const transport = (page: Page, name: string) => page.getByRole('toolbar', { name: 'Playback' }).getByRole('button', { name, exact: true })
 
@@ -34,17 +51,19 @@ async function openLab(page: Page, template: string): Promise<void> {
   await expect(page).toHaveURL(/\/design$/)
   await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
   await expect(page).toHaveURL(/\/simulate$/)
-  await expect(page.getByRole('heading', { level: 1, name: `${template} (Simulation)` })).toBeVisible()
-  await expect(settings(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { level: 1, name: `${template} · Simulation` })).toBeVisible()
+  await expect(runIsland(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled({ timeout: 30_000 })
 }
 
 async function choose(page: Page, label: string, option: string): Promise<void> {
+  if (label === 'Active scenario') await openSettings(page)
+  if (label === 'Event type') await showTab(page, 'Events and replay')
   await page.getByRole('combobox', { name: label }).click()
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
 async function run(page: Page): Promise<void> {
-  await settings(page).getByRole('button', { name: 'Run simulation' }).click()
+  await runIsland(page).getByRole('button', { name: 'Run simulation' }).click()
 }
 
 async function seekTo(page: Page, seconds: number): Promise<void> {
@@ -74,6 +93,8 @@ test('the payment provider outage reproduces the native run: retries, breaker op
 
   // The plain-language summary repeats the engine's totals, and labels the declared fault as modeled.
   const [, sent, failed] = /([\d,]+) sent · ([\d,]+) failed/.exec(await page.getByTestId('run-status').innerText())!
+  // A finished run opens the sidebar at Results.
+  await expect(sidebar(page).getByRole('tab', { name: 'Results' })).toHaveAttribute('aria-selected', 'true')
   const summary = page.getByTestId('run-summary')
   await expect(summary.getByRole('listitem')).toHaveCount(6)
   await expect(summary).toContainText(`${failed} of ${sent} requests failed`)
@@ -105,6 +126,7 @@ test('the payment provider outage reproduces the native run: retries, breaker op
 test('pause freezes the virtual clock, play resumes it, and stop cancels a long run', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
   await openLab(page, 'E-commerce Platform')
+  await openSettings(page)
   const duration = settings(page).getByRole('spinbutton', { name: 'Duration' })
   await duration.fill('3600')
   await duration.press('Enter')
@@ -121,11 +143,52 @@ test('pause freezes the virtual clock, play resumes it, and stop cancels a long 
   await expect.poll(() => clockMs(page)).toBeGreaterThan(paused + 200)
 
   const stoppedAt = Date.now()
-  await settings(page).getByRole('button', { name: 'Stop simulation' }).click()
+  await runIsland(page).getByRole('button', { name: 'Stop simulation' }).click()
   await expect(page.getByTestId('run-status')).toContainText('Simulation stopped')
   expect(Date.now() - stoppedAt).toBeLessThan(2500)
-  await expect(settings(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled()
+  await expect(runIsland(page).getByRole('button', { name: 'Run simulation' })).toBeEnabled()
   expect(foreign).toEqual([])
+})
+
+// Running flow animations on the canvas edges. Scoped styles suffix the keyframes name, so it is
+// matched by prefix.
+const flowAnimations = (page: Page) => page.evaluate(() => document.getAnimations()
+  .filter(a => a.playState === 'running' && (a as CSSAnimation).animationName?.startsWith('lab-flow')).length)
+
+async function startLongRun(page: Page): Promise<void> {
+  await openSettings(page)
+  const duration = settings(page).getByRole('spinbutton', { name: 'Duration' })
+  await duration.fill('3600')
+  await duration.press('Enter')
+  await run(page)
+  await expect.poll(() => clockMs(page)).toBeGreaterThan(300)
+}
+
+test('the flow animates only while a run plays', async ({ page }) => {
+  await openLab(page, 'E-commerce Platform')
+  expect(await flowAnimations(page)).toBe(0)
+
+  await startLongRun(page)
+  await expect.poll(() => flowAnimations(page)).toBeGreaterThan(0)
+
+  await transport(page, 'Pause').click()
+  await expect.poll(() => flowAnimations(page)).toBe(0)
+  await runIsland(page).getByRole('button', { name: 'Stop simulation' }).click()
+  await expect(page.getByTestId('run-status')).toContainText('Simulation stopped')
+  expect(await flowAnimations(page)).toBe(0)
+})
+
+test('no flow animation runs during playback under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openLab(page, 'E-commerce Platform')
+  await startLongRun(page)
+  // Sampled over a second of playback while events stream in.
+  for (let i = 0; i < 5; i++) {
+    expect(await flowAnimations(page)).toBe(0)
+    await page.waitForTimeout(200)
+  }
+  await expect.poll(() => clockMs(page)).toBeGreaterThan(500)
+  await runIsland(page).getByRole('button', { name: 'Stop simulation' }).click()
 })
 
 test('replaying a run reproduces it, and saved runs keep their metrics', async ({ page }) => {
@@ -135,6 +198,7 @@ test('replaying a run reproduces it, and saved runs keep their metrics', async (
   await expect(page.getByTestId('run-fingerprint')).toHaveText(NATIVE.ecommerceSteady, { timeout: 60_000 })
   const firstRun = await page.getByTestId('run-id').textContent()
 
+  await showTab(page, 'Events and replay')
   await events(page).getByRole('button', { name: 'Replay simulation' }).click()
   await expect(page.getByTestId('replay-verdict')).toContainText('Identical to the original run', { timeout: 60_000 })
   await expect(page.getByTestId('run-id')).not.toHaveText(firstRun!)
@@ -144,9 +208,10 @@ test('replaying a run reproduces it, and saved runs keep their metrics', async (
   await saved.getByRole('button', { name: /^Open saved run Steady load/ }).last().click()
   await expect(page.getByTestId('run-status')).toContainText('Showing a saved run')
   await expect(page.getByTestId('run-id')).toHaveText(firstRun!)
+  await expect(events(page).getByText('Saved runs keep their metrics, not their events.')).toBeVisible()
+  await showTab(page, 'Results')
   await expect(page.getByTestId('run-summary').getByRole('listitem').nth(2)).toBeVisible()
   await expect(page.getByTestId('run-summary')).toContainText('The scenario Steady load ran with seed')
-  await expect(events(page).getByText('Saved runs keep their metrics, not their events.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Throughput' }).getByRole('img')).toBeVisible()
 })
 
@@ -167,6 +232,7 @@ test('the Simulation Lab has no WCAG 2.2 AA violations', async ({ page }) => {
   await expect(page.getByTestId('run-fingerprint')).toHaveText(/^[0-9a-f]{16}$/, { timeout: 60_000 })
   // With the run summary and the expanded failure-reason legend on screen.
   await expect(page.getByTestId('run-summary')).toBeVisible()
+  await showTab(page, 'Events and replay')
   await events(page).getByRole('button', { name: 'What the failure reasons mean' }).click()
   await expect(events(page).getByRole('region', { name: 'Failure reasons' })).toContainText('No answer arrived within the timeout.')
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()

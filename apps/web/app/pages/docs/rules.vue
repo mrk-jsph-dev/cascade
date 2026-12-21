@@ -2,7 +2,7 @@
 // Rule reference, prerendered from app/docs/rules.json: the engine's rule descriptors, written by
 // `cascade rules` and kept current by an engine test, so this page never runs the engine.
 import type { RuleDescriptor, RuleScope } from '~/engine/protocol'
-import { blocksGeneration, blocksSimulation } from '~/validation/issueRules'
+import { blocksGeneration, blocksPlan, blocksSimulation } from '~/validation/issueRules'
 import rules from '~/docs/rules.json'
 
 const SET = rules as { validation: RuleDescriptor[], compatibility: RuleDescriptor[] }
@@ -12,7 +12,7 @@ const GROUPS: ReadonlyArray<{ id: string, title: string, intro: string, rules: R
   { id: 'simulation', title: 'Simulation inputs', intro: 'Settings a simulation run needs to produce meaningful results.', rules: byScope('simulation') },
   { id: 'generation', title: 'Code generation', intro: 'Names and settings the generated code depends on.', rules: byScope('generation') },
   { id: 'practices', title: 'Recommended practices', intro: 'Patterns whose absence makes a distributed system lose data or fail under load. They are warnings and never block anything.', rules: byScope('practice') },
-  { id: 'compatibility', title: 'Compatibility', intro: 'Checks of the chosen libraries, package versions and licenses, run on the Generate page.', rules: SET.compatibility, compatibility: true },
+  { id: 'compatibility', title: 'Compatibility', intro: 'Checks of the chosen libraries, package versions and licenses, run on the Code scaffold page.', rules: SET.compatibility, compatibility: true },
 ]
 
 function byScope(scope: RuleScope): RuleDescriptor[] {
@@ -23,16 +23,17 @@ const SEVERITY: Record<RuleDescriptor['severity'], string> = { error: 'Error', w
 
 function blocks(rule: RuleDescriptor, compatibility: boolean): string {
   const kind = compatibility ? { severity: rule.severity } : rule
-  const steps = [blocksSimulation(kind) && 'simulation runs', blocksGeneration(kind) && 'code generation'].filter(Boolean)
-  return steps.length === 0 ? 'Blocks nothing' : `Blocks ${steps.join(' and ')}`
+  const steps = [blocksPlan(kind) && 'the plan package', blocksSimulation(kind) && 'simulation runs', blocksGeneration(kind) && 'code generation'].filter(Boolean)
+  if (steps.length === 0) return 'Blocks nothing'
+  return `Blocks ${steps.length > 1 ? `${steps.slice(0, -1).join(', ')} and ${steps.at(-1)}` : steps[0]}`
 }
 </script>
 
 <template>
   <DocsArticle path="/docs/rules">
     <p>
-      Validation runs on every edit and shows its results in the Design page's validation panel.
-      Compatibility checks run on the Generate page. Every issue has a stable code, so you can look it
+      Validation runs on every edit and shows its results in Design review on the Design page.
+      Compatibility checks run on the optional Code scaffold page. Every issue has a stable code, so you can look it
       up here.
     </p>
     <ul>

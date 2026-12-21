@@ -293,10 +293,20 @@ describe('operations, contracts and channels', () => {
 
   it('places palette additions without stacking them', () => {
     const doc = example('ecommerce')
-    // Shoppers sits at (0, 240): the nearest free cell in the first ring around it is up and left.
-    expect(nextFreePosition(doc, { x: 0, y: 240 })).toEqual({ x: -260, y: 148 })
+    // Shoppers sits at (0, 240): the nearest free cell in the first ring around it is up and left,
+    // one card plus the 48 px gap away on each axis.
+    expect(nextFreePosition(doc, { x: 0, y: 240 })).toEqual({ x: -288, y: 120 })
     expect(nextFreePosition(doc, { x: 0, y: 1000 })).toEqual({ x: 0, y: 1000 })
     expect(nextFreePosition(blank())).toEqual({ x: 0, y: 0 })
     expect(nextFreePosition(doc)).toEqual({ x: 1640, y: 120 })
+  })
+
+  it('prefers free spots inside the visible area, and searches beyond it only when none fits', () => {
+    const doc = example('ecommerce')
+    // A column one card wide around Shoppers (0, 240): up and left is outside it, so the free spot above wins.
+    const column = { x: -10, y: 0, width: 260, height: 500 }
+    expect(nextFreePosition(doc, { x: 0, y: 240 }, column)).toEqual({ x: 0, y: 120 })
+    // A visible area too small for any free spot falls back to the unconstrained search.
+    expect(nextFreePosition(doc, { x: 0, y: 240 }, { x: 0, y: 240, width: 240, height: 72 })).toEqual({ x: -288, y: 120 })
   })
 })

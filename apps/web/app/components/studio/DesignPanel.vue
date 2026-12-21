@@ -14,6 +14,8 @@ const dockHost = useTemplateRef<HTMLElement>('dockHost')
 const drawerHost = useTemplateRef<HTMLElement>('drawerHost')
 // Move one editor between hosts so uncommitted fields survive drawer closure and resize.
 const host = computed(() => props.docked ? dockHost.value : drawerHost.value)
+// A docked panel starts 82 px down (16 px under them), below the project and page-action groups floating over the
+// top of the editor.
 </script>
 
 <template>
@@ -23,8 +25,10 @@ const host = computed(() => props.docked ? dockHost.value : drawerHost.value)
     :id="id"
     ref="dockHost"
     :aria-label="label"
-    class="h-full min-h-0 shrink-0 overflow-hidden border-line bg-panel outline-none"
-    :class="side === 'left' ? 'order-first w-[262px] border-r' : 'order-last w-[328px] border-l'"
+    class="min-h-0 shrink-0 overflow-hidden bg-panel outline-none"
+    :class="side === 'left'
+      ? 'order-first mt-[82px] mb-4 ml-4 w-[280px] rounded-xl border border-control-border/60 shadow-sm'
+      : 'order-last mt-[82px] mb-4 mr-4 w-[340px] rounded-xl border border-control-border/60 shadow-sm'"
     tabindex="-1"
   />
   <Sheet

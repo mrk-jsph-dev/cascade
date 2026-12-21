@@ -1,26 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 test.describe('landing page', () => {
-  test('is prerendered: the HTML already contains the content without running JavaScript', async ({ request }) => {
-    const html = await (await request.get('/')).text()
-    expect(html).toContain('Architect before')
-    expect(html).toContain('Simulations are models, not benchmarks.')
-  })
-
-  test('states the product in plain language and claims only shipped capabilities', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\s*Architect before\s+you vibe\.\s*$/)
-    await expect(page.getByText('Sketch a software architecture, refine its connections and explore how it behaves when parts fail. Cascade runs locally in your browser with no account.')).toBeVisible()
-    const pillars = page.getByRole('region', { name: 'How it works' }).getByRole('heading', { level: 3 })
-    await expect(pillars).toHaveText(['Design visually', 'See how it behaves', 'Catch problems early', 'Generate the foundation'])
-    for (const term of ['Architecture modeling', 'Deterministic simulation', 'Validation', 'Verified .NET scaffold']) {
-      await expect(page.getByRole('region', { name: 'How it works' }).getByText(term, { exact: true })).toBeVisible()
-    }
-    await expect(page.getByRole('region', { name: 'How it works' })).not.toContainText('In development')
-    const who = page.getByRole('region', { name: 'Who it\'s for' })
-    await expect(who).toContainText('Cascade does not replace engineering review.')
-    await who.getByRole('link', { name: 'Who reviews what' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Who reviews what' })).toBeVisible()
+  // The page's content, drawers and example diagram are covered in landing.spec.ts.
+  test('other public pages are prerendered with their own metadata', async ({ request }) => {
+    const templates = await (await request.get('/templates')).text()
+    expect(templates).toContain('<meta name="description" content="A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.">')
+    const docs = await (await request.get('/docs')).text()
+    expect(docs).toContain('<meta name="description" content="How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and .NET code scaffold.">')
   })
 
   test('first Tab reaches the skip link, which moves focus to the main content', async ({ page, browserName }) => {
@@ -32,12 +18,12 @@ test.describe('landing page', () => {
     await expect(skip).toBeVisible()
   })
 
-  test('the sketch and templates links open the canvas and gallery', async ({ page }) => {
+  test('the canvas and templates links open the canvas and gallery', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
     await page.goto('/')
-    await page.getByRole('main').getByRole('link', { name: 'Start sketching' }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Open the canvas' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
   })
 })

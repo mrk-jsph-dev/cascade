@@ -1,31 +1,33 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Kbd } from '~/components/ui/kbd'
-import { formatKeys, useShortcut, useShortcutList } from '~/composables/useShortcuts'
-import { shortcut } from '~/shell/shortcutCatalog'
+import { formatKeys, openShortcutSheet, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcut, useShortcutList } from '~/composables/useShortcuts'
+import { shortcut } from '~/shell/globalShortcuts'
 
 /**
- * Lists every currently registered shortcut, grouped. Opened with `?`. Because it reads the live
- * registry, it shows exactly the bindings active on the current page; Settings lists them all.
+ * Lists every currently registered shortcut, grouped. Opened with `?` or a page's Help button.
+ * "This page" reads the live registry, so it shows exactly the bindings active here; "All pages"
+ * lists the whole catalog. A page can add a note below its keys (`shortcutSheetNote`), such as
+ * the canvas pointer gestures.
  */
-const open = ref(false)
 const groups = useShortcutList()
+const VIEWS = [{ id: 'page' as const, label: 'This page' }, { id: 'all' as const, label: 'All pages' }]
 
 /**
  * The sheet is read rather than operated, so it takes focus itself on open instead of its first
- * focusable element, the "All shortcuts" link: Enter right after `?` must not navigate away.
+ * focusable element, a view switch: Enter right after `?` must not change the view.
  */
 function focusSheet(event: Event): void {
   event.preventDefault()
   document.getElementById('shortcut-sheet')?.focus()
 }
 
+// A page with no shortcuts of its own (the landing page) opts out with `shortcutSheet: false`.
+const route = useRoute()
 useShortcut({
   ...shortcut('help.shortcuts'),
-  handler: () => {
-    open.value = true
-  },
+  when: () => route.meta.shortcutSheet !== false,
+  handler: () => openShortcutSheet('page'),
 })
 </script>
 
@@ -40,10 +42,29 @@ useShortcut({
       <DialogHeader>
         <DialogTitle>Keyboard shortcuts</DialogTitle>
         <DialogDescription class="text-text-muted">
-          Shortcuts available on this page.
+          Shortcuts do not fire while you type in a text field.
         </DialogDescription>
       </DialogHeader>
-      <div class="grid gap-5">
+      <div
+        role="group"
+        aria-label="Show shortcuts for"
+        class="flex gap-1 rounded-lg bg-elevated p-1"
+      >
+        <button
+          v-for="option in VIEWS"
+          :key="option.id"
+          type="button"
+          class="h-7 flex-1 rounded-md text-xs font-medium text-text-muted hover:text-text aria-pressed:bg-panel aria-pressed:text-text aria-pressed:shadow-sm"
+          :aria-pressed="view === option.id"
+          @click="view = option.id"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <div
+        v-if="view === 'page'"
+        class="grid max-h-[60dvh] gap-5 overflow-y-auto"
+      >
         <section
           v-for="group in groups"
           :key="group.group"
@@ -60,28 +81,37 @@ useShortcut({
               <dt class="text-text">
                 {{ entry.description }}
               </dt>
-              <dd class="flex gap-1">
-                <Kbd
-                  v-for="key in formatKeys(entry.keys)"
-                  :key="key"
+              <dd class="flex flex-wrap items-center justify-end gap-1">
+                <template
+                  v-for="(keys, index) in entry.keys"
+                  :key="keys"
                 >
-                  {{ key }}
-                </Kbd>
+                  <span
+                    v-if="index > 0"
+                    class="text-text-muted"
+                  >or</span>
+                  <Kbd
+                    v-for="key in formatKeys(keys)"
+                    :key="key"
+                  >
+                    {{ key }}
+                  </Kbd>
+                </template>
               </dd>
             </div>
           </dl>
         </section>
+        <component
+          :is="shortcutSheetNote.component"
+          v-if="shortcutSheetNote"
+        />
       </div>
-      <p class="text-xs text-text-muted">
-        <NuxtLink
-          to="/app/settings#shortcuts"
-          class="text-mint underline-offset-2 hover:underline"
-          @click="open = false"
-        >
-          All shortcuts
-        </NuxtLink>
-        are listed in Settings.
-      </p>
+      <div
+        v-else
+        class="max-h-[60dvh] overflow-y-auto"
+      >
+        <LazyShortcutReference />
+      </div>
     </DialogContent>
   </Dialog>
 </template>

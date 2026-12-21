@@ -201,7 +201,7 @@ const service = ref({ name: 'Order Service', runtime: 'aspnetcore', replicas: 2,
       </template>
 
       <template #center>
-        <div class="relative flex min-h-0 flex-1 flex-col bg-dot-grid">
+        <div class="relative flex min-h-0 flex-1 flex-col">
           <StateMessage
             kind="empty"
             class="m-auto"

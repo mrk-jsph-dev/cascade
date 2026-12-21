@@ -14,6 +14,8 @@ const props = defineProps<{
   description: string
   icon: Component
   tone: ComponentTone
+  /** `row`: a borderless list row, as in the editor's component library. */
+  variant?: 'card' | 'row'
 }>()
 
 const TONE_CLASS: Record<ComponentTone, string> = {
@@ -25,9 +27,24 @@ const TONE_CLASS: Record<ComponentTone, string> = {
 </script>
 
 <template>
-  <div class="flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-elevated">
+  <div
+    class="flex items-center gap-3 transition-colors hover:bg-elevated"
+    :class="props.variant === 'row' ? 'rounded-md px-2 py-2' : 'rounded-lg border border-line bg-panel px-3 py-2.5 hover:border-line-strong'"
+  >
+    <span
+      v-if="props.variant === 'row'"
+      class="grid size-8 shrink-0 place-items-center rounded-md bg-elevated"
+      aria-hidden="true"
+    >
+      <component
+        :is="props.icon"
+        class="size-4"
+        :class="TONE_CLASS[props.tone]"
+      />
+    </span>
     <component
       :is="props.icon"
+      v-else
       class="size-7 shrink-0"
       :class="TONE_CLASS[props.tone]"
       aria-hidden="true"

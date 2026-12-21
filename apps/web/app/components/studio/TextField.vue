@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
+import { useId } from 'vue'
+import { useCommittedText } from '~/composables/useCommittedText'
 import { Input } from '~/components/ui/input'
 
 /**
@@ -24,47 +25,15 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ commit: [value: string] }>()
 
-const draft = ref(props.value)
-const error = ref<string | null>(null)
 const errorId = useId()
-
-watch(() => props.value, (value) => {
-  draft.value = value
-  error.value = null
+const { draft, error, commit, revert, hold, release, onChange } = useCommittedText(() => props.value, {
+  validate: text => props.validate?.(text) ?? null,
+  onCommit: text => emit('commit', text),
 })
 
-let held = false
-
-function onChange(): void {
-  if (held) {
-    held = false
-    return
-  }
-  commit()
-}
-
 function onEscape(event: KeyboardEvent): void {
-  if (event.target instanceof Element && event.target.closest('[data-preserve-drafts]')) {
-    held = draft.value.trim() !== props.value
-    return
-  }
-  revert()
-}
-
-function commit(): void {
-  held = false
-  const text = draft.value.trim()
-  if (text === props.value) {
-    error.value = null
-    return
-  }
-  error.value = props.validate?.(text) ?? null
-  if (!error.value) emit('commit', text)
-}
-
-function revert(): void {
-  draft.value = props.value
-  error.value = null
+  if (event.target instanceof Element && event.target.closest('[data-preserve-drafts]')) hold()
+  else revert()
 }
 </script>
 
@@ -85,8 +54,8 @@ function revert(): void {
           :aria-invalid="error ? 'true' : undefined"
           :aria-describedby="[describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined"
           @change="onChange"
-          @input="held = false"
-          @focus="held = false"
+          @input="release"
+          @focus="release"
           @keydown.enter.prevent="commit"
           @keydown.escape="onEscape"
         />

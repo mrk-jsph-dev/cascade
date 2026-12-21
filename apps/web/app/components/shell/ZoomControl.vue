@@ -7,7 +7,12 @@ import { computed } from 'vue'
  * the percentage readout is itself a button that resets to 100%. Values are rounded to two
  * decimals so repeated steps never accumulate floating-point drift (0.1 + 0.2 ≠ 0.3).
  */
-const props = withDefaults(defineProps<{ min?: number, max?: number, step?: number }>(), { min: 0.1, max: 2, step: 0.1 })
+/**
+ * `bare` drops the outline and divider, for use inside a floating group that has its own.
+ * `steps: false` drops the ± buttons where width is scarce (phones zoom by pinching); the
+ * readout still resets to 100%.
+ */
+const props = withDefaults(defineProps<{ min?: number, max?: number, step?: number, bare?: boolean, steps?: boolean }>(), { min: 0.1, max: 2, step: 0.1, steps: true })
 const zoom = defineModel<number>({ required: true })
 
 const percent = computed(() => `${Math.round(zoom.value * 100)}%`)
@@ -19,39 +24,45 @@ function set(value: number): void {
 
 <template>
   <div
-    class="flex h-10 items-stretch overflow-hidden rounded-md border border-control-border"
+    class="flex items-stretch overflow-hidden rounded-md"
+    :class="props.bare ? 'h-10' : 'h-10 border border-control-border'"
     role="group"
     aria-label="Zoom"
   >
     <button
+      v-if="props.steps"
       type="button"
-      class="grid w-10 place-items-center text-text hover:bg-elevated disabled:opacity-40"
+      class="grid place-items-center text-text hover:bg-elevated disabled:opacity-40"
+      :class="props.bare ? 'w-10 rounded-md' : 'w-10'"
       aria-label="Zoom out"
       :disabled="zoom <= props.min"
       @click="set(zoom - props.step)"
     >
       <Minus
-        class="size-4"
+        :class="props.bare ? 'size-5' : 'size-4'"
         aria-hidden="true"
       />
     </button>
     <button
       type="button"
-      class="w-16 border-x border-line font-mono text-xs text-text tabular-nums hover:bg-elevated"
+      class="font-mono text-text tabular-nums hover:bg-elevated"
+      :class="props.bare ? 'w-16 rounded-md text-sm' : 'w-16 border-x border-line text-xs'"
       :aria-label="`Zoom ${percent}. Reset to 100%`"
       @click="set(1)"
     >
       {{ percent }}
     </button>
     <button
+      v-if="props.steps"
       type="button"
-      class="grid w-10 place-items-center text-text hover:bg-elevated disabled:opacity-40"
+      class="grid place-items-center text-text hover:bg-elevated disabled:opacity-40"
+      :class="props.bare ? 'w-10 rounded-md' : 'w-10'"
       aria-label="Zoom in"
       :disabled="zoom >= props.max"
       @click="set(zoom + props.step)"
     >
       <Plus
-        class="size-4"
+        :class="props.bare ? 'size-5' : 'size-4'"
         aria-hidden="true"
       />
     </button>

@@ -18,6 +18,8 @@ const studio = useStudioContext()
 const doc = useStudioDocument()
 
 const search = ref('')
+/** The source of a connection just made here; focus returns to it when the dialog closes. */
+let connectedFrom: string | null = null
 const changedEnd = computed(() => studio.reconnectEnd.value?.end)
 const editedEdge = computed(() => studio.reconnectEnd.value ? findEdge(doc.value, studio.reconnectEnd.value.edgeId) : undefined)
 const source = computed(() => (studio.connectFrom.value ? findNode(doc.value, studio.connectFrom.value) : undefined))
@@ -76,6 +78,7 @@ function choose(targetId: string): void {
   if (!from) return
   const { command, edgeId } = connect(from.id, targetId)
   if (studio.execute(command)) {
+    connectedFrom = from.id
     open.value = false
     studio.focus({ edgeId })
   }
@@ -86,15 +89,34 @@ function chooseDraft(targetId: string): void {
   if (!from) return
   const { command, edgeId } = connectAsDraft(from.id, targetId)
   if (studio.execute(command)) {
+    connectedFrom = from.id
     open.value = false
     studio.focus({ edgeId })
   }
+}
+
+/**
+ * After a connection is made, focus goes back to the source component on the canvas, so the next
+ * key press (another C, an arrow nudge) acts from where the user started. Otherwise the dialog
+ * returns focus to its opener as usual.
+ */
+function onCloseAutoFocus(event: Event): void {
+  const nodeId = connectedFrom
+  connectedFrom = null
+  if (!nodeId) return
+  const element = globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"]`)
+  if (!element) return
+  event.preventDefault()
+  element.focus({ preventScroll: true })
 }
 </script>
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="max-w-lg">
+    <DialogContent
+      class="max-w-lg"
+      @close-auto-focus="onCloseAutoFocus"
+    >
       <DialogHeader>
         <DialogTitle>{{ editedEdge ? `Change ${changedEnd}` : `Connect ${source?.name} to…` }}</DialogTitle>
         <DialogDescription v-if="editedEdge">

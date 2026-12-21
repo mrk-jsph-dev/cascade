@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, shallowReactive } from 'vue'
+import { computed, markRaw, onScopeDispose, ref, shallowReactive, shallowRef, type Component } from 'vue'
 
 /**
  * Application-wide keyboard shortcut registry.
@@ -144,6 +144,32 @@ export function useShortcut(definition: ShortcutDefinition): void {
   onScopeDispose(unregister)
 }
 
+/** Whether the shortcut sheet is open: `?` opens it, and so does a page's Help button. */
+export const shortcutSheetOpen = ref(false)
+/** What the sheet lists: the shortcuts registered on this page, or the whole catalog. */
+export const shortcutSheetView = ref<'page' | 'all'>('page')
+
+/** Opens the shortcut sheet at `view`. */
+export function openShortcutSheet(view: 'page' | 'all' = 'page'): void {
+  shortcutSheetView.value = view
+  shortcutSheetOpen.value = true
+}
+
+/**
+ * A note the shortcut sheet shows below the keys, set by the page it belongs to. Its content lives
+ * in that page's code, so other pages do not load it.
+ */
+export const shortcutSheetNote = shallowRef<{ component: Component } | null>(null)
+
+/** Shows `note` in the shortcut sheet for the lifetime of the calling component. */
+export function useShortcutSheetNote(note: Component): void {
+  const entry = { component: markRaw(note) }
+  shortcutSheetNote.value = entry
+  onScopeDispose(() => {
+    if (shortcutSheetNote.value === entry) shortcutSheetNote.value = null
+  })
+}
+
 /** Read-only view of registered shortcuts, grouped for display. */
 export function useShortcutList() {
   return computed(() => {
@@ -153,7 +179,16 @@ export function useShortcutList() {
       list.push(shortcut)
       groups.set(shortcut.group, list)
     }
-    return [...groups.entries()].map(([group, shortcuts]) => ({ group, shortcuts }))
+    // Alternative bindings of one action (a letter and a number key, say) share a row.
+    return [...groups.entries()].map(([group, shortcuts]) => {
+      const rows = new Map<string, { id: string, description: string, keys: string[] }>()
+      for (const entry of shortcuts) {
+        const row = rows.get(entry.description)
+        if (row) row.keys.push(entry.keys)
+        else rows.set(entry.description, { id: entry.id, description: entry.description, keys: [entry.keys] })
+      }
+      return { group, shortcuts: [...rows.values()] }
+    })
   })
 }
 

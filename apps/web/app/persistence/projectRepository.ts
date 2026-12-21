@@ -158,6 +158,18 @@ export class ProjectRepository {
   }
 
   /**
+   * A project's document for display only, such as the workspace's mini-diagram: validated like an
+   * import (and migrated in memory), but nothing is written. Null when it is missing or damaged;
+   * opening the project reports the details.
+   */
+  async preview(projectId: string): Promise<CascadeDocument | null> {
+    const record = await this.db.documents.get(projectId)
+    if (!record) return null
+    const result = await importDocument(record.text)
+    return result.ok ? result.document : null
+  }
+
+  /**
    * Saves `document` as the project's current version. `document.updatedAt` is stored as given;
    * callers set it when the content changes. An autosave revision is added when the newest one is
    * older than AUTOSAVE_REVISION_INTERVAL_MS.
