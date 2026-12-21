@@ -4,6 +4,7 @@ import { SlidersHorizontal } from '@lucide/vue'
 import { computed } from 'vue'
 import { useStudioContext } from '~/composables/useStudio'
 import { clearOfChips, type ArchEdgeData, type FlowEdge } from '~/studio/projection'
+import { labelAnchor, pathVertices } from '~/utils/edgeLabel'
 
 /**
  * A connection: a rounded orthogonal path with an arrow at the target and a pill label naming its
@@ -11,6 +12,10 @@ import { clearOfChips, type ArchEdgeData, type FlowEdge } from '~/studio/project
  * dashed and draft connections are dotted with a "Draft" label, so the label and the stroke
  * pattern distinguish kinds without relying on color.
  * Validation problems are marked on the label with text as well as color.
+ *
+ * The label sits on the line, centred on the path's longest straight run (never on a bend), and
+ * never wraps. The edge-label layer is painted below the nodes, so the label is lifted above them
+ * (as the Edit action is) and stays readable where two cards sit close together.
  */
 const props = defineProps<EdgeProps<FlowEdge>>()
 const studio = useStudioContext()
@@ -35,7 +40,7 @@ const geometry = computed(() => getSmoothStepPath({
 }))
 
 // The label, its Edit action and its chips stay clear of the cards' overlay chips.
-const labelPoint = computed(() => clearOfChips({ x: geometry.value[1], y: geometry.value[2] }, data.value.avoid ?? []))
+const labelPoint = computed(() => clearOfChips(labelAnchor(pathVertices(geometry.value[0])), data.value.avoid ?? []))
 
 const stroke = computed(() => props.selected
   ? 'var(--color-mint)'
@@ -55,9 +60,10 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
   />
   <EdgeLabelRenderer>
     <div
-      class="nodrag nopan pointer-events-none absolute rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium text-text"
+      class="nodrag nopan pointer-events-none absolute z-[1001] rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
       :class="[data.kind === 'draft' ? 'border-dashed italic' : '', props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border']"
       :style="{ transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px)` }"
+      data-edge-label
     >
       {{ data.label }}<span
         v-if="data.problem"
@@ -83,7 +89,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
     </button>
     <div
       v-if="data.chips?.length"
-      class="nodrag nopan pointer-events-none absolute flex w-max max-w-[240px] flex-col items-center gap-1"
+      class="nodrag nopan pointer-events-none absolute z-[1001] flex w-max max-w-[240px] flex-col items-center gap-1"
       :style="{ transform: `translate(-50%, 0) translate(${labelPoint.x}px, ${labelPoint.y + 14}px)` }"
     >
       <DesignChip

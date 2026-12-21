@@ -40,13 +40,13 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
 
   await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet (Simulation)' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet · Simulation' })).toBeVisible()
   const runButton = page.getByRole('button', { name: 'Run simulation' }).first()
   await expect(runButton).toBeEnabled({ timeout: 30_000 })
   await runButton.click()
   await expect(page.getByTestId('run-status')).toContainText('Simulation completed', { timeout: 60_000 })
 
-  for (const [path, heading] of [['/', /Architect before/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
+  for (const [path, heading] of [['/', /Map it before/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }

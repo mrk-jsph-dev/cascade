@@ -1,14 +1,17 @@
-// Curated example architectures offered as templates. Each document is validated (schema,
-// references, outbox usage) by the @cascade/model test suite.
+// Templates offered in the gallery: a minimal starter, then curated example architectures. Each
+// document is validated (schema, references, outbox usage in the examples) by the @cascade/model
+// test suite; the engine's StarterTemplateTests record what the starter reports and leaves open.
 import type { CascadeDocument } from '@cascade/model'
 import ecommerce from '@cascade/model/examples/ecommerce.cascade.json'
 import flashSale from '@cascade/model/examples/flash-sale.cascade.json'
 import notifications from '@cascade/model/examples/notifications.cascade.json'
 import wallet from '@cascade/model/examples/wallet.cascade.json'
+import starter from '@cascade/model/templates/starter.cascade.json'
 
 export interface ArchitectureTemplate {
   id: string
-  guidePath: string
+  /** A docs page that walks through the template; the starter has none. */
+  guidePath?: string
   tags: string[]
   document: CascadeDocument
 }
@@ -18,10 +21,11 @@ export interface ArchitectureTemplate {
 const asDocument = (value: unknown) => value as CascadeDocument
 
 export const TEMPLATES: readonly ArchitectureTemplate[] = [
-  { id: 'ecommerce', guidePath: '/docs/pattern-ecommerce', tags: ['Event-driven', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
-  { id: 'flash-sale', guidePath: '/docs/pattern-flash-sale', tags: ['Burst traffic', 'Rate limiting', 'Circuit breaker'], document: asDocument(flashSale) },
-  { id: 'wallet', guidePath: '/docs/pattern-digital-wallet', tags: ['Ledger', 'Fraud screening', 'Outbox'], document: asDocument(wallet) },
-  { id: 'notifications', guidePath: '/docs/pattern-notifications', tags: ['Queue', 'Dead-letter', 'External providers'], document: asDocument(notifications) },
+  { id: 'starter', tags: ['Starter', 'Open decisions'], document: asDocument(starter) },
+  { id: 'ecommerce', guidePath: '/docs/pattern-ecommerce', tags: ['Messaging', 'Simulation', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
+  { id: 'flash-sale', guidePath: '/docs/pattern-flash-sale', tags: ['Messaging', 'Simulation', 'Burst traffic', 'Rate limiting'], document: asDocument(flashSale) },
+  { id: 'wallet', guidePath: '/docs/pattern-digital-wallet', tags: ['Messaging', 'Simulation', 'Ledger', 'Outbox'], document: asDocument(wallet) },
+  { id: 'notifications', guidePath: '/docs/pattern-notifications', tags: ['Messaging', 'Simulation', 'Queue', 'Dead-letter'], document: asDocument(notifications) },
 ]
 
 export function findTemplate(id: string): ArchitectureTemplate | undefined {

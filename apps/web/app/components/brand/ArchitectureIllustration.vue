@@ -13,7 +13,7 @@ const edges = ['M240 68V112', 'M150 139H120', 'M240 164V208', 'M240 260V288H125V
 </script>
 
 <template>
-  <figure class="rounded-xl border border-line bg-panel bg-dot-grid p-6">
+  <figure class="rounded-xl border border-line bg-panel p-6">
     <svg
       viewBox="0 0 440 380"
       role="img"

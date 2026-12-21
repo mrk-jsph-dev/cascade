@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { DOCS_PAGES, DOCS_SECTIONS } from '~/docs/pages'
+import { DOCS_PAGES } from '~/docs/pages'
 
 /**
- * Frame of a documentation page: site header, the section navigation and the article. Title,
+ * Frame of a documentation page: site header, the side navigation, a breadcrumb and the article. Title,
  * meta description and the previous/next links come from the docs registry by the page's path,
  * so pages contain only their body. Body elements get their typography from the scoped `:deep`
  * rules below instead of per-element utility classes.
@@ -18,7 +18,6 @@ const page = computed(() => {
 })
 const previous = computed(() => DOCS_PAGES[index.value - 1])
 const next = computed(() => DOCS_PAGES[index.value + 1])
-const sections = DOCS_SECTIONS.map(section => ({ section, pages: DOCS_PAGES.filter(p => p.section === section) }))
 
 useSeoMeta({
   title: () => `${page.value.title} · Cascade docs`,
@@ -29,39 +28,29 @@ useSeoMeta({
 <template>
   <div class="flex min-h-dvh flex-col bg-canvas">
     <SiteHeader />
-    <div class="mx-auto grid w-full max-w-6xl gap-10 px-6 py-10 md:grid-cols-[13rem_1fr]">
-      <nav
-        aria-label="Documentation"
-        class="grid content-start gap-5 text-sm"
-      >
-        <NuxtLink
-          to="/docs"
-          class="rounded-md text-text-muted hover:text-text"
-        >
-          All documentation
-        </NuxtLink>
-        <div
-          v-for="group in sections"
-          :key="group.section"
-          class="grid gap-1"
-        >
-          <p class="text-xs font-medium tracking-wide text-text-muted uppercase">
-            {{ group.section }}
-          </p>
-          <NuxtLink
-            v-for="link in group.pages"
-            :key="link.path"
-            :to="link.path"
-            class="rounded-md px-2 py-1 text-text-muted hover:text-text aria-[current=page]:bg-elevated aria-[current=page]:text-text"
-          >
-            {{ link.title }}
-          </NuxtLink>
-        </div>
-      </nav>
+    <div class="mx-auto grid w-full max-w-[1296px] gap-10 px-5 py-10 sm:px-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[16rem_minmax(0,1fr)]">
+      <DocsNav />
       <main
         id="main"
         class="grid min-w-0 content-start gap-8"
       >
+        <nav
+          aria-label="Breadcrumb"
+          class="-mb-6 text-xs text-text-muted"
+        >
+          <ol class="flex flex-wrap gap-1">
+            <li>
+              <NuxtLink
+                to="/docs"
+                class="hover:text-text hover:underline"
+              >Documentation</NuxtLink>
+            </li>
+            <li aria-hidden="true">
+              /
+            </li>
+            <li>{{ page.section }}</li>
+          </ol>
+        </nav>
         <article class="docs-prose min-w-0 max-w-3xl">
           <h1>{{ page.title }}</h1>
           <p class="docs-lead">
@@ -76,7 +65,7 @@ useSeoMeta({
           <NuxtLink
             v-if="previous"
             :to="previous.path"
-            class="text-text-muted hover:text-text"
+            class="text-mint hover:underline"
           >
             <span aria-hidden="true">←</span> {{ previous.title }}
           </NuxtLink>
@@ -84,7 +73,7 @@ useSeoMeta({
           <NuxtLink
             v-if="next"
             :to="next.path"
-            class="text-text-muted hover:text-text"
+            class="text-mint hover:underline"
           >
             {{ next.title }} <span aria-hidden="true">→</span>
           </NuxtLink>
@@ -95,35 +84,38 @@ useSeoMeta({
 </template>
 
 <style scoped>
-/* Colors use the --cascade-* tokens and sizes follow the type scale in main.css (14 / 16 / 20 /
-   24 px) as rem values: the Tailwind theme is declared with `@theme inline`, which inlines its
-   values into utilities, so --text-* and most --color-* custom properties are not emitted and
-   var() references to them would resolve to nothing. */
+/* Colors use the --cascade-* tokens. Text sizes are px so reading text is 16 px whatever the
+   root size; the Tailwind theme is declared with `@theme inline`, which inlines its values into
+   utilities, so --text-* and most --color-* custom properties are not emitted and var()
+   references to them would resolve to nothing. */
 .docs-prose {
   color: var(--cascade-text-muted);
-  font-size: 0.875rem;
+  font-size: 16px;
   line-height: 1.7;
 }
 .docs-prose :deep(h1) {
   color: var(--cascade-text);
-  font-size: 1.5rem;
+  font-size: clamp(32px, 5vw, 44px);
   font-weight: 600;
-  line-height: 1.25;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
 .docs-lead {
-  margin-top: 0.5rem;
-  font-size: 1rem;
+  margin-top: 0.75rem;
+  font-size: 18px;
 }
 .docs-prose :deep(h2) {
-  margin-top: 2.25rem;
+  margin-top: 2.5rem;
   color: var(--cascade-text);
-  font-size: 1.25rem;
+  font-size: 24px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 .docs-prose :deep(h3) {
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
   color: var(--cascade-text);
-  font-size: 1rem;
+  font-size: 18px;
   font-weight: 600;
 }
 .docs-prose :deep(p),
@@ -188,9 +180,12 @@ useSeoMeta({
 .docs-prose :deep(table) {
   width: 100%;
   border-collapse: collapse;
+  font-size: 14px;
 }
 .docs-prose :deep(th),
 .docs-prose :deep(td) {
+  /* Long words wrap inside cells so a table fits a 320 px viewport without scrolling the page. */
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--cascade-line);
   padding: 0.5rem 0.75rem 0.5rem 0;
   text-align: left;

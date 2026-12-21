@@ -201,6 +201,16 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
     })
   }
 
+  /** A project's document for its mini-diagram; null when it cannot be read. */
+  async function preview(projectId: string): Promise<CascadeDocument | null> {
+    try {
+      return await (await storage()).repository.preview(projectId)
+    }
+    catch {
+      return null
+    }
+  }
+
   function exportProject(project: ProjectRecord) {
     return run('export the project', async () => {
       const { fileName, text } = await (await storage()).repository.export(project.id)
@@ -261,6 +271,6 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
 
   return {
     status, projects, estimate, usage, openProjects, busy, importError, restoreReport, reminder,
-    refresh, create, createFrom, importFile, backupAll, exportProject, duplicate, remove, removeAll, clearAll, snoozeReminder,
+    refresh, create, createFrom, importFile, backupAll, preview, exportProject, duplicate, remove, removeAll, clearAll, snoozeReminder,
   }
 }

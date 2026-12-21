@@ -10,7 +10,7 @@ import { deleteElements, renameNode, setTrafficTarget, updateNode } from '~/stud
 import { isServiceLike, operationsOf } from '~/studio/documentEdits'
 import { isDefault } from '~/studio/defaultValues'
 import { FIELD_HELP } from '~/studio/fieldHelp'
-import { displayName, envVar, slug, unique } from '~/studio/fieldRules'
+import { componentNameRule, envVar, slug, unique } from '~/studio/fieldRules'
 import { DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 import { applicationOf } from '~/studio/designCommands'
@@ -41,7 +41,7 @@ function patchSim(label: string, key: string, patch: Record<string, unknown>): v
   studio.execute(updateNode(props.node.id, label, n => ({ ...n, sim: { ...n.sim, ...patch } }) as Node, `sim.${key}`))
 }
 
-const nameRule = unique(displayName, () => doc.value.nodes.filter(n => n.id !== props.node.id).map(n => n.name), 'component')
+const nameRule = componentNameRule(() => doc.value.nodes.filter(n => n.id !== props.node.id).map(n => n.name))
 const slugRule = unique(slug, () => doc.value.nodes.filter(n => n.id !== props.node.id).map(n => n.slug), 'component')
 
 const NONE = '__none__'
@@ -59,10 +59,16 @@ const activeTraffic = computed(() => {
   return scenario?.traffic.filter(t => t.sourceNodeId === props.node.id) ?? []
 })
 
-const tab = ref('general')
-watch(() => props.node.id, () => {
-  tab.value = 'general'
-})
+/**
+ * The open tab belongs to the page, so it survives a change of selection: the inspector follows
+ * the selection and keeps the tab when the new component has it. Resilience and Operations exist
+ * only for components with operations; any other component falls back to General.
+ */
+const tab = defineModel<string>('tab', { default: 'general' })
+const OPERATION_TABS = new Set(['resilience', 'operations'])
+watch([() => props.node.id, hasOperations, tab], () => {
+  if (OPERATION_TABS.has(tab.value) && !hasOperations.value) tab.value = 'general'
+}, { immediate: true })
 
 const nodeScope = computed(() => ({ level: 'component' as const, targetId: props.node.id }))
 const technologyCount = computed(() => {

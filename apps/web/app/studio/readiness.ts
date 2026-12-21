@@ -2,6 +2,7 @@
 // still open. Derived from the document and the latest validation report; nothing is stored.
 import { ARCHITECTURE_STYLES, type CascadeDocument, type Decision } from '@cascade/model'
 import type { ValidationIssue } from '~/engine/protocol'
+import { blocksPlan } from '~/validation/issueRules'
 import { CAPABILITY_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
 
 /**
@@ -105,7 +106,7 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
     visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
   }
 
-  const contradictions = issues.filter(issue => issue.severity === 'error' && issue.scope === 'model').length
+  const contradictions = issues.filter(blocksPlan).length
   const level: ReadinessLevel = contradictions > 0
     ? 'contradiction'
     : doc.nodes.length === 0 || drafts > 0

@@ -26,7 +26,7 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'en' },
       title: 'Cascade',
       meta: [
-        { name: 'description', content: 'Design distributed systems visually, break them virtually, generate them for real. Free, private, runs in your browser.' },
+        { name: 'description', content: 'Map your software architecture and generate a technical plan package for your coding agent. Free, no account, runs in your browser.' },
         { name: 'color-scheme', content: 'light' },
         { name: 'theme-color', content: '#fafbf9' },
       ],
@@ -63,6 +63,13 @@ export default defineNuxtConfig({
   typescript: { strict: true },
   telemetry: false,
   hooks: {
+    // No speculative <link rel="prefetch"> for lazy chunks: they are fetched when first used, and
+    // the service worker caches every chunk for offline use in the background. Without this,
+    // Chromium downloads the tooltip positioning code on every cold page load before any tooltip
+    // has opened.
+    'build:manifest'(manifest) {
+      for (const resource of Object.values(manifest)) resource.prefetch = false
+    },
     // /dev/* benchmark pages are compiled only when CASCADE_DEV_PAGES=1, so production output
     // contains neither their routes nor their code.
     'pages:extend'(pages) {

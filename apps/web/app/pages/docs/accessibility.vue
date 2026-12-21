@@ -45,7 +45,11 @@
         Arranging components on the canvas is designed for a pointer. Positions do not change how the
         design behaves or what is generated.
       </li>
-      <li>On narrow screens the design is read-only; editing needs a wider window.</li>
+      <li>
+        Below 1024 px wide, the Design page stays editable, but editing simulation scenarios and
+        Code scaffold settings needs a wider window. Simulations can still be run and watched, and
+        the scaffold reviewed and downloaded.
+      </li>
     </ul>
 
     <h2>Report a problem</h2>

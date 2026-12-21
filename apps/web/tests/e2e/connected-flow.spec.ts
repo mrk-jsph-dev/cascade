@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { settleToasts } from './helpers'
+import { backToProjects, settleToasts, tools } from './helpers'
 
 // Connection legibility, draft handling, clipboard shortcuts and save-failure recovery in the
 // Connected Flow design workspace, against the static build.
@@ -49,14 +49,15 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
   test(`Escape in an inspector field at ${width} px keeps the draft uncommitted`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/app/sketch')
-    await page.getByRole('button', { name: width > 1000 ? 'Add component' : 'Quick add component', exact: true }).click()
+    await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
     await page.getByRole('button', { name: /^Add Service / }).click()
+    if (width <= 1000) await page.getByRole('button', { name: 'Done', exact: true }).click()
     const node = page.locator('.vue-flow__node-arch')
     await expect(node).toContainText('Service')
 
-    const details = page.getByRole('button', { name: 'Edit details', exact: true })
+    const details = page.getByRole('button', { name: 'Sidebar', exact: true })
     await details.click()
-    const inspector = page.getByRole(surface, { name: 'Inspector' })
+    const inspector = page.getByRole(surface, { name: 'Details' })
     const name = inspector.getByRole('textbox', { name: 'Name', exact: true })
     await name.fill('Payments')
     await page.keyboard.press('Escape')
@@ -75,7 +76,7 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
 test('copy shortcuts leave page text and empty selections to the browser', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
   await page.getByRole('button', { name: /^Add Service / }).click()
   await page.getByRole('button', { name: 'Close panel' }).click()
   // A bubble-phase listener runs after the capture-phase shortcut dispatcher.
@@ -87,7 +88,8 @@ test('copy shortcuts leave page text and empty selections to the browser', async
     return page.evaluate(() => document.body.dataset.copyPrevented)
   }
 
-  await page.locator('.vue-flow__pane').click({ position: { x: 20, y: 20 } })
+  // Below the selection panel in the left column, and clear of the card in the middle.
+  await page.locator('.vue-flow__pane').click({ position: { x: 500, y: 700 } })
   expect(await copyPrevented()).toBe('false')
 
   await page.locator('.vue-flow__node-arch').click()
@@ -109,13 +111,13 @@ test('a failed save explains blocked navigation, offers leaving, and its toast p
   await failProjectWrites(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await page.getByRole('button', { name: 'Add component', exact: true }).click()
+  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
   await page.getByRole('button', { name: /^Add Service / }).click()
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible()
 
   const toaster = page.locator('[data-sonner-toaster]')
   await expect(toaster).toHaveAttribute('data-sonner-theme', 'light')
-  await page.getByRole('link', { name: 'Back to projects' }).click()
+  await backToProjects(page)
   const blocked = page.locator('[data-sonner-toast]', { hasText: 'Your latest changes are not saved.' })
   await expect(blocked).toBeVisible()
   await expect(page).toHaveURL(/\/design/)

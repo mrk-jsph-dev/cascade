@@ -17,7 +17,7 @@ const LINKS = [
 </script>
 
 <template>
-  <header class="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 sm:gap-8 sm:px-5">
+  <header class="flex h-[64px] shrink-0 items-center gap-3 border-b border-line bg-canvas px-3 sm:gap-8 sm:px-8">
     <NuxtLink
       to="/"
       class="rounded-md"
@@ -33,13 +33,13 @@ const LINKS = [
     </NuxtLink>
     <nav
       aria-label="Main"
-      class="flex items-center gap-1"
+      class="flex h-full items-stretch gap-1 sm:gap-3"
     >
       <NuxtLink
         v-for="link in LINKS"
         :key="link.to"
         :to="link.to"
-        class="rounded-md px-2 py-2 text-sm text-text-muted sm:px-3 hover:text-text aria-[current=page]:bg-elevated aria-[current=page]:text-text [&.router-link-active]:bg-elevated [&.router-link-active]:text-text"
+        class="-mb-px flex items-center border-b-2 border-transparent px-1.5 text-sm text-text-muted hover:text-text aria-[current=page]:border-mint aria-[current=page]:font-medium aria-[current=page]:text-mint [&.router-link-active]:border-mint [&.router-link-active]:font-medium [&.router-link-active]:text-mint"
       >
         {{ link.label }}
       </NuxtLink>

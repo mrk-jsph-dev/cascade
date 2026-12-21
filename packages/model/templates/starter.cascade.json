@@ -1,0 +1,276 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 2,
+  "id": "template-starter",
+  "name": "Starter: web app, API and database",
+  "description": "A minimal three-part starting point: a web app calling an API that stores data in a database. Add the details you know and leave the rest open.",
+  "style": null,
+  "createdAt": "2026-12-20T00:00:00.000Z",
+  "updatedAt": "2026-12-20T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "service",
+      "id": "n-web",
+      "name": "Web app",
+      "slug": "web-app",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-api",
+      "name": "API",
+      "slug": "api",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-web-api",
+      "source": {
+        "nodeId": "n-web"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-api-db",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "layout": {
+    "nodes": [
+      {
+        "nodeId": "n-web",
+        "x": 0,
+        "y": 0
+      },
+      {
+        "nodeId": "n-api",
+        "x": 300,
+        "y": 0
+      },
+      {
+        "nodeId": "n-db",
+        "x": 600,
+        "y": 0
+      }
+    ],
+    "groups": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [
+      {
+        "nodeId": "n-web",
+        "responsibilities": [
+          "Illustrative: modeled as a Service because Cascade has no client type."
+        ]
+      },
+      {
+        "nodeId": "n-api",
+        "responsibilities": [
+          "Illustrative: modeled as a Service because Cascade has no client type."
+        ]
+      },
+      {
+        "nodeId": "n-db",
+        "responsibilities": [
+          "Illustrative: modeled as a Service because Cascade has no client type."
+        ]
+      }
+    ],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "tech-api-hosting",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "local",
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        }
+      }
+    ],
+    "patterns": [],
+    "qualityRequirements": [
+      {
+        "id": "qr-api-reliability",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "requirement": "How reliable the API must be is not decided yet.",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved",
+          "rationale": "Illustrative example"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": []
+  }
+}

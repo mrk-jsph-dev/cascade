@@ -44,6 +44,13 @@ function close(focus = true): void {
   studio.connectionEditor.value = null
 }
 
+/** A draft opened by a double-click starts at its purpose field rather than the first control. */
+function onOpenAutoFocus(event: Event): void {
+  if (!editor.value?.focusIntent || edge.value?.kind !== 'draft') return
+  event.preventDefault()
+  void nextTick(() => document.querySelector<HTMLInputElement>('[data-connection-popover] [data-draft-intent] input')?.focus())
+}
+
 function restoreFocus(event: Event): void {
   event.preventDefault()
   const anchor = restoreTo
@@ -117,6 +124,7 @@ function configure(): void {
       :aria-label="props.docked ? 'Connection' : undefined"
       data-connection-popover
       data-testid="connection-popover"
+      @open-auto-focus="onOpenAutoFocus"
       @close-auto-focus="restoreFocus"
     >
       <component
@@ -211,6 +219,7 @@ function configure(): void {
           class="grid gap-1.5"
         >
           <TextField
+            data-draft-intent
             label="Purpose"
             :value="intent"
             :validate="intentRule"

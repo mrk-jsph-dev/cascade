@@ -6,7 +6,7 @@ import { TEMPLATES } from '~/utils/templates'
 
 useSeoMeta({
   title: 'Templates · Cascade',
-  description: 'Example distributed architectures to start from: e-commerce, flash sale, digital wallet and notification hub.',
+  description: 'A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.',
 })
 
 const workspace = useWorkspace()
@@ -22,23 +22,32 @@ async function open(template: ArchitectureTemplate): Promise<void> {
     <SiteHeader />
     <main
       id="main"
-      class="mx-auto grid w-full max-w-6xl content-start gap-8 px-6 py-10"
+      class="mx-auto grid w-full max-w-[1296px] content-start px-5 py-10 sm:px-8 sm:py-14"
     >
-      <div class="grid gap-1">
-        <h1 class="text-xl font-semibold text-text">
+      <div class="grid gap-4 border-b border-line pb-8">
+        <h1 class="text-4xl font-semibold tracking-tight text-text sm:text-5xl">
           Templates
         </h1>
-        <p class="max-w-2xl text-sm text-text-muted">
-          Complete example architectures with operations, contracts and simulation scenarios. Each
-          one uses the transactional outbox for events published alongside database writes, and
-          idempotent consumers for redelivered messages. Opening one creates your own copy.
+        <p class="max-w-3xl text-base/relaxed text-text-muted">
+          Open one to get your own copy, ready to edit.
         </p>
+        <details class="max-w-3xl text-sm text-text-muted">
+          <summary class="w-fit cursor-pointer font-medium text-text hover:text-mint">
+            About the examples
+          </summary>
+          <p class="mt-2 text-sm/relaxed">
+            The minimal starter keeps its decisions open. The examples have operations, contracts and
+            simulation scenarios, written to demonstrate messaging and simulation. Each uses the
+            transactional outbox for events published alongside database writes, and idempotent
+            consumers for redelivered messages. They record no technologies, patterns or quality
+            requirements, so a plan generated from one lists those as not specified.
+          </p>
+        </details>
       </div>
-      <ul class="grid gap-6 md:grid-cols-2">
+      <ul class="grid divide-y divide-line">
         <li
           v-for="template in TEMPLATES"
           :key="template.id"
-          class="grid"
         >
           <TemplateCard
             :template="template"

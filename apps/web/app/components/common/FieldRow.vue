@@ -24,44 +24,55 @@ const helpId = useId()
 </script>
 
 <template>
-  <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] items-center gap-x-2">
-    <div class="flex min-w-0 items-center gap-1.5">
-      <Label
-        :for="id"
-        class="text-sm leading-snug font-normal text-text"
-      >{{ props.label }}</Label>
-      <Tooltip v-if="props.help">
-        <TooltipTrigger
-          class="rounded-sm text-text-muted hover:text-text"
-          :aria-label="`About ${props.label}`"
-        >
-          <Info
-            class="size-3.5"
-            aria-hidden="true"
-          />
-        </TooltipTrigger>
-        <TooltipContent>{{ props.help }}</TooltipContent>
-      </Tooltip>
+  <!--
+    A narrow container (the inspector card, a drawer) stacks the label above a full-width control,
+    so the label, its help and its Default tag are never squeezed by the control.
+  -->
+  <div class="@container">
+    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] items-center gap-x-2 @max-[340px]:grid-cols-[minmax(0,1fr)_auto] @max-[340px]:gap-y-1.5">
+      <div class="flex min-w-0 items-center gap-1.5 @max-[340px]:col-span-2">
+        <Label
+          :for="id"
+          class="text-sm leading-snug font-normal text-text"
+        >{{ props.label }}</Label>
+        <Tooltip v-if="props.help">
+          <!-- A 24 px target (WCAG 2.5.8) around the 14 px icon. -->
+          <TooltipTrigger
+            class="grid size-6 place-items-center rounded-sm text-text-muted hover:text-text"
+            :aria-label="`About ${props.label}`"
+          >
+            <Info
+              class="size-3.5"
+              aria-hidden="true"
+            />
+          </TooltipTrigger>
+          <TooltipContent>{{ props.help }}</TooltipContent>
+        </Tooltip>
+        <span
+          v-if="props.help"
+          :id="helpId"
+          class="sr-only"
+        >{{ props.help }}</span>
+        <span
+          v-if="props.isDefault"
+          class="shrink-0 rounded-sm border border-line px-1 text-2xs text-text-muted"
+          data-testid="default-tag"
+        >Default</span>
+      </div>
+      <div
+        class="min-w-0"
+        :class="props.unit ? undefined : '@max-[340px]:col-span-2'"
+      >
+        <slot
+          :id="id"
+          :described-by="props.help ? helpId : undefined"
+        />
+      </div>
       <span
-        v-if="props.help"
-        :id="helpId"
-        class="sr-only"
-      >{{ props.help }}</span>
-      <span
-        v-if="props.isDefault"
-        class="shrink-0 rounded-sm border border-line px-1 text-2xs text-text-muted"
-        data-testid="default-tag"
-      >Default</span>
+        class="w-6 text-xs text-text-muted"
+        :class="props.unit ? undefined : '@max-[340px]:hidden'"
+        :aria-hidden="!props.unit"
+      >{{ props.unit }}</span>
     </div>
-    <div class="min-w-0">
-      <slot
-        :id="id"
-        :described-by="props.help ? helpId : undefined"
-      />
-    </div>
-    <span
-      class="w-6 text-xs text-text-muted"
-      :aria-hidden="!props.unit"
-    >{{ props.unit }}</span>
   </div>
 </template>

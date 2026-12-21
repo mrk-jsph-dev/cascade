@@ -1,4 +1,33 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+
+/** The Design editor's tool island: canvas tools, the component kinds and More components. */
+export const tools = (page: Page): Locator => page.getByRole('toolbar', { name: 'Canvas tools' })
+
+/**
+ * Opens the Design editor's sidebar at `tab` (Details, Review or Quality). The tab names can carry
+ * a count, such as "Review (3)", so they match by prefix.
+ */
+export async function openSidebar(page: Page, tab: 'Details' | 'Review' | 'Quality'): Promise<Locator> {
+  const toggle = page.getByRole('button', { name: 'Sidebar', exact: true })
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
+  const tabButton = page.getByRole('tab', { name: new RegExp(`^${tab}`) })
+  if (await tabButton.getAttribute('aria-selected') !== 'true') await tabButton.click()
+  return page.locator('#design-details')
+}
+
+/** Runs an entry of the Design editor's View options menu (bottom left), such as Fit canvas. */
+export async function viewOption(page: Page, name: string | RegExp): Promise<void> {
+  const button = page.getByRole('button', { name: 'View options', exact: true })
+  await button.click()
+  await page.getByRole('menuitem', { name }).click()
+  // The menu returns focus to its button as it closes; wait, so later focus moves are not undone.
+  await expect(button).toBeFocused()
+}
+
+/** Fits the Design canvas to its components. */
+export async function fitCanvas(page: Page): Promise<void> {
+  await viewOption(page, 'Fit canvas')
+}
 
 /**
  * Waits until no toast is mid-transition. axe blends colors through ancestor opacity, so a toast
@@ -18,4 +47,26 @@ export async function importDocument(page: Page, doc: { name: string }): Promise
   await page.locator('input[type="file"]').setInputFiles({ name: 'design.cascade.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect(page).toHaveURL(/\/app\/p\/[^/]+\/design$/)
   await expect(page.getByRole('heading', { level: 1, name: doc.name })).toBeVisible()
+}
+
+/** Shows the Design page's Canvas or Outline, through the View options menu. */
+export async function showView(page: Page, view: 'Canvas' | 'Outline'): Promise<void> {
+  const button = page.getByRole('button', { name: 'View options', exact: true })
+  await button.click()
+  const item = page.getByRole('menuitem', { name: view === 'Outline' ? 'Show outline' : 'Show canvas' })
+  if (await item.count()) await item.click()
+  else await page.keyboard.press('Escape')
+  await expect(button).toBeFocused()
+}
+
+/** Opens an entry of the Design page's project menu, such as Code scaffold, Settings or Export project. */
+export async function fromMore(page: Page, name: string): Promise<void> {
+  await page.getByTestId('project-menu').click()
+  await page.getByRole('menuitem', { name }).click()
+}
+
+/** Leaves the Design page for the local projects list through the project menu. */
+export async function backToProjects(page: Page): Promise<void> {
+  await page.getByTestId('project-menu').click()
+  await page.getByRole('menuitem', { name: 'Local projects' }).click()
 }

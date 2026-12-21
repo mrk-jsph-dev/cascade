@@ -7,7 +7,7 @@ async function openLab(page: Page, template: string): Promise<void> {
   await page.goto('/templates')
   await page.getByRole('article', { name: template }).getByRole('button', { name: 'Open as copy' }).click()
   await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: `${template} (Simulation)` })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: `${template} · Simulation` })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Run simulation' }).first()).toBeEnabled({ timeout: 30_000 })
 }
 
@@ -18,7 +18,9 @@ function engineWorker(page: Page) {
 }
 
 async function startLongRun(page: Page): Promise<void> {
-  // A long scenario, so the run is still going when the engine fails.
+  // A long scenario, so the run is still going when the engine fails. The scenario picker is in
+  // the settings panel, which the run island opens.
+  await page.getByRole('toolbar', { name: 'Run' }).getByRole('button', { name: /simulation settings$/ }).click()
   await page.getByRole('combobox', { name: 'Active scenario' }).click()
   await page.getByRole('option', { name: 'Payment provider outage', exact: true }).click()
   await page.getByRole('button', { name: 'Run simulation' }).first().click()

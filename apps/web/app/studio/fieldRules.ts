@@ -63,3 +63,8 @@ export function unique(rule: FieldRule, taken: () => Iterable<string>, what: str
     return null
   }
 }
+
+/** A component's name: a display name no other component in the document already uses. */
+export function componentNameRule(names: () => Iterable<string>): FieldRule {
+  return unique(displayName, names, 'component')
+}
