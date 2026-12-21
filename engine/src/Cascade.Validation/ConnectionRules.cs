@@ -41,6 +41,9 @@ public static class ConnectionRules
 
             // A draft has no meaning yet, so any two different components may be linked by one.
             "draft" => true,
+
+            // Components Cascade does not simulate are related to others only by described use.
+            "uses" => source is DescriptiveNode || target is DescriptiveNode,
             _ => false,
         };
 

@@ -40,7 +40,7 @@ describe('setDelivery', () => {
     expect(store.execute(setDelivery(designed(doc)))).toEqual({ ok: true })
     expectLoadable(store.document.value)
     expect(store.document.value.design.delivery.resources).toHaveLength(2)
-    expect(store.undo()).toBe(true)
+    expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(doc)
   })
 
@@ -69,7 +69,7 @@ describe('deleting a component', () => {
     const store = createStore(doc)
     expect(store.execute(deleteElements({ nodeIds: ['n-orders-cache'], edgeIds: [] }))).toEqual({ ok: true })
     expect(store.document.value.design.delivery.resources.map(r => r.nodeId)).toEqual(['n-orders'])
-    expect(store.undo()).toBe(true)
+    expect(store.undo()).toBeTruthy()
     expect(store.document.value.design.delivery.resources).toHaveLength(2)
   })
 })

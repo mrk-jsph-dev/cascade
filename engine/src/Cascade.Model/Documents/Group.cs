@@ -8,4 +8,7 @@ public sealed record Group
 
     /// <summary>Display name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>A page the group links to, if any.</summary>
+    public string? LinkPageId { get; init; }
 }

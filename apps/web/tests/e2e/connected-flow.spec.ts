@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { backToProjects, settleToasts, tools } from './helpers'
+import { backToProjects, openLibrary, settleToasts } from './helpers'
 
 // Connection legibility, draft handling, clipboard shortcuts and save-failure recovery in the
 // Connected Flow design workspace, against the static build.
@@ -49,7 +49,7 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
   test(`Escape in an inspector field at ${width} px keeps the draft uncommitted`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/app/sketch')
-    await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+    await openLibrary(page)
     await page.getByRole('button', { name: /^Add Service / }).click()
     if (width <= 1000) await page.getByRole('button', { name: 'Done', exact: true }).click()
     const node = page.locator('.vue-flow__node-arch')
@@ -76,7 +76,7 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
 test('copy shortcuts leave page text and empty selections to the browser', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   await page.getByRole('button', { name: /^Add Service / }).click()
   await page.getByRole('button', { name: 'Close panel' }).click()
   // A bubble-phase listener runs after the capture-phase shortcut dispatcher.
@@ -111,7 +111,7 @@ test('a failed save explains blocked navigation, offers leaving, and its toast p
   await failProjectWrites(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   await page.getByRole('button', { name: /^Add Service / }).click()
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible()
 

@@ -17,6 +17,7 @@ using Cascade.Validation;
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]
+//   cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]
 //   cascade rules [--out file.json]
 //
 // Exit codes: 0 success, 1 runtime failure or validation failure, 2 usage error.
@@ -28,6 +29,7 @@ try
         "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
         "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
         "plan" when args.Length >= 2 => PlanDocument(args[1], new CliOptions(args[2..])),
+        "images" when args.Length >= 2 => PageImagesOf(args[1], new CliOptions(args[2..])),
         "rules" => WriteRules(new CliOptions(args[1..])),
         _ => Usage(),
     };
@@ -143,6 +145,21 @@ static int PlanDocument(string path, CliOptions options)
     return 0;
 }
 
+// One page as an SVG (--page), or every page in a ZIP: the same bytes as the browser's image export.
+static int PageImagesOf(string path, CliOptions options)
+{
+    string output = options.GetString("--out") ?? throw new UsageException("--out is required");
+    CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
+    string? pageId = options.GetString("--page");
+    byte[] bytes = pageId is null
+        ? PageImages.Archive(document)
+        : new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(PageImages.Svg(document, pageId));
+    File.WriteAllBytes(output, bytes);
+    string sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes));
+    Console.WriteLine($$"""{"bytes":{{bytes.Length}},"sha256":"{{sha256}}"}""");
+    return 0;
+}
+
 // "--include infrastructure,pipeline" asks for the optional reference artifacts; each is included only
 // when it is available for the design, exactly as in the browser's export dialog.
 static PlanOptions PlanOptionsFrom(string? include)
@@ -182,6 +199,7 @@ static int Usage()
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
         "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]\n" +
+        "       cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]\n" +
         "       cascade rules [--out file.json]");
     return 2;
 }

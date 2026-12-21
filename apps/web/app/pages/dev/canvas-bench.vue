@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Development-only page (excluded from production builds) that measures frame times for the
 // largest supported graph, 100 nodes and 300 edges, with flow particles drawn on one <canvas>
+// (`?scale=2` or `?scale=3` multiplies both, to record the headroom above the limits)
 // layered over the graph. Drawing every particle in a single 2D-canvas pass costs one paint per
 // frame, whereas animating each edge as its own SVG/DOM element would add style and layout work
 // per edge. Particle counts on this page are fixed per edge, solely to load the renderer;
@@ -11,8 +12,9 @@ import type { CanvasBenchmarkResults } from '~/types/benchmarks'
 
 type ArchNode = Node<{ label: string, subtitle: string }, 'arch'>
 
-const NODE_COUNT = 100
-const EDGE_COUNT = 300
+const SCALE = Math.min(3, Math.max(1, Number.parseInt(String(useRoute().query.scale ?? '1'), 10) || 1))
+const NODE_COUNT = 100 * SCALE
+const EDGE_COUNT = 300 * SCALE
 const NODE_WIDTH = 180
 const NODE_HEIGHT = 54
 const PHASE_MS = 3000
@@ -100,6 +102,7 @@ async function onInit(instance: VueFlowInstance<ArchNode>): Promise<void> {
   catch (error) {
     results.error = error instanceof Error ? error.message : JSON.stringify(error)
   }
+  results.scale = SCALE
   results.complete = true
   window.__canvasBench = toRaw(results)
 }

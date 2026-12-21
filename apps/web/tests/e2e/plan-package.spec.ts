@@ -131,7 +131,7 @@ test('a contradiction blocks the package, explains why, and still exports the de
   const doc = JSON.parse(readFileSync(join(REPO, 'packages/model/fixtures/readiness/simple-ready.cascade.json'), 'utf8'))
   const orders = doc.nodes.find((node: { id: string }) => node.id === 'n-orders')
   orders.spec.operations[1].trigger = { ...orders.spec.operations[1].trigger, method: 'POST', path: '/orders' }
-  doc.layout.viewport = { x: 120, y: -40, zoom: 1.5 }
+  doc.pages[0].layout.viewport = { x: 120, y: -40, zoom: 1.5 }
   await importDocument(page, doc)
 
   await page.getByTestId('generate-plan').click()
@@ -153,7 +153,7 @@ test('a contradiction blocks the package, explains why, and still exports the de
   const path = join(mkdtempSync(join(tmpdir(), 'cascade-plan-')), 'architecture.json')
   await file.saveAs(path)
   const exported = JSON.parse(readFileSync(path, 'utf8'))
-  expect(exported.layout.viewport).toEqual({ x: 0, y: 0, zoom: 1 })
+  expect(exported.pages[0].layout.viewport).toEqual({ x: 0, y: 0, zoom: 1 })
   expect(exported.nodes).toEqual(doc.nodes)
   expect(exported.design).toEqual(doc.design)
 })

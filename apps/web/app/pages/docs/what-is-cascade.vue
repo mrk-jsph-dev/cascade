@@ -34,9 +34,9 @@
       </li>
       <li>
         <strong>Generate plan.</strong> Generate plan downloads a ZIP with Markdown documents, a
-        JSON copy of the design and, when there are components, an SVG diagram. The set of
-        documents depends on what you have specified, and a design with blocking errors cannot be
-        exported as a plan. Business requirements are not included; supply them separately.
+        JSON copy of the design and an SVG diagram for each architecture page that is not empty.
+        The set of documents depends on what you have specified, and a design with blocking errors
+        cannot be exported as a plan. Business requirements are not included; supply them separately.
         The package includes <code>PLAN-PROMPT.md</code>, written for whichever coding agent you
         use, and states its own readiness: a draft is marked as a draft. When every hosted component
         is mapped to Azure Container Apps, Azure Service Bus or Azure Database for PostgreSQL, you

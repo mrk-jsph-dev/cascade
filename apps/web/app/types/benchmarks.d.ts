@@ -21,7 +21,18 @@ export interface EngineBenchmarkResults {
   binary?: RunMeasurement
   json?: RunMeasurement
   cancelLatencyMs?: number
+  /** Validation and plan preview of synthetic multi-page documents at multiples of the limits. */
+  documents?: DocumentMeasurement[]
   error?: string
+}
+
+export interface DocumentMeasurement {
+  scale: number
+  nodes: number
+  edges: number
+  pages: number
+  validateMs: number
+  planPreviewMs: number
 }
 
 export interface FramePhaseResult {
@@ -34,6 +45,8 @@ export interface FramePhaseResult {
 
 export interface CanvasBenchmarkResults {
   complete: boolean
+  /** Multiple of the 100-node / 300-edge limits drawn. */
+  scale?: number
   phases: FramePhaseResult[]
   error?: string
 }

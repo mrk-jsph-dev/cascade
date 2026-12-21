@@ -20,7 +20,7 @@ const TERMS: ReadonlyArray<{ term: string, definition: string }> = [
   { term: 'Latency', definition: 'How long something takes, such as a database read or a call to another service.' },
   { term: 'Operation', definition: 'Something a component does, triggered by an HTTP request or a message, made of steps such as calling another service, querying a database or publishing a message.' },
   { term: 'Percentile (p50, p99)', definition: 'p50 is the median: half of the requests were faster. p99 means 99 out of 100 requests were faster; it shows the slow tail that averages hide.' },
-  { term: 'Plan package', definition: 'The ZIP that Generate plan downloads: Markdown documents, a JSON copy of the design and, when there are components, an SVG diagram, for a coding agent to plan from. It does not contain business requirements.' },
+  { term: 'Plan package', definition: 'The ZIP that Generate plan downloads: Markdown documents, a JSON copy of the design and an SVG diagram for each architecture page that is not empty, for a coding agent to plan from. It does not contain business requirements.' },
   { term: 'Practice score', definition: 'How many of the recommended-practice checks that apply to the design it passes, shown as passed out of applicable.' },
   { term: 'Queue', definition: 'A channel that delivers each message to exactly one of its consumers, so several workers can share the load.' },
   { term: 'Rate limit', definition: 'A cap on how many requests are accepted per second; requests above it are refused.' },

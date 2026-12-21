@@ -2,7 +2,7 @@
 // tests/limits.test.ts keeps the two in step.
 
 /** Current document schema version. Older versions are migrated on open and import. */
-export const CURRENT_SCHEMA_VERSION = 3
+export const CURRENT_SCHEMA_VERSION = 4
 
 /** Value of the `format` field that identifies a Cascade document. */
 export const DOCUMENT_FORMAT = 'cascade.architecture'
@@ -21,6 +21,8 @@ export const MAX_EDGES = 300
 export const MAX_GROUPS = 50
 export const MAX_CONTRACTS = 200
 export const MAX_SCENARIOS = 20
+export const MAX_PAGES = 20
+export const MAX_ANNOTATIONS_PER_PAGE = 200
 
 /** Maximum number of integrity issues reported for one document. */
 export const MAX_REPORTED_ISSUES = 20

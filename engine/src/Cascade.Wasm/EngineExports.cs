@@ -224,6 +224,19 @@ public static partial class EngineExports
         return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document, options));
     }
 
+    /// <summary>Draws one page of a document as a static SVG, as the plan package draws its diagrams.</summary>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    /// <param name="pageId">The id of the page to draw.</param>
+    [JSExport]
+    public static string PageSvg(string documentJson, string pageId) =>
+        PageImages.Svg(CascadeDocumentSerializer.Deserialize(documentJson), pageId);
+
+    /// <summary>Every page of a document as SVGs in one deterministic ZIP archive.</summary>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    [JSExport]
+    public static byte[] PageImagesArchive(string documentJson) =>
+        PageImages.Archive(CascadeDocumentSerializer.Deserialize(documentJson));
+
     private static long PendingOutputBytes(ISimulationRun run) =>
         run is SimulationRun simulation ? simulation.PendingOutputBytes : (long)run.Log.PendingCount * EventLog.RecordSize;
 

@@ -77,6 +77,7 @@ const KIND_DESCRIPTION = {
   persistence: 'Database access (SQL)',
   cache: 'Cache access',
   draft: 'Not chosen yet (draft)',
+  uses: 'Described relationship (not simulated)',
 } as const
 
 function refine(): void {

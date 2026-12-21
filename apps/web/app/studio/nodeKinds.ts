@@ -1,10 +1,36 @@
-// Presentation of each component kind: palette entry with a plain-language line about what the
-// kind is for, icon and tone. Kept apart from the pure document modules so they stay free of UI
-// dependencies.
-import type { NodeKind } from '@cascade/model'
-import { Activity, Box, Cog, Database, Globe, Inbox, Layers, Zap, type LucideIcon } from '@lucide/vue'
+// Presentation of each component kind: the kind catalog (kindCatalog.ts) with its icons resolved
+// to glyphs. Kept apart from the pure document modules so they stay free of UI dependencies.
+import type { Node, NodeKind } from '@cascade/model'
+import {
+  Activity, AppWindow, Archive, Bell, Box, ChartBar, Cog, Cpu, Database, File, Globe, Inbox, KeyRound, Layers, Lock, Network, Search,
+  Smartphone, SquareFunction, User, Zap, type LucideIcon,
+} from '@lucide/vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
-import { NODE_KIND_DESCRIPTION, NODE_KIND_LABEL, NODE_TONE } from '~/utils/architecturePreview'
+import { KIND_DEFINITIONS, type KindGroup, type KindIcon } from './kindCatalog'
+
+export const KIND_ICON: Record<KindIcon, LucideIcon> = {
+  activity: Activity,
+  layers: Layers,
+  box: Box,
+  cog: Cog,
+  inbox: Inbox,
+  database: Database,
+  zap: Zap,
+  globe: Globe,
+  appWindow: AppWindow,
+  smartphone: Smartphone,
+  function: SquareFunction,
+  keyRound: KeyRound,
+  archive: Archive,
+  network: Network,
+  cpu: Cpu,
+  file: File,
+  lock: Lock,
+  search: Search,
+  user: User,
+  bell: Bell,
+  chart: ChartBar,
+}
 
 export interface NodeKindInfo {
   kind: NodeKind
@@ -12,27 +38,24 @@ export interface NodeKindInfo {
   description: string
   icon: LucideIcon
   tone: ComponentTone
-  group: 'Compute' | 'Messaging' | 'Storage' | 'Other'
+  group: KindGroup
+  simulated: boolean
 }
 
-const info = (kind: NodeKind, icon: LucideIcon, group: NodeKindInfo['group']): NodeKindInfo =>
-  ({ kind, label: NODE_KIND_LABEL[kind], description: NODE_KIND_DESCRIPTION[kind], icon, tone: NODE_TONE[kind], group })
-
 /** In palette order. */
-export const NODE_KINDS: readonly NodeKindInfo[] = [
-  info('gateway', Layers, 'Compute'),
-  info('service', Box, 'Compute'),
-  info('worker', Cog, 'Compute'),
-  info('broker', Inbox, 'Messaging'),
-  info('database', Database, 'Storage'),
-  info('cache', Zap, 'Storage'),
-  info('trafficSource', Activity, 'Other'),
-  info('external', Globe, 'Other'),
-]
+export const NODE_KINDS: readonly NodeKindInfo[] = KIND_DEFINITIONS.map(k => ({
+  kind: k.kind, label: k.label, description: k.description, icon: KIND_ICON[k.icon], tone: k.tone, group: k.group, simulated: k.simulated,
+}))
 
 export const NODE_KIND_INFO = Object.fromEntries(NODE_KINDS.map(k => [k.kind, k])) as Record<NodeKind, NodeKindInfo>
 
-export const PALETTE_GROUPS = ['Compute', 'Messaging', 'Storage', 'Other'] as const
+export const PALETTE_GROUPS: readonly KindGroup[] = ['Compute', 'Messaging', 'Storage', 'Clients and edge', 'Other']
+
+/** The glyph a component is drawn with: its kind's, or for a custom component the one it chose. */
+export function nodeIcon(node: Pick<Node, 'kind' | 'spec'>): LucideIcon {
+  if (node.kind === 'custom') return KIND_ICON[(node.spec as { icon: KindIcon }).icon]
+  return NODE_KIND_INFO[node.kind].icon
+}
 
 /** MIME type of palette drags; the payload is the node kind. */
 export const PALETTE_DRAG_TYPE = 'application/x-cascade-node-kind'

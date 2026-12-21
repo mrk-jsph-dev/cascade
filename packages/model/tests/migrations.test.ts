@@ -40,9 +40,9 @@ describe('migrateDocument', () => {
   it('upgrades version 2 by adding an empty delivery design and nothing else', () => {
     const v2 = JSON.parse(readText('fixtures/full.v2.cascade.json')) as Record<string, unknown>
     const before = structuredClone(v2)
-    const result = migrateDocument(v2)
+    const result = migrateDocument(v2, MIGRATIONS.slice(0, 3))
     expect(result).toMatchObject({ fromVersion: 2, toVersion: 3 })
-    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.v3.cascade.json'))
     const doc = result.document as CascadeDocument
     // The scaffold's deployment profile is not a deployment decision, so nothing is read from it.
     expect(doc.design.delivery).toEqual({
@@ -58,7 +58,37 @@ describe('migrateDocument', () => {
   })
 
   it('leaves a version 2 design that is not an object for the schema validator', () => {
-    expect(migrateDocument({ schemaVersion: 2, design: 'nonsense' }).document).toEqual({ schemaVersion: 3, design: 'nonsense' })
+    expect(migrateDocument({ schemaVersion: 2, design: 'nonsense' }, MIGRATIONS.slice(0, 3)).document).toEqual({ schemaVersion: 3, design: 'nonsense' })
+  })
+
+  it('upgrades version 3 by moving the layout into one Overview page and nothing else', () => {
+    const v3 = JSON.parse(readText('fixtures/full.v3.cascade.json')) as Record<string, unknown>
+    const before = structuredClone(v3)
+    const result = migrateDocument(v3)
+    expect(result).toMatchObject({ fromVersion: 3, toVersion: 4 })
+    // Byte-identical to the current fixture, so pages sits where layout was (schema order).
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    const doc = result.document as CascadeDocument
+    expect(doc.pages).toEqual([{ id: 'overview', name: 'Overview', kind: 'architecture', layout: before.layout, annotations: [] }])
+    const { pages: _pages, schemaVersion: _version, ...rest } = doc
+    const { layout: _layout, schemaVersion: _oldVersion, ...oldRest } = before
+    expect(rest).toEqual(oldRest)
+    expect(Object.keys(doc)).not.toContain('layout')
+    expect(v3).toEqual(before)
+  })
+
+  it('round-trips a migrated version 3 document through serialization unchanged', () => {
+    const migrated = migrateDocument(JSON.parse(readText('fixtures/full.v3.cascade.json'))).document as CascadeDocument
+    const again = migrateDocument(JSON.parse(serializeDocument(migrated)))
+    expect(again).toMatchObject({ fromVersion: 4, toVersion: 4 })
+    expect(again.document).toEqual(migrated)
+  })
+
+  it('carries a version 3 layout that is not an object into the page for the schema validator', () => {
+    expect(migrateDocument({ schemaVersion: 3, layout: 'nonsense' }).document).toEqual({
+      schemaVersion: 4,
+      pages: [{ id: 'overview', name: 'Overview', kind: 'architecture', layout: 'nonsense', annotations: [] }],
+    })
   })
 
   it('upgrades version 0 through every step to the current version', () => {
@@ -70,7 +100,7 @@ describe('migrateDocument', () => {
 
   it('leaves current documents unchanged', () => {
     const doc = readDocument('fixtures/full.cascade.json')
-    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 3, toVersion: 3 })
+    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 4, toVersion: 4 })
   })
 
   it('places keys missing from the node list after the known ones, sorted', () => {
@@ -78,7 +108,7 @@ describe('migrateDocument', () => {
       schemaVersion: 0,
       nodes: [{ id: 'b' }, { id: 'a' }],
       layout: { nodes: { z: { x: 1, y: 1 }, a: { x: 2, y: 2 }, y: { x: 3, y: 3 }, b: { x: 4, y: 4 } } },
-    })
+    }, MIGRATIONS.slice(0, 1))
     const layout = (result.document as { layout: { nodes: Array<{ nodeId: string }> } }).layout
     expect(layout.nodes.map(p => p.nodeId)).toEqual(['b', 'a', 'y', 'z'])
   })
@@ -89,7 +119,7 @@ describe('migrateDocument', () => {
   })
 
   it.each([
-    [4, /newer version of Cascade/],
+    [5, /newer version of Cascade/],
     [-1, /Unknown schema version/],
     [0.5, /Unknown schema version/],
     ['1', /Unknown schema version/],

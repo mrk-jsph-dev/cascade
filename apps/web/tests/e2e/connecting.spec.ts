@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { fitCanvas, settleToasts, showView, tools } from './helpers'
+import { fitCanvas, openLibrary, settleToasts, showView } from './helpers'
 
 type Side = 'top' | 'right' | 'bottom' | 'left'
 
@@ -8,7 +8,7 @@ async function design(page: Page, kinds: string[], width = 1440): Promise<void> 
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/app/sketch')
   await showView(page, 'Outline')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
   // Below 1280 px the library is a drawer that stays open for repeated adds until Done.
   for (const kind of kinds) await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
@@ -233,12 +233,12 @@ test.describe('Connect mode', () => {
     await expect(mode).toHaveAttribute('aria-pressed', 'true')
     // The component added last is still selected, so it is the source.
     await expect(banner).toContainText('tap the component to connect Cache to.')
-    await page.mouse.click(20, 450)
+    await page.mouse.click(130, 740)
     await expect(banner).toContainText('tap the component to connect from.')
 
     await card(page, 'Service').click()
     await expect(banner).toContainText('tap the component to connect Service to.')
-    await page.mouse.click(20, 450)
+    await page.mouse.click(130, 740)
     await expect(banner).toContainText('tap the component to connect from.')
     await expect(live(page)).toHaveText('Source cleared. Tap the component to connect from.')
 

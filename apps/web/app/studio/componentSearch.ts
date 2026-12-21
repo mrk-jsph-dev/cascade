@@ -1,11 +1,8 @@
 // Component search for the library (and any other place that lets the user pick a kind to add).
-// Words people use for parts Cascade has no kind for are mapped to the nearest kinds, with a hint
-// that states the gap instead of relabeling a kind as something it does not model.
+// Words people use for parts are mapped to the kinds that model them, so "frontend" finds Web app
+// and "bucket" finds Object storage.
 import type { NodeKind } from '@cascade/model'
 import { NODE_KINDS, type NodeKindInfo } from '~/studio/nodeKinds'
-
-/** Shown when a search names a browser or client app, which Cascade does not model. */
-export const CLIENT_APP_HINT = 'There is no web-app or client component yet. A Service is the closest fit, but Cascade models it as something that handles requests, not as a browser app, including in simulation and the plan. Name it to say what it is.'
 
 interface Alias {
   /** Normalized terms (see `normalize`). */
@@ -16,7 +13,11 @@ interface Alias {
 
 const ALIASES: readonly Alias[] = [
   { terms: ['backend', 'api'], kinds: ['service', 'gateway'] },
-  { terms: ['webapp', 'frontend', 'client'], kinds: ['service'], hint: CLIENT_APP_HINT },
+  { terms: ['webapp', 'frontend', 'client', 'spa', 'website'], kinds: ['webApp', 'mobileApp'] },
+  { terms: ['serverless', 'lambda'], kinds: ['function'] },
+  { terms: ['auth', 'login', 'signin', 'sso', 'oauth', 'oidc'], kinds: ['identityProvider'] },
+  { terms: ['blob', 'bucket', 'files', 's3'], kinds: ['objectStorage'] },
+  { terms: ['edge', 'contentdelivery'], kinds: ['cdn'] },
 ]
 
 /**

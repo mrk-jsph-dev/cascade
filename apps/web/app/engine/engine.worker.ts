@@ -32,6 +32,8 @@ interface EngineExports {
   Catalog(): string
   PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): string
   PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): Uint8Array
+  PageSvg(documentJson: string, pageId: string): string
+  PageImagesArchive(documentJson: string): Uint8Array
 }
 
 const MAX_UNACKED_BATCHES = 4
@@ -243,6 +245,14 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       case 'plan.archive':
         await planArchive(request)
         break
+      case 'page.svg':
+        post({ type: 'page.svg', requestId: request.requestId, svg: requireEngine().PageSvg(request.document, request.pageId) })
+        break
+      case 'page.images': {
+        const archive = toTransferable(requireEngine().PageImagesArchive(request.document))
+        post({ type: 'page.images', requestId: request.requestId, archive, sha256: await sha256Hex(archive) }, [archive])
+        break
+      }
     }
   }
   catch (error) {

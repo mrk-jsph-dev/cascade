@@ -66,6 +66,27 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void Described_components_connect_only_by_uses_and_cannot_fail()
+    {
+        CascadeDocument doc = Examples.Ecommerce_(d =>
+        {
+            d["nodes"]!.AsArray().Add(JsonNode.Parse("""{"kind":"webApp","id":"n-web","name":"Web","slug":"web","color":"violet","spec":{},"sim":{}}"""));
+            d.Edges().Add(JsonNode.Parse("""{"kind":"uses","id":"e-web","source":{"nodeId":"n-web"},"target":{"nodeId":"n-gateway"},"spec":{"description":"Calls the API"}}"""));
+            d.Edges().Add(JsonNode.Parse("""{"kind":"uses","id":"e-bad","source":{"nodeId":"n-orders"},"target":{"nodeId":"n-orders-db"},"spec":{}}"""));
+            JsonArray faults = d["simulation"]!["scenarios"]![0]!["faults"]!.AsArray();
+            faults.Add(JsonNode.Parse("""{"type":"crash","id":"f-web","nodeId":"n-web","startMs":0,"durationMs":1000}"""));
+            faults.Add(JsonNode.Parse("""{"type":"partition","id":"f-uses","edgeId":"e-web","startMs":0,"durationMs":1000}"""));
+        });
+
+        ValidationReport report = ArchitectureValidator.Validate(doc);
+
+        Assert.DoesNotContain(report.Issues, i => i.Target.EdgeId == "e-web" && i.Code is "CAS-E003" or "CAS-W005" or "CAS-E013");
+        Assert.Contains(report.Issues, i => i.Target.EdgeId == "e-bad" && i.Severity == IssueSeverity.Error);
+        Assert.Contains(report.Issues, i => i.Code == "CAS-E105" && i.Target.NodeId == "n-web" && i.Message.Contains("not simulated", StringComparison.Ordinal));
+        Assert.Contains(report.Issues, i => i.Code == "CAS-E105" && i.Target.EdgeId == "e-web" && i.Message.Contains("uses relationships are not simulated", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Draft_connections_are_allowed_between_any_two_different_components()
     {
         CascadeDocument doc = Examples.Ecommerce_(d => d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-shoppers")));
@@ -216,8 +237,8 @@ public sealed class RuleTests
             d["nodes"] = new JsonArray();
             d["edges"] = new JsonArray();
             d["groups"] = new JsonArray();
-            d["layout"]!["nodes"] = new JsonArray();
-            d["layout"]!["groups"] = new JsonArray();
+            d["pages"]![0]!["layout"]!["nodes"] = new JsonArray();
+            d["pages"]![0]!["layout"]!["groups"] = new JsonArray();
             d["simulation"]!["scenarios"]![0]!["traffic"] = new JsonArray();
             d["simulation"]!["scenarios"]![1]!["traffic"] = new JsonArray();
             d["simulation"]!["scenarios"]![1]!["faults"] = new JsonArray();

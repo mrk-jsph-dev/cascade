@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openSidebar, showView, tools } from './helpers'
+import { choosePicker, openLibrary, openSidebar, showView, tools } from './helpers'
 
 const library = (page: Page): Locator => page.getByRole('complementary', { name: 'Components' })
 const search = (page: Page): Locator => library(page).getByRole('searchbox', { name: 'Search components' })
-/** More components, at the end of the tool island: opens the component library. */
-const more = (page: Page): Locator => tools(page).getByRole('button', { name: 'More components', exact: true })
+/** Add component, at the top of the build rail: its popover links to the component library. */
+const more = (page: Page): Locator => choosePicker(page)
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 const card = (page: Page, name: string): Locator =>
   cards(page).filter({ has: page.locator('.arch-node span.font-semibold').getByText(name, { exact: true }) })
@@ -46,7 +46,7 @@ test.describe('empty canvas', () => {
   test('welcomes with how to start, and More components opens the library card with its search focused', async ({ page }) => {
     await blank(page, 1440)
     await expect(page.getByTestId('canvas-empty')).toContainText('Pick a component in the toolbar, or press 1 to 7, then click where it goes.')
-    await more(page).click()
+    await openLibrary(page)
     await expect(library(page)).toBeVisible()
     await expect(search(page)).toBeFocused()
     expect((await axe(page, '#design-library')).violations.map(v => v.id)).toEqual([])
@@ -62,7 +62,7 @@ test.describe('empty canvas', () => {
 
   test('docks the library as an inset card below the project menu at 1440 px', async ({ page }) => {
     await blank(page, 1440)
-    await more(page).click()
+    await openLibrary(page)
     const panel = page.locator('#design-library')
     await expect(panel).toBeVisible()
     const box = (await panel.boundingBox())!
@@ -83,7 +83,7 @@ test.describe('empty canvas', () => {
   test('has no welcome and no placing tools when editing is unavailable', async ({ page, context }) => {
     await blank(page, 1440)
     // Placing a component saves the project; a second tab of it is read-only.
-    await more(page).click()
+    await openLibrary(page)
     await pick(page, 'Service')
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('canvas-empty')).toBeVisible()
@@ -95,21 +95,21 @@ test.describe('empty canvas', () => {
       await expect(second.getByTestId('canvas-empty')).toContainText('This architecture has no components yet.', { timeout: 1000 })
     }).toPass()
     await expect(second.getByRole('heading', { name: 'Start your architecture' })).toHaveCount(0)
-    await expect(tools(second).getByRole('button', { name: 'Place Service', exact: true })).toBeDisabled()
+    await expect(tools(second).getByRole('button', { name: 'Add component', exact: true })).toBeDisabled()
   })
 })
 
 for (const width of [850, 320]) {
   test(`the library drawer stays open for repeated adds at ${width} px, and Escape returns focus to its opener`, async ({ page }) => {
     await blank(page, width, 800)
-    await more(page).click()
+    await openLibrary(page)
     await expect(page.getByRole('dialog', { name: 'Components' })).toBeVisible()
     await expect(search(page)).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(library(page)).toBeHidden()
     await expect(more(page)).toBeFocused()
 
-    await more(page).click()
+    await openLibrary(page)
     const added = library(page).getByTestId('library-added')
     await expect(added).toHaveText('Choose components to add.')
     for (const kind of ['Service', 'Service', 'Database']) {
@@ -128,9 +128,9 @@ for (const width of [850, 320]) {
 }
 
 test.describe('component search', () => {
-  test('maps backend, API and client words to the nearest kinds, and states the client-app gap', async ({ page }) => {
+  test('maps backend, API and client words to the kinds that model them', async ({ page }) => {
     await blank(page, 1440)
-    await more(page).click()
+    await openLibrary(page)
     const hint = library(page).getByTestId('component-search-hint')
     const shown = () => library(page).locator('[data-kind]').evaluateAll(items => items.map(item => item.getAttribute('data-kind')))
 
@@ -138,29 +138,23 @@ test.describe('component search', () => {
     expect(await shown()).toEqual(['gateway', 'service'])
     await expect(hint).toHaveText('')
 
-    await search(page).fill('web app')
-    expect(await shown()).toEqual(['service'])
-    await expect(hint).toContainText('There is no web-app or client component yet.')
-    await expect(hint).toBeVisible()
-    await expect(search(page)).toHaveAttribute('aria-describedby', 'component-search-hint')
-
-    for (const term of ['frontend', 'client']) {
+    for (const term of ['web app', 'frontend', 'client']) {
       await search(page).fill(term)
-      expect(await shown()).toEqual(['service'])
-      await expect(hint).toContainText('A Service is the closest fit')
+      expect(await shown()).toEqual(['webApp', 'mobileApp'])
+      await expect(hint).toHaveText('')
     }
   })
 
   test('explains a search with no match and clears it', async ({ page }) => {
     await blank(page, 1440)
-    await more(page).click()
+    await openLibrary(page)
     await search(page).fill('kubernetes')
     await expect(library(page)).toContainText('No matching components')
     await expect(library(page)).toContainText('Nothing matches “kubernetes”.')
     await library(page).getByRole('button', { name: 'Clear search' }).click()
     await expect(search(page)).toHaveValue('')
     await expect(search(page)).toBeFocused()
-    await expect(library(page).locator('[data-kind]')).toHaveCount(8)
+    await expect(library(page).locator('[data-kind]')).toHaveCount(15)
   })
 })
 
@@ -200,7 +194,7 @@ test.describe('/ shortcut', () => {
 
   test('types into text fields and is listed in the shortcut sheet', async ({ page }) => {
     await blank(page, 1440)
-    await more(page).click()
+    await openLibrary(page)
     await pick(page, 'Service')
     await library(page).getByRole('button', { name: 'Close panel' }).click()
     const name = (await openSidebar(page, 'Details')).getByRole('textbox', { name: 'Name', exact: true })
@@ -219,7 +213,7 @@ test.describe('/ shortcut', () => {
 test('new components stay fully in view when the canvas is zoomed in and crowded', async ({ page }) => {
   await blank(page, 1440)
   for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Zoom in' }).click()
-  await more(page).click()
+  await openLibrary(page)
   for (let index = 0; index < 6; index++) {
     await pick(page, 'Service')
     await expect(cards(page)).toHaveCount(index + 1)
@@ -231,7 +225,7 @@ test.describe('first connection', () => {
   for (const width of [1440, 850]) {
     test(`two Services and a Database are placed and connected in 7 actions at ${width} px`, async ({ page }) => {
       await blank(page, width)
-      await more(page).click() // 1
+      await openLibrary(page) // 1
       for (const kind of ['Service', 'Service', 'Database']) await pick(page, kind) // 2–4
       await library(page).getByRole('button', { name: width >= 1280 ? 'Close panel' : 'Done', exact: true }).click() // 5
       await expect(library(page)).toBeHidden()
@@ -248,7 +242,7 @@ test.describe('first connection', () => {
 
   test('two Services and a Database are placed and connected in 9 actions at 320 px with Connect mode', async ({ page }) => {
     await blank(page, 320, 800)
-    await more(page).click() // 1
+    await openLibrary(page) // 1
     // Picked so the last one added, which stays selected, becomes Connect mode's source.
     for (const kind of ['Database', 'Service', 'Service']) await pick(page, kind) // 2–4
     await library(page).getByRole('button', { name: 'Done', exact: true }).click() // 5

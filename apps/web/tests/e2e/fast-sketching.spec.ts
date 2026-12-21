@@ -125,6 +125,22 @@ test.describe('tool keys and selection', () => {
     await expect(page.getByRole('dialog', { name: 'Connect Database to…' })).toBeVisible()
   })
 
+  test('the pointer over the canvas follows the tool: crosshair to draw, text, copy to place, hand to pan', async ({ page }) => {
+    await blank(page)
+    // The library draws the pane's pointer on an overlay, so both are read.
+    const pointer = () => page.locator('.vue-flow__pane').evaluate(pane => [getComputedStyle(pane).cursor, getComputedStyle(pane, '::before').cursor])
+    const expectPointer = (cursor: string) => expect.poll(pointer).toEqual([cursor, cursor])
+
+    for (const [key, cursor] of [['r', 'crosshair'], ['f', 'crosshair'], ['a', 'crosshair'], ['n', 'crosshair'], ['t', 'text'], ['s', 'copy'], ['h', 'grab']] as const) {
+      await page.keyboard.press(key)
+      await expectPointer(cursor)
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('v')
+    }
+    await page.keyboard.press('c')
+    await expectPointer('default')
+  })
+
   test('Escape clears the selection while a card has focus', async ({ page }) => {
     await blank(page)
     await page.keyboard.press('s')
@@ -418,6 +434,8 @@ test.describe('first connection by the S7 path', () => {
     const source = (await selected(page).locator('.arch-node').boundingBox())!
     await dragToEmpty(page, { x: pane.x + pane.width - 10, y: source.y + source.height + 140 })
     await page.getByRole('option', { name: /^Database/ }).click()
+    // The source stays selected while the view pans; the new card is selected once it is placed.
+    await expect(selected(page)).toContainText('Database')
     await expectSelectedInView(page)
     const [a, b] = await Promise.all([0, 1].map(async i => (await cards(page).nth(i).locator('.arch-node').boundingBox())!))
     const overlap = a!.x < b!.x + b!.width && b!.x < a!.x + a!.width && a!.y < b!.y + b!.height && b!.y < a!.y + a!.height

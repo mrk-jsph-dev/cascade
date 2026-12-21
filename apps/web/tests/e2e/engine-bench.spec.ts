@@ -29,4 +29,11 @@ test('engine runs in a worker, matches native results, and meets budgets', async
   expect(results.binary?.maxBatchBytes).toBeLessThanOrEqual(MAX_MESSAGE_BYTES)
   expect(results.initMs).toBeLessThanOrEqual(2500)
   expect(results.cancelLatencyMs).toBeLessThan(200)
+
+  // Validation and the plan preview cover the whole model whatever page is open; the 2× and 3×
+  // documents are above the limits, so their times are recorded rather than budgeted.
+  expect(results.documents?.map(d => [d.scale, d.nodes, d.edges, d.pages])).toEqual([[1, 100, 300, 20], [2, 200, 600, 20], [3, 300, 900, 20]])
+  for (const d of results.documents ?? []) {
+    test.info().annotations.push({ type: 'document', description: `${d.scale}×: validate ${d.validateMs} ms, plan preview ${d.planPreviewMs} ms` })
+  }
 })
