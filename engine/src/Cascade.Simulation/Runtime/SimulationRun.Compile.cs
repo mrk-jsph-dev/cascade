@@ -86,7 +86,8 @@ public sealed partial class SimulationRun
         node.Metrics.Capacity = replicas * concurrency;
     }
 
-    // A draft connection has no meaning to simulate. It still gets an edge state, so edge indices
+    // A draft connection has no meaning to simulate, and a uses relationship involves a component
+    // that is described rather than simulated. It still gets an edge state, so edge indices
     // (used by event records and per-edge metrics) stay equal to document positions, but no
     // operation step, route or fault can use it: those all require a specific edge kind.
     private static readonly EdgeSim DraftEdgeSim = new();
@@ -105,6 +106,7 @@ public sealed partial class SimulationRun
                 PersistenceEdge p => (p.Source.NodeId, p.Target.NodeId, (string?)null, p.Sim, (int?)null),
                 CacheEdge c => (c.Source.NodeId, c.Target.NodeId, (string?)null, c.Sim, (int?)null),
                 DraftEdge d => (d.Source.NodeId, d.Target.NodeId, (string?)null, DraftEdgeSim, (int?)null),
+                UsesEdge u => (u.Source.NodeId, u.Target.NodeId, (string?)null, DraftEdgeSim, (int?)null),
                 _ => throw new SimulationSetupException($"Connection \"{model.Id}\" has an unknown kind."),
             };
 
@@ -458,6 +460,7 @@ public sealed partial class SimulationRun
         DatabaseNode => NodeRole.Database,
         CacheNode => NodeRole.Cache,
         ExternalNode => NodeRole.External,
+        DescriptiveNode => NodeRole.Descriptive,
         _ => throw new SimulationSetupException($"Component \"{node.Id}\" has an unknown kind."),
     };
 }

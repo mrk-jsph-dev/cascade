@@ -197,11 +197,11 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "32c5a17ed85a7aa5a2340210a033b970264097e701bca17e7e8f61f1408e93b7")]
-    [InlineData("delegated-only", "82b4dfa2e4dd25f5b8b458e66c56cd624ea0e80e2cb08a2984b1348d39c0985e")]
-    [InlineData("draft-only", "db01464826dedd0fcebd1b06931ecec9177fe278a7fadc3991acf43e9c251d74")]
-    [InlineData("complex", "8209d3cf0101c1bb4a5343aa71bb4e28f34d4d6085b800866ef434556e23084c")]
-    [InlineData("delivery", "d28669b480d6c620fc646a8faf7198192d63fc72bc5fb3df07efa1fba60b018e")]
+    [InlineData("simple-ready", "aa3a5c8f4f277ecab157d6c00f83f68ed0fa1a84c1a577e9d2d8bec81f86d034")]
+    [InlineData("delegated-only", "89e9bfe639d7f005054de4555301ca23e4adc5b60d3d8cc362ede7e32e21f122")]
+    [InlineData("draft-only", "c5c95b3a43195912a9efb721fce784cd94061b3b7dbf6a4363aa6154ad428d2e")]
+    [InlineData("complex", "93dfd5a04883c907aa0cbac08e34c506cf04732129660ec3d07e48e6a81f7563")]
+    [InlineData("delivery", "49443811aafffc8531bf9f791672eeeb998e9ea2fd2fe16c2378b101af6e9c89")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
@@ -227,7 +227,7 @@ public sealed partial class PlanPackageTests
     {
         CascadeDocument far = Fixtures.Mutate("simple-ready", json =>
         {
-            JsonArray nodes = json["layout"]!["nodes"]!.AsArray();
+            JsonArray nodes = json["pages"]![0]!["layout"]!["nodes"]!.AsArray();
             nodes[0]!["x"] = int.MaxValue;
             nodes[1]!["y"] = int.MinValue;
         });
@@ -244,13 +244,13 @@ public sealed partial class PlanPackageTests
     [Fact]
     public void The_saved_viewport_does_not_change_the_package()
     {
-        CascadeDocument panned = Fixtures.Mutate("complex", json => json["layout"]!["viewport"] = new JsonObject { ["x"] = 512, ["y"] = -90, ["zoom"] = 1.75 });
+        CascadeDocument panned = Fixtures.Mutate("complex", json => json["pages"]![0]!["layout"]!["viewport"] = new JsonObject { ["x"] = 512, ["y"] = -90, ["zoom"] = 1.75 });
 
         Assert.Equal(
             Hash(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("complex")))),
             Hash(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(panned))));
         JsonNode json = JsonNode.Parse(PlanPackageBuilder.Build(panned).Files.Single(f => f.Path == "architecture.json").Content)!;
-        Assert.True(JsonNode.DeepEquals(new JsonObject { ["x"] = 0, ["y"] = 0, ["zoom"] = 1 }, json["layout"]!["viewport"]));
+        Assert.True(JsonNode.DeepEquals(new JsonObject { ["x"] = 0, ["y"] = 0, ["zoom"] = 1 }, json["pages"]![0]!["layout"]!["viewport"]));
     }
 
     [Theory]

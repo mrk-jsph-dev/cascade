@@ -121,6 +121,16 @@ class EngineClient {
     return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), references }))
   }
 
+  /** One page drawn as an SVG, by the same renderer as the plan package's diagrams. */
+  pageSvg(doc: CascadeDocument, pageId: string): Promise<string> {
+    return this.request<string>(requestId => ({ type: 'page.svg', requestId, document: serializeDocument(doc), pageId }))
+  }
+
+  /** Every page as an SVG, in one deterministic ZIP archive. */
+  pageImages(doc: CascadeDocument): Promise<ArchiveBytes> {
+    return this.request<ArchiveBytes>(requestId => ({ type: 'page.images', requestId, document: serializeDocument(doc) }))
+  }
+
   private async request<T>(build: (requestId: number) => EngineRequest): Promise<T> {
     await this.start()
     const requestId = this.nextRequestId++
@@ -223,6 +233,12 @@ class EngineClient {
         this.settle(message.requestId, message.catalog)
         break
       case 'plan.archive':
+        this.settle(message.requestId, { bytes: message.archive, sha256: message.sha256 } satisfies ArchiveBytes)
+        break
+      case 'page.svg':
+        this.settle(message.requestId, message.svg)
+        break
+      case 'page.images':
         this.settle(message.requestId, { bytes: message.archive, sha256: message.sha256 } satisfies ArchiveBytes)
         break
       case 'plan.preview':

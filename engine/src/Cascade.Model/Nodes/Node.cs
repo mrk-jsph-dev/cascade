@@ -15,6 +15,13 @@ namespace Cascade.Model;
 [JsonDerivedType(typeof(DatabaseNode), "database")]
 [JsonDerivedType(typeof(CacheNode), "cache")]
 [JsonDerivedType(typeof(ExternalNode), "external")]
+[JsonDerivedType(typeof(WebAppNode), "webApp")]
+[JsonDerivedType(typeof(MobileAppNode), "mobileApp")]
+[JsonDerivedType(typeof(FunctionNode), "function")]
+[JsonDerivedType(typeof(IdentityProviderNode), "identityProvider")]
+[JsonDerivedType(typeof(ObjectStorageNode), "objectStorage")]
+[JsonDerivedType(typeof(CdnNode), "cdn")]
+[JsonDerivedType(typeof(CustomNode), "custom")]
 public abstract record Node
 {
     /// <summary>Node id.</summary>
@@ -32,4 +39,8 @@ public abstract record Node
     /// <summary>Group the node belongs to, if any.</summary>
     [JsonPropertyOrder(-1)]
     public string? GroupId { get; init; }
+
+    /// <summary>Named color, or null for the kind's default. Visual only.</summary>
+    [JsonPropertyOrder(-1)]
+    public ColorToken? Color { get; init; }
 }

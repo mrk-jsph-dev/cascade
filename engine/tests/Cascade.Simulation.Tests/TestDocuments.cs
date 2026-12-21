@@ -83,6 +83,11 @@ internal sealed class TestDocument
         AddNode(id, "external", $$"""{"baseUrlEnvVar":"{{id.ToUpperInvariant().Replace('-', '_')}}_URL"}""",
             $$"""{"latency":{{Fixed(latencyUs)}},"errorProbability":{{Number(errors)}}}""");
 
+    public TestDocument Described(string id, string kind) => AddNode(id, kind, kind == "custom" ? """{"icon":"box"}""" : "{}", "{}");
+
+    public TestDocument Uses(string id, string from, string to) =>
+        AddEdge($$"""{"kind":"uses","id":"{{id}}","source":{"nodeId":"{{from}}"},"target":{"nodeId":"{{to}}"},"spec":{} }""");
+
     public TestDocument Http(string id, string from, string to, int? timeoutMs = null, long networkUs = 500) => AddEdge($$"""
         {"kind":"http","id":"{{id}}","source":{"nodeId":"{{from}}"},"target":{"nodeId":"{{to}}"},
          "spec":{{HttpSpec(timeoutMs)}},"sim":{"networkLatency":{{Fixed(networkUs)}} } }
@@ -123,7 +128,7 @@ internal sealed class TestDocument
         var doc = new JsonObject
         {
             ["format"] = "cascade.architecture",
-            ["schemaVersion"] = 3,
+            ["schemaVersion"] = 4,
             ["id"] = "01JF0000000000000000000000",
             ["name"] = "Test",
             ["description"] = "",
@@ -135,7 +140,7 @@ internal sealed class TestDocument
             ["edges"] = _edges.DeepClone(),
             ["groups"] = new JsonArray(),
             ["contracts"] = JsonNode.Parse("""[{"id":"c-msg","name":"Msg","kind":"message","version":1,"fields":[]}]"""),
-            ["layout"] = JsonNode.Parse("""{"nodes":[],"groups":[],"viewport":{"x":0,"y":0,"zoom":1}}"""),
+            ["pages"] = JsonNode.Parse("""[{"id":"overview","name":"Overview","kind":"architecture","layout":{"nodes":[],"groups":[],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}]"""),
             ["simulation"] = new JsonObject
             {
                 ["scenarios"] = new JsonArray(new JsonObject

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
-import { CircleHelp, Download, Eye, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
+import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -16,14 +16,17 @@ import { useLayoutTier } from '~/composables/useLayoutTier'
 import { shortcutSheetOpen } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/commands'
+import type { DrawTool } from '~/studio/pageCommands'
+import ConfirmDialog from '~/components/common/ConfirmDialog.vue'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
-import { findEdge, findNode } from '~/studio/documentEdits'
+import { findEdge, findNode, layoutOf, pagesShowing } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
 import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
 import { currentIssues, GROUP_NODE_PREFIX, type CanvasAnnotations } from '~/studio/projection'
 import { assessReadiness } from '~/studio/readiness'
 import type { SelectionAction } from '~/studio/actionBar'
-import { downloadText } from '~/utils/download'
+import { downloadBlob, downloadBytes, downloadText } from '~/utils/download'
+import { useEngineClient } from '~/engine/engineClient'
 
 const route = useRoute()
 const router = useRouter()
@@ -80,6 +83,8 @@ const modes = useProjectModes(projectId)
 const simulateMode = modes.find(mode => mode.id === 'simulate')
 /** Wide enough for the labeled Generate plan and Simulate buttons and the full tool island. */
 const smUp = useMediaQuery('(min-width: 640px)')
+/** From 768 px the page tabs fit beside the bottom groups; below, one page menu replaces them. */
+const mdUp = useMediaQuery('(min-width: 768px)')
 const fullscreen = useFullscreen()
 /** Why project actions that need a stored project are unavailable before the first save. */
 const DRAFT_REASON = 'Available once the project is saved, after its first change.'
@@ -95,6 +100,10 @@ function toggleView(): void {
 const zoom = ref(1)
 const panMode = ref(false)
 const connectMode = ref(false)
+/** The drawing tool chosen in the tool island; the canvas returns it to null after one drawing. */
+const drawTool = ref<DrawTool | null>(null)
+const planningPage = computed(() => studio.page.value?.kind === 'planning')
+const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
 // The canvas tools are exclusive: Select, Pan or Connect mode.
 watch(panMode, (on) => {
   if (on) connectMode.value = false
@@ -449,24 +458,37 @@ const annotations = computed<CanvasAnnotations | undefined>(() => {
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /**
- * One line under the tool island saying what can be done next, in the current state. It is
- * advice only: every action it names also has a visible control.
+ * One line at the canvas's top centre, shown only while it helps: with a tool active (Pan, a drawing
+ * tool), on a planning page, or with open decisions while the review is open. Other advice is in
+ * the tooltips (each tool's key), the welcome card on an empty canvas and the shortcut sheet.
  */
 const canvasHint = computed(() => {
   if (!doc.value || !editable.value) return ''
   // The welcome card's note shares this place on an empty canvas and steps aside in pan mode.
   if (panMode.value) return 'Drag to move around the canvas. Press V to select again.'
-  if (doc.value.nodes.length === 0) return ''
-  if (selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0) return 'Press Delete to remove the connection, or open the sidebar for its details.'
-  if (selectedNode.value) return 'Drag from a side handle to connect. F2 renames. Right-click for more.'
-  if (selection.value.nodeIds.length > 1) return 'Drag to move them together. Ctrl+G groups them. Delete removes them.'
+  if (drawTool.value === 'frame') return 'Drag a frame around components to group them. Escape cancels.'
+  if (drawTool.value) return 'Drag on the canvas to draw. Escape cancels.'
+  if (planningPage.value) return 'Planning page: pick a shape or a note on the left, then draw.'
   if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}: choose one in the sidebar.`
-  return 'Pick a component above or press its number, then click the canvas. Press / to search.'
+  return ''
 })
+
+/** The build rail's state, shared by its two placements (left rail, or the phone's row). */
+const railProps = computed(() => ({
+  panMode: panMode.value,
+  connectMode: connectMode.value,
+  armed: canvas.value?.armed ?? null,
+  editReason: disabledEdit.value,
+  compact: !smUp.value,
+  canvasReason: view.value === 'outline' ? 'Available on the canvas.' : undefined,
+  drawTool: drawTool.value,
+  componentReason: planningPage.value ? PLANNING_REASON : undefined,
+}))
 
 /** The tool island's canvas tools: exclusive, and choosing one cancels a placement in progress. */
 function chooseTool(tool: 'select' | 'pan' | 'connect'): void {
   canvas.value?.cancelPending()
+  drawTool.value = null
   panMode.value = tool === 'pan'
   connectMode.value = tool === 'connect' ? !connectMode.value : false
 }
@@ -484,15 +506,25 @@ async function openDetails(event?: MouseEvent): Promise<void> {
  * The selection panel covers the canvas's left edge, so it gives way while the pointer is busy
  * there: during Pan, Connect mode or a placement.
  */
-const selectionPanelShown = computed(() => !panMode.value && !connectMode.value && !canvas.value?.armed)
+const selectionPanelShown = computed(() => !panMode.value && !connectMode.value && !canvas.value?.armed && !drawTool.value)
 
-/** More components: the canvas search where there is a canvas to place on, else the library. */
-function openMore(event: MouseEvent): void {
-  if (componentsOpen.value) {
-    void closePanel('components')
+/** A drawing tool from the island or its key; choosing the chosen one again goes back to Select. */
+function chooseDrawTool(tool: DrawTool): void {
+  if (!editable.value || view.value !== 'studio') return
+  if (tool === 'frame' && planningPage.value) {
+    announce(PLANNING_REASON)
     return
   }
-  void openLibrary(event.currentTarget as Element | null)
+  panMode.value = false
+  connectMode.value = false
+  drawTool.value = drawTool.value === tool ? null : tool
+  if (drawTool.value) announce(tool === 'frame' ? 'Frame tool. Drag around components to group them.' : 'Drag on the canvas to draw. Escape cancels.')
+}
+
+/** More components: the canvas search where there is a canvas to place on, else the library. */
+/** The full library, from the component picker's link; focus returns to `opener` when it closes. */
+function openMore(opener: Element | null): void {
+  void openLibrary(opener)
 }
 
 const inspectorTab = ref<string | undefined>()
@@ -555,22 +587,27 @@ const disabledEdit = computed(() => (editable.value ? undefined : 'Editing is un
 
 function undo(): void {
   const label = history.value.undo
-  if (store.value?.undo() && label) announce(`Undid ${label}.`)
+  if (studio.travel('undo') && label) announce(`Undid ${label}.`)
 }
 
 function redo(): void {
   const label = history.value.redo
-  if (store.value?.redo() && label) announce(`Redid ${label}.`)
+  if (studio.travel('redo') && label) announce(`Redid ${label}.`)
 }
 
 function addFromPalette(kind: NodeKind): void {
   let added = false
+  if (planningPage.value) {
+    toast(PLANNING_REASON)
+    announce(PLANNING_REASON)
+    return
+  }
   if (view.value === 'studio' && canvas.value) {
     added = canvas.value.add(kind)
   }
   else if (doc.value) {
     // Without a visible canvas the component goes right of the existing ones.
-    const { command, nodeId } = addNode(kind, nextFreePosition(doc.value))
+    const { command, nodeId } = addNode(kind, nextFreePosition(doc.value, undefined, undefined, studio.pageId.value), undefined, studio.pageId.value)
     added = studio.execute(command)
     if (added) {
       studio.select({ nodeIds: [nodeId], edgeIds: [] })
@@ -582,13 +619,88 @@ function addFromPalette(kind: NodeKind): void {
   if (added && !docked.value) lastAdded.value = NODE_KIND_INFO[kind].label
 }
 
+/**
+ * Delete: connections and shapes go at once. Components belong to the whole project, so when a
+ * selected component also shows on another page, a dialog asks whether to remove it from this
+ * page only (it stays everywhere else) or delete it from the project.
+ */
+/**
+ * Image export: the page shown as SVG or PNG, or every page as SVGs in a ZIP. The engine draws each
+ * page with the same renderer as the plan package's diagrams, so the images are deterministic; a
+ * PNG is the SVG painted onto a canvas.
+ */
+const engine = useEngineClient()
+/** "orders-overview.svg": the same slugging as an exported project's file name. */
+const pageFileName = (extension: string) => {
+  const slug = (name: string) => exportFileName({ name }).replace(/\.cascade\.json$/, '')
+  return `${slug(doc.value?.name ?? '')}-${slug(studio.page.value?.name ?? '')}.${extension}`
+}
+
+async function exportPageImage(format: 'svg' | 'png'): Promise<void> {
+  const current = doc.value
+  const page = studio.pageId.value
+  if (!current || !page) return
+  try {
+    const svg = await engine.pageSvg(current, page)
+    if (format === 'svg') downloadText(pageFileName('svg'), svg, 'image/svg+xml')
+    // The rasterizer loads on the first PNG export.
+    else downloadBlob(pageFileName('png'), await (await import('~/utils/svgImage')).svgToPng(svg))
+    announce(`Exported the page as ${format.toUpperCase()}.`)
+  }
+  catch (error) {
+    toast.error(`The image could not be exported: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+async function exportAllPageImages(): Promise<void> {
+  const current = doc.value
+  if (!current) return
+  try {
+    const { bytes } = await engine.pageImages(current)
+    downloadBytes(`${exportFileName(current).replace(/\.cascade\.json$/, '')}-pages.zip`, bytes, 'application/zip')
+    announce('Exported every page as SVG.')
+  }
+  catch (error) {
+    toast.error(`The images could not be exported: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 function deleteSelection(): void {
-  const { nodeIds, edgeIds } = selection.value
-  if (nodeIds.length + edgeIds.length === 0) return
-  if (studio.execute(deleteElements({ nodeIds, edgeIds }))) {
+  const { nodeIds, edgeIds, annotationIds = [] } = selection.value
+  if (nodeIds.length + edgeIds.length + annotationIds.length === 0 || !doc.value) return
+  const elsewhere = nodeIds.filter(id => pagesShowing(doc.value!, id).some(page => page.id !== studio.pageId.value))
+  if (elsewhere.length > 0) {
+    deleteChoice.value = { nodeIds, edgeIds, annotationIds, elsewhere: elsewhere.length }
+    return
+  }
+  commitDelete({ nodeIds, edgeIds, annotationIds })
+}
+
+function commitDelete(selected: { nodeIds: readonly string[], edgeIds: readonly string[], annotationIds: readonly string[] }): void {
+  if (studio.execute(deleteElements(selected, studio.pageId.value))) {
     studio.select(EMPTY_SELECTION)
     announce('Deleted.')
   }
+}
+
+const deleteChoice = ref<{ nodeIds: readonly string[], edgeIds: readonly string[], annotationIds: readonly string[], elsewhere: number }>()
+const deleteChoiceOpen = computed({
+  get: () => !!deleteChoice.value,
+  set: (open) => {
+    if (!open) deleteChoice.value = undefined
+  },
+})
+const deleteChoiceText = computed(() => {
+  const choice = deleteChoice.value
+  if (!choice) return ''
+  const which = choice.nodeIds.length === 1 ? 'This component also shows' : `${choice.elsewhere} of these components also show`
+  return `${which} on another page. Deleting removes it from the project, every page, the review and the plan. To hide it here only, cancel and use Remove from this page in the inspector.`
+})
+
+function confirmDeleteFromProject(): void {
+  const choice = deleteChoice.value
+  deleteChoice.value = undefined
+  if (choice) commitDelete(choice)
 }
 
 function groupSelection(): string | undefined {
@@ -623,15 +735,25 @@ async function editSelectedName(): Promise<void> {
 const selectedNode = computed(() => (doc.value && selection.value.nodeIds.length === 1 && selection.value.edgeIds.length === 0 ? findNode(doc.value, selection.value.nodeIds[0]!) : undefined))
 const selectedEdge = computed(() => (doc.value && selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0 ? findEdge(doc.value, selection.value.edgeIds[0]!) : undefined))
 const multiple = computed(() => selection.value.groupId !== undefined || selection.value.nodeIds.length + selection.value.edgeIds.length > 1)
+/** One shape or note selected on its own. */
+const selectedAnnotation = computed(() => {
+  const { nodeIds, edgeIds, annotationIds = [] } = selection.value
+  if (nodeIds.length + edgeIds.length > 0 || annotationIds.length !== 1) return undefined
+  return studio.page.value?.annotations.find(a => a.id === annotationIds[0])
+})
 
 // Selections that refer to deleted items (after undo, for example) are dropped.
 watch(doc, (current) => {
   if (!current) return
-  const { nodeIds, edgeIds, groupId } = selection.value
-  const nodes = nodeIds.filter(id => findNode(current, id))
+  const { nodeIds, edgeIds, groupId, annotationIds = [] } = selection.value
+  const placed = new Set(layoutOf(current, studio.pageId.value).nodes.map(p => p.nodeId))
+  const nodes = nodeIds.filter(id => findNode(current, id) && placed.has(id))
   const edges = edgeIds.filter(id => findEdge(current, id))
   const group = groupId && current.groups.some(g => g.id === groupId) ? groupId : undefined
-  if (nodes.length !== nodeIds.length || edges.length !== edgeIds.length || group !== groupId) studio.select({ nodeIds: nodes, edgeIds: edges, groupId: group })
+  const shapes = annotationIds.filter(id => studio.page.value?.annotations.some(a => a.id === id))
+  if (nodes.length !== nodeIds.length || edges.length !== edgeIds.length || group !== groupId || shapes.length !== annotationIds.length) {
+    studio.select({ nodeIds: nodes, edgeIds: edges, groupId: group, ...(shapes.length ? { annotationIds: shapes } : {}) })
+  }
 })
 
 async function configureConnection(anchor: HTMLElement): Promise<void> {
@@ -655,13 +777,17 @@ const selectedIds = computed(() => selection.value.groupId
 
 function copySelection(): void {
   if (!doc.value || selectedIds.value.length === 0) return
-  clipboard.value = copyComponents(doc.value, selectedIds.value)
+  clipboard.value = copyComponents(doc.value, selectedIds.value, studio.pageId.value)
   announce('Copied components.')
 }
 
 function pasteSelection(source = clipboard.value): void {
   if (!source || !editable.value) return
-  const { command, nodeIds } = pasteComponents(source)
+  if (planningPage.value) {
+    announce(PLANNING_REASON)
+    return
+  }
+  const { command, nodeIds } = pasteComponents(source, undefined, studio.pageId.value)
   if (studio.execute(command)) {
     studio.select({ nodeIds, edgeIds: [] })
     announce('Pasted components.')
@@ -669,7 +795,7 @@ function pasteSelection(source = clipboard.value): void {
 }
 
 function duplicateSelection(): void {
-  if (doc.value && selectedIds.value.length > 0) pasteSelection(copyComponents(doc.value, selectedIds.value))
+  if (doc.value && selectedIds.value.length > 0) pasteSelection(copyComponents(doc.value, selectedIds.value, studio.pageId.value))
 }
 
 useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName() })
@@ -714,12 +840,17 @@ function placeKind(kind: NodeKind): void {
     announce(disabledEdit.value ?? 'Editing is unavailable here.')
     return
   }
+  if (planningPage.value) {
+    announce(PLANNING_REASON)
+    return
+  }
   if (view.value !== 'studio') {
     addFromPalette(kind)
     return
   }
   panMode.value = false
   connectMode.value = false
+  drawTool.value = null
   canvas.value?.arm(kind)
 }
 
@@ -756,8 +887,23 @@ useShortcut({
   handler: () => {
     panMode.value = false
     connectMode.value = false
+    drawTool.value = null
   },
 })
+useShortcut({ ...shortcut('studio.tool-frame'), when: letterKeyAllowed, handler: () => chooseDrawTool('frame') })
+// R picks the rectangle, and pressed again while a shape is chosen moves on to the next shape.
+const SHAPE_CYCLE: readonly DrawTool[] = ['rectangle', 'ellipse', 'diamond']
+useShortcut({
+  ...shortcut('studio.tool-rectangle'),
+  when: letterKeyAllowed,
+  handler: () => {
+    const index = drawTool.value ? SHAPE_CYCLE.indexOf(drawTool.value) : -1
+    chooseDrawTool(index < 0 ? 'rectangle' : SHAPE_CYCLE[(index + 1) % SHAPE_CYCLE.length]!)
+  },
+})
+useShortcut({ ...shortcut('studio.tool-arrow'), when: letterKeyAllowed, handler: () => chooseDrawTool('arrow') })
+useShortcut({ ...shortcut('studio.tool-text'), when: letterKeyAllowed, handler: () => chooseDrawTool('text') })
+useShortcut({ ...shortcut('studio.tool-note'), when: letterKeyAllowed, handler: () => chooseDrawTool('note') })
 useShortcut({ ...shortcut('studio.tool-pan'), when: event => letterKeyAllowed(event) && view.value === 'studio', handler: () => {
   panMode.value = true
 } })
@@ -765,7 +911,9 @@ useShortcut({
   ...shortcut('studio.select-all'),
   when: event => !(event.target instanceof Element && event.target.closest('#design-library, #design-details, [role="dialog"]')),
   handler: () => {
-    if (doc.value) studio.select({ nodeIds: doc.value.nodes.map(node => node.id), edgeIds: [] })
+    if (!doc.value) return
+    const annotationIds = studio.page.value?.annotations.map(a => a.id) ?? []
+    studio.select({ nodeIds: layoutOf(doc.value, studio.pageId.value).nodes.map(p => p.nodeId), edgeIds: [], ...(annotationIds.length ? { annotationIds } : {}) })
   },
 })
 useShortcut({
@@ -1009,12 +1157,16 @@ async function exportProject(): Promise<void> {
           />
         </DesignPanel>
 
-        <div class="relative min-h-0 min-w-0 flex-1">
+        <div
+          id="design-canvas"
+          class="relative min-h-0 min-w-0 flex-1"
+        >
           <StudioCanvas
             v-if="view === 'studio'"
             ref="canvas"
             v-model:zoom="zoom"
             v-model:connect-mode="connectMode"
+            v-model:draw-tool="drawTool"
             :minimap="minimap"
             :pan-mode="panMode"
             :show-issues="rightPanel === 'validation'"
@@ -1023,19 +1175,20 @@ async function exportProject(): Promise<void> {
             @rename="editSelectedName"
             @action="onCanvasAction"
             @details="openDetails()"
+            @group="groupSelection"
           />
           <SelectionPanel
             v-if="view === 'studio' && selectedNode && editable && !componentsOpen && selectionPanelShown"
             :node="selectedNode"
-            class="absolute left-2 z-5 max-sm:bottom-[124px] sm:top-[164px] sm:left-4 xl:top-[80px]"
+            class="absolute left-2 z-5 max-sm:bottom-[124px] sm:top-[80px] sm:left-[88px]"
             @action="onCanvasAction"
             @details="openDetails($event)"
           />
           <template v-if="view === 'outline'">
-            <OutlineView class="max-sm:pb-[120px] sm:pt-[140px] xl:pt-[80px]" />
+            <OutlineView class="max-sm:pb-[120px] sm:pt-[80px] sm:pl-[84px]" />
             <div
               v-if="selectedNode && editable"
-              class="pointer-events-none absolute top-2 right-2 z-5 sm:top-[140px] sm:right-4 xl:top-[80px]"
+              class="pointer-events-none absolute top-2 right-2 z-5 sm:top-[80px] sm:right-4"
             >
               <Button
                 variant="ghost"
@@ -1048,30 +1201,37 @@ async function exportProject(): Promise<void> {
             </div>
           </template>
 
-          <!-- Top centre: the tool island and the hint for what to do next. On a phone the island
-               moves to the bottom, where the thumb is. It rises into the header row only on wide
-               screens with no docked panel: a docked panel narrows and shifts the canvas, and the
-               island would then meet the header groups. -->
+          <!-- The build rail: at the canvas's left edge, centred in its height; on a phone a row
+               above the bottom bar, where the thumb is (in the column below). -->
           <div
-            class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px]"
-            :class="docked && (componentsOpen || rightOpen) ? '' : 'xl:top-4'"
+            v-if="smUp"
+            class="canvas-chrome pointer-events-none absolute top-1/2 left-4 z-5 -translate-y-1/2"
           >
             <CanvasToolIsland
               class="pointer-events-auto"
-              :pan-mode="panMode"
-              :connect-mode="connectMode"
-              :armed="canvas?.armed ?? null"
-              :edit-reason="disabledEdit"
-              :compact="!smUp"
-              :library-open="componentsOpen"
-              :canvas-reason="view === 'outline' ? 'Available on the canvas.' : undefined"
+              v-bind="railProps"
               @tool="chooseTool"
+              @draw="chooseDrawTool"
+              @place="placeKind"
+              @more="openMore"
+            />
+          </div>
+
+          <!-- Top centre: the hint for what to do next and the overlay chip; on a phone, the rail's
+               row and the overlay chip above the bottom bar. -->
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px]">
+            <CanvasToolIsland
+              v-if="!smUp"
+              class="pointer-events-auto"
+              v-bind="railProps"
+              @tool="chooseTool"
+              @draw="chooseDrawTool"
               @place="placeKind"
               @more="openMore"
             />
             <p
               v-if="view === 'studio' && canvasHint && !(canvas?.armed) && !connectMode"
-              class="max-w-full truncate px-2 text-sm text-text-muted max-sm:hidden"
+              class="max-w-md truncate px-2 text-sm text-text-muted max-sm:hidden"
               data-testid="canvas-hint"
             >
               {{ canvasHint }}
@@ -1093,8 +1253,8 @@ async function exportProject(): Promise<void> {
           </div>
 
           <!-- Bottom left: history and the view; bottom right: the review state and help. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-2 sm:inset-x-4 sm:bottom-4">
-            <div class="flex items-center gap-3">
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-1.5 sm:inset-x-4 sm:bottom-4 sm:gap-2">
+            <div class="flex items-center gap-2 sm:gap-3">
               <div
                 role="group"
                 aria-label="Canvas zoom"
@@ -1136,6 +1296,20 @@ async function exportProject(): Promise<void> {
                     >
                       <MapIcon aria-hidden="true" /> {{ minimap ? 'Hide minimap' : 'Show minimap' }}
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem @select="exportPageImage('svg')">
+                      <FileImage aria-hidden="true" /> Export this page as SVG
+                    </DropdownMenuItem>
+                    <DropdownMenuItem @select="exportPageImage('png')">
+                      <FileImage aria-hidden="true" /> Export this page as PNG
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      v-if="(doc?.pages.length ?? 0) > 1"
+                      @select="exportAllPageImages"
+                    >
+                      <Images aria-hidden="true" /> Export all pages (SVG, ZIP)
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       :disabled="!fullscreen.isSupported.value"
                       @select="fullscreen.toggle"
@@ -1165,6 +1339,18 @@ async function exportProject(): Promise<void> {
                   @click="redo"
                 />
               </div>
+            </div>
+            <div
+              v-if="!studio.draft.value"
+              class="island pointer-events-auto flex min-w-0 shrink items-center rounded-xl float-surface p-1"
+              data-testid="page-tabs"
+            >
+              <PageTabs
+                :compact="!mdUp"
+                :icon-only="!smUp"
+                controls="design-canvas"
+                @announce="announce"
+              />
             </div>
             <div class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5">
               <Button
@@ -1342,6 +1528,12 @@ async function exportProject(): Promise<void> {
                   :node="selectedNode"
                   @close="closePanel('inspector')"
                 />
+                <LazyAnnotationInspector
+                  v-else-if="selectedAnnotation"
+                  :key="selectedAnnotation.id"
+                  :annotation="selectedAnnotation"
+                  @close="closePanel('inspector')"
+                />
                 <LazyEdgeInspector
                   v-else-if="selectedEdge"
                   :edge="selectedEdge"
@@ -1434,6 +1626,14 @@ async function exportProject(): Promise<void> {
       v-model:open="planOpen"
       :doc="doc"
       @restore-focus="restorePlanFocus"
+    />
+    <ConfirmDialog
+      v-model:open="deleteChoiceOpen"
+      title="Delete from the whole project?"
+      :description="deleteChoiceText"
+      confirm-label="Delete from project"
+      destructive
+      @confirm="confirmDeleteFromProject"
     />
   </div>
 </template>

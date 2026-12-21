@@ -48,7 +48,7 @@ describe('draft connections', () => {
     const refined = store.document.value.edges.at(-1)!
     expect(refined).toMatchObject({ kind: 'persistence', id: 'e-draft', source: { nodeId: service }, target: { nodeId: database }, sim: {} })
     expectLoadable(store.document.value)
-    expect(store.undo()).toBe(true)
+    expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(before)
   })
 

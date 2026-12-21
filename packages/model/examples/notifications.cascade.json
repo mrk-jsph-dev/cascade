@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "example-notifications",
   "name": "Notification Hub",
   "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
@@ -529,61 +529,69 @@
       ]
     }
   ],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-apps",
-        "x": 0,
-        "y": 160
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-apps",
+            "x": 0,
+            "y": 160
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 260,
+            "y": 160
+          },
+          {
+            "nodeId": "n-api",
+            "x": 520,
+            "y": 160
+          },
+          {
+            "nodeId": "n-api-db",
+            "x": 520,
+            "y": 340
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 780,
+            "y": 160
+          },
+          {
+            "nodeId": "n-delivery",
+            "x": 1040,
+            "y": 160
+          },
+          {
+            "nodeId": "n-delivery-db",
+            "x": 1040,
+            "y": 340
+          },
+          {
+            "nodeId": "n-email",
+            "x": 1300,
+            "y": 60
+          },
+          {
+            "nodeId": "n-sms",
+            "x": 1300,
+            "y": 260
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
       },
-      {
-        "nodeId": "n-gateway",
-        "x": 260,
-        "y": 160
-      },
-      {
-        "nodeId": "n-api",
-        "x": 520,
-        "y": 160
-      },
-      {
-        "nodeId": "n-api-db",
-        "x": 520,
-        "y": 340
-      },
-      {
-        "nodeId": "n-broker",
-        "x": 780,
-        "y": 160
-      },
-      {
-        "nodeId": "n-delivery",
-        "x": 1040,
-        "y": 160
-      },
-      {
-        "nodeId": "n-delivery-db",
-        "x": 1040,
-        "y": 340
-      },
-      {
-        "nodeId": "n-email",
-        "x": 1300,
-        "y": 60
-      },
-      {
-        "nodeId": "n-sms",
-        "x": 1300,
-        "y": 260
-      }
-    ],
-    "groups": [],
-    "viewport": {
-      "x": 0,
-      "y": 0,
-      "zoom": 1
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

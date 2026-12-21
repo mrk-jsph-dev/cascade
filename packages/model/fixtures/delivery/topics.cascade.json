@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "01JFDELIVERYTOPICS00000000",
   "name": "Shop delivery with topics",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
@@ -727,79 +727,87 @@
       ]
     }
   ],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-shoppers",
-        "x": 0,
-        "y": 240
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-shoppers",
+            "x": 0,
+            "y": 240
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 260,
+            "y": 240
+          },
+          {
+            "nodeId": "n-orders",
+            "x": 520,
+            "y": 240
+          },
+          {
+            "nodeId": "n-orders-db",
+            "x": 520,
+            "y": 420
+          },
+          {
+            "nodeId": "n-orders-cache",
+            "x": 520,
+            "y": 60
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 800,
+            "y": 240
+          },
+          {
+            "nodeId": "n-payments",
+            "x": 1080,
+            "y": 120
+          },
+          {
+            "nodeId": "n-payments-db",
+            "x": 1340,
+            "y": 120
+          },
+          {
+            "nodeId": "n-provider",
+            "x": 1340,
+            "y": 0
+          },
+          {
+            "nodeId": "n-inventory",
+            "x": 1080,
+            "y": 380
+          },
+          {
+            "nodeId": "n-inventory-db",
+            "x": 1340,
+            "y": 380
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g-payments",
+            "x": 1040,
+            "y": -40,
+            "width": 560,
+            "height": 260
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
       },
-      {
-        "nodeId": "n-gateway",
-        "x": 260,
-        "y": 240
-      },
-      {
-        "nodeId": "n-orders",
-        "x": 520,
-        "y": 240
-      },
-      {
-        "nodeId": "n-orders-db",
-        "x": 520,
-        "y": 420
-      },
-      {
-        "nodeId": "n-orders-cache",
-        "x": 520,
-        "y": 60
-      },
-      {
-        "nodeId": "n-broker",
-        "x": 800,
-        "y": 240
-      },
-      {
-        "nodeId": "n-payments",
-        "x": 1080,
-        "y": 120
-      },
-      {
-        "nodeId": "n-payments-db",
-        "x": 1340,
-        "y": 120
-      },
-      {
-        "nodeId": "n-provider",
-        "x": 1340,
-        "y": 0
-      },
-      {
-        "nodeId": "n-inventory",
-        "x": 1080,
-        "y": 380
-      },
-      {
-        "nodeId": "n-inventory-db",
-        "x": 1340,
-        "y": 380
-      }
-    ],
-    "groups": [
-      {
-        "groupId": "g-payments",
-        "x": 1040,
-        "y": -40,
-        "width": 560,
-        "height": 260
-      }
-    ],
-    "viewport": {
-      "x": 0,
-      "y": 0,
-      "zoom": 1
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

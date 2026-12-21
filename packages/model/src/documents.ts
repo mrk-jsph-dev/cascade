@@ -1,7 +1,8 @@
 // Creating, copying, serializing and summarizing documents.
-import type { ArchitectureStyle, CascadeDocument, Decision, Delivery, Design, NodeKind } from './generated/types'
+import type { ArchitectureStyle, CascadeDocument, Decision, Delivery, Design, NodeKind, Page, PageKind } from './generated/types'
 import { createId } from './ids'
 import { CURRENT_SCHEMA_VERSION, DOCUMENT_FORMAT } from './limits'
+import { OVERVIEW_PAGE_ID } from './migrations'
 
 /** Version of the dependency catalog a new document starts from. */
 export const DEFAULT_CATALOG_VERSION = '1.0.0'
@@ -66,6 +67,11 @@ function styleDecisionFor(style: ArchitectureStyle | null): Decision {
   return style === null ? { status: 'unresolved' } : { status: 'confirmed', source: 'user' }
 }
 
+/** An empty page: no components placed, no annotations, the default viewport. */
+export function createPage(id: string, name: string, kind: PageKind): Page {
+  return { id, name, kind, layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
+}
+
 export function timestamp(date: Date): string {
   return date.toISOString()
 }
@@ -87,7 +93,7 @@ export function createBlankDocument(options: NewDocumentOptions): CascadeDocumen
     edges: [],
     groups: [],
     contracts: [],
-    layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } },
+    pages: [createPage(OVERVIEW_PAGE_ID, 'Overview', 'architecture')],
     simulation: {
       scenarios: [{ id: scenarioId, name: 'Baseline', seed: DEFAULT_SEED, durationMs: 60_000, traffic: [], faults: [] }],
       activeScenarioId: scenarioId,

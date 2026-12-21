@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "example-wallet",
   "name": "Digital Wallet",
   "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
@@ -581,56 +581,64 @@
       ]
     }
   ],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-customers",
-        "x": 0,
-        "y": 160
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-customers",
+            "x": 0,
+            "y": 160
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 260,
+            "y": 160
+          },
+          {
+            "nodeId": "n-wallet",
+            "x": 520,
+            "y": 160
+          },
+          {
+            "nodeId": "n-fraud",
+            "x": 780,
+            "y": 0
+          },
+          {
+            "nodeId": "n-ledger",
+            "x": 520,
+            "y": 340
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 780,
+            "y": 240
+          },
+          {
+            "nodeId": "n-statements",
+            "x": 1040,
+            "y": 240
+          },
+          {
+            "nodeId": "n-statements-db",
+            "x": 1300,
+            "y": 240
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
       },
-      {
-        "nodeId": "n-gateway",
-        "x": 260,
-        "y": 160
-      },
-      {
-        "nodeId": "n-wallet",
-        "x": 520,
-        "y": 160
-      },
-      {
-        "nodeId": "n-fraud",
-        "x": 780,
-        "y": 0
-      },
-      {
-        "nodeId": "n-ledger",
-        "x": 520,
-        "y": 340
-      },
-      {
-        "nodeId": "n-broker",
-        "x": 780,
-        "y": 240
-      },
-      {
-        "nodeId": "n-statements",
-        "x": 1040,
-        "y": 240
-      },
-      {
-        "nodeId": "n-statements-db",
-        "x": 1300,
-        "y": 240
-      }
-    ],
-    "groups": [],
-    "viewport": {
-      "x": 0,
-      "y": 0,
-      "zoom": 1
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

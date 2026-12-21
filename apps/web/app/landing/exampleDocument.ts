@@ -7,7 +7,7 @@ import type { CascadeDocument } from '@cascade/model'
 
 export const EXAMPLE_DOCUMENT: CascadeDocument = {
   format: 'cascade.architecture',
-  schemaVersion: 3,
+  schemaVersion: 4,
   id: 'landing-example',
   name: 'Order processing',
   description: 'Illustrative example',
@@ -277,46 +277,54 @@ export const EXAMPLE_DOCUMENT: CascadeDocument = {
   ],
   groups: [],
   contracts: [],
-  layout: {
-    nodes: [
-      {
-        nodeId: 'n-gateway',
-        x: 0,
-        y: 0,
+  pages: [
+    {
+      id: 'overview',
+      name: 'Overview',
+      kind: 'architecture',
+      layout: {
+        nodes: [
+          {
+            nodeId: 'n-gateway',
+            x: 0,
+            y: 0,
+          },
+          {
+            nodeId: 'n-orders',
+            x: 346,
+            y: 0,
+          },
+          {
+            nodeId: 'n-orders-db',
+            x: 346,
+            y: 183,
+          },
+          {
+            nodeId: 'n-broker',
+            x: 690,
+            y: 0,
+          },
+          {
+            nodeId: 'n-payments',
+            x: 1044,
+            y: -125,
+          },
+          {
+            nodeId: 'n-inventory',
+            x: 1044,
+            y: 133,
+          },
+        ],
+        groups: [],
+        viewport: {
+          x: 0,
+          y: 0,
+          zoom: 1,
+        },
       },
-      {
-        nodeId: 'n-orders',
-        x: 346,
-        y: 0,
-      },
-      {
-        nodeId: 'n-orders-db',
-        x: 346,
-        y: 183,
-      },
-      {
-        nodeId: 'n-broker',
-        x: 690,
-        y: 0,
-      },
-      {
-        nodeId: 'n-payments',
-        x: 1044,
-        y: -125,
-      },
-      {
-        nodeId: 'n-inventory',
-        x: 1044,
-        y: 133,
-      },
-    ],
-    groups: [],
-    viewport: {
-      x: 0,
-      y: 0,
-      zoom: 1,
+      annotations: [],
     },
-  },
+  ],
   simulation: {
     scenarios: [
       {

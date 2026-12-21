@@ -6,6 +6,7 @@ import { AutosaveController, type AutosaveStatus } from '~/persistence/autosave'
 import type { ProjectRecord } from '~/persistence/db'
 import type { Command } from '~/studio/commands'
 import { DocumentStore } from '~/studio/documentStore'
+import { pageOf } from '~/studio/documentEdits'
 import { registerSession, releaseSession, retainSession, type StudioSession } from '~/studio/sessions'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 import { useLayoutTier } from './useLayoutTier'
@@ -16,6 +17,8 @@ export interface StudioSelection {
   nodeIds: readonly string[]
   edgeIds: readonly string[]
   groupId?: string
+  /** Annotations selected on the open page. */
+  annotationIds?: readonly string[]
 }
 
 export const EMPTY_SELECTION: StudioSelection = { nodeIds: [], edgeIds: [] }
@@ -45,6 +48,13 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   let autosave: AutosaveController | undefined
   let disposed = false
   const selection = shallowRef<StudioSelection>(EMPTY_SELECTION)
+  /**
+   * The page shown on the canvas. Kept per tab (not in the document): it falls back to the first
+   * architecture page when unset or when its page is deleted.
+   */
+  const requestedPageId = shallowRef<string | undefined>()
+  const page = computed(() => (document.value ? pageOf(document.value, requestedPageId.value) : undefined))
+  const pageId = computed(() => page.value?.id)
   const reveal = shallowRef<RevealRequest | null>(null)
   /** Component whose connect dialog is open (keyboard alternative to dragging a connection). */
   const connectFrom = shallowRef<string | null>(null)
@@ -148,17 +158,49 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   /** Applies a command and reports a rejection to the user. Returns whether it was applied. */
   function execute(command: Command): boolean {
     if (!store.value) return false
-    const result = store.value.execute(command)
+    const result = store.value.execute(command, { pageId: pageId.value })
     if (!result.ok) toast.error(result.reason)
     return result.ok
+  }
+
+  /** Shows another page; the selection belongs to the page it was made on, so it is cleared. */
+  function showPage(id: string): void {
+    if (id === pageId.value) return
+    requestedPageId.value = id
+    selection.value = EMPTY_SELECTION
+  }
+
+  /**
+   * Undoes or redoes the newest edit and, when it was made on another page that still exists,
+   * shows that page so the change is visible. Returns whether anything changed.
+   */
+  function travel(direction: 'undo' | 'redo'): boolean {
+    const result = direction === 'undo' ? store.value?.undo() : store.value?.redo()
+    if (!result) return false
+    if (result.pageId && result.pageId !== pageId.value && document.value?.pages.some(p => p.id === result.pageId)) showPage(result.pageId)
+    return true
   }
 
   function select(next: StudioSelection): void {
     selection.value = next
   }
 
-  /** Selects a component or connection and asks the canvas to bring it into view. */
+  /**
+   * Selects a component or connection and asks the canvas to bring it into view. When the page
+   * shown does not show it, the first page that does is opened first (findings and overlays cover
+   * the whole model, not one page).
+   */
   function focus(target: { nodeId?: string, edgeId?: string }): void {
+    const current = document.value
+    if (current) {
+      const edge = target.edgeId ? current.edges.find(e => e.id === target.edgeId) : undefined
+      const ends = target.nodeId ? [target.nodeId] : edge ? [edge.source.nodeId, edge.target.nodeId] : []
+      const shows = (pageLayout: { nodes: ReadonlyArray<{ nodeId: string }> }) => ends.every(id => pageLayout.nodes.some(p => p.nodeId === id))
+      if (ends.length > 0 && page.value && !shows(page.value.layout)) {
+        const other = current.pages.find(p => shows(p.layout))
+        if (other) showPage(other.id)
+      }
+    }
     selection.value = target.nodeId
       ? { nodeIds: [target.nodeId], edgeIds: [] }
       : target.edgeId ? { nodeIds: [], edgeIds: [target.edgeId] } : EMPTY_SELECTION
@@ -203,6 +245,10 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     connectFrom,
     reconnectEnd,
     connectionEditor,
+    page,
+    pageId,
+    showPage,
+    travel,
     lockedElsewhere,
     narrow,
     editable,

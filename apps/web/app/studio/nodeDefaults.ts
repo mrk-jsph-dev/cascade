@@ -4,6 +4,7 @@
 import type {
   Channel, CircuitBreakerPolicy, Distribution, Edge, EdgeKind, Node, NodeKind, Resilience, RetryPolicy,
 } from '@cascade/model'
+import { KIND_DEFAULT_NAME } from './kindCatalog'
 
 export const RECOMMENDED_RETRY: RetryPolicy = { enabled: true, maxAttempts: 3, backoff: 'exponential', initialMs: 100, maxMs: 2000, jitter: true }
 export const DEFAULT_CIRCUIT_BREAKER: CircuitBreakerPolicy = { enabled: true, failureRatio: 0.5, minThroughput: 20, windowMs: 10_000, breakMs: 30_000 }
@@ -18,16 +19,7 @@ export const DEFAULT_ROUTE_TIMEOUT_MS = 3000
 const lognormal = (p50Us: number, p99Us: number): Distribution => ({ type: 'lognormal', p50Us, p99Us })
 
 /** Default display name of each kind, also used as the base of derived names and slugs. */
-export const DEFAULT_NODE_NAME: Record<NodeKind, string> = {
-  trafficSource: 'Traffic Source',
-  gateway: 'API Gateway',
-  service: 'Service',
-  worker: 'Worker',
-  broker: 'Message Broker',
-  database: 'Database',
-  cache: 'Cache',
-  external: 'External API',
-}
+export const DEFAULT_NODE_NAME: Record<NodeKind, string> = KIND_DEFAULT_NAME
 
 export function defaultChannel(id: string, name: string): Channel {
   return { id, name, type: 'topic', capacity: 10_000, overflow: 'reject', maxDeliveries: 5, deadLetter: true }
@@ -90,6 +82,15 @@ export function createNode(kind: NodeKind, identity: NewNodeIdentity): Node {
         spec: { baseUrlEnvVar: baseUrlEnvVar(slug) },
         sim: { latency: lognormal(120_000, 900_000), errorProbability: 0.02 },
       }
+    case 'custom':
+      return { kind, id, name, slug, spec: { icon: 'box' }, sim: {} }
+    case 'webApp':
+    case 'mobileApp':
+    case 'function':
+    case 'identityProvider':
+    case 'objectStorage':
+    case 'cdn':
+      return { kind, id, name, slug, spec: {}, sim: {} }
   }
 }
 
@@ -106,10 +107,17 @@ export function createDraftEdge(ends: Omit<NewEdgeEnds, 'channelId'>, intent?: s
   return { kind: 'draft', id: ends.id, source: { nodeId: ends.source.id }, target: { nodeId: ends.target.id }, spec: intent ? { intent } : {} }
 }
 
+/** A described relationship with a component Cascade does not simulate. */
+export function createUsesEdge(ends: Omit<NewEdgeEnds, 'channelId'>, description?: string): Edge {
+  return { kind: 'uses', id: ends.id, source: { nodeId: ends.source.id }, target: { nodeId: ends.target.id }, spec: description ? { description } : {} }
+}
+
 /** Creates an edge of `kind` between two nodes with default settings, properties in schema order. */
-export function createEdge(kind: EdgeKind, ends: NewEdgeEnds): Edge {
+export function createEdge(kind: EdgeKind | 'uses', ends: NewEdgeEnds): Edge {
   const { id, source, target, channelId } = ends
   switch (kind) {
+    case 'uses':
+      return createUsesEdge(ends)
     case 'http':
       return {
         kind, id,

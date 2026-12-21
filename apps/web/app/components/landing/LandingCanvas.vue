@@ -79,7 +79,7 @@ const layoutKind = computed((): 'narrow' | 'framed' | 'wide' => {
 function layoutPositions(): Record<string, { x: number, y: number }> {
   if (layoutKind.value === 'narrow') return Object.fromEntries(Object.entries(NARROW_LAYOUT).map(([id, p]) => [id, { ...p }]))
   if (layoutKind.value === 'framed') return Object.fromEntries(Object.entries(FRAMED_LAYOUT).map(([id, p]) => [id, { ...p }]))
-  return Object.fromEntries(doc.layout.nodes.map(p => [p.nodeId, { x: p.x, y: p.y }]))
+  return Object.fromEntries(doc.pages[0]!.layout.nodes.map(p => [p.nodeId, { x: p.x, y: p.y }]))
 }
 const positions = reactive<Record<string, { x: number, y: number }>>(layoutPositions())
 const boxOf = (id: string): Rect => ({ ...(positions[id] ?? { x: 0, y: 0 }), width: DEMO_NODE_WIDTH, height: DEMO_NODE_HEIGHT })

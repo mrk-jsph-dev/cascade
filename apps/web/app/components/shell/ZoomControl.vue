@@ -10,7 +10,7 @@ import { computed } from 'vue'
 /**
  * `bare` drops the outline and divider, for use inside a floating group that has its own.
  * `steps: false` drops the ± buttons where width is scarce (phones zoom by pinching); the
- * readout still resets to 100%.
+ * readout still resets to 100%, in a 44 px box that still fits "100%" and is a full touch target.
  */
 const props = withDefaults(defineProps<{ min?: number, max?: number, step?: number, bare?: boolean, steps?: boolean }>(), { min: 0.1, max: 2, step: 0.1, steps: true })
 const zoom = defineModel<number>({ required: true })
@@ -46,7 +46,7 @@ function set(value: number): void {
     <button
       type="button"
       class="font-mono text-text tabular-nums hover:bg-elevated"
-      :class="props.bare ? 'w-16 rounded-md text-sm' : 'w-16 border-x border-line text-xs'"
+      :class="[props.steps ? 'w-16' : 'w-11', props.bare ? 'rounded-md text-sm' : 'border-x border-line text-xs']"
       :aria-label="`Zoom ${percent}. Reset to 100%`"
       @click="set(1)"
     >

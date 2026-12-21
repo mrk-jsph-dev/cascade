@@ -27,3 +27,23 @@ test('100 nodes / 300 edges with particle overlay sustain 50 fps', async ({ page
     if (enforceBudget) expect(phase.fps, phase.phase).toBeGreaterThanOrEqual(MIN_FPS)
   }
 })
+
+// Pages keep each canvas within the limits (only the open page renders), so the multiples are
+// recorded, not held to the frame budget: they show the headroom above what one page can hold.
+for (const scale of [2, 3]) {
+  test(`${scale}× the limits (${100 * scale} nodes / ${300 * scale} edges): frame rates recorded`, async ({ page, browserName }) => {
+    test.setTimeout(90_000)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(`/dev/canvas-bench?scale=${scale}`)
+    await page.waitForFunction(() => window.__canvasBench?.complete === true, null, { timeout: 80_000 })
+    const results = await page.evaluate(() => window.__canvasBench) as CanvasBenchmarkResults
+    mkdirSync('test-results/benchmarks', { recursive: true })
+    writeFileSync(`test-results/benchmarks/canvas-${browserName}-${scale}x.json`, JSON.stringify(results, null, 2))
+    expect(results.error).toBeUndefined()
+    expect(results.scale).toBe(scale)
+    for (const phase of results.phases) {
+      test.info().annotations.push({ type: 'fps', description: `${scale}× ${phase.phase}: ${phase.fps} fps (p95 ${phase.p95FrameMs} ms)` })
+      expect(phase.frames).toBeGreaterThan(0)
+    }
+  })
+}

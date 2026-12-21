@@ -23,7 +23,7 @@ function applyOnce(doc: CascadeDocument, command: Command): CascadeDocument {
   expect(store.execute(command)).toEqual({ ok: true })
   const after = store.document.value
   expectLoadable(after)
-  expect(store.undo()).toBe(true)
+  expect(store.undo()).toBeTruthy()
   expect(store.document.value).toBe(doc)
   return after
 }

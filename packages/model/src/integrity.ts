@@ -220,6 +220,60 @@ function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap
   })
 }
 
+const BOX_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note'])
+
+/**
+ * Pages: unique ids; each places a component or frames a group at most once, and only ones that
+ * exist; a planning page places nothing. Annotations have unique ids on their page and the
+ * geometry their shape needs (a box, or points for an arrow); only notes are exported or link to
+ * another page.
+ */
+function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, groupIds: ReadonlySet<string>): void {
+  if (doc.pages.length === 0) issues.add('/pages', 'A document needs at least one page.')
+  const pageIds = checkUnique(issues, doc.pages, '/pages', 'page')
+  doc.pages.forEach((page, p) => {
+    const base = `/pages/${p}`
+    if (page.kind === 'planning' && (page.layout.nodes.length > 0 || page.layout.groups.length > 0)) {
+      issues.add(`${base}/layout`, 'A planning page holds only shapes and notes, not components.')
+    }
+    const placed = new Set<string>()
+    page.layout.nodes.forEach((position, i) => {
+      const path = `${base}/layout/nodes/${i}/nodeId`
+      if (!nodes.has(position.nodeId)) issues.add(path, `Node "${position.nodeId}" does not exist.`)
+      else if (placed.has(position.nodeId)) issues.add(path, `Node "${position.nodeId}" is positioned twice.`)
+      placed.add(position.nodeId)
+    })
+    const boxed = new Set<string>()
+    page.layout.groups.forEach((bounds, i) => {
+      const path = `${base}/layout/groups/${i}/groupId`
+      if (!groupIds.has(bounds.groupId)) issues.add(path, `Group "${bounds.groupId}" does not exist.`)
+      else if (boxed.has(bounds.groupId)) issues.add(path, `Group "${bounds.groupId}" has two bounds.`)
+      boxed.add(bounds.groupId)
+    })
+    checkUnique(issues, page.annotations, `${base}/annotations`, 'annotation')
+    page.annotations.forEach((annotation, a) => {
+      const path = `${base}/annotations/${a}`
+      const box = annotation.x !== undefined && annotation.y !== undefined && annotation.width !== undefined && annotation.height !== undefined
+      const partialBox = annotation.x !== undefined || annotation.y !== undefined || annotation.width !== undefined || annotation.height !== undefined
+      if (BOX_SHAPES.has(annotation.shape)) {
+        if (!box) issues.add(path, `A ${annotation.shape} needs x, y, width and height.`)
+        if (annotation.points !== undefined) issues.add(`${path}/points`, `Only an arrow has points.`)
+      }
+      else {
+        if (annotation.points === undefined || annotation.points.length < 2) issues.add(path, 'An arrow needs at least two points.')
+        if (partialBox) issues.add(path, 'An arrow has points instead of a box.')
+      }
+      if (annotation.shape !== 'note') {
+        if (annotation.includeInPlan !== undefined) issues.add(`${path}/includeInPlan`, 'Only a note can be included in the plan.')
+        if (annotation.linkPageId !== undefined) issues.add(`${path}/linkPageId`, 'Only a note can link to a page.')
+      }
+      else if (annotation.linkPageId !== undefined && (!pageIds.has(annotation.linkPageId) || annotation.linkPageId === page.id)) {
+        issues.add(`${path}/linkPageId`, annotation.linkPageId === page.id ? 'A note cannot link to its own page.' : `Page "${annotation.linkPageId}" does not exist.`)
+      }
+    })
+  })
+}
+
 /** Returns up to MAX_REPORTED_ISSUES problems; an empty list means every reference resolves. */
 export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
   const issues = new IssueList()
@@ -331,20 +385,12 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
     })
   })
 
-  const placed = new Set<string>()
-  doc.layout.nodes.forEach((position, i) => {
-    const path = `/layout/nodes/${i}/nodeId`
-    if (!nodes.has(position.nodeId)) issues.add(path, `Node "${position.nodeId}" does not exist.`)
-    else if (placed.has(position.nodeId)) issues.add(path, `Node "${position.nodeId}" is positioned twice.`)
-    placed.add(position.nodeId)
+  doc.groups.forEach((group, g) => {
+    if (group.linkPageId !== undefined && !doc.pages.some(page => page.id === group.linkPageId)) {
+      issues.add(`/groups/${g}/linkPageId`, `Page "${group.linkPageId}" does not exist.`)
+    }
   })
-  const boxed = new Set<string>()
-  doc.layout.groups.forEach((bounds, i) => {
-    const path = `/layout/groups/${i}/groupId`
-    if (!groupIds.has(bounds.groupId)) issues.add(path, `Group "${bounds.groupId}" does not exist.`)
-    else if (boxed.has(bounds.groupId)) issues.add(path, `Group "${bounds.groupId}" has two bounds.`)
-    boxed.add(bounds.groupId)
-  })
+  checkPages(issues, doc, nodes, groupIds)
 
   const active = doc.simulation.activeScenarioId
   if (active !== undefined && !scenarioIds.has(active)) {

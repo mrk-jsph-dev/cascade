@@ -46,7 +46,7 @@ describe('landing example document', () => {
 
   it('has a position in every layout for every component', () => {
     const ids = EXAMPLE_DOCUMENT.nodes.map(node => node.id).sort()
-    expect(EXAMPLE_DOCUMENT.layout.nodes.map(p => p.nodeId).sort()).toEqual(ids)
+    expect(EXAMPLE_DOCUMENT.pages[0]!.layout.nodes.map(p => p.nodeId).sort()).toEqual(ids)
     expect(Object.keys(NARROW_LAYOUT).sort()).toEqual(ids)
     expect(Object.keys(FRAMED_LAYOUT).sort()).toEqual(ids)
   })

@@ -15,11 +15,11 @@ under load and failures. Everything runs in the browser: no backend, no sign-in,
 ## What exists today
 | Area | State |
 |---|---|
-| Canonical document model: JSON Schema (version 3), generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
+| Canonical document model: JSON Schema (version 4), generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
 | Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template and four example architectures | Implemented |
-| Design studio: canvas, component library, inspectors, connection rules and draft connections, technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
+| Design studio: canvas, component library, inspectors, connection rules and draft connections, pages, visual-only shapes and notes, component colors, described (not simulated) component kinds and custom components, image export (SVG, PNG), technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
 | Design review (C#): model, simulation and practice rules with one-step fixes, open decisions, readiness | Implemented; runs in the engine worker |
-| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, a JSON copy of the design and an SVG diagram, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
+| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, a JSON copy of the design and one SVG diagram per architecture page, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
 | Deployment and pipeline design: Azure hosting, environments, GitHub Actions stages; optional Bicep and workflow reference files | Implemented. CI builds and lints the references of representative designs with the Bicep CLI and actionlint. Cascade never deploys or runs them. |
 | Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
 | Simulation Lab: scenarios, traffic, faults and resilience settings; playback with pause, step and speed; metrics; event log; deterministic replay; saved runs | Implemented |

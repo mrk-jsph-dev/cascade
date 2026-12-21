@@ -11,7 +11,8 @@ export function downloadBytes(fileName: string, bytes: ArrayBuffer, type: string
   downloadBlob(fileName, new Blob([bytes], { type }))
 }
 
-function downloadBlob(fileName: string, blob: Blob): void {
+/** Saves a blob, such as a rendered PNG, as a file. */
+export function downloadBlob(fileName: string, blob: Blob): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

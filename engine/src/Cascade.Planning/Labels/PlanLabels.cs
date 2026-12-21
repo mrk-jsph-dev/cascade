@@ -90,6 +90,13 @@ public static class PlanLabels
         DatabaseNode => "Database",
         CacheNode => "Cache",
         ExternalNode => "External API",
+        WebAppNode => "Web app",
+        MobileAppNode => "Mobile app",
+        FunctionNode => "Function",
+        IdentityProviderNode => "Identity provider",
+        ObjectStorageNode => "Object storage",
+        CdnNode => "CDN",
+        CustomNode => "Custom component",
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };
 
@@ -102,6 +109,7 @@ public static class PlanLabels
         PersistenceEdge => "SQL",
         CacheEdge => "Cache",
         DraftEdge => "Draft",
+        UsesEdge => "Uses",
         _ => throw new ArgumentOutOfRangeException(nameof(edge)),
     };
 
