@@ -1,7 +1,7 @@
 import type { CascadeDocument, Delivery } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import providersJson from '../../../../../catalog/providers.json'
-import type { DeploymentTargetEntry } from '~/engine/generation'
+import type { DeploymentTargetEntry } from '~/engine/catalog'
 import { deleteElements } from '~/studio/commands'
 import {
   defaultIngress, hostableNodes, hostingOptions, presetSteps, removeStage, setDelivery,

@@ -25,19 +25,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
   {
     path: '/docs/who-reviews-what',
     title: 'Who reviews what',
-    summary: 'Which parts of a design, its plan package and its optional scaffold each role should check before relying on them.',
+    summary: 'Which parts of a design, its plan package and its optional reference files each role should check before relying on them.',
     section: 'Start here',
   },
   {
     path: '/docs/simulation-model',
     title: 'How the simulation models a system',
     summary: 'The assumptions behind simulated results: time, randomness, components, resilience and faults.',
-    section: 'Using Cascade',
-  },
-  {
-    path: '/docs/running-generated-projects',
-    title: 'Running a generated project',
-    summary: 'What an optional Code scaffold export contains and how to build, run and test it on your machine.',
     section: 'Using Cascade',
   },
   {
@@ -72,7 +66,7 @@ export const DOCS_PAGES: readonly DocsPage[] = [
   },
   {
     path: '/docs/rules',
-    title: 'Validation and compatibility rules',
+    title: 'Validation rules',
     summary: 'Every check Cascade runs on a design, why it matters, and which steps it blocks.',
     section: 'Reference',
   },

@@ -101,7 +101,7 @@ function onCloseAutoFocus(event: Event): void {
         <DropdownMenuItem @select="emit('projects')">
           <FolderOpen aria-hidden="true" /> Local projects
         </DropdownMenuItem>
-        <!-- Workspace-wide entries (Settings, help, the scaffold) the page adds after the project's own. -->
+        <!-- Workspace-wide entries (Settings, help) the page adds after the project's own. -->
         <slot />
       </DropdownMenuContent>
     </DropdownMenu>

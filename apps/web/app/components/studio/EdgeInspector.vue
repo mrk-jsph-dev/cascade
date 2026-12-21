@@ -150,7 +150,7 @@ function remove(): void {
           title="Draft"
         >
           <p class="text-xs text-text-muted">
-            A draft records that these components are related without saying how. It is not simulated, generated or reported as a verified relationship until you choose its kind.
+            A draft records that these components are related without saying how. It is not simulated or reported as a verified relationship until you choose its kind, and the plan is marked as a draft.
           </p>
           <TextField
             label="What it means"

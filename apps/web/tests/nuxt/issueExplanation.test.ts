@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import rules from '~/docs/rules.json'
-import type { CatalogBundle } from '~/engine/generation'
+import type { CatalogBundle } from '~/engine/catalog'
 import type { IssueSeverity, RuleScope } from '~/engine/protocol'
 
 // The engine is replaced by the checked-in rule reference, which an engine test keeps equal to the
@@ -12,7 +12,7 @@ vi.mock('~/engine/engineClient', () => ({ useEngineClient: () => ({ catalog }) }
 
 const bundle = { rules } as unknown as CatalogBundle
 
-type Props = { code: string, severity: IssueSeverity, scope?: RuleScope }
+type Props = { code: string, severity: IssueSeverity, scope: RuleScope }
 
 // Each test gets its own copy of useRuleIndex, whose index is shared module state.
 async function mountExplanation(props: Props) {
@@ -52,21 +52,12 @@ describe('IssueExplanation', () => {
   it.each<[string, IssueSeverity, RuleScope, string, string]>([
     ['CAS-E001', 'error', 'model', 'Yes', 'Yes'],
     ['CAS-P007', 'warning', 'practice', 'No', 'No'],
-  ])('states what %s (%s, %s scope) blocks', async (code, severity, scope, generation, simulation) => {
+    ['CAS-E101', 'error', 'simulation', 'No', 'Yes'],
+  ])('states what %s (%s, %s scope) blocks', async (code, severity, scope, plan, simulation) => {
     const wrapper = await mountExplanation({ code, severity, scope })
 
-    expect(flag(wrapper, 'code generation')).toBe(generation)
+    expect(flag(wrapper, 'the plan package')).toBe(plan)
     expect(flag(wrapper, 'simulation runs')).toBe(simulation)
-  })
-
-  it('states only the generation flag for compatibility issues, which have no scope', async () => {
-    const error = await mountExplanation({ code: 'CAS-E306', severity: 'error' })
-    const note = await mountExplanation({ code: 'CAS-I301', severity: 'info' })
-
-    expect(flag(error, 'code generation')).toBe('Yes')
-    expect(flag(error, 'simulation runs')).toBeUndefined()
-    expect(flag(note, 'code generation')).toBe('No')
-    expect(flag(note, 'simulation runs')).toBeUndefined()
   })
 
   it('falls back to a notice, keeping the blocking status, when the engine cannot supply the rule', async () => {
@@ -75,7 +66,7 @@ describe('IssueExplanation', () => {
     const wrapper = await mountExplanation({ code: 'CAS-E001', severity: 'error', scope: 'model' })
 
     expect(wrapper.text()).toContain('The explanation for this code is not available right now.')
-    expect(flag(wrapper, 'code generation')).toBe('Yes')
+    expect(flag(wrapper, 'the plan package')).toBe('Yes')
   })
 
   it('shows the notice for a code the catalog does not know', async () => {
@@ -88,7 +79,7 @@ describe('IssueExplanation', () => {
     await Promise.all([
       mountExplanation({ code: 'CAS-E001', severity: 'error', scope: 'model' }),
       mountExplanation({ code: 'CAS-P007', severity: 'warning', scope: 'practice' }),
-      mountExplanation({ code: 'CAS-E306', severity: 'error' }),
+      mountExplanation({ code: 'CAS-E101', severity: 'error', scope: 'simulation' }),
     ])
 
     expect(catalog).toHaveBeenCalledTimes(1)

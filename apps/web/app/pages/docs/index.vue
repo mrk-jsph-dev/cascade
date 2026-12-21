@@ -5,7 +5,7 @@ import { DOCS_PAGES, DOCS_SECTIONS } from '~/docs/pages'
 
 useSeoMeta({
   title: 'Documentation · Cascade',
-  description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and .NET code scaffold.',
+  description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and deployment and pipeline design.',
 })
 
 const sections = DOCS_SECTIONS.map(section => ({ section, pages: DOCS_PAGES.filter(page => page.section === section) }))
@@ -27,7 +27,7 @@ const sectionId = (section: string) => `docs-${section.replace(/\s+/g, '-').toLo
           </h1>
           <p class="text-[16px]/relaxed text-text-muted">
             How to place and connect components and generate a technical plan package, what the optional
-            simulation model means, and what the optional .NET code scaffold contains.
+            simulation model means, and how the optional deployment and pipeline design works.
           </p>
         </div>
         <section

@@ -59,7 +59,7 @@ export async function showView(page: Page, view: 'Canvas' | 'Outline'): Promise<
   await expect(button).toBeFocused()
 }
 
-/** Opens an entry of the Design page's project menu, such as Code scaffold, Settings or Export project. */
+/** Opens an entry of the Design page's project menu, such as Deployment and pipeline, Settings or Export project. */
 export async function fromMore(page: Page, name: string): Promise<void> {
   await page.getByTestId('project-menu').click()
   await page.getByRole('menuitem', { name }).click()

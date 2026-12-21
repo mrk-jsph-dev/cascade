@@ -1,5 +1,4 @@
-using Cascade.Generation.Naming;
-using Cascade.Generation.Packaging;
+using Cascade.Packaging;
 using Cascade.Planning.Readiness;
 
 namespace Cascade.Planning.Package;
@@ -65,6 +64,6 @@ public static class PlanPackageBuilder
             throw new InvalidOperationException(package.Readiness.BlockedReason);
         }
 
-        return DeterministicZip.Create(package.Files.Select(f => new GeneratedFile($"{package.Root}/{f.Path}", f.Content)));
+        return DeterministicZip.Create(package.Files.Select(f => new ArchiveEntry($"{package.Root}/{f.Path}", f.Content)));
     }
 }

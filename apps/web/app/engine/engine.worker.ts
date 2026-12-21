@@ -9,7 +9,7 @@
 // Simulation output is flow-controlled: the page acknowledges each batch once it has stored it,
 // and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
 // that falls behind never accumulates an unbounded backlog of messages.
-import type { CatalogBundle, GenerationPreview } from './generation'
+import type { CatalogBundle } from './catalog'
 import type { PlanPreview } from './plan'
 import { isFatalEngineError } from './fatalError'
 import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
@@ -24,15 +24,12 @@ interface EngineExports {
   DrainJsonBatch(): string
   Fingerprint(): string
   Cancel(): void
-  GenerateSampleArchive(endpoints: number): Uint8Array
   Validate(documentJson: string): string
   StartSimulation(documentJson: string, scenarioId: string, maxEvents: number): void
   DrainNodeMetrics(): Uint8Array
   DrainEdgeMetrics(): Uint8Array
   Summary(): string
   Catalog(): string
-  GeneratePreview(documentJson: string): string
-  GenerateArchive(documentJson: string): Uint8Array
   PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): string
   PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): Uint8Array
 }
@@ -188,13 +185,6 @@ async function runSimulation(request: Extract<EngineRequest, { type: 'simulate' 
   }
 }
 
-async function generate(endpoints: number): Promise<void> {
-  const started = performance.now()
-  const archive = toTransferable(requireEngine().GenerateSampleArchive(endpoints))
-  const sha256 = await sha256Hex(archive)
-  post({ type: 'generated', archive, sha256, ms: performance.now() - started }, [archive])
-}
-
 function validate(request: Extract<EngineRequest, { type: 'validate' }>): void {
   const started = performance.now()
   const report = JSON.parse(requireEngine().Validate(request.document)) as ValidationReport
@@ -204,13 +194,6 @@ function validate(request: Extract<EngineRequest, { type: 'validate' }>): void {
 async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('')
-}
-
-async function generateArchive(request: Extract<EngineRequest, { type: 'generate.archive' }>): Promise<void> {
-  const started = performance.now()
-  const archive = toTransferable(requireEngine().GenerateArchive(request.document))
-  const sha256 = await sha256Hex(archive)
-  post({ type: 'generate.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
 }
 
 async function planArchive(request: Extract<EngineRequest, { type: 'plan.archive' }>): Promise<void> {
@@ -245,23 +228,11 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
         if (request.runId === activeRunId) cancelRequested.add(request.runId)
         wakeProducer?.()
         break
-      case 'bench.generate':
-        await generate(request.endpoints)
-        break
       case 'validate':
         validate(request)
         break
       case 'catalog':
         post({ type: 'catalog', requestId: request.requestId, catalog: JSON.parse(requireEngine().Catalog()) as CatalogBundle })
-        break
-      case 'generate.preview': {
-        const started = performance.now()
-        const preview = JSON.parse(requireEngine().GeneratePreview(request.document)) as GenerationPreview
-        post({ type: 'generate.preview', requestId: request.requestId, preview, ms: performance.now() - started })
-        break
-      }
-      case 'generate.archive':
-        await generateArchive(request)
         break
       case 'plan.preview': {
         const started = performance.now()

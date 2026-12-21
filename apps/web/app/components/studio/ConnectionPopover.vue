@@ -175,7 +175,7 @@ function configure(): void {
               v-if="refinement && !refinement.ok"
               class="text-xs text-text-muted"
             >
-              {{ refinement.reason }} It stays a draft, outside simulation and generation.
+              {{ refinement.reason }} It stays a draft, outside simulation, and the plan is marked as a draft.
             </p>
           </template>
           <p

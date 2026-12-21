@@ -3,32 +3,18 @@
 # placeholder values, and the GitHub Actions workflow passes actionlint
 # (engine/scripts/verify-delivery.sh). Nothing is deployed and no Azure credentials are used.
 #
-# Runs on pull requests that touch the references, weekly (Bicep's API-version lint rule depends
-# on the date), and on demand.
+# Pull requests run it through ci-reusable whenever the engine changes (workflow_call). It also
+# runs weekly, because Bicep's API-version lint rule depends on the date, and on demand.
 name: delivery-references
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - catalog/providers.json
-      - engine/src/Cascade.Model/**
-      - engine/src/Cascade.Planning/**
-      - engine/src/Cascade.Cli/**
-      - engine/scripts/verify-delivery.sh
-      - packages/model/fixtures/readiness/delivery.cascade.json
-      - packages/model/fixtures/delivery/**
-      - .github/workflows/delivery-references.yml
+  workflow_call:
   schedule:
     - cron: "41 4 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: delivery-references-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 
 env:
   BICEP_VERSION: "0.49.2"

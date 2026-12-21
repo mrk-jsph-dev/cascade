@@ -1,12 +1,11 @@
 // What an issue blocks, and how to look up the descriptor that explains it. Severity and scope come
-// from the engine; this module only interprets them, so the panels, the Lab's run button and the
-// Code scaffold page, design readiness and the rule reference agree on which issues stop which step.
+// from the engine; this module only interprets them, so the panels, the Lab's run button, design
+// readiness and the rule reference agree on which issues stop which step.
 import type { IssueSeverity, RuleDescriptor, RuleScope } from '~/engine/protocol'
 
 export interface IssueKind {
   severity: IssueSeverity
-  /** Absent for compatibility issues, which all concern generation. */
-  scope?: RuleScope
+  scope: RuleScope
 }
 
 /**
@@ -18,11 +17,6 @@ export function blocksPlan(issue: IssueKind): boolean {
   return issue.severity === 'error' && issue.scope === 'model'
 }
 
-/** Errors in the design itself or in what the generator needs stop code generation. */
-export function blocksGeneration(issue: IssueKind): boolean {
-  return issue.severity === 'error' && (issue.scope === undefined || issue.scope === 'model' || issue.scope === 'generation')
-}
-
 /** Errors in the design itself or in the simulation's inputs stop simulation runs. */
 export function blocksSimulation(issue: IssueKind): boolean {
   return issue.severity === 'error' && (issue.scope === 'model' || issue.scope === 'simulation')
@@ -30,7 +24,7 @@ export function blocksSimulation(issue: IssueKind): boolean {
 
 export type RuleIndex = ReadonlyMap<string, RuleDescriptor>
 
-/** Descriptors by code, from both catalogs. Codes are unique across them (asserted in the engine tests). */
-export function indexRules(rules: { validation: readonly RuleDescriptor[], compatibility: readonly RuleDescriptor[] }): RuleIndex {
-  return new Map([...rules.validation, ...rules.compatibility].map(rule => [rule.code, rule]))
+/** Descriptors by code. Codes are unique (asserted in the engine tests). */
+export function indexRules(rules: { validation: readonly RuleDescriptor[] }): RuleIndex {
+  return new Map(rules.validation.map(rule => [rule.code, rule]))
 }

@@ -33,13 +33,10 @@ describe('docs registry', () => {
   })
 })
 
-describe('docs references to Code scaffold views', () => {
-  it('use the view labels shown on the Code scaffold page', () => {
-    const generatePage = readFileSync(fileURLToPath(new URL('../../app/pages/app/p/[id]/generate.vue', import.meta.url)), 'utf8')
-    const labels = new Set([...generatePage.matchAll(/label: '([^']+)'/g)].map(m => m[1]))
-    const referenced = readdirSync(PAGES_DIR)
-      .flatMap(file => [...readFileSync(`${PAGES_DIR}/${file}`, 'utf8').matchAll(/Code scaffold › ([A-Z][a-z]+(?: [A-Z][a-z]+)?)/g)].map(m => m[1]))
-    expect(referenced.length).toBeGreaterThan(0)
-    for (const label of referenced) expect(labels, label).toContain(label)
+describe('docs after the scaffold cutover', () => {
+  it('no longer describe the retired Code scaffold export', () => {
+    const mentions = readdirSync(PAGES_DIR)
+      .filter(file => /Code scaffold|generated project/i.test(readFileSync(`${PAGES_DIR}/${file}`, 'utf8')))
+    expect(mentions).toEqual([])
   })
 })

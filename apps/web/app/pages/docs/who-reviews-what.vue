@@ -2,9 +2,9 @@
   <DocsArticle path="/docs/who-reviews-what">
     <p>
       Cascade checks what it can check automatically: the design's consistency, known anti-patterns,
-      which decisions are still open, and, for the optional Code scaffold, package compatibility,
-      known advisories and, in its own CI, that generated projects for the tested profiles build,
-      pass their tests and start. Everything else needs a person.
+      and which decisions are still open. For the optional reference files, Cascade's own CI checks
+      the files it exports for representative designs with the Bicep CLI and actionlint.
+      Everything else needs a person.
       <strong>Cascade does not replace engineering review.</strong>
     </p>
 
@@ -14,18 +14,14 @@
         <strong>Design review</strong> finds design errors (for example a connection to a component that
         cannot receive it, or an operation with no route) and warns about patterns that lose data or
         overload a system, and lists the decisions that are still open. Errors in the design itself
-        block the plan package, simulation and code generation; errors that concern only simulation
-        or code generation block only that one. Warnings never block.
+        block the plan package and simulation; errors that concern only simulation block only
+        simulation runs. Warnings never block.
       </li>
       <li>
-        <strong>Compatibility</strong> checks that the chosen libraries and versions work together,
-        and flags package versions with a known security advisory as of the catalog's snapshot date.
-        Cascade does not look up new advisories while you work.
-      </li>
-      <li>
-        <strong>Generated-project verification</strong> runs in Cascade's CI, not in your browser:
-        every curated example is generated with every tested profile, built with warnings treated as
-        errors, tested, scanned for vulnerable packages, started with Docker Compose and smoke-tested.
+        <strong>Reference checks</strong> run in Cascade's CI, not in your browser: for
+        representative designs, the Bicep template must build and pass strict lint, its parameter
+        file must build, and the workflow must pass actionlint. The files exported for your own
+        design are not checked. Their README lists the commands to run first.
       </li>
     </ul>
 
@@ -71,26 +67,25 @@
           <td>Engineers</td>
           <td>
             Whether simulated behaviour is plausible given realistic latencies and error rates, and
-            the generated code before building on it: replace every <code>SAMPLE:</code> section,
-            add authentication, authorization and real validation rules.
+            the coding agent's implementation plan before approving it.
           </td>
-          <td>The Simulation Lab and Code scaffold › Code Blueprint</td>
+          <td>The Simulation Lab and the plan package</td>
         </tr>
         <tr>
           <td>Security reviewers</td>
           <td>
-            Package versions and advisories at the time of use, secrets handling (the generated
-            <code>.env</code> holds development credentials only), and exposure of endpoints.
+            Exposure of endpoints, identities and permissions in the reference template and
+            workflow, and package versions and advisories at the time of implementation.
           </td>
-          <td>Code scaffold › Dependency Studio and Code scaffold › Compatibility</td>
+          <td>Deployment and pipeline, and the exported reference files</td>
         </tr>
         <tr>
           <td>Operations</td>
           <td>
-            Container images, health checks, configuration and how the system will be deployed.
-            The generated Docker Compose stack is for local development only.
+            Hosting choices, scaling, environments and approvals, and how the system will actually
+            be deployed. The reference files are examples and must be adapted before use.
           </td>
-          <td>Code scaffold › Scaffold Studio and Code scaffold › Export</td>
+          <td>Deployment and pipeline</td>
         </tr>
       </tbody>
     </table>
@@ -102,12 +97,12 @@
         latencies, error rates and capacities you entered.
       </li>
       <li>
-        Re-check package advisories when you start using a generated project; the catalog is a
-        snapshot.
+        Technology facts come from a catalog snapshot. Re-check versions and advisories when
+        implementation starts.
       </li>
       <li>
-        Treat a generated scaffold as a starting point that has passed a build and a smoke test.
-        It still needs the review described above before it runs anywhere but your machine.
+        Run the validators listed in the reference README, and review the templates, before using
+        them against a real subscription or repository.
       </li>
     </ul>
   </DocsArticle>

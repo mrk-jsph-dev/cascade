@@ -87,19 +87,15 @@ test('Clear all data is available after a client-side navigation from an open pr
   await expect(page.getByRole('button', { name: 'Clear all data…' })).toBeEnabled({ timeout: 10_000 })
 })
 
-test('clearing removes the panel sizes the studio saved and keeps unrelated keys', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
-  // Panel sizes are saved by reka-ui's SplitterGroup once a drag changes the layout.
-  await fromMore(page, 'Code scaffold')
-  const handle = (await page.getByRole('separator', { name: 'Resize Architecture summary' }).boundingBox())!
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(handle.x + 60, handle.y + handle.height / 2, { steps: 5 })
-  await page.mouse.up()
-  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('reka:cascade:')))).not.toEqual([])
-
+test('clearing removes saved panel sizes and keeps unrelated keys', async ({ page }) => {
   await page.goto('/app/settings')
-  await page.evaluate(() => localStorage.setItem('unrelated', 'kept'))
+  // reka-ui's SplitterGroup saves panel sizes under reka:cascade:*. Earlier builds wrote them on
+  // the retired Code scaffold page, so browsers can still hold them.
+  await page.evaluate(() => {
+    localStorage.setItem('reka:cascade:layout:generate', '[22,56,22]')
+    localStorage.setItem('unrelated', 'kept')
+  })
+  await page.reload()
   await page.getByRole('button', { name: 'Clear all data…' }).click()
   const dialog = page.getByRole('alertdialog')
   await dialog.getByRole('textbox').fill('clear all data')

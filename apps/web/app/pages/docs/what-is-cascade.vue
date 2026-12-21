@@ -38,7 +38,10 @@
         documents depends on what you have specified, and a design with blocking errors cannot be
         exported as a plan. Business requirements are not included; supply them separately.
         The package includes <code>PLAN-PROMPT.md</code>, written for whichever coding agent you
-        use, and states its own readiness: a draft is marked as a draft.
+        use, and states its own readiness: a draft is marked as a draft. When every hosted component
+        is mapped to Azure Container Apps, Azure Service Bus or Azure Database for PostgreSQL, you
+        can also include a Bicep reference template, and with a GitHub Actions pipeline a workflow
+        reference. They are examples to adapt, not tested deployments.
       </li>
     </ol>
 
@@ -52,15 +55,15 @@
         dead-letter queues respond the way they are configured.
       </li>
       <li>
-        <strong>Code scaffold.</strong> Code scaffold is still available and generates .NET
-        projects only. It exports a .NET solution with projects, endpoints, messaging,
-        persistence, containers and tests for the design; the business logic inside it is sample
-        code that developers replace. See
-        <NuxtLink to="/docs/running-generated-projects">Running a generated project</NuxtLink>.
+        <strong>Deployment and pipeline.</strong> Deployment and pipeline records where components
+        run on Azure, the environments and the GitHub Actions stages. The plan package can then
+        include Bicep and workflow reference files to adapt; Cascade does not deploy or run them.
+        It opens from the project menu, and the package describes the design in
+        <code>deployment.md</code> and <code>pipeline.md</code>.
       </li>
     </ul>
     <p>
-      Simulate and Code scaffold appear in the project once it has been saved. Neither is needed to
+      Simulate appears in the project once it has been saved. Neither optional mode is needed to
       generate a plan.
     </p>
 
@@ -95,7 +98,7 @@
         them as a file.
       </li>
       <li>
-        Plan generation, simulation and code generation run on your device in WebAssembly. There is no server, no
+        Plan generation and simulation run on your device in WebAssembly. There is no server, no
         sign-in and no analytics, and the site's security policy blocks requests to other sites.
         After the first visit Cascade works offline: its pages are stored by the browser, and the
         engine is stored the first time you open a project.
@@ -115,9 +118,12 @@
       <li>It does not deploy anything or create cloud resources.</li>
       <li>It does not write your business requirements or business logic, and the plan package does not contain them.</li>
       <li>It does not run a coding agent or call an AI service.</li>
-      <li>It does not run the scaffold code. Scaffold profiles are built and tested in Cascade's own CI.</li>
       <li>
-        Code scaffold generates .NET projects only. See
+        It does not generate application source code. The coding agent writes the code from the
+        plan package and your business requirements.
+      </li>
+      <li>
+        It does not build, test or deploy the reference files it exports. See
         <NuxtLink to="/docs/supported-features">Supported and not yet available</NuxtLink>.
       </li>
     </ul>

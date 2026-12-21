@@ -20,8 +20,8 @@
     <p>
       The outbox avoids a split outcome where the ledger commits but the broker publish is lost.
       The broker uses at-least-once delivery, so a real consumer must safely handle redelivery and
-      preserve the ledger's invariants. The generated sample does not define a complete financial
-      ledger or settlement system.
+      preserve the ledger's invariants. The example does not define a complete financial ledger or
+      settlement system.
     </p>
 
     <h2>Explore failure behavior</h2>

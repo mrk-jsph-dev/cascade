@@ -3,7 +3,7 @@
 // rejects a draft that breaks the schema or the integrity rules (dangling stage or environment
 // references, a mapping without a confirmed or proposed decision, and so on).
 import { createId, type CascadeDocument, type Delivery, type HostingResource, type Node, type PipelineStage, type PipelineStep } from '@cascade/model'
-import type { DeploymentTargetEntry } from '~/engine/generation'
+import type { DeploymentTargetEntry } from '~/engine/catalog'
 import type { Command, IdSource } from './commands'
 import { REFERENCE_HOSTING } from './deliveryLabels'
 import { hostingSemantics } from './technologyOptions'

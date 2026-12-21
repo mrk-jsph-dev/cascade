@@ -10,24 +10,24 @@
       "sdkVersion": "10.0.100",
       "sdkRollForward": "latestFeature",
       "supportEnds": "2028-11-14",
-      "note": "Long-term support release; generated projects target it."
+      "note": "Long-term support release."
     },
     {
       "id": "net11.0",
       "label": ".NET 11 (STS)",
-      "status": "blocked",
+      "status": "supported",
       "sdkVersion": "11.0.100",
       "sdkRollForward": "latestFeature",
       "supportEnds": "2028-11-14",
-      "note": "Standard-term support release; generated projects target the current LTS."
+      "note": "Standard-term support release."
     }
   ],
   "adapters": [
     { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
-    { "id": "java", "label": "Java", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
-    { "id": "node", "label": "Node.js", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
-    { "id": "python", "label": "Python", "status": "roadmap", "reason": "Only .NET services are generated in this release." },
-    { "id": "go", "label": "Go", "status": "roadmap", "reason": "Only .NET services are generated in this release." }
+    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
+    { "id": "node", "label": "Node.js", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
+    { "id": "python", "label": "Python", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
+    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET only in this release." }
   ],
   "categories": [
     {
@@ -200,7 +200,7 @@
       "id": "yarp",
       "category": "gateway",
       "label": "YARP",
-      "description": "Reverse proxy with routes generated from the gateway's HTTP edges.",
+      "description": "Reverse proxy whose routes follow the gateway's HTTP edges.",
       "status": "supported",
       "reason": null,
       "packages": ["Yarp.ReverseProxy"],

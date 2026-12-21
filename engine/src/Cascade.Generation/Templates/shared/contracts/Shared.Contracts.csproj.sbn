@@ -1,3 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Contracts exchanged over HTTP and the broker, serialized as camelCase JSON. -->
-</Project>

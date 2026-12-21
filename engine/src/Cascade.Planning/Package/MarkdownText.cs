@@ -1,4 +1,4 @@
-using Cascade.Generation.Naming;
+using Cascade.Packaging;
 
 namespace Cascade.Planning.Package;
 
@@ -9,6 +9,14 @@ internal sealed class MarkdownText
 
     /// <summary>Inline free text: characters with Markdown meaning are escaped; line breaks become spaces.</summary>
     public static string Text(string value) => Escape.Markdown(value);
+
+    /// <summary>
+    /// Designer text as a quoted inline string: escaped like <see cref="Text"/> and wrapped in curly
+    /// quotes. Curly quotes inside it become straight ones, so the text cannot close the quotation
+    /// and continue as if it were the surrounding sentence.
+    /// </summary>
+    public static string Quoted(string value) =>
+        $"\u201C{Escape.Markdown(value.Replace('\u201C', '"').Replace('\u201D', '"'))}\u201D";
 
     /// <summary>An identifier as inline code. Backticks and control characters are dropped so the span cannot be closed early.</summary>
     public static string Id(string id) => $"`{new string([.. id.Where(c => c != '`' && !char.IsControl(c))])}`";

@@ -39,8 +39,8 @@
       <li>Choose idempotency keys and business rules for repeated provider callbacks.</li>
     </ul>
     <p>
-      These examples model component interactions. Generated handler bodies are starter samples
-      that must be replaced with production business logic.
+      These examples model component interactions. They do not define the business logic, which
+      the coding agent implements from your business requirements.
     </p>
   </DocsArticle>
 </template>

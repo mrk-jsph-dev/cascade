@@ -72,7 +72,7 @@ function remove(): void {
           v-if="group"
           class="text-xs text-text-muted"
         >
-          Groups are visual: they never change how the architecture is simulated or generated. A group's frame follows its members.
+          Groups are visual: they never change how the architecture is simulated or planned. A group's frame follows its members.
         </p>
       </InspectorSection>
       <InspectorSection

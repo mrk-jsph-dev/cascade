@@ -21,7 +21,3 @@ overrides:
   # js-beautify → editorconfig@3 pins minimatch ~10.2.4 (same advisories as above). editorconfig@4
   # moved to minimatch ~11.0.10; the Minimatch class and escape() it uses are unchanged in v11.
   'editorconfig>minimatch': ~11.0.10
-  # monaco-editor@0.58.0 (latest) pins dompurify 3.4.17 (GHSA-hrxw-jjj6-2g2j and a moderate advisory,
-  # fixed in 3.5.0). 3.5.1 is a minor release with the same sanitize() API Monaco calls for its
-  # markdown hovers; the read-only code preview renders no user markdown.
-  'monaco-editor>dompurify': 3.5.1
