@@ -109,7 +109,7 @@ function onDragStart(event: DragEvent, kind: NodeKind): void {
           >
             <button
               type="button"
-              class="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint disabled:cursor-not-allowed disabled:opacity-60"
+              class="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-60"
               :draggable="studio.editable.value"
               :disabled="!studio.editable.value"
               :aria-describedby="describedBy"

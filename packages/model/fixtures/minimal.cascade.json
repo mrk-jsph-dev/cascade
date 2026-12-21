@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "01JF0000000000000000000000",
   "name": "Blank",
   "description": "",
@@ -66,6 +66,19 @@
     "qualityRequirements": [],
     "decisions": [],
     "constraints": [],
-    "assumptions": []
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
   }
 }

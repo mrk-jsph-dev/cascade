@@ -149,7 +149,7 @@ async function openInline(capability: CapabilityGroup): Promise<void> {
           <PopoverTrigger as-child>
             <button
               type="button"
-              class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
               :aria-label="`${row.label}: ${valueText(row)}`"
               :data-capability="row.capability"
             >
@@ -187,7 +187,7 @@ async function openInline(capability: CapabilityGroup): Promise<void> {
         <button
           v-else
           type="button"
-          class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+          class="flex h-10 w-full items-center gap-2 rounded-md border border-control-border bg-canvas px-3 text-left text-sm text-text hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
           :aria-label="`${row.label}: ${valueText(row)}`"
           :data-capability="row.capability"
           @click="openInline(row.capability)"

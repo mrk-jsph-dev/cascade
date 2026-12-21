@@ -342,7 +342,7 @@ function remove(): void {
           <li>
             <button
               type="button"
-              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
               @click="tab = 'technology'"
             >
               <Cpu
@@ -363,7 +363,7 @@ function remove(): void {
             <button
               ref="structureRow"
               type="button"
-              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
               aria-haspopup="dialog"
               @click="structureOpen = true"
             >
@@ -384,7 +384,7 @@ function remove(): void {
           <li>
             <button
               type="button"
-              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+              class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
               @click="tab = 'requirements'"
             >
               <Shield

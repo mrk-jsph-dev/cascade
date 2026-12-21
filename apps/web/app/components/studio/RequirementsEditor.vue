@@ -597,7 +597,7 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
         >
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+            class="flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
             :data-attribute="item.value"
             @click="open(item.value, $event)"
           >

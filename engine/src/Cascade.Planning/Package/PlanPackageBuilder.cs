@@ -13,24 +13,38 @@ public static class PlanPackageBuilder
     /// <summary>Suffix of the package root directory and archive name.</summary>
     public const string NameSuffix = "-technical-and-non-functional-plan";
 
-    /// <summary>Builds the package, validating <paramref name="document"/> first.</summary>
-    public static PlanPackage Build(CascadeDocument document) =>
-        Build(document, ArchitectureValidator.Validate(document));
+    /// <summary>Builds the package without reference artifacts, validating <paramref name="document"/> first.</summary>
+    public static PlanPackage Build(CascadeDocument document) => Build(document, PlanOptions.Default);
+
+    /// <summary>Builds the package with <paramref name="options"/>, validating <paramref name="document"/> first.</summary>
+    public static PlanPackage Build(CascadeDocument document, PlanOptions options) =>
+        Build(document, ArchitectureValidator.Validate(document), options);
 
     /// <summary>Builds the package from <paramref name="document"/> and the validator's <paramref name="report"/> for it.</summary>
-    public static PlanPackage Build(CascadeDocument document, ValidationReport report)
+    public static PlanPackage Build(CascadeDocument document, ValidationReport report) => Build(document, report, PlanOptions.Default);
+
+    /// <summary>Builds the package from <paramref name="document"/>, the validator's <paramref name="report"/> for it and <paramref name="options"/>.</summary>
+    public static PlanPackage Build(CascadeDocument document, ValidationReport report, PlanOptions options)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(options);
 
-        PackageReadiness readiness = PlanReadiness.Package(document, report);
+        PackageReadiness readiness = PlanReadiness.Package(document, report, options);
         string root = Names.SlugFromText(document.Name, "project") + NameSuffix;
+        IReadOnlyList<PlanFile> files = [];
+        if (readiness.Exportable)
+        {
+            IReadOnlyList<PlanFile> references = new References.ReferenceArtifacts(document).Files(options);
+            files = new PlanDocuments(document, readiness, references).Write();
+        }
+
         return new PlanPackage
         {
             Root = root,
             FileName = root + ".zip",
             Readiness = readiness,
-            Files = readiness.Exportable ? new PlanDocuments(document, readiness).Write() : [],
+            Files = files,
         };
     }
 

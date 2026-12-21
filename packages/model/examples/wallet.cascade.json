@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "example-wallet",
   "name": "Digital Wallet",
   "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
@@ -728,6 +728,19 @@
     "qualityRequirements": [],
     "decisions": [],
     "constraints": [],
-    "assumptions": []
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
   }
 }

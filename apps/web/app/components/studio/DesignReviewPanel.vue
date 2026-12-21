@@ -112,7 +112,7 @@ function focus(item: OpenItem): void {
               :is="item.target ? 'button' : 'div'"
               :type="item.target ? 'button' : undefined"
               class="flex w-full items-center gap-3 py-2.5 text-left"
-              :class="item.target ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint' : ''"
+              :class="item.target ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus' : ''"
               :data-open-decision="item.key"
               @click="focus(item)"
             >

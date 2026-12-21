@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Copy, Download, FilePlus2, FolderOpen, Pencil } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, Pencil } from '@lucide/vue'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 
@@ -16,7 +16,7 @@ const props = defineProps<{
   /** Why Duplicate and New project are unavailable, if they are. */
   copyReason?: string
 }>()
-const emit = defineEmits<{ rename: [], projects: [], create: [], duplicate: [], export: [] }>()
+const emit = defineEmits<{ rename: [], projects: [], create: [], duplicate: [], export: [], delivery: [] }>()
 
 /**
  * Rename moves focus to the project's Name field. While the menu is open its focus scope keeps
@@ -77,6 +77,12 @@ function onCloseAutoFocus(event: Event): void {
             v-if="props.copyReason"
             class="block text-2xs text-text-muted"
           >{{ props.copyReason }}</span></span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-testid="menu-delivery"
+          @select="emit('delivery')"
+        >
+          <Cloud aria-hidden="true" /> Deployment and pipeline
         </DropdownMenuItem>
         <DropdownMenuItem @select="emit('export')">
           <Download aria-hidden="true" /> Export project

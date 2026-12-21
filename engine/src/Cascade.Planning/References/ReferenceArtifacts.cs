@@ -1,0 +1,263 @@
+using Cascade.Planning.Labels;
+using Cascade.Planning.Package;
+using Cascade.Planning.Readiness;
+
+namespace Cascade.Planning.References;
+
+/// <summary>
+/// Decides whether the optional reference artifacts can be emitted for a design, and writes them.
+/// An artifact is available only for a configuration the qualified set covers completely; anything
+/// else is reported with the reason instead of emitting a partial or guessed file.
+/// </summary>
+internal sealed class ReferenceArtifacts
+{
+    public const string InfrastructureId = "infrastructure";
+    public const string PipelineId = "pipeline";
+    public const string Directory = "reference";
+    public const string TemplatePath = Directory + "/infra/main.bicep";
+    public const string ParametersPath = Directory + "/infra/main.bicepparam";
+    public const string WorkflowPath = Directory + "/github-workflows/delivery.yml";
+    public const string ReadmePath = Directory + "/README.md";
+
+    private const string InfrastructureLabel = "Infrastructure template (Bicep)";
+    private const string PipelineLabel = "Pipeline workflow (GitHub Actions)";
+    private const string Available = "Reference to adapt; Cascade has not deployed or run it. Check it with the native tools listed in reference/README.md.";
+
+    private readonly CascadeDocument _document;
+    private readonly Cascade.Model.Delivery _delivery;
+
+    public ReferenceArtifacts(CascadeDocument document)
+    {
+        _document = document;
+        _delivery = document.Design.Delivery;
+        (InfrastructureReason, InfrastructureStatus, Hosted) = AssessInfrastructure();
+        (PipelineReason, PipelineStatus) = AssessPipeline();
+    }
+
+    public IReadOnlyList<HostedComponent> Hosted { get; }
+
+    public ArtifactStatus InfrastructureStatus { get; }
+
+    public string InfrastructureReason { get; }
+
+    public ArtifactStatus PipelineStatus { get; }
+
+    public string PipelineReason { get; }
+
+    public static bool IsAvailable(ArtifactStatus status) => status == ArtifactStatus.NeedsExternalValidation;
+
+    /// <summary>The readiness rows for both artifacts under <paramref name="options"/>.</summary>
+    public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options) =>
+    [
+        new()
+        {
+            Id = InfrastructureId,
+            Label = InfrastructureLabel,
+            Status = InfrastructureStatus,
+            Reason = InfrastructureReason,
+            Included = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus),
+        },
+        new()
+        {
+            Id = PipelineId,
+            Label = PipelineLabel,
+            Status = PipelineStatus,
+            Reason = PipelineReason,
+            Included = options.IncludePipeline && IsAvailable(PipelineStatus),
+        },
+    ];
+
+    /// <summary>The reference files the package carries under <paramref name="options"/>, in reading order.</summary>
+    public IReadOnlyList<PlanFile> Files(PlanOptions options)
+    {
+        bool infrastructure = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus);
+        bool pipeline = options.IncludePipeline && IsAvailable(PipelineStatus);
+        if (!infrastructure && !pipeline)
+        {
+            return [];
+        }
+
+        BicepTemplate? template = IsAvailable(InfrastructureStatus) ? new BicepWriter(_document, Hosted).Write() : null;
+        var files = new List<PlanFile>();
+        IReadOnlyList<TemplateParameter> parameters = template?.Parameters ?? [];
+        bool deploysInfrastructure = _delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.DeployInfrastructure));
+        files.Add(new PlanFile { Path = ReadmePath, Content = ReferenceReadme.Write(_document, infrastructure ? parameters : [], pipeline, pipeline && deploysInfrastructure ? parameters : null) });
+        if (infrastructure && template is not null)
+        {
+            files.Add(new PlanFile { Path = TemplatePath, Content = template.Main });
+            files.Add(new PlanFile { Path = ParametersPath, Content = template.ParametersFile });
+        }
+
+        if (pipeline)
+        {
+            files.Add(new PlanFile { Path = WorkflowPath, Content = new WorkflowWriter(_document, deploysInfrastructure ? parameters : []).Write() });
+        }
+
+        return files;
+    }
+
+    private (string Reason, ArtifactStatus Status, IReadOnlyList<HostedComponent> Hosted) AssessInfrastructure()
+    {
+        static (string, ArtifactStatus, IReadOnlyList<HostedComponent>) Needs(string reason) => (reason, ArtifactStatus.NeedsConfiguration, []);
+
+        if (_delivery.Target is not DeliveryTarget target)
+        {
+            return Needs(_delivery.Resources.Count == 0 && _delivery.Environments.Count == 0 && _delivery.TargetDecision.Status == DecisionStatus.Unresolved
+                ? "No deployment design yet. Set one up in Deployment and pipeline."
+                : "Choose Azure as the deployment target in Deployment and pipeline.");
+        }
+
+        if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)
+        {
+            return Needs("Confirm the deployment target in Deployment and pipeline.");
+        }
+
+        var hosted = new List<HostedComponent>();
+        var unconfirmed = new List<string>();
+        var misfits = new List<string>();
+        var uncovered = new List<string>();
+        var noIngress = new List<string>();
+        foreach (HostingResource resource in _delivery.Resources)
+        {
+            Node? node = _document.Nodes.FirstOrDefault(n => n.Id == resource.NodeId);
+            if (node is null || resource.Decision.Status == DecisionStatus.Delegated)
+            {
+                continue;
+            }
+
+            if (resource.Decision.Status != DecisionStatus.Confirmed || resource.MappingId is null)
+            {
+                unconfirmed.Add(node.Name);
+                continue;
+            }
+
+            if (QualifiedHosting.MappingFor(target, resource.MappingId, node) is not { } mapping)
+            {
+                misfits.Add(node.Name);
+                continue;
+            }
+
+            if (QualifiedHosting.Kind(resource.MappingId) is not { } kind)
+            {
+                uncovered.Add($"{mapping.Label} ({node.Name})");
+                continue;
+            }
+
+            if (kind == HostingKind.ContainerApp && resource.Ingress is null)
+            {
+                noIngress.Add(node.Name);
+            }
+
+            hosted.Add(new HostedComponent(node, resource, kind));
+        }
+
+        if (uncovered.Count > 0)
+        {
+            return ($"The Bicep reference covers {QualifiedHosting.CoveredServices}, not {Names(uncovered)}.", ArtifactStatus.Unsupported, []);
+        }
+
+        if (misfits.Count > 0)
+        {
+            return Needs($"Choose hosting that fits {Names(misfits)}.");
+        }
+
+        if (unconfirmed.Count > 0)
+        {
+            return Needs($"Confirm hosting for {Names(unconfirmed)}.");
+        }
+
+        if (noIngress.Count > 0)
+        {
+            return Needs($"Choose ingress for {Names(noIngress)}.");
+        }
+
+        return hosted.Count == 0
+            ? Needs("Choose hosting for at least one component.")
+            : (Available, ArtifactStatus.NeedsExternalValidation, hosted);
+    }
+
+    private (string Reason, ArtifactStatus Status) AssessPipeline()
+    {
+        static (string, ArtifactStatus) Needs(string reason) => (reason, ArtifactStatus.NeedsConfiguration);
+
+        PipelineDesign pipeline = _delivery.Pipeline;
+        if (pipeline.Platform is not PipelinePlatform.GitHubActions)
+        {
+            return Needs(pipeline.Stages.Count == 0 && pipeline.PlatformDecision.Status == DecisionStatus.Unresolved
+                ? "No pipeline design yet. Set one up in Deployment and pipeline."
+                : "Choose GitHub Actions as the pipeline platform in Deployment and pipeline.");
+        }
+
+        if (pipeline.PlatformDecision.Status != DecisionStatus.Confirmed)
+        {
+            return Needs("Confirm the pipeline platform in Deployment and pipeline.");
+        }
+
+        if (pipeline.Stages.Count == 0)
+        {
+            return Needs("Add at least one pipeline stage.");
+        }
+
+        string[] empty = [.. pipeline.Stages.Where(s => s.Steps.Count == 0).Select(s => s.Name)];
+        if (empty.Length > 0)
+        {
+            return Needs($"Add steps to {Names(empty)}.");
+        }
+
+        string[] noEnvironment = [.. pipeline.Stages.Where(s => s.Kind == PipelineStageKind.Deploy && s.EnvironmentId is null).Select(s => s.Name)];
+        if (noEnvironment.Length > 0)
+        {
+            return Needs($"Choose an environment for {Names(noEnvironment)}.");
+        }
+
+        bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
+        if (signsIn && (_delivery.Target != DeliveryTarget.Azure || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))
+        {
+            return Needs($"Confirm Azure as the deployment target; {PlanLabels.StepAction(PipelineAction.AzureLogin)} uses it.");
+        }
+
+        foreach (PipelineStage stage in pipeline.Stages)
+        {
+            int deploy = IndexOf(stage, PipelineAction.DeployInfrastructure);
+            if (deploy < 0)
+            {
+                continue;
+            }
+
+            if (!IsAvailable(InfrastructureStatus))
+            {
+                return Needs($"{PlanLabels.StepAction(PipelineAction.DeployInfrastructure)} needs the infrastructure template, which is not available yet.");
+            }
+
+            int login = IndexOf(stage, PipelineAction.AzureLogin);
+            if (login < 0 || login > deploy)
+            {
+                return Needs($"In {stage.Name}, add {PlanLabels.StepAction(PipelineAction.AzureLogin)} before {PlanLabels.StepAction(PipelineAction.DeployInfrastructure)}.");
+            }
+        }
+
+        return (Available, ArtifactStatus.NeedsExternalValidation);
+    }
+
+    private static int IndexOf(PipelineStage stage, PipelineAction action)
+    {
+        for (int i = 0; i < stage.Steps.Count; i++)
+        {
+            if (stage.Steps[i].Action == action)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>"A", "A and B", "A, B and C", or the first three and how many more.</summary>
+    private static string Names(IReadOnlyList<string> names) => names.Count switch
+    {
+        1 => names[0],
+        2 => $"{names[0]} and {names[1]}",
+        3 => $"{names[0]}, {names[1]} and {names[2]}",
+        _ => System.FormattableString.Invariant($"{names[0]}, {names[1]}, {names[2]} and {names.Count - 3} more"),
+    };
+}

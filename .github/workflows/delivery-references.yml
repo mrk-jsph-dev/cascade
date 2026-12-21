@@ -1,0 +1,59 @@
+# Verifies the optional delivery references the plan export can include: for representative
+# designs, the Bicep template builds and passes strict lint, its parameter file builds with
+# placeholder values, and the GitHub Actions workflow passes actionlint
+# (engine/scripts/verify-delivery.sh). Nothing is deployed and no Azure credentials are used.
+#
+# Runs on pull requests that touch the references, weekly (Bicep's API-version lint rule depends
+# on the date), and on demand.
+name: delivery-references
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - catalog/providers.json
+      - engine/src/Cascade.Model/**
+      - engine/src/Cascade.Planning/**
+      - engine/src/Cascade.Cli/**
+      - engine/scripts/verify-delivery.sh
+      - packages/model/fixtures/readiness/delivery.cascade.json
+      - packages/model/fixtures/delivery/**
+      - .github/workflows/delivery-references.yml
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delivery-references-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  BICEP_VERSION: "0.49.2"
+  BICEP_SHA256: "0ab9de90c2493f206f8281bae74f9ee2d5ed3605548dab1adf41fef185e1f7c5"
+
+jobs:
+  verify:
+    name: Bicep and workflow references
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install the pinned Bicep CLI
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/bicep" \
+            "https://github.com/Azure/bicep/releases/download/v${BICEP_VERSION}/bicep-linux-x64"
+          echo "${BICEP_SHA256}  $RUNNER_TEMP/bicep" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/bicep"
+          echo "BICEP=$RUNNER_TEMP/bicep" >> "$GITHUB_ENV"
+      - name: Build the CLI
+        run: dotnet build engine/src/Cascade.Cli -c Release
+      - name: Render and check the references
+        run: engine/scripts/verify-delivery.sh "$RUNNER_TEMP/delivery"

@@ -70,7 +70,7 @@ test('the browser plan archive matches the native CLI byte for byte and the dial
   await expect(dialog(page).getByTestId('plan-file-name')).toHaveText(FILE_NAME, { timeout: 60_000 })
   await expect(dialog(page).getByTestId('plan-readiness')).toContainText(/Ready for planning|Draft/)
   await expect(dialog(page).getByTestId('plan-summary')).toHaveText(/open decisions? included|No open decisions|delegated/)
-  for (const name of ['Infrastructure template', 'Pipeline template']) {
+  for (const name of ['Infrastructure template', 'Pipeline workflow']) {
     await expect(dialog(page).getByRole('checkbox', { name })).toBeDisabled()
   }
   await expect(dialog(page).getByText('No account or API key required')).toBeVisible()

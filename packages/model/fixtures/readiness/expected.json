@@ -199,5 +199,42 @@
         "state": "unresolved"
       }
     ]
+  },
+  "delivery": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": []
+  },
+  "delivery-open": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 1,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "delivery:target",
+        "state": "unconfirmed"
+      },
+      {
+        "key": "hosting:n-orders",
+        "state": "unconfirmed",
+        "target": {
+          "nodeId": "n-orders"
+        }
+      },
+      {
+        "key": "hosting:n-payments-db",
+        "state": "unresolved",
+        "target": {
+          "nodeId": "n-payments-db"
+        }
+      },
+      {
+        "key": "delivery:pipeline",
+        "state": "unresolved"
+      }
+    ]
   }
 }

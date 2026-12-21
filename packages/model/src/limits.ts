@@ -2,7 +2,7 @@
 // tests/limits.test.ts keeps the two in step.
 
 /** Current document schema version. Older versions are migrated on open and import. */
-export const CURRENT_SCHEMA_VERSION = 2
+export const CURRENT_SCHEMA_VERSION = 3
 
 /** Value of the `format` field that identifies a Cascade document. */
 export const DOCUMENT_FORMAT = 'cascade.architecture'

@@ -52,6 +52,23 @@
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
     </ul>
 
+    <h3>Deployment and pipeline</h3>
+    <ul>
+      <li>
+        Deployment and pipeline, in the project menu, records where each component runs on Azure
+        (Container Apps, Azure Database for PostgreSQL Flexible Server, Service Bus and the other
+        Azure services in the catalog), the environments, and the pipeline stages on GitHub
+        Actions. Each choice can be decided, left open or left to the coding agent.
+      </li>
+      <li>
+        The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
+        Two optional references can be added to it: a Bicep template and a GitHub Actions workflow,
+        when every hosted service is one the template covers. They are examples to adapt:
+        Cascade's own tests build and lint representative examples with Bicep and actionlint, but
+        Cascade has never deployed or run them. Check yours with the tools listed in their README.
+      </li>
+    </ul>
+
     <h3>Simulation (optional)</h3>
     <ul>
       <li>Five traffic patterns and six fault kinds; see <NuxtLink to="/docs/simulation-model">How the simulation models a system</NuxtLink>.</li>
@@ -94,11 +111,15 @@
           <td>Not generated.</td>
         </tr>
         <tr>
-          <td>Infrastructure and pipeline templates in the plan package</td>
-          <td>Listed in the Generate plan dialog, disabled: no format has been qualified for them yet.</td>
+          <td>Deployment designs for AWS and Google Cloud, and pipelines on other platforms</td>
+          <td>Not available. Deployment and pipeline supports Azure and GitHub Actions only.</td>
         </tr>
         <tr>
-          <td>Cloud deployment targets (Azure, AWS, Google Cloud)</td>
+          <td>Infrastructure reference for Azure SQL Database and Azure Managed Redis</td>
+          <td>Recorded in the plan, but the optional Bicep template does not cover them; it stays disabled with the reason.</td>
+        </tr>
+        <tr>
+          <td>Cloud deployment targets in Code scaffold (Azure, AWS, Google Cloud)</td>
           <td>Listed as deployment targets, disabled. Cascade never creates cloud resources.</td>
         </tr>
         <tr>

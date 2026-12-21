@@ -200,7 +200,7 @@ export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 2
+  schemaVersion: 3
   id: Id
   name: DisplayName
   description: Description
@@ -1197,6 +1197,7 @@ export interface Design {
    * @maxItems 50
    */
   assumptions: DesignNote[]
+  delivery: Delivery
 }
 /**
  * System-level intent. styleDecision records the provenance of the document's top-level style.
@@ -1387,4 +1388,115 @@ export interface DesignDecision {
 export interface DesignNote {
   id: Id
   statement: Statement
+}
+/**
+ * Deployment and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation or scaffold generation, and Cascade never deploys or runs it.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Delivery".
+ */
+export interface Delivery {
+  target?: 'azure'
+  targetDecision: Decision
+  /**
+   * @maxItems 8
+   */
+  environments: DeliveryEnvironment[]
+  /**
+   * @maxItems 100
+   */
+  resources: HostingResource[]
+  pipeline: PipelineDesign
+}
+/**
+ * A deployment environment. approval manual means a person approves each deployment to it.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "DeliveryEnvironment".
+ */
+export interface DeliveryEnvironment {
+  id: Id
+  name: DisplayName
+  kind: 'development' | 'test' | 'staging' | 'production'
+  approval: 'none' | 'manual'
+}
+/**
+ * How one component is hosted on the deployment target. mappingId names a mapping of the target in the provider catalog and is present exactly when the decision is confirmed or proposed.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "HostingResource".
+ */
+export interface HostingResource {
+  nodeId: Id
+  mappingId?: CatalogKey
+  decision: Decision
+  scaling?: HostingScaling
+  /**
+   * Container hosting only. external: reachable from the internet; internal: only from the same environment; none: no HTTP ingress.
+   */
+  ingress?: 'external' | 'internal' | 'none'
+}
+/**
+ * Replica bounds for container hosting, chosen by the user.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "HostingScaling".
+ */
+export interface HostingScaling {
+  minReplicas: number
+  maxReplicas: number
+}
+/**
+ * CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PipelineDesign".
+ */
+export interface PipelineDesign {
+  platform?: 'github-actions'
+  platformDecision: Decision
+  /**
+   * @maxItems 12
+   */
+  stages: PipelineStage[]
+}
+/**
+ * One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PipelineStage".
+ */
+export interface PipelineStage {
+  id: Id
+  name: DisplayName
+  kind: 'build' | 'test' | 'scan' | 'deploy' | 'custom'
+  /**
+   * @maxItems 12
+   */
+  dependsOn: Id[]
+  environmentId?: Id
+  /**
+   * @maxItems 20
+   */
+  steps: PipelineStep[]
+}
+/**
+ * A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PipelineStep".
+ */
+export interface PipelineStep {
+  id: Id
+  action:
+    | 'checkout'
+    | 'setup-dotnet'
+    | 'dotnet-build'
+    | 'dotnet-test'
+    | 'dependency-audit'
+    | 'azure-login'
+    | 'deploy-infrastructure'
+    | 'run'
+  name?: DisplayName
+  command?: string
 }

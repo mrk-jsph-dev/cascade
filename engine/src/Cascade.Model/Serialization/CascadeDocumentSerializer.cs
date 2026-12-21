@@ -22,7 +22,7 @@ public static class CascadeDocumentSerializer
     public const string Format = "cascade.architecture";
 
     /// <summary>The only schema version this engine reads.</summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     private static readonly JsonTypeInfo<CascadeDocument> TypeInfo = CreateTypeInfo();
 
@@ -118,6 +118,13 @@ public static class CascadeDocumentSerializer
 
         // Strict enum converters: the default accepts integers as enum values, the schema does not.
         options.Converters.Add(new JsonStringEnumConverter<ArchitectureStyle>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<ApprovalPolicy>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DeliveryTarget>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<EnvironmentKind>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<IngressExposure>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<PipelineAction>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<PipelinePlatform>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<PipelineStageKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerDelivery>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerOrdering>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<CacheFamily>(namingPolicy: null, allowIntegerValues: false));

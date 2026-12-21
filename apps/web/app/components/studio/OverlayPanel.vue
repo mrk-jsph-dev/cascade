@@ -56,7 +56,7 @@ function show(item: OverlayItem): void {
             :is="scopeTarget(item.scope) ? 'button' : 'div'"
             :type="scopeTarget(item.scope) ? 'button' : undefined"
             class="flex w-full items-center gap-3 py-2.5 text-left"
-            :class="scopeTarget(item.scope) ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint' : ''"
+            :class="scopeTarget(item.scope) ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus' : ''"
             @click="show(item)"
           >
             <span class="min-w-0 flex-1">

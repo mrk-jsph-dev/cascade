@@ -42,7 +42,7 @@ const KIND_TOOLS: readonly { kind: NodeKind, key: string }[] = [
   <div
     role="toolbar"
     aria-label="Canvas tools"
-    class="canvas-group flex items-center gap-1 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm"
+    class="canvas-group flex items-center gap-1 rounded-xl float-surface p-1"
   >
     <span class="relative">
       <IconButton

@@ -24,16 +24,18 @@ public sealed class PackageReadinessTests
     [Theory]
     [InlineData("simple-ready")]
     [InlineData("contradiction")]
-    public void Reference_artifacts_are_unsupported_whatever_the_package_readiness(string name)
+    public void Without_a_delivery_design_reference_artifacts_need_configuration_whatever_the_package_readiness(string name)
     {
         PackageReadiness readiness = Package(name);
 
         Assert.Equal(["infrastructure", "pipeline"], readiness.Artifacts.Select(a => a.Id));
         Assert.All(readiness.Artifacts, a =>
         {
-            Assert.Equal(ArtifactStatus.Unsupported, a.Status);
-            Assert.Equal(PlanReadiness.UnqualifiedArtifactReason, a.Reason);
+            Assert.Equal(ArtifactStatus.NeedsConfiguration, a.Status);
+            Assert.False(a.Included);
         });
+        Assert.Equal("No deployment design yet. Set one up in Deployment and pipeline.", readiness.Artifacts[0].Reason);
+        Assert.Equal("No pipeline design yet. Set one up in Deployment and pipeline.", readiness.Artifacts[1].Reason);
     }
 
     [Fact]

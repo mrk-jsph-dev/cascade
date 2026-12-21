@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "landing-example",
   "name": "Order processing",
   "description": "Illustrative example",
@@ -362,6 +362,19 @@
     "qualityRequirements": [],
     "decisions": [],
     "constraints": [],
-    "assumptions": []
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
   }
 }

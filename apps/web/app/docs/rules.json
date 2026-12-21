@@ -267,6 +267,27 @@
       "rationale": "The scaffold is laid out for one architecture style. Without a chosen style the generator would have to pick one on the user\u0027s behalf."
     },
     {
+      "code": "CAS-E014",
+      "title": "Pipeline stages wait for each other",
+      "scope": "model",
+      "severity": "error",
+      "rationale": "A stage runs only after the stages it waits for. When stages wait for each other in a loop, none of them can start."
+    },
+    {
+      "code": "CAS-W009",
+      "title": "Deploy stage has no environment",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A deploy stage without an environment does not say where it deploys, so the coding agent would have to guess its target, approvals and settings."
+    },
+    {
+      "code": "CAS-W010",
+      "title": "Production deploys without approval",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first."
+    },
+    {
       "code": "CAS-P001",
       "title": "Dual write",
       "scope": "practice",

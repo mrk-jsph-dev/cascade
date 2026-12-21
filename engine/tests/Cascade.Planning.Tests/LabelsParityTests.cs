@@ -12,6 +12,14 @@ public sealed class LabelsParityTests
 
     private static readonly JsonObject Labels = JsonNode.Parse(File.ReadAllText(Path.Combine(Fixtures.Root, "labels.json")))!.AsObject();
 
+    // The delivery editor marks the hosting choices the reference template covers from the same list.
+    [Fact]
+    public void Reference_hosting_matches_the_qualified_mappings()
+    {
+        string[] expected = Labels["referenceHosting"]!.AsArray().Select(n => n!.GetValue<string>()).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(expected, References.QualifiedHosting.MappingIds);
+    }
+
     [Fact]
     public void Enum_labels_match_for_every_value()
     {
@@ -20,6 +28,13 @@ public sealed class LabelsParityTests
         Check<QualityDimension>("quality", PlanLabels.Quality);
         Check<ApplicationOrganization>("organization", PlanLabels.Organization);
         Check<ArchitectureStyle>("style", PlanLabels.Style);
+        Check<DeliveryTarget>("deliveryTarget", PlanLabels.Target);
+        Check<PipelinePlatform>("pipelinePlatform", PlanLabels.Platform);
+        Check<EnvironmentKind>("environmentKind", PlanLabels.Environment);
+        Check<ApprovalPolicy>("approval", PlanLabels.Approval);
+        Check<IngressExposure>("ingress", PlanLabels.Ingress);
+        Check<PipelineStageKind>("stageKind", PlanLabels.StageKind);
+        Check<PipelineAction>("stepAction", PlanLabels.StepAction);
     }
 
     [Theory]

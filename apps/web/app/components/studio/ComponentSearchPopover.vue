@@ -83,7 +83,7 @@ useEventListener(globalThis.window, 'pointerdown', (event: PointerEvent) => {
     ref="root"
     role="dialog"
     :aria-label="sourceName ? `Add a component connected to ${sourceName}` : 'Add a component here'"
-    class="nodrag nopan nowheel absolute top-0 left-0 z-20 overflow-hidden rounded-xl border border-control-border/60 bg-panel shadow-lg"
+    class="nodrag nopan nowheel absolute top-0 left-0 z-20 overflow-hidden rounded-xl float-surface"
     :style="style"
     data-testid="component-search"
   >

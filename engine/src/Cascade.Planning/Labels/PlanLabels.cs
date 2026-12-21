@@ -104,4 +104,70 @@ public static class PlanLabels
         DraftEdge => "Draft",
         _ => throw new ArgumentOutOfRangeException(nameof(edge)),
     };
+
+    /// <summary>Deployment target.</summary>
+    public static string Target(DeliveryTarget target) => target switch
+    {
+        DeliveryTarget.Azure => "Azure",
+        _ => throw new ArgumentOutOfRangeException(nameof(target)),
+    };
+
+    /// <summary>Pipeline platform.</summary>
+    public static string Platform(PipelinePlatform platform) => platform switch
+    {
+        PipelinePlatform.GitHubActions => "GitHub Actions",
+        _ => throw new ArgumentOutOfRangeException(nameof(platform)),
+    };
+
+    /// <summary>Environment purpose.</summary>
+    public static string Environment(EnvironmentKind kind) => kind switch
+    {
+        EnvironmentKind.Development => "Development",
+        EnvironmentKind.Test => "Test",
+        EnvironmentKind.Staging => "Staging",
+        EnvironmentKind.Production => "Production",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>Deployment approval policy.</summary>
+    public static string Approval(ApprovalPolicy approval) => approval switch
+    {
+        ApprovalPolicy.None => "Automatic",
+        ApprovalPolicy.Manual => "Manual approval",
+        _ => throw new ArgumentOutOfRangeException(nameof(approval)),
+    };
+
+    /// <summary>HTTP reachability of container hosting.</summary>
+    public static string Ingress(IngressExposure ingress) => ingress switch
+    {
+        IngressExposure.External => "Public (internet)",
+        IngressExposure.Internal => "Internal only",
+        IngressExposure.None => "No HTTP ingress",
+        _ => throw new ArgumentOutOfRangeException(nameof(ingress)),
+    };
+
+    /// <summary>Pipeline stage kind.</summary>
+    public static string StageKind(PipelineStageKind kind) => kind switch
+    {
+        PipelineStageKind.Build => "Build",
+        PipelineStageKind.Test => "Test",
+        PipelineStageKind.Scan => "Scan",
+        PipelineStageKind.Deploy => "Deploy",
+        PipelineStageKind.Custom => "Custom",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>Pipeline step preset.</summary>
+    public static string StepAction(PipelineAction action) => action switch
+    {
+        PipelineAction.Checkout => "Check out code",
+        PipelineAction.SetupDotnet => "Set up .NET",
+        PipelineAction.DotnetBuild => "Build (.NET)",
+        PipelineAction.DotnetTest => "Run tests (.NET)",
+        PipelineAction.DependencyAudit => "List vulnerable packages",
+        PipelineAction.AzureLogin => "Sign in to Azure (OIDC)",
+        PipelineAction.DeployInfrastructure => "Deploy infrastructure (Bicep)",
+        PipelineAction.Run => "Custom command",
+        _ => throw new ArgumentOutOfRangeException(nameof(action)),
+    };
 }

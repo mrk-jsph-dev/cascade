@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
-import {
-  CircleHelp, Code, Download, Eye, Layers, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2,
-} from '@lucide/vue'
+import { CircleHelp, Code, Download, Eye, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -415,6 +413,19 @@ function restorePlanFocus(): void {
   planOpener = null
 }
 
+// Deployment and pipeline opens from the project menu. The menu returns focus to its button as
+// it closes, which is where focus goes back when the dialog closes. Lazy and kept mounted, like
+// the plan export.
+const deliveryOpen = ref(false)
+const deliveryMounted = ref(false)
+function openDelivery(): void {
+  deliveryMounted.value = true
+  deliveryOpen.value = true
+}
+function restoreDeliveryFocus(): void {
+  globalThis.document.querySelector<HTMLElement>('[data-testid="project-menu"]')?.focus()
+}
+
 const reviewOpen = computed(() => rightPanel.value === 'validation')
 const readiness = computed(() => doc.value
   ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
@@ -444,13 +455,14 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  */
 const canvasHint = computed(() => {
   if (!doc.value || !editable.value) return ''
+  // The welcome card's note shares this place on an empty canvas and steps aside in pan mode.
   if (panMode.value) return 'Drag to move around the canvas. Press V to select again.'
   if (doc.value.nodes.length === 0) return ''
   if (selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0) return 'Press Delete to remove the connection, or open the sidebar for its details.'
   if (selectedNode.value) return 'Drag from a side handle to connect. F2 renames. Right-click for more.'
   if (selection.value.nodeIds.length > 1) return 'Drag to move them together. Ctrl+G groups them. Delete removes them.'
   if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}: choose one in the sidebar.`
-  return 'Pick a component above, or press its number, then click the canvas. / searches every component.'
+  return 'Pick a component above or press its number, then click the canvas. Press / to search.'
 })
 
 /** The tool island's canvas tools: exclusive, and choosing one cancels a placement in progress. */
@@ -862,7 +874,7 @@ async function exportProject(): Promise<void> {
       class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
       :class="ready && doc ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
     >
-      <div class="island sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm pointer-events-auto flex min-w-0 items-center gap-1 sm:pr-3">
+      <div class="island sm:rounded-xl sm:float-surface sm:p-1 pointer-events-auto flex min-w-0 items-center gap-1 sm:pr-3">
         <NuxtLink
           to="/"
           aria-label="Cascade home"
@@ -880,6 +892,7 @@ async function exportProject(): Promise<void> {
           @create="navigateTo('/app/sketch')"
           @duplicate="duplicateProject"
           @export="exportProject"
+          @delivery="openDelivery"
         >
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -916,7 +929,7 @@ async function exportProject(): Promise<void> {
       </div>
       <div
         v-if="ready && doc"
-        class="island sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm pointer-events-auto flex shrink-0 items-center gap-1"
+        class="island sm:rounded-xl sm:float-surface sm:p-1 pointer-events-auto flex shrink-0 items-center gap-1"
       >
         <nav
           v-if="simulateMode && !studio.draft.value"
@@ -941,6 +954,7 @@ async function exportProject(): Promise<void> {
         </nav>
         <Button
           v-if="smUp"
+          variant="soft"
           size="sm"
           data-testid="generate-plan"
           @click="openPlanExport($event)"
@@ -955,7 +969,7 @@ async function exportProject(): Promise<void> {
           <IconButton
             label="Generate plan"
             :icon="Download"
-            variant="default"
+            variant="soft"
             @click="openPlanExport($event)"
           />
         </div>
@@ -1033,9 +1047,9 @@ async function exportProject(): Promise<void> {
               class="pointer-events-none absolute top-2 right-2 z-5 sm:top-[140px] sm:right-4 xl:top-[80px]"
             >
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                class="pointer-events-auto bg-panel shadow-sm"
+                class="pointer-events-auto float-surface text-text"
                 @click="connectSelection"
               >
                 Connect…
@@ -1044,9 +1058,12 @@ async function exportProject(): Promise<void> {
           </template>
 
           <!-- Top centre: the tool island and the hint for what to do next. On a phone the island
-               moves to the bottom, where the thumb is. -->
+               moves to the bottom, where the thumb is. It rises into the header row only on wide
+               screens with no docked panel: a docked panel narrows and shifts the canvas, and the
+               island would then meet the header groups. -->
           <div
-            class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px] xl:top-4"
+            class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px]"
+            :class="docked && (componentsOpen || rightOpen) ? '' : 'xl:top-4'"
           >
             <CanvasToolIsland
               class="pointer-events-auto"
@@ -1090,7 +1107,7 @@ async function exportProject(): Promise<void> {
               <div
                 role="group"
                 aria-label="Canvas zoom"
-                class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5"
+                class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
               >
                 <ZoomControl
                   v-if="view === 'studio'"
@@ -1140,7 +1157,7 @@ async function exportProject(): Promise<void> {
               <div
                 role="group"
                 aria-label="History"
-                class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5"
+                class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
               >
                 <IconButton
                   label="Undo"
@@ -1158,7 +1175,7 @@ async function exportProject(): Promise<void> {
                 />
               </div>
             </div>
-            <div class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5">
+            <div class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5">
               <Button
                 v-if="!studio.draft.value"
                 ref="reviewButton"
@@ -1170,7 +1187,20 @@ async function exportProject(): Promise<void> {
                 data-testid="canvas-status"
                 @click="togglePanel('validation', $event)"
               >
+                <!-- On a phone a bare dot says nothing, so the review icon carries it as a badge. -->
                 <span
+                  v-if="!smUp"
+                  class="relative"
+                  aria-hidden="true"
+                >
+                  <ListChecks class="size-5" />
+                  <span
+                    class="absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-panel"
+                    :class="issueCount ? 'bg-decision' : 'bg-mint'"
+                  />
+                </span>
+                <span
+                  v-else
                   class="size-2 rounded-full"
                   :class="issueCount ? 'bg-decision' : 'bg-mint'"
                   aria-hidden="true"
@@ -1403,6 +1433,11 @@ async function exportProject(): Promise<void> {
         </template>
       </StateMessage>
     </main>
+    <LazyDeliveryDialog
+      v-if="doc && deliveryMounted"
+      v-model:open="deliveryOpen"
+      @restore-focus="restoreDeliveryFocus"
+    />
     <LazyPlanExportDialog
       v-if="doc && planMounted"
       v-model:open="planOpen"
@@ -1414,14 +1449,14 @@ async function exportProject(): Promise<void> {
 
 <style scoped>
 /*
- * A pressed tool, or the button of an open panel, in the floating groups and the rail reads as
- * chosen: a tinted fill and an outline, not only an icon color.
+ * A pressed tool, or the button of an open panel, in the floating groups reads as chosen through
+ * a soft tinted fill and a darker icon, with no outline, so the groups stay calm.
  */
 .canvas-group :deep([aria-pressed="true"]),
 .canvas-group :deep([aria-expanded="true"]),
 .island :deep([aria-pressed="true"]),
 .island :deep([aria-expanded="true"]) {
   background-color: var(--color-mint-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 40%, transparent);
+  color: var(--color-mint);
 }
 </style>
