@@ -12,8 +12,9 @@ export function readDocument(relativePath: string): CascadeDocument {
   return JSON.parse(readText(relativePath)) as CascadeDocument
 }
 
-/** Current-version documents shipped with the package: examples and fixtures, excluding older-version fixtures. */
+/** Current-version documents shipped with the package: examples, templates and fixtures, excluding older-version fixtures. */
 export const CURRENT_DOCUMENTS: string[] = [
   ...readdirSync(join(ROOT, 'examples')).map(name => `examples/${name}`),
+  ...readdirSync(join(ROOT, 'templates')).map(name => `templates/${name}`),
   ...readdirSync(join(ROOT, 'fixtures')).filter(name => name.endsWith('.cascade.json') && !/\.v\d+\./.test(name)).map(name => `fixtures/${name}`),
 ].sort()

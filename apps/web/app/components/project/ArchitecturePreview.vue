@@ -1,33 +1,55 @@
 <script setup lang="ts">
 import type { CascadeDocument } from '@cascade/model'
-import { computed, useId } from 'vue'
+import { useIntersectionObserver } from '@vueuse/core'
+import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
-import { NODE_KIND_LABEL, PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
+import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
 
 /**
  * Static, non-interactive drawing of a document's components and connections at their saved
- * positions. Exposed to assistive technology as one image whose name summarizes the content;
- * names are drawn as SVG text nodes, never as markup.
+ * positions: one SVG, never a live canvas, so a list of many projects stays light. It is drawn
+ * only once it scrolls into view. Exposed to assistive technology as one image whose name
+ * summarizes the content; names are drawn as SVG text nodes, never as markup.
  */
 const props = withDefaults(defineProps<{
-  document: CascadeDocument
-  /** Draw component names (off for thumbnails, where they would be illegible). */
+  /** The document to draw, or a loader that is called once the preview first scrolls into view. */
+  document: CascadeDocument | (() => Promise<CascadeDocument | null>)
+  /** Draw component names; long names are shortened so a thumbnail stays legible. */
   labels?: boolean
 }>(), { labels: true })
 
-const geometry = computed(() => previewGeometry(props.document))
-// One clip rectangle in node-local coordinates serves every node, because each node's group is
-// translated to its position; it keeps long names inside their box.
-const labelClipId = `${useId()}-label`
-const description = computed(() => {
-  const { nodes, edges } = props.document
-  return `Architecture diagram: ${nodes.length} component${nodes.length === 1 ? '' : 's'}, ${edges.length} connection${edges.length === 1 ? '' : 's'}`
+const loaded = shallowRef<CascadeDocument | null>(typeof props.document === 'function' ? null : props.document)
+watch(() => props.document, (value) => {
+  if (typeof value !== 'function') loaded.value = value
 })
 
+const root = useTemplateRef<HTMLElement>('root')
+const visible = ref(false)
+const { stop } = useIntersectionObserver(root, ([entry]) => {
+  if (!entry?.isIntersecting) return
+  visible.value = true
+  stop()
+  if (typeof props.document === 'function') {
+    props.document().then((doc) => {
+      loaded.value = doc
+    }, () => undefined)
+  }
+}, { rootMargin: '200px' })
+
+const geometry = computed(() => (loaded.value ? previewGeometry(loaded.value) : null))
+const arrowId = `${useId()}-arrow`
+const description = computed(() => {
+  if (!loaded.value) return 'Architecture diagram'
+  const { nodes, edges } = loaded.value
+  return `Architecture diagram: ${nodes.length} component${nodes.length === 1 ? '' : 's'}, ${edges.length} connection${edges.length === 1 ? '' : 's'}`
+})
+// About eight bold characters fit the label area of a node box at this font size.
+const short = (name: string) => (name.length > 8 ? `${name.slice(0, 7)}…` : name)
+
 const STROKE: Record<ComponentTone, string> = {
-  compute: 'stroke-mint',
-  messaging: 'stroke-messaging',
-  storage: 'stroke-storage',
+  compute: 'stroke-mint/60',
+  messaging: 'stroke-messaging/70',
+  storage: 'stroke-storage/70',
   neutral: 'stroke-control-border',
 }
 const FILL: Record<ComponentTone, string> = {
@@ -39,76 +61,80 @@ const FILL: Record<ComponentTone, string> = {
 </script>
 
 <template>
-  <svg
-    :viewBox="geometry.viewBox"
+  <div
+    ref="root"
+    class="size-full"
     role="img"
     :aria-label="description"
-    preserveAspectRatio="xMidYMid meet"
-    class="block size-full"
   >
-    <defs>
-      <clipPath :id="labelClipId">
-        <rect
-          :width="PREVIEW_NODE_WIDTH - 12"
-          :height="PREVIEW_NODE_HEIGHT"
-        />
-      </clipPath>
-    </defs>
-    <g
-      class="stroke-line-strong"
-      stroke-width="2"
-      fill="none"
+    <svg
+      v-if="visible && geometry"
+      :viewBox="geometry.viewBox"
+      aria-hidden="true"
+      preserveAspectRatio="xMidYMid meet"
+      class="block size-full"
+      data-testid="architecture-preview"
     >
-      <line
-        v-for="edge in geometry.edges"
-        :key="edge.id"
-        :x1="edge.x1"
-        :y1="edge.y1"
-        :x2="edge.x2"
-        :y2="edge.y2"
-        :stroke-dasharray="edge.dashed ? '6 6' : undefined"
-      />
-    </g>
-    <g
-      v-for="node in geometry.nodes"
-      :key="node.id"
-      :transform="`translate(${node.x} ${node.y})`"
-    >
-      <rect
-        :width="PREVIEW_NODE_WIDTH"
-        :height="PREVIEW_NODE_HEIGHT"
-        rx="10"
-        class="fill-node"
-        :class="STROKE[node.tone]"
-        stroke-width="2"
-      />
-      <rect
-        x="14"
-        y="20"
-        width="24"
-        height="24"
-        rx="6"
-        :class="FILL[node.tone]"
-        opacity="0.85"
-      />
+      <defs>
+        <marker
+          :id="arrowId"
+          viewBox="0 0 8 8"
+          refX="7"
+          refY="4"
+          markerWidth="5"
+          markerHeight="5"
+          orient="auto"
+        >
+          <path
+            d="M0 0 8 4 0 8z"
+            class="fill-text-muted"
+          />
+        </marker>
+      </defs>
       <g
-        v-if="props.labels"
-        :clip-path="`url(#${labelClipId})`"
+        fill="none"
+        stroke-width="4"
       >
-        <text
-          x="50"
-          y="30"
-          class="fill-text"
-          font-size="14"
-          font-weight="600"
-        >{{ node.name.length > 19 ? `${node.name.slice(0, 18)}…` : node.name }}</text>
-        <text
-          x="50"
-          y="48"
-          class="fill-text-muted"
-          font-size="12"
-        >{{ NODE_KIND_LABEL[node.kind] }}</text>
+        <path
+          v-for="edge in geometry.edges"
+          :key="edge.id"
+          :d="edge.path"
+          :class="edge.dashed ? 'stroke-messaging/70' : 'stroke-text-muted/60'"
+          :stroke-dasharray="edge.dashed ? '14 10' : undefined"
+          :marker-end="`url(#${arrowId})`"
+        />
       </g>
-    </g>
-  </svg>
+      <g
+        v-for="node in geometry.nodes"
+        :key="node.id"
+        :transform="`translate(${node.x} ${node.y})`"
+      >
+        <rect
+          :width="PREVIEW_NODE_WIDTH"
+          :height="PREVIEW_NODE_HEIGHT"
+          rx="10"
+          class="fill-node"
+          :class="STROKE[node.tone]"
+          stroke-width="4"
+        />
+        <rect
+          x="14"
+          y="16"
+          width="32"
+          height="32"
+          rx="8"
+          :class="FILL[node.tone]"
+          opacity="0.8"
+        />
+        <text
+          v-if="props.labels"
+          x="58"
+          y="42"
+          class="fill-text"
+          font-size="26"
+          font-weight="600"
+        >{{ short(node.name) }}</text>
+      </g>
+    </svg>
+  </div>
 </template>

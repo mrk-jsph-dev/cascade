@@ -67,6 +67,7 @@ function commitDescription(): void {
       >
         <InspectorSection title="Details">
           <TextField
+            data-project-name
             label="Name"
             :value="doc.name"
             :validate="displayName"

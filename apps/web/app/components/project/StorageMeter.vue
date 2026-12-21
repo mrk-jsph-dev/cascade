@@ -28,7 +28,7 @@ const BAR_CLASS = { ok: 'bg-mint', warning: 'bg-messaging', critical: 'bg-failur
         <span
           id="storage-meter-label"
           class="text-text"
-        >Browser storage</span>
+        >Storage used</span>
         <span class="font-mono text-text-muted">{{ formatBytes(props.estimate.usageBytes) }} of {{ formatBytes(props.estimate.quotaBytes) }}</span>
       </div>
       <div

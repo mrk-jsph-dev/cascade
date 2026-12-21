@@ -1,7 +1,9 @@
 <template>
   <DocsArticle path="/docs/running-generated-projects">
     <p>
-      Generate › Export downloads a ZIP with a complete .NET solution for your design. Its own
+      Code scaffold is still available and generates .NET projects only. It is optional: the
+      technical plan package from Generate plan does not need it. Code scaffold › Export downloads
+      a ZIP with a .NET solution for your design. Its own
       <code>README.md</code> lists the components, their local addresses and the exact package and
       image versions it uses; the steps below are the same for every generated solution.
     </p>
@@ -57,8 +59,9 @@ SMOKE_TESTS=1 dotnet test --project tests/Smoke.Tests</code></pre>
       Cascade does not compile or run code in your browser. Each tested profile is verified in
       Cascade's CI: every curated example is generated with it, built with warnings treated as
       errors, tested, checked for vulnerable or deprecated packages, linted (Dockerfiles and
-      workflows), started with Compose and smoke-tested. Generate › Export shows the date each
-      profile last passed.
+      workflows), started with Compose and smoke-tested. Code scaffold › Export shows the date each
+      profile last passed. The solution for your own design uses the same templates, but Cascade
+      does not build or run it.
     </p>
 
     <h2>Before you build on it</h2>
@@ -71,7 +74,7 @@ SMOKE_TESTS=1 dotnet test --project tests/Smoke.Tests</code></pre>
       </li>
       <li>
         Check package advisories again. Versions come from Cascade's catalog snapshot, whose date is
-        shown on Generate › Dependency Studio and in the generated README.
+        shown on Code scaffold › Dependency Studio and in the generated README.
       </li>
     </ul>
   </DocsArticle>

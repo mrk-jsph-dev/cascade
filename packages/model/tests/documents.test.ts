@@ -24,6 +24,17 @@ describe('shipped documents', () => {
     expect(serializeDocument(JSON.parse(text))).toBe(text)
   })
 
+  it('the starter template is three illustrative components with one open choice of each kind', () => {
+    const doc = readDocument('templates/starter.cascade.json')
+    expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual(['service Web app', 'service API', 'database Database'])
+    expect(doc.edges.map(e => `${e.kind} ${e.source.nodeId}>${e.target.nodeId}`)).toEqual(['http n-web>n-api', 'persistence n-api>n-db'])
+    expect(doc.style).toBeNull()
+    expect(doc.design.components.map(c => c.responsibilities)).toEqual(Array(3).fill(['Illustrative: modeled as a Service because Cascade has no client type.']))
+    expect(doc.design.technologies).toEqual([expect.objectContaining({ capability: 'hosting', choice: 'local', scope: { level: 'component', targetId: 'n-api' }, decision: { status: 'proposed', source: 'default' } })])
+    expect(doc.design.qualityRequirements).toEqual([expect.objectContaining({ attribute: 'reliability', decision: { status: 'unresolved', rationale: 'Illustrative example' } })])
+    expect(doc.design.qualityRequirements[0]!.target).toBeUndefined()
+  })
+
   it('examples include operations, contracts and at least two scenarios each', () => {
     for (const path of CURRENT_DOCUMENTS.filter(p => p.startsWith('examples/'))) {
       const doc = readDocument(path)

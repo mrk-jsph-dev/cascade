@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 
 // Automated WCAG 2.2 A/AA checks with axe-core. Automation catches a subset of issues (contrast,
 // names, roles, landmarks); keyboard behaviour is covered separately in shell.spec.ts.
-const PAGES = ['/', '/dev/kitchen-sink', '/dev/shell']
+const PAGES = ['/', '/templates', '/app', '/docs', '/docs/rules', '/dev/kitchen-sink', '/dev/shell']
 
 for (const path of PAGES) {
   test(`no WCAG 2.2 AA violations on ${path}`, async ({ page }) => {

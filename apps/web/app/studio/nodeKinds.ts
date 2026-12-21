@@ -4,7 +4,7 @@
 import type { NodeKind } from '@cascade/model'
 import { Activity, Box, Cog, Database, Globe, Inbox, Layers, Zap, type LucideIcon } from '@lucide/vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
-import { NODE_KIND_LABEL, NODE_TONE } from '~/utils/architecturePreview'
+import { NODE_KIND_DESCRIPTION, NODE_KIND_LABEL, NODE_TONE } from '~/utils/architecturePreview'
 
 export interface NodeKindInfo {
   kind: NodeKind
@@ -15,19 +15,19 @@ export interface NodeKindInfo {
   group: 'Compute' | 'Messaging' | 'Storage' | 'Other'
 }
 
-const info = (kind: NodeKind, description: string, icon: LucideIcon, group: NodeKindInfo['group']): NodeKindInfo =>
-  ({ kind, label: NODE_KIND_LABEL[kind], description, icon, tone: NODE_TONE[kind], group })
+const info = (kind: NodeKind, icon: LucideIcon, group: NodeKindInfo['group']): NodeKindInfo =>
+  ({ kind, label: NODE_KIND_LABEL[kind], description: NODE_KIND_DESCRIPTION[kind], icon, tone: NODE_TONE[kind], group })
 
 /** In palette order. */
 export const NODE_KINDS: readonly NodeKindInfo[] = [
-  info('gateway', 'Front door: receives outside requests and sends each to the right service', Layers, 'Compute'),
-  info('service', 'Does the work: answers requests and handles messages', Box, 'Compute'),
-  info('worker', 'Works through messages in the background, with no web address', Cog, 'Compute'),
-  info('broker', 'Holds messages so services can work independently', Inbox, 'Messaging'),
-  info('database', 'Stores data that must last (PostgreSQL or SQL Server)', Database, 'Storage'),
-  info('cache', 'Keeps copies of data close by for faster reads (Redis-compatible)', Zap, 'Storage'),
-  info('trafficSource', 'Sends simulated requests; used only in simulation', Activity, 'Other'),
-  info('external', 'A service someone else runs, such as a payment provider', Globe, 'Other'),
+  info('gateway', Layers, 'Compute'),
+  info('service', Box, 'Compute'),
+  info('worker', Cog, 'Compute'),
+  info('broker', Inbox, 'Messaging'),
+  info('database', Database, 'Storage'),
+  info('cache', Zap, 'Storage'),
+  info('trafficSource', Activity, 'Other'),
+  info('external', Globe, 'Other'),
 ]
 
 export const NODE_KIND_INFO = Object.fromEntries(NODE_KINDS.map(k => [k.kind, k])) as Record<NodeKind, NodeKindInfo>

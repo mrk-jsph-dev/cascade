@@ -19,13 +19,13 @@ export const DOCS_PAGES: readonly DocsPage[] = [
   {
     path: '/docs/what-is-cascade',
     title: 'What is Cascade?',
-    summary: 'What the product does, who it is for, and what it deliberately does not do.',
+    summary: 'The canvas-to-plan flow, the optional modes, who it is for, and what it deliberately does not do.',
     section: 'Start here',
   },
   {
     path: '/docs/who-reviews-what',
     title: 'Who reviews what',
-    summary: 'Which parts of a design and its generated code each role should check before relying on them.',
+    summary: 'Which parts of a design, its plan package and its optional scaffold each role should check before relying on them.',
     section: 'Start here',
   },
   {
@@ -37,7 +37,7 @@ export const DOCS_PAGES: readonly DocsPage[] = [
   {
     path: '/docs/running-generated-projects',
     title: 'Running a generated project',
-    summary: 'What an exported solution contains and how to build, run and test it on your machine.',
+    summary: 'What an optional Code scaffold export contains and how to build, run and test it on your machine.',
     section: 'Using Cascade',
   },
   {

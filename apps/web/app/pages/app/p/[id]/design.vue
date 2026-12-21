@@ -1,27 +1,30 @@
 <script setup lang="ts">
-import { useEventListener, useLocalStorage } from '@vueuse/core'
+import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
 import {
-  Box, Cable, CircleCheck, Download, Eye, Hand, Layers, LayoutGrid, ListTree, Map as MapIcon, Maximize, MousePointer2, Plus, Redo2, Settings,
-  Shield, TriangleAlert, Undo2,
+  CircleHelp, Code, Download, Eye, Layers, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2,
 } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { toast } from 'vue-sonner'
+import CanvasPointerNote from '~/components/studio/CanvasPointerNote.vue'
 import { Button } from '~/components/ui/button'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+  DropdownMenuShortcut, DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
 import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
+import { shortcutSheetOpen } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/commands'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 import { findEdge, findNode } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
 import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
-import { currentIssues, type CanvasAnnotations } from '~/studio/projection'
+import { currentIssues, GROUP_NODE_PREFIX, type CanvasAnnotations } from '~/studio/projection'
 import { assessReadiness } from '~/studio/readiness'
+import type { SelectionAction } from '~/studio/actionBar'
 import { downloadText } from '~/utils/download'
 
 const route = useRoute()
@@ -75,22 +78,46 @@ watch(studio.draft, (current, previous) => {
 const ready = computed(() => studio.draft.value || state.value.status === 'ready')
 useSeoMeta({ title: () => `${doc.value?.name ?? 'Project'} · Cascade` })
 
-const modes = useProjectModes(projectId).filter(mode => mode.id !== 'design')
+const modes = useProjectModes(projectId)
+const simulateMode = modes.find(mode => mode.id === 'simulate')
+const scaffoldMode = modes.find(mode => mode.id === 'generate')
+/** Wide enough for the labeled Generate plan and Simulate buttons and the full tool island. */
+const smUp = useMediaQuery('(min-width: 640px)')
+const fullscreen = useFullscreen()
+/** Why project actions that need a stored project are unavailable before the first save. */
+const DRAFT_REASON = 'Available once the project is saved, after its first change.'
 const saveState = computed(() => ready.value && (!studio.draft.value || studio.saveStatus.value.state !== 'saved')
   ? studio.saveStatus.value.state
   : undefined)
 const savedAt = computed(() => studio.saveStatus.value.savedAt ?? undefined)
 
 const view = ref<'studio' | 'outline'>('studio')
-const views = [
-  { value: 'studio', label: 'Canvas', icon: Box },
-  { value: 'outline', label: 'Outline', icon: ListTree },
-]
+function toggleView(): void {
+  view.value = view.value === 'studio' ? 'outline' : 'studio'
+}
 const zoom = ref(1)
 const panMode = ref(false)
+const connectMode = ref(false)
+// The canvas tools are exclusive: Select, Pan or Connect mode.
+watch(panMode, (on) => {
+  if (on) connectMode.value = false
+})
+watch(connectMode, (on) => {
+  if (on) panMode.value = false
+})
 /** The minimap covers part of the canvas, so it is off until asked for; the choice is remembered. */
 const minimap = useLocalStorage('cascade:studio:minimap', false)
-const canvas = useTemplateRef<{ add: (kind: NodeKind) => void, fitView: () => void }>('canvas')
+const canvas = useTemplateRef<{
+  add: (kind: NodeKind) => boolean
+  arm: (kind: NodeKind) => void
+  /** Exposed refs are unwrapped on the component instance. */
+  armed: NodeKind | null
+  placeArmed: () => Promise<void>
+  openSearch: () => void
+  startRename: (nodeId: string) => boolean
+  cancelPending: () => boolean
+  fitView: () => void
+}>('canvas')
 
 type Panel = 'components' | 'inspector' | 'quality' | 'validation'
 const docked = computed(() => tier.value === 'wide')
@@ -98,7 +125,9 @@ const libraryDockOpen = ref(false)
 const rightDock = ref<Exclude<Panel, 'components'>>()
 const drawer = ref<Panel>()
 const activeDock = ref<Panel>()
-const inspectorButton = useTemplateRef<{ focus: () => void }>('inspectorButton')
+const sidebarButton = useTemplateRef<{ focus: () => void }>('sidebarButton')
+/** The last component added while the library drawer is open; the drawer covers the canvas. */
+const lastAdded = ref<string>()
 const renameRevision = ref(0)
 const openers: Partial<Record<Panel, HTMLElement>> = {}
 const issueCount = computed(() => {
@@ -125,8 +154,17 @@ const rightOpen = computed({
   },
 })
 const currentRight = ref<Exclude<Panel, 'components'>>('inspector')
+/**
+ * The inspector, Quality and Design review start closed, so their components (and the inspector
+ * forms behind them) load on the first opening of that slot and then stay mounted, keeping
+ * uncommitted input across toggles.
+ */
+const detailsMounted = ref(false)
 watch(rightPanel, (panel) => {
-  if (panel) currentRight.value = panel
+  if (panel) {
+    currentRight.value = panel
+    detailsMounted.value = true
+  }
 })
 const panelId = (panel: Panel) => panel === 'components' ? 'design-library' : 'design-details'
 watch(docked, () => {
@@ -144,6 +182,7 @@ async function togglePanel(panel: Panel, event: MouseEvent): Promise<void> {
 }
 
 function openPanel(panel: Panel): void {
+  if (panel === 'components' && !componentsOpen.value) lastAdded.value = undefined
   if (docked.value) {
     activeDock.value = panel
     if (panel === 'components') libraryDockOpen.value = true
@@ -155,17 +194,114 @@ function openPanel(panel: Panel): void {
   if (panel !== 'components') currentRight.value = panel
 }
 
+/** Set when an action opens the inspector at a tab: its first field takes focus, not the panel. */
+let focusTabField = false
+
 async function focusPanel(panel: Panel): Promise<void> {
   await nextTick()
   const container = globalThis.document.getElementById(panelId(panel))
+  if (panel === 'inspector' && focusTabField && container) {
+    focusTabField = false
+    const field = await firstTabField(container)
+    if (field) {
+      field.focus()
+      return
+    }
+  }
   const target = panel === 'components' ? container?.querySelector('input') : container
   target?.focus()
 }
 
+/**
+ * The first field of the inspector's active tab, once it exists. Tab content mounts through the
+ * tabs' presence transition, and the Technology tab renders its fields only after the catalog has
+ * loaded from the engine, so the field can appear well after the tab is chosen.
+ */
+function firstTabField(container: HTMLElement): Promise<HTMLElement | null> {
+  return whenPresent(container, `[role="tabpanel"][data-state="active"] :is(${FOCUSABLE})`)
+}
+
+/**
+ * The first element in `container` matching `selector`, once it exists: panel content loads on the
+ * first opening of its slot, so it can appear after the opening tick. The wait gives up after 5 s,
+ * or as soon as focus moves outside the container, so it never pulls focus away from the user.
+ */
+function whenPresent<T extends HTMLElement = HTMLElement>(container: HTMLElement, selector: string): Promise<T | null> {
+  const find = () => container.querySelector<T>(selector)
+  const startFocus = globalThis.document.activeElement
+  return new Promise((resolve) => {
+    const finish = (field: T | null) => {
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve(field)
+    }
+    // Focus moving into the panel (a drawer focuses itself as it opens), or falling to the body
+    // because its element was removed (a closing menu), does not count as the user moving on.
+    const movedAway = () => {
+      const active = globalThis.document.activeElement
+      return active !== startFocus && active !== globalThis.document.body && !(active && container.contains(active))
+    }
+    const observer = new MutationObserver(() => {
+      if (movedAway()) finish(null)
+      else if (find()) finish(find())
+    })
+    const timer = setTimeout(() => finish(null), 5000)
+    observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] })
+    const now = find()
+    if (now) finish(now)
+  })
+}
+
+const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+/** The component whose selection panel opened the sidebar, for returning focus once the panel is gone. */
+let openerNodeId: string | undefined
+
 function restorePanelFocus(panel: Panel): void {
   const opener = openers[panel]
+  const card = panel === 'inspector' && openerNodeId
+    ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(openerNodeId)}"]`)
+    : null
+  if (panel === 'inspector') openerNodeId = undefined
+  // A drawer reports its close only after its exit animation, when the user may already be in
+  // another panel's field. Focus does not return then: moving it would blur that field, whose
+  // `change` commits its draft. Panel content is marked `data-preserve-drafts`.
+  const active = globalThis.document.activeElement
+  const container = globalThis.document.getElementById(panelId(panel))
+  if (active?.closest('[data-preserve-drafts]') && !container?.contains(active)) return
   if (opener?.isConnected) opener.focus()
-  else if (panel === 'inspector') inspectorButton.value?.focus()
+  else if (card) card.focus()
+  // The empty state's buttons unmount with the first component; the sidebar button always stays.
+  else if (panel !== 'components') sidebarButton.value?.focus()
+  else globalThis.document.getElementById('main')?.focus()
+}
+
+/**
+ * Opens the library with its search focused, from More components or the `/` key. Focus returns to `opener` when the library closes.
+ */
+async function openLibrary(opener: Element | null): Promise<void> {
+  if (componentsOpen.value) {
+    // Already open (docked or as a drawer): only the search takes focus.
+    await focusPanel('components')
+    return
+  }
+  openers.components = opener instanceof HTMLElement && opener !== globalThis.document.body ? opener : undefined
+  openPanel('components')
+  // A drawer focuses its search once it has opened (DesignPanel's activated event).
+  if (docked.value) await focusPanel('components')
+}
+
+/**
+ * The library's first mount happens after its code loads, which can be after the page tried to
+ * focus the search. Focus moves now only if the user has not moved it meanwhile: it is still on
+ * the element that opened the library, on the page body, or inside the library itself.
+ */
+function onLibraryReady(): void {
+  if (!componentsOpen.value) return
+  const active = globalThis.document.activeElement
+  const panel = globalThis.document.getElementById(panelId('components'))
+  const untouched = !active || active === globalThis.document.body || active === libraryOpener
+    || !!panel?.contains(active) || !!active.closest('[role="dialog"]')?.contains(panel)
+  if (untouched) void focusPanel('components')
 }
 
 async function closePanel(panel: Panel): Promise<void> {
@@ -179,7 +315,43 @@ async function closePanel(panel: Panel): Promise<void> {
     restorePanelFocus(panel)
   }
 }
-const PANEL_LABEL: Record<Exclude<Panel, 'components'>, string> = { inspector: 'Inspector', quality: 'Quality', validation: 'Design review' }
+const PANEL_LABEL: Record<Exclude<Panel, 'components'>, string> = { inspector: 'Details', quality: 'Quality', validation: 'Design review' }
+
+/**
+ * The one sidebar: details of the selection (or the project), the design review and the quality
+ * overlays as tabs. It starts closed; the sidebar button reopens it at the tab last shown.
+ */
+const sidebarTabs = computed(() => [
+  { id: 'inspector' as const, label: 'Details' },
+  ...(studio.draft.value ? [] : [{ id: 'validation' as const, label: issueCount.value ? `Review (${issueCount.value})` : 'Review' }]),
+  { id: 'quality' as const, label: 'Quality' },
+])
+
+async function toggleSidebar(event: MouseEvent): Promise<void> {
+  if (rightPanel.value) {
+    await closePanel(rightPanel.value)
+    return
+  }
+  const panel = currentRight.value === 'validation' && studio.draft.value ? 'inspector' : currentRight.value
+  if (event.currentTarget instanceof HTMLElement) openers[panel] = event.currentTarget
+  openPanel(panel)
+  if (docked.value) await focusPanel(panel)
+}
+
+/** Arrow keys move between the sidebar's tabs, which follow focus (WAI-ARIA tabs pattern). */
+function onSidebarTabKey(event: KeyboardEvent): void {
+  const tabs = sidebarTabs.value
+  const index = tabs.findIndex(tab => tab.id === currentRight.value)
+  const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : undefined
+  if (next === undefined) return
+  event.preventDefault()
+  const tab = tabs[(next + tabs.length) % tabs.length]!
+  // The opener of the panel being left is kept, so closing still returns focus to it.
+  const opener = openers[currentRight.value]
+  if (opener) openers[tab.id] = opener
+  openPanel(tab.id)
+  void nextTick(() => globalThis.document.getElementById(`sidebar-tab-${tab.id}`)?.focus())
+}
 
 // Overlays and the design review annotate the canvas; neither changes the document, the
 // selection or the viewport, so dismissing one restores the baseline view exactly.
@@ -218,6 +390,19 @@ async function hideOverlay(): Promise<void> {
 // so closing can animate.
 const planOpen = ref(false)
 const planMounted = ref(false)
+// The component library starts closed, so it too loads on first opening and then stays mounted.
+const libraryMounted = ref(false)
+/** Focus at the moment the library was first asked for; see onLibraryReady. */
+let libraryOpener: Element | null = null
+watch(componentsOpen, (open) => {
+  if (open && !libraryMounted.value) libraryOpener = globalThis.document.activeElement
+  if (open) libraryMounted.value = true
+})
+// The connect picker loads the same way, on first use, and then stays mounted.
+const connectMounted = ref(false)
+watch(() => studio.connectFrom.value ?? studio.reconnectEnd.value, (request) => {
+  if (request) connectMounted.value = true
+})
 let planOpener: HTMLElement | null = null
 function openPlanExport(event: MouseEvent): void {
   const target = event.currentTarget
@@ -251,15 +436,99 @@ const annotations = computed<CanvasAnnotations | undefined>(() => {
   return { nodes, edges, boundaries: [] }
 })
 
-const canvasContext = computed(() => reviewOpen.value ? 'Design review' : overlay.value ? overlayLabel(overlay.value) : 'Architecture')
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-const canvasStatus = computed(() => {
-  if (!doc.value) return ''
-  if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}`
-  return `${plural(doc.value.nodes.length, 'component')} · ${plural(doc.value.edges.length, 'connection')}`
+
+/**
+ * One line under the tool island saying what can be done next, in the current state. It is
+ * advice only: every action it names also has a visible control.
+ */
+const canvasHint = computed(() => {
+  if (!doc.value || !editable.value) return ''
+  if (panMode.value) return 'Drag to move around the canvas. Press V to select again.'
+  if (doc.value.nodes.length === 0) return ''
+  if (selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0) return 'Press Delete to remove the connection, or open the sidebar for its details.'
+  if (selectedNode.value) return 'Drag from a side handle to connect. F2 renames. Right-click for more.'
+  if (selection.value.nodeIds.length > 1) return 'Drag to move them together. Ctrl+G groups them. Delete removes them.'
+  if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}: choose one in the sidebar.`
+  return 'Pick a component above, or press its number, then click the canvas. / searches every component.'
 })
 
+/** The tool island's canvas tools: exclusive, and choosing one cancels a placement in progress. */
+function chooseTool(tool: 'select' | 'pan' | 'connect'): void {
+  canvas.value?.cancelPending()
+  panMode.value = tool === 'pan'
+  connectMode.value = tool === 'connect' ? !connectMode.value : false
+}
+
+/** All details: the sidebar's Details tab for the selection; focus returns to `event`'s button. */
+async function openDetails(event?: MouseEvent): Promise<void> {
+  const button = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  openers.inspector = button
+  openerNodeId = button ? undefined : selectedNode.value?.id
+  openPanel('inspector')
+  if (docked.value) await focusPanel('inspector')
+}
+
+/**
+ * The selection panel covers the canvas's left edge, so it gives way while the pointer is busy
+ * there: during Pan, Connect mode or a placement.
+ */
+const selectionPanelShown = computed(() => !panMode.value && !connectMode.value && !canvas.value?.armed)
+
+/** More components: the canvas search where there is a canvas to place on, else the library. */
+function openMore(event: MouseEvent): void {
+  if (componentsOpen.value) {
+    void closePanel('components')
+    return
+  }
+  void openLibrary(event.currentTarget as Element | null)
+}
+
 const inspectorTab = ref<string | undefined>()
+/** The component inspector's open tab; kept across selection changes (see NodeInspector). */
+const nodeTab = ref('general')
+
+/**
+ * The selection panel and the card's context menu. Technology and Requirements open the sidebar at
+ * that tab with its first field focused; closing the sidebar returns focus to the panel's button,
+ * or to the card if the panel has gone. Rename and Connect reuse the existing commands and their focus handling.
+ */
+async function onCanvasAction(action: SelectionAction, event?: MouseEvent): Promise<void> {
+  const button = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  switch (action) {
+    case 'rename':
+      button?.focus({ preventScroll: true })
+      return editSelectedName()
+    case 'connect':
+      return connectSelection(event)
+    case 'duplicate':
+      return duplicateSelection()
+    case 'group': {
+      // Selecting the new group hides the bar and its menu trigger, so focus moves to the group's frame.
+      const groupId = groupSelection()
+      await nextTick()
+      const frame = groupId ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(`${GROUP_NODE_PREFIX}${groupId}`)}"]`) : null
+      if (frame) frame.focus()
+      else globalThis.document.getElementById('main')?.focus()
+      return
+    }
+    case 'delete':
+      deleteSelection()
+      await nextTick()
+      globalThis.document.getElementById('main')?.focus()
+      return
+    case 'technology':
+    case 'requirements':
+      if (!selectedNode.value) return
+      nodeTab.value = action
+      openers.inspector = button
+      openerNodeId = selectedNode.value.id
+      focusTabField = true
+      openPanel('inspector')
+      // A drawer focuses its content once it has opened (DesignPanel's activated event).
+      if (docked.value) await focusPanel('inspector')
+  }
+}
 const announcement = ref('')
 
 function announce(message: string): void {
@@ -284,18 +553,22 @@ function redo(): void {
 }
 
 function addFromPalette(kind: NodeKind): void {
+  let added = false
   if (view.value === 'studio' && canvas.value) {
-    canvas.value.add(kind)
+    added = canvas.value.add(kind)
   }
   else if (doc.value) {
     // Without a visible canvas the component goes right of the existing ones.
     const { command, nodeId } = addNode(kind, nextFreePosition(doc.value))
-    if (studio.execute(command)) {
+    added = studio.execute(command)
+    if (added) {
       studio.select({ nodeIds: [nodeId], edgeIds: [] })
       announce(`Added ${NODE_KIND_INFO[kind].label}.`)
     }
   }
-  if (!docked.value) void closePanel('components')
+  // The drawer stays open for further adds until Done, Close or Escape; its footer names only
+  // components that were actually added.
+  if (added && !docked.value) lastAdded.value = NODE_KIND_INFO[kind].label
 }
 
 function deleteSelection(): void {
@@ -307,23 +580,31 @@ function deleteSelection(): void {
   }
 }
 
-function groupSelection(): void {
-  if (selection.value.nodeIds.length === 0) return
+function groupSelection(): string | undefined {
+  if (selection.value.nodeIds.length === 0) return undefined
   const { command, groupId } = groupNodes(selection.value.nodeIds)
-  if (studio.execute(command)) studio.select({ nodeIds: [], edgeIds: [], groupId })
+  if (!studio.execute(command)) return undefined
+  studio.select({ nodeIds: [], edgeIds: [], groupId })
+  return groupId
 }
 
+/**
+ * Rename, from F2, a double-click, the selection panel or the context menu: on the card itself when the canvas shows it
+ * large enough, otherwise in the inspector's Name field.
+ */
 async function editSelectedName(): Promise<void> {
   if (!selectedNode.value || !editable.value) return
+  if (view.value === 'studio' && canvas.value?.startRename(selectedNode.value.id)) return
   const trigger = globalThis.document.activeElement
   if (rightPanel.value !== 'inspector' || !globalThis.document.getElementById(panelId('inspector'))?.contains(trigger)) {
     openers.inspector = trigger instanceof HTMLElement && trigger !== globalThis.document.body ? trigger : undefined
   }
   renameRevision.value++
+  nodeTab.value = 'general'
   openPanel('inspector')
   await nextTick()
-  const input = globalThis.document.getElementById(panelId('inspector'))
-    ?.querySelector<HTMLInputElement>('[data-component-name] input')
+  const container = globalThis.document.getElementById(panelId('inspector'))
+  const input = container && await whenPresent<HTMLInputElement>(container, '[data-component-name] input')
   input?.focus()
   input?.select()
 }
@@ -394,7 +675,99 @@ useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
 useShortcut({ ...shortcut('studio.delete'), handler: deleteSelection })
 useShortcut({ ...shortcut('studio.delete-alt'), handler: deleteSelection })
 useShortcut({ ...shortcut('studio.group'), handler: groupSelection })
-useShortcut({ ...shortcut('studio.connect'), handler: () => connectSelection() })
+useShortcut({
+  ...shortcut('studio.connect'),
+  when: letterKeyAllowed,
+  handler: () => {
+    if (selectedNode.value) connectSelection()
+    else if (editable.value && view.value === 'studio') connectMode.value = true
+  },
+})
+
+/**
+ * Single-letter canvas keys. The registry already skips text fields; these also stay out of menus,
+ * listboxes and comboboxes (type-ahead) and dialogs, and ignore a held key. Keys match the produced
+ * character, so layouts without these letters do not trigger them.
+ */
+function letterKeyAllowed(event: KeyboardEvent): boolean {
+  return !event.repeat && !(event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="dialog"]'))
+}
+
+/**
+ * A kind key arms placement on the canvas (click to place, Enter for the centre of the view). In
+ * Outline view there is nothing to point at, so the component is added as from the library. A
+ * read-only tab places nothing and says why.
+ */
+function placeKind(kind: NodeKind): void {
+  if (!editable.value) {
+    announce(disabledEdit.value ?? 'Editing is unavailable here.')
+    return
+  }
+  if (view.value !== 'studio') {
+    addFromPalette(kind)
+    return
+  }
+  panMode.value = false
+  connectMode.value = false
+  canvas.value?.arm(kind)
+}
+
+useShortcutSheetNote(CanvasPointerNote)
+useShortcut({ ...shortcut('studio.toggle-outline'), when: letterKeyAllowed, handler: toggleView })
+
+// Traffic source has no key: it exists only to drive a simulation.
+useShortcut({ ...shortcut('studio.place-service'), when: letterKeyAllowed, handler: () => placeKind('service') })
+useShortcut({ ...shortcut('studio.place-gateway'), when: letterKeyAllowed, handler: () => placeKind('gateway') })
+useShortcut({ ...shortcut('studio.place-worker'), when: letterKeyAllowed, handler: () => placeKind('worker') })
+useShortcut({ ...shortcut('studio.place-broker'), when: letterKeyAllowed, handler: () => placeKind('broker') })
+useShortcut({ ...shortcut('studio.place-database'), when: letterKeyAllowed, handler: () => placeKind('database') })
+useShortcut({ ...shortcut('studio.place-cache'), when: letterKeyAllowed, handler: () => placeKind('cache') })
+useShortcut({ ...shortcut('studio.place-external'), when: letterKeyAllowed, handler: () => placeKind('external') })
+useShortcut({ ...shortcut('studio.place-gateway-num'), when: letterKeyAllowed, handler: () => placeKind('gateway') })
+useShortcut({ ...shortcut('studio.place-service-num'), when: letterKeyAllowed, handler: () => placeKind('service') })
+useShortcut({ ...shortcut('studio.place-worker-num'), when: letterKeyAllowed, handler: () => placeKind('worker') })
+useShortcut({ ...shortcut('studio.place-broker-num'), when: letterKeyAllowed, handler: () => placeKind('broker') })
+useShortcut({ ...shortcut('studio.place-database-num'), when: letterKeyAllowed, handler: () => placeKind('database') })
+useShortcut({ ...shortcut('studio.place-cache-num'), when: letterKeyAllowed, handler: () => placeKind('cache') })
+useShortcut({ ...shortcut('studio.place-external-num'), when: letterKeyAllowed, handler: () => placeKind('external') })
+useShortcut({
+  ...shortcut('studio.place-here'),
+  when: () => !!canvas.value?.armed,
+  handler: (event) => {
+    // A focused card would also take Enter and select itself, replacing the new component's selection.
+    event.stopPropagation()
+    void canvas.value?.placeArmed()
+  },
+})
+useShortcut({
+  ...shortcut('studio.tool-select'),
+  when: letterKeyAllowed,
+  handler: () => {
+    panMode.value = false
+    connectMode.value = false
+  },
+})
+useShortcut({ ...shortcut('studio.tool-pan'), when: event => letterKeyAllowed(event) && view.value === 'studio', handler: () => {
+  panMode.value = true
+} })
+useShortcut({
+  ...shortcut('studio.select-all'),
+  when: event => !(event.target instanceof Element && event.target.closest('#design-library, #design-details, [role="dialog"]')),
+  handler: () => {
+    if (doc.value) studio.select({ nodeIds: doc.value.nodes.map(node => node.id), edgeIds: [] })
+  },
+})
+useShortcut({
+  ...shortcut('studio.search-components'),
+  // Menus, listboxes and comboboxes use printable keys for type-ahead; a held key does not repeat.
+  when: event => !event.repeat && !(event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')),
+  // On the canvas the search opens under the pointer (or in the middle of the view) and places
+  // there; in Outline view, or on a read-only tab, the library opens instead.
+  handler: () => {
+    if (view.value === 'studio' && editable.value && canvas.value) canvas.value.openSearch()
+    else void openLibrary(globalThis.document.activeElement)
+  },
+})
 
 function connectSelection(event?: MouseEvent): void {
   if (!selectedNode.value || !editable.value) return
@@ -420,6 +793,13 @@ useShortcut({
       || !(target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))
   },
   handler: (event) => {
+    // A connection being drawn, or Connect mode, takes Escape before the selection does. The flow
+    // also handles Escape on a focused card by deselecting it, so the key stops here.
+    // In a docked panel's field, Escape keeps its panel meaning; no drag can be in progress there.
+    if (focusedDockPanel(event.target) === undefined && canvas.value?.cancelPending()) {
+      event.stopPropagation()
+      return
+    }
     const panel = focusedDockPanel(event.target) ?? (docked.value ? activeDock.value : undefined)
     if (panel) {
       // This capture-phase handler runs before the focused field sees Escape. Closing is deferred
@@ -430,9 +810,37 @@ useShortcut({
     }
     else {
       studio.select(EMPTY_SELECTION)
+      // A focused card's own Escape handler (@xyflow/vue 2.1.0 `handleNodeClick`) selects a card
+      // that is not selected, which it no longer is by then, so the key stops here.
+      event.stopPropagation()
     }
   },
 })
+
+/** Rename from the project menu: the project's Name field in the inspector. */
+async function renameProject(): Promise<void> {
+  if (!editable.value) return
+  studio.select(EMPTY_SELECTION)
+  openPanel('inspector')
+  await nextTick()
+  const container = globalThis.document.getElementById(panelId('inspector'))
+  const input = container && await whenPresent<HTMLInputElement>(container, '[data-project-name] input')
+  input?.focus()
+  input?.select()
+}
+
+/** Saves pending edits, copies the stored project, and offers to open the copy. */
+async function duplicateProject(): Promise<void> {
+  if (studio.draft.value) return
+  await studio.flush()
+  try {
+    const copy = await (await loadProjectStorage(versions)).repository.duplicate(projectId)
+    toast.success(`Created “${copy.name}”.`, { action: { label: 'Open copy', onClick: () => void navigateTo(`/app/p/${copy.id}/design`) } })
+  }
+  catch {
+    toast.error('Could not duplicate the project.')
+  }
+}
 
 async function exportProject(): Promise<void> {
   const saved = await studio.flush()
@@ -447,84 +855,126 @@ async function exportProject(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col bg-canvas">
-    <header class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:min-h-16 sm:gap-4">
-      <Button
-        variant="ghost"
-        size="sm"
-        as-child
-      >
+  <div class="relative flex h-dvh flex-col bg-canvas">
+    <!-- The canvas is the page: the project and the page-level actions float over its top corners
+         instead of a header row. Below 640 px they keep a plain bar above the canvas. -->
+    <header
+      class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
+      :class="ready && doc ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
+    >
+      <div class="island sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm pointer-events-auto flex min-w-0 items-center gap-1 sm:pr-3">
         <NuxtLink
-          to="/app"
-          aria-label="Back to projects"
-          class="gap-1.5"
+          to="/"
+          aria-label="Cascade home"
+          class="flex shrink-0 items-center rounded-md p-1.5 hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none"
         >
           <CascadeLogo :with-wordmark="false" />
-          <span class="hidden sm:inline">Projects</span>
         </NuxtLink>
-      </Button>
-      <h1
-        class="min-w-0 flex-1 truncate text-sm font-semibold text-text"
-        :title="doc?.name"
-      >
-        {{ doc?.name ?? 'Project' }}
-      </h1>
-      <SaveStatus
-        v-if="saveState"
-        :state="saveState"
-        :saved-at="savedAt"
-      />
-      <Button
-        v-if="saveState === 'error'"
-        variant="outline"
-        size="sm"
-        @click="studio.flush"
-      >
-        Retry save
-      </Button>
-      <nav
-        v-if="ready && !studio.draft.value"
-        aria-label="Mode"
-        class="flex gap-1"
-      >
-        <Button
-          v-for="mode in modes"
-          :key="mode.id"
-          variant="ghost"
-          size="sm"
-          as-child
+        <ProjectMenu
+          class="min-w-0 shrink"
+          :name="doc?.name ?? 'Project'"
+          :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
+          :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
+          @rename="renameProject"
+          @projects="navigateTo('/app')"
+          @create="navigateTo('/app/sketch')"
+          @duplicate="duplicateProject"
+          @export="exportProject"
         >
-          <NuxtLink :to="mode.to">{{ mode.label }}</NuxtLink>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            v-if="scaffoldMode && !studio.draft.value"
+            as-child
+          >
+            <NuxtLink :to="scaffoldMode.to">
+              <Code aria-hidden="true" /> {{ scaffoldMode.label }}
+            </NuxtLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem as-child>
+            <NuxtLink to="/app/settings">
+              <Settings aria-hidden="true" /> Settings
+            </NuxtLink>
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="shortcutSheetOpen = true">
+            <CircleHelp aria-hidden="true" /> Keyboard shortcuts
+          </DropdownMenuItem>
+        </ProjectMenu>
+        <SaveStatus
+          v-if="saveState"
+          class="shrink-0 max-sm:sr-only"
+          :state="saveState"
+          :saved-at="savedAt"
+        />
+        <Button
+          v-if="saveState === 'error'"
+          variant="outline"
+          size="sm"
+          @click="studio.flush"
+        >
+          Retry save
         </Button>
-      </nav>
-      <Button
+      </div>
+      <div
         v-if="ready && doc"
-        size="sm"
-        data-testid="generate-plan"
-        @click="openPlanExport($event)"
+        class="island sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm pointer-events-auto flex shrink-0 items-center gap-1"
       >
-        <Download aria-hidden="true" /> Generate plan
-      </Button>
-      <IconButton
-        label="Export project"
-        :icon="Download"
-        variant="outline"
-        :disabled-reason="ready ? undefined : 'The project is not loaded.'"
-        @click="exportProject"
-      />
-      <IconButton
-        label="Settings"
-        :icon="Settings"
-        variant="outline"
-        to="/app/settings"
-      />
+        <nav
+          v-if="simulateMode && !studio.draft.value"
+          aria-label="Mode"
+        >
+          <Button
+            v-if="smUp"
+            variant="ghost"
+            size="sm"
+            as-child
+          >
+            <NuxtLink :to="simulateMode.to">
+              <Play aria-hidden="true" /> {{ simulateMode.label }}
+            </NuxtLink>
+          </Button>
+          <IconButton
+            v-else
+            :label="simulateMode.label"
+            :icon="Play"
+            :to="simulateMode.to"
+          />
+        </nav>
+        <Button
+          v-if="smUp"
+          size="sm"
+          data-testid="generate-plan"
+          @click="openPlanExport($event)"
+        >
+          <Download aria-hidden="true" /> Generate plan
+        </Button>
+        <div
+          v-else
+          class="flex"
+          data-testid="generate-plan"
+        >
+          <IconButton
+            label="Generate plan"
+            :icon="Download"
+            variant="default"
+            @click="openPlanExport($event)"
+          />
+        </div>
+        <IconButton
+          ref="sidebarButton"
+          label="Sidebar"
+          :icon="PanelRight"
+          controls="design-details"
+          :expanded="rightOpen"
+          @click="toggleSidebar($event)"
+        />
+      </div>
     </header>
 
     <template v-if="ready && doc">
       <p
         v-if="studio.lockedElsewhere.value"
         role="status"
-        class="border-b border-messaging/50 bg-messaging/10 px-4 py-2 text-sm text-text"
+        class="z-10 border-b border-messaging/50 bg-messaging/10 px-4 py-2 text-sm text-text sm:absolute sm:inset-x-0 sm:top-[76px] sm:mx-auto sm:w-fit sm:rounded-lg sm:border"
       >
         This project is open in another tab. Changes can only be made there; close it to edit here.
       </p>
@@ -532,263 +982,265 @@ async function exportProject(): Promise<void> {
       <main
         id="main"
         tabindex="-1"
-        class="relative flex min-h-0 flex-1 flex-col outline-none"
+        class="relative flex min-h-0 flex-1 outline-none"
       >
-        <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-          <ViewSwitcher
-            v-model="view"
-            :views="views"
+        <DesignPanel
+          id="design-library"
+          v-model:open="componentsOpen"
+          label="Components"
+          side="left"
+          :docked="docked"
+          @activated="focusPanel('components')"
+          @restore-focus="restorePanelFocus('components')"
+        >
+          <LazyComponentPalette
+            v-if="libraryMounted"
+            closable
+            :done="!docked"
+            :added="lastAdded"
+            @add="addFromPalette"
+            @ready="onLibraryReady"
+            @close="closePanel('components')"
           />
-          <Button
-            v-if="view === 'outline' && selectedNode && editable"
-            variant="ghost"
-            size="sm"
-            @click="connectSelection"
-          >
-            Connect
-          </Button>
-          <div class="ml-auto flex items-center gap-1">
-            <IconButton
-              label="Undo"
-              :icon="Undo2"
-              shortcut="mod+z"
-              :disabled-reason="disabledEdit ?? (history.undo ? undefined : 'Nothing to undo.')"
-              @click="undo"
-            />
-            <IconButton
-              label="Redo"
-              :icon="Redo2"
-              shortcut="shift+mod+z"
-              :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
-              @click="redo"
-            />
-            <Button
-              v-if="editable && selectedIds.length > 0"
-              variant="ghost"
-              size="sm"
-              @click="duplicateSelection"
-            >
-              Duplicate
-            </Button>
-            <FullscreenToggle />
-          </div>
-        </div>
-        <div class="flex min-h-0 flex-1 flex-col min-[1280px]:flex-row">
-          <nav
-            aria-label="Canvas panels"
-            class="flex shrink-0 items-center gap-1 border-b border-line bg-panel p-2 min-[1280px]:w-15 min-[1280px]:flex-col min-[1280px]:border-r min-[1280px]:border-b-0"
-          >
-            <IconButton
-              label="Add component"
-              :icon="LayoutGrid"
-              controls="design-library"
-              :expanded="componentsOpen"
-              @click="togglePanel('components', $event)"
-            />
-            <IconButton
-              ref="inspectorButton"
-              :label="selectedNode || selectedEdge || multiple ? 'Edit details' : 'Project details'"
-              :icon="Layers"
-              controls="design-details"
-              :expanded="rightPanel === 'inspector'"
-              @click="togglePanel('inspector', $event)"
-            />
-            <IconButton
-              label="Quality"
-              :icon="Shield"
-              controls="design-details"
-              :expanded="rightPanel === 'quality'"
-              @click="togglePanel('quality', $event)"
-            />
-            <IconButton
-              v-if="!studio.draft.value"
-              :label="issueCount ? `Design review (${issueCount} issues)` : 'Design review'"
-              :icon="CircleCheck"
-              controls="design-details"
-              :expanded="rightPanel === 'validation'"
-              @click="togglePanel('validation', $event)"
-            />
-          </nav>
-          <div class="flex min-h-0 min-w-0 flex-1">
-            <DesignPanel
-              id="design-library"
-              v-model:open="componentsOpen"
-              label="Components"
-              side="left"
-              :docked="docked"
-              @activated="focusPanel('components')"
-              @restore-focus="restorePanelFocus('components')"
-            >
-              <ComponentPalette
-                closable
-                @add="addFromPalette"
-                @close="closePanel('components')"
-              />
-            </DesignPanel>
+        </DesignPanel>
 
-            <div class="relative min-h-0 min-w-0 flex-1 bg-dot-grid">
-              <StudioCanvas
-                v-if="view === 'studio'"
-                ref="canvas"
-                v-model:zoom="zoom"
-                :minimap="minimap"
-                :pan-mode="panMode"
-                :show-issues="rightPanel === 'validation'"
-                :annotations="annotations"
-                @announce="announce"
-                @rename="editSelectedName"
-              />
-              <OutlineView v-else />
-              <div
-                v-if="view === 'studio'"
-                class="pointer-events-none absolute inset-x-2 top-2 z-5 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4"
+        <div class="relative min-h-0 min-w-0 flex-1">
+          <StudioCanvas
+            v-if="view === 'studio'"
+            ref="canvas"
+            v-model:zoom="zoom"
+            v-model:connect-mode="connectMode"
+            :minimap="minimap"
+            :pan-mode="panMode"
+            :show-issues="rightPanel === 'validation'"
+            :annotations="annotations"
+            @announce="announce"
+            @rename="editSelectedName"
+            @action="onCanvasAction"
+            @details="openDetails()"
+          />
+          <SelectionPanel
+            v-if="view === 'studio' && selectedNode && editable && !componentsOpen && selectionPanelShown"
+            :node="selectedNode"
+            class="absolute left-2 z-5 max-sm:bottom-[124px] sm:top-[164px] sm:left-4 xl:top-[80px]"
+            @action="onCanvasAction"
+            @details="openDetails($event)"
+          />
+          <template v-if="view === 'outline'">
+            <OutlineView class="max-sm:pb-[120px] sm:pt-[140px] xl:pt-[80px]" />
+            <div
+              v-if="selectedNode && editable"
+              class="pointer-events-none absolute top-2 right-2 z-5 sm:top-[140px] sm:right-4 xl:top-[80px]"
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                class="pointer-events-auto bg-panel shadow-sm"
+                @click="connectSelection"
               >
-                <div class="flex flex-wrap items-center gap-2">
-                  <p
-                    class="flex h-9 items-center gap-2 rounded-lg border border-line bg-panel px-3 text-sm font-semibold text-text shadow-sm"
-                    data-testid="canvas-context"
-                  >
-                    <component
-                      :is="reviewOpen ? CircleCheck : Layers"
-                      class="size-4 text-mint"
-                      aria-hidden="true"
-                    />{{ canvasContext }}
-                  </p>
-                  <span
-                    v-if="overlay && !reviewOpen"
-                    class="rounded-md border border-mint/40 bg-mint-soft px-2 py-1 text-xs font-semibold text-mint"
-                  >Quality overlay</span>
-                </div>
-                <Button
-                  v-if="overlay"
-                  variant="outline"
-                  size="sm"
-                  class="pointer-events-auto bg-panel shadow-sm"
-                  @click="hideOverlay"
-                >
-                  <Eye aria-hidden="true" /> Hide overlay
-                </Button>
-                <DropdownMenu v-else>
+                Connect…
+              </Button>
+            </div>
+          </template>
+
+          <!-- Top centre: the tool island and the hint for what to do next. On a phone the island
+               moves to the bottom, where the thumb is. -->
+          <div
+            class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px] xl:top-4"
+          >
+            <CanvasToolIsland
+              class="pointer-events-auto"
+              :pan-mode="panMode"
+              :connect-mode="connectMode"
+              :armed="canvas?.armed ?? null"
+              :edit-reason="disabledEdit"
+              :compact="!smUp"
+              :library-open="componentsOpen"
+              :canvas-reason="view === 'outline' ? 'Available on the canvas.' : undefined"
+              @tool="chooseTool"
+              @place="placeKind"
+              @more="openMore"
+            />
+            <p
+              v-if="view === 'studio' && canvasHint && !(canvas?.armed) && !connectMode"
+              class="max-w-full truncate px-2 text-sm text-text-muted max-sm:hidden"
+              data-testid="canvas-hint"
+            >
+              {{ canvasHint }}
+            </p>
+            <div
+              v-if="overlay"
+              class="pointer-events-auto flex items-center gap-2 rounded-lg border border-mint/40 bg-mint-soft py-1 pr-1 pl-3 text-xs font-semibold text-mint shadow-sm"
+            >
+              <span>{{ overlayLabel(overlay) }} overlay</span>
+              <Button
+                variant="outline"
+                size="xs"
+                class="bg-panel"
+                @click="hideOverlay"
+              >
+                <Eye aria-hidden="true" /> Hide overlay
+              </Button>
+            </div>
+          </div>
+
+          <!-- Bottom left: history and the view; bottom right: the review state and help. -->
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-2 sm:inset-x-4 sm:bottom-4">
+            <div class="flex items-center gap-3">
+              <div
+                role="group"
+                aria-label="Canvas zoom"
+                class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5"
+              >
+                <ZoomControl
+                  v-if="view === 'studio'"
+                  v-model="zoom"
+                  bare
+                  :steps="smUp"
+                  :min="0.1"
+                  :max="2"
+                />
+                <DropdownMenu>
                   <DropdownMenuTrigger as-child>
-                    <Button
-                      ref="layersButton"
-                      variant="outline"
-                      size="sm"
-                      class="pointer-events-auto bg-panel shadow-sm"
-                    >
-                      <Layers aria-hidden="true" /> Layers
-                    </Button>
+                    <IconButton
+                      label="View options"
+                      :icon="Settings2"
+                    />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
-                    align="end"
-                    class="w-56"
+                    align="start"
+                    side="top"
+                    class="w-60"
                   >
-                    <DropdownMenuLabel>Quality overlay</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuRadioGroup
-                      model-value="none"
-                      @update:model-value="v => chooseOverlay(String(v))"
+                    <DropdownMenuItem
+                      v-if="view === 'studio'"
+                      @select="canvas?.fitView()"
                     >
-                      <DropdownMenuRadioItem value="none">
-                        None (architecture)
-                      </DropdownMenuRadioItem>
-                      <DropdownMenuRadioItem
-                        v-for="item in OVERLAYS"
-                        :key="item.id"
-                        :value="item.id"
-                      >
-                        {{ overlayLabel(item.id) }}
-                      </DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
+                      <Scan aria-hidden="true" /> Fit canvas
+                    </DropdownMenuItem>
+                    <DropdownMenuItem @select="toggleView">
+                      <ListTree aria-hidden="true" /> {{ view === 'outline' ? 'Show canvas' : 'Show outline' }}
+                      <DropdownMenuShortcut>O</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      v-if="view === 'studio'"
+                      @select="minimap = !minimap"
+                    >
+                      <MapIcon aria-hidden="true" /> {{ minimap ? 'Hide minimap' : 'Show minimap' }}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      :disabled="!fullscreen.isSupported.value"
+                      @select="fullscreen.toggle"
+                    >
+                      <Maximize aria-hidden="true" /> {{ fullscreen.isFullscreen.value ? 'Exit full screen' : 'Enter full screen' }}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
               <div
-                v-if="view === 'studio'"
-                class="pointer-events-none absolute inset-x-2 bottom-8 z-5 flex flex-wrap items-end justify-between gap-2 sm:inset-x-4 min-[1280px]:grid min-[1280px]:grid-cols-[1fr_auto_1fr]"
+                role="group"
+                aria-label="History"
+                class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5"
               >
-                <p
-                  class="pointer-events-auto flex basis-full items-center gap-1.5 text-xs text-text-muted min-[1280px]:basis-auto min-[1280px]:self-center"
-                  role="status"
-                  data-testid="canvas-status"
-                >
-                  <component
-                    :is="reviewOpen && openDecisions > 0 ? TriangleAlert : CircleCheck"
-                    class="size-3.5"
-                    :class="reviewOpen && openDecisions > 0 ? 'text-decision' : 'text-mint'"
-                    aria-hidden="true"
-                  />{{ canvasStatus }}
-                </p>
-                <div
-                  role="group"
-                  aria-label="Canvas tools"
-                  class="pointer-events-auto flex items-center gap-1 rounded-xl border border-line bg-panel p-1 shadow-sm"
-                >
-                  <IconButton
-                    label="Select"
-                    :icon="MousePointer2"
-                    :pressed="!panMode"
-                    @click="panMode = false"
-                  />
-                  <IconButton
-                    label="Pan"
-                    :icon="Hand"
-                    :pressed="panMode"
-                    @click="panMode = true"
-                  />
-                  <IconButton
-                    label="Quick add component"
-                    :icon="Plus"
-                    controls="design-library"
-                    :expanded="componentsOpen"
-                    @click="togglePanel('components', $event)"
-                  />
-                  <IconButton
-                    v-if="selectedNode && editable"
-                    label="Connect"
-                    :icon="Cable"
-                    @click="connectSelection"
-                  />
-                  <IconButton
-                    :label="minimap ? 'Hide minimap' : 'Show minimap'"
-                    :icon="MapIcon"
-                    :pressed="minimap"
-                    @click="minimap = !minimap"
-                  />
-                </div>
-                <div
-                  role="group"
-                  aria-label="Canvas zoom"
-                  class="pointer-events-auto flex items-center gap-1 justify-self-end rounded-xl border border-line bg-panel p-1 shadow-sm"
-                >
-                  <IconButton
-                    label="Fit canvas"
-                    :icon="Maximize"
-                    @click="canvas?.fitView()"
-                  />
-                  <ZoomControl
-                    v-model="zoom"
-                    :min="0.1"
-                    :max="2"
-                  />
-                </div>
+                <IconButton
+                  label="Undo"
+                  :icon="Undo2"
+                  shortcut="mod+z"
+                  :disabled-reason="disabledEdit ?? (history.undo ? undefined : 'Nothing to undo.')"
+                  @click="undo"
+                />
+                <IconButton
+                  label="Redo"
+                  :icon="Redo2"
+                  shortcut="shift+mod+z"
+                  :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
+                  @click="redo"
+                />
               </div>
             </div>
+            <div class="island rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm pointer-events-auto flex items-center gap-0.5">
+              <Button
+                v-if="!studio.draft.value"
+                ref="reviewButton"
+                variant="ghost"
+                size="sm"
+                class="gap-1.5"
+                aria-controls="design-details"
+                :aria-expanded="rightPanel === 'validation'"
+                data-testid="canvas-status"
+                @click="togglePanel('validation', $event)"
+              >
+                <span
+                  class="size-2 rounded-full"
+                  :class="issueCount ? 'bg-decision' : 'bg-mint'"
+                  aria-hidden="true"
+                />
+                <span :class="smUp ? undefined : 'sr-only'">Design review</span>
+                <template v-if="issueCount">
+                  <span
+                    v-if="smUp"
+                    aria-hidden="true"
+                  >·</span>
+                  {{ smUp ? plural(issueCount, 'issue') : issueCount }}<span
+                    v-if="!smUp"
+                    class="sr-only"
+                  > {{ issueCount === 1 ? 'issue' : 'issues' }}</span>
+                </template>
+              </Button>
+              <IconButton
+                v-if="smUp"
+                label="Help and shortcuts"
+                :icon="CircleHelp"
+                shortcut="?"
+                @click="shortcutSheetOpen = true"
+              />
+            </div>
+          </div>
+        </div>
 
-            <DesignPanel
-              id="design-details"
-              v-model:open="rightOpen"
-              :label="PANEL_LABEL[currentRight]"
-              side="right"
-              :docked="docked"
-              @activated="focusPanel(currentRight)"
-              @restore-focus="restorePanelFocus(currentRight)"
+        <DesignPanel
+          id="design-details"
+          v-model:open="rightOpen"
+          :label="PANEL_LABEL[currentRight]"
+          side="right"
+          :docked="docked"
+          @activated="focusPanel(currentRight)"
+          @restore-focus="restorePanelFocus(currentRight)"
+        >
+          <div class="flex h-full min-h-0 flex-col">
+            <div
+              role="tablist"
+              aria-label="Sidebar"
+              class="flex shrink-0 gap-1 border-b border-line p-2"
+              @keydown="onSidebarTabKey"
+            >
+              <button
+                v-for="tab in sidebarTabs"
+                :id="`sidebar-tab-${tab.id}`"
+                :key="tab.id"
+                type="button"
+                role="tab"
+                :aria-selected="currentRight === tab.id"
+                :aria-controls="`sidebar-panel-${tab.id}`"
+                :tabindex="currentRight === tab.id ? 0 : -1"
+                class="h-9 flex-1 rounded-md px-2 text-sm font-medium text-text-muted hover:bg-elevated hover:text-text aria-selected:bg-mint-soft aria-selected:text-mint"
+                @click="openPanel(tab.id)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+            <div
+              v-if="detailsMounted"
+              class="min-h-0 flex-1"
             >
               <div
                 v-show="currentRight === 'validation'"
+                id="sidebar-panel-validation"
+                role="tabpanel"
+                aria-labelledby="sidebar-tab-validation"
                 class="h-full min-h-0"
               >
-                <DesignReviewPanel
+                <LazyDesignReviewPanel
                   v-if="rightPanel === 'validation' && readiness"
                   :readiness="readiness"
                   @close="closePanel('validation')"
@@ -799,53 +1251,98 @@ async function exportProject(): Promise<void> {
               </div>
               <div
                 v-show="currentRight === 'quality'"
-                class="h-full min-h-0"
+                id="sidebar-panel-quality"
+                role="tabpanel"
+                aria-labelledby="sidebar-tab-quality"
+                class="flex h-full min-h-0 flex-col"
               >
-                <OverlayPanel
-                  v-if="rightPanel === 'quality' && overlayView"
-                  :view="overlayView"
-                  @close="closePanel('quality')"
-                  @hide="hideOverlay"
-                />
-                <QualityPanel
-                  v-else-if="rightPanel === 'quality'"
-                  :node="selectedNode"
-                  :edge="selectedEdge"
-                  @close="closePanel('quality')"
-                />
+                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
+                  <span class="text-xs text-text-muted">Show on the canvas</span>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger as-child>
+                      <Button
+                        ref="layersButton"
+                        variant="outline"
+                        size="sm"
+                      >
+                        <Layers aria-hidden="true" /> {{ overlay ? overlayLabel(overlay) : 'Layers' }}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      class="w-56"
+                    >
+                      <DropdownMenuLabel>Quality overlay</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuRadioGroup
+                        :model-value="overlay ?? 'none'"
+                        @update:model-value="v => chooseOverlay(String(v))"
+                      >
+                        <DropdownMenuRadioItem value="none">
+                          None (architecture)
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem
+                          v-for="item in OVERLAYS"
+                          :key="item.id"
+                          :value="item.id"
+                        >
+                          {{ overlayLabel(item.id) }}
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                <div class="min-h-0 flex-1">
+                  <LazyOverlayPanel
+                    v-if="rightPanel === 'quality' && overlayView"
+                    :view="overlayView"
+                    @close="closePanel('quality')"
+                    @hide="hideOverlay"
+                  />
+                  <LazyQualityPanel
+                    v-else-if="rightPanel === 'quality'"
+                    :node="selectedNode"
+                    :edge="selectedEdge"
+                    @close="closePanel('quality')"
+                  />
+                </div>
               </div>
               <div
                 v-show="currentRight === 'inspector'"
+                id="sidebar-panel-inspector"
+                role="tabpanel"
+                aria-labelledby="sidebar-tab-inspector"
                 class="h-full min-h-0"
               >
-                <NodeInspector
+                <LazyNodeInspector
                   v-if="selectedNode"
                   :key="renameRevision"
+                  v-model:tab="nodeTab"
                   :node="selectedNode"
                   @close="closePanel('inspector')"
                 />
-                <EdgeInspector
+                <LazyEdgeInspector
                   v-else-if="selectedEdge"
                   :edge="selectedEdge"
                   @close="closePanel('inspector')"
                 />
-                <SelectionInspector
+                <LazySelectionInspector
                   v-else-if="multiple"
                   :selection="selection"
                   @close="closePanel('inspector')"
                 />
-                <DocumentInspector
+                <LazyDocumentInspector
                   v-else
                   :key="inspectorTab ?? 'overview'"
                   :tab="inspectorTab"
                   @close="closePanel('inspector')"
                 />
               </div>
-            </DesignPanel>
+            </div>
           </div>
-        </div>
+        </DesignPanel>
       </main>
-      <ConnectDialog />
+      <LazyConnectDialog v-if="connectMounted" />
       <ConnectionPopover
         :docked="docked"
         @configure="configureConnection"
@@ -869,9 +1366,10 @@ async function exportProject(): Promise<void> {
         kind="loading"
         title="Opening project…"
       />
-      <StateMessage
+      <NotFoundMessage
         v-else-if="state.status === 'missing'"
-        kind="error"
+        alert
+        title-tag="p"
         title="Project not found"
         description="It may have been deleted, or it was saved in a different browser or browser profile."
       />
@@ -913,3 +1411,17 @@ async function exportProject(): Promise<void> {
     />
   </div>
 </template>
+
+<style scoped>
+/*
+ * A pressed tool, or the button of an open panel, in the floating groups and the rail reads as
+ * chosen: a tinted fill and an outline, not only an icon color.
+ */
+.canvas-group :deep([aria-pressed="true"]),
+.canvas-group :deep([aria-expanded="true"]),
+.island :deep([aria-pressed="true"]),
+.island :deep([aria-expanded="true"]) {
+  background-color: var(--color-mint-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-mint) 40%, transparent);
+}
+</style>

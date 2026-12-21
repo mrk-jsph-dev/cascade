@@ -3,20 +3,12 @@
 // this catalog, so the reference cannot drift from the live bindings. The `?` sheet reads the live
 // registry instead and shows only what the current page has registered.
 import type { ShortcutDefinition } from '~/composables/useShortcuts'
+import { GLOBAL_SHORTCUTS, type ShortcutEntry, type ShortcutScope } from './globalShortcuts'
 
-/** Where a shortcut works, used to group the reference. */
-export type ShortcutScope = 'Every page' | 'Design' | 'Simulate'
-
-export interface ShortcutEntry {
-  keys: string
-  description: string
-  /** Heading in the `?` sheet. */
-  group: string
-  scope: ShortcutScope
-}
+export type { ShortcutEntry, ShortcutScope }
 
 export const SHORTCUTS = {
-  'help.shortcuts': { keys: '?', description: 'Show keyboard shortcuts', group: 'General', scope: 'Every page' },
+  ...GLOBAL_SHORTCUTS,
   'studio.undo': { keys: 'mod+z', description: 'Undo', group: 'Editing', scope: 'Design' },
   'studio.redo': { keys: 'shift+mod+z', description: 'Redo', group: 'Editing', scope: 'Design' },
   'studio.redo-alt': { keys: 'mod+y', description: 'Redo', group: 'Editing', scope: 'Design' },
@@ -27,12 +19,33 @@ export const SHORTCUTS = {
   'studio.paste': { keys: 'mod+v', description: 'Paste components', group: 'Editing', scope: 'Design' },
   'studio.duplicate': { keys: 'mod+d', description: 'Duplicate selected components', group: 'Editing', scope: 'Design' },
   'studio.group': { keys: 'mod+g', description: 'Group selected components', group: 'Editing', scope: 'Design' },
-  'studio.connect': { keys: 'c', description: 'Connect the selected component', group: 'Editing', scope: 'Design' },
+  'studio.connect': { keys: 'c', description: 'Connect: picker with a selection, Connect mode without', group: 'Editing', scope: 'Design' },
+  'studio.search-components': { keys: '/', description: 'Search components to place', group: 'Add component', scope: 'Design' },
+  'studio.toggle-outline': { keys: 'o', description: 'Switch between the canvas and the outline', group: 'Canvas', scope: 'Design' },
+  'studio.select-all': { keys: 'mod+a', description: 'Select all components', group: 'Editing', scope: 'Design' },
+  'studio.tool-select': { keys: 'v', description: 'Select tool', group: 'Canvas', scope: 'Design' },
+  'studio.tool-pan': { keys: 'h', description: 'Pan tool', group: 'Canvas', scope: 'Design' },
+  'studio.place-service': { keys: 's', description: 'Place a Service', group: 'Add component', scope: 'Design' },
+  'studio.place-gateway': { keys: 'g', description: 'Place an API gateway', group: 'Add component', scope: 'Design' },
+  'studio.place-worker': { keys: 'w', description: 'Place a Worker', group: 'Add component', scope: 'Design' },
+  'studio.place-broker': { keys: 'b', description: 'Place a Message broker', group: 'Add component', scope: 'Design' },
+  'studio.place-database': { keys: 'd', description: 'Place a Database', group: 'Add component', scope: 'Design' },
+  'studio.place-cache': { keys: 'k', description: 'Place a Cache', group: 'Add component', scope: 'Design' },
+  'studio.place-external': { keys: 'e', description: 'Place an External API', group: 'Add component', scope: 'Design' },
+  // Number keys pick the same tools, in the tool island's order.
+  'studio.place-gateway-num': { keys: '1', description: 'Place an API gateway', group: 'Add component', scope: 'Design' },
+  'studio.place-service-num': { keys: '2', description: 'Place a Service', group: 'Add component', scope: 'Design' },
+  'studio.place-worker-num': { keys: '3', description: 'Place a Worker', group: 'Add component', scope: 'Design' },
+  'studio.place-broker-num': { keys: '4', description: 'Place a Message broker', group: 'Add component', scope: 'Design' },
+  'studio.place-database-num': { keys: '5', description: 'Place a Database', group: 'Add component', scope: 'Design' },
+  'studio.place-cache-num': { keys: '6', description: 'Place a Cache', group: 'Add component', scope: 'Design' },
+  'studio.place-external-num': { keys: '7', description: 'Place an External API', group: 'Add component', scope: 'Design' },
+  'studio.place-here': { keys: 'enter', description: 'Place the chosen component at the centre of the view', group: 'Add component', scope: 'Design' },
   'studio.nudge-left': { keys: 'ArrowLeft', description: 'Nudge selected canvas components', group: 'Canvas', scope: 'Design' },
   'studio.nudge-right': { keys: 'ArrowRight', description: 'Nudge selected canvas components', group: 'Canvas', scope: 'Design' },
   'studio.nudge-up': { keys: 'ArrowUp', description: 'Nudge selected canvas components', group: 'Canvas', scope: 'Design' },
   'studio.nudge-down': { keys: 'ArrowDown', description: 'Nudge selected canvas components', group: 'Canvas', scope: 'Design' },
-  'studio.deselect': { keys: 'escape', description: 'Clear selection', group: 'Canvas', scope: 'Design' },
+  'studio.deselect': { keys: 'escape', description: 'Clear selection, cancel a connection being drawn or a component being placed, or leave Connect mode', group: 'Canvas', scope: 'Design' },
   'lab.run': { keys: 'mod+enter', description: 'Run the simulation', group: 'Simulation', scope: 'Simulate' },
   'lab.play': { keys: 'k', description: 'Play or pause', group: 'Simulation', scope: 'Simulate' },
   'lab.previous': { keys: ',', description: 'Previous event', group: 'Simulation', scope: 'Simulate' },

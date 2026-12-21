@@ -3,6 +3,10 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 
+/* A wide but short window (a laptop with browser chrome): the landing introduction tightens so the
+   example below and beside it keeps a readable scale. */
+@custom-variant short-screen (@media (min-width: 640px) and (max-height: 760px));
+
 /*
  * Design tokens.
  *
@@ -25,7 +29,6 @@
   --cascade-node: #ffffff;
   --cascade-line: #e3e8e1;
   --cascade-line-strong: #7b8b81;
-  --cascade-grid-dot: #d7e0d6;
   --cascade-control-border: #738479;
 
   --cascade-text: #202923;
@@ -141,7 +144,6 @@
   --color-node: var(--cascade-node);
   --color-line: var(--cascade-line);
   --color-line-strong: var(--cascade-line-strong);
-  --color-grid-dot: var(--cascade-grid-dot);
   --color-control-border: var(--cascade-control-border);
   --color-text: var(--cascade-text);
   --color-text-muted: var(--cascade-text-muted);
@@ -192,9 +194,18 @@
     @apply border-border outline-ring/50;
   }
 
+  /*
+   * The root keeps the browser's font size (16 px by default, or the reader's own setting), so
+   * every rem-based size follows it; body text is set one step down on body, not on html, where
+   * it would shrink the rem itself and with it every control and spacing.
+   */
   html {
-    @apply bg-canvas font-sans text-sm text-text antialiased;
+    @apply bg-canvas font-sans text-text antialiased;
     font-feature-settings: "cv11", "ss01"; /* Inter: single-storey a, open digits for dense numeric UI */
+  }
+
+  body {
+    @apply text-sm;
   }
 
   /* One visible focus style for keyboard users across all custom controls. */
@@ -208,13 +219,28 @@
 }
 
 @layer utilities {
-  /* Dotted canvas background: a 1px dot every 18px, as in the approved design. */
-  .bg-dot-grid {
-    background-image: radial-gradient(var(--cascade-grid-dot) 1px, transparent 1px);
-    background-size: 18px 18px;
-  }
-
   .tabular-nums-mono {
     @apply font-mono tabular-nums;
+  }
+  /*
+   * Controls floating over a canvas (the editor's corner groups and tool island). Page controls
+   * are compact for dense forms; over a canvas there is room, and the controls are aimed at
+   * between drawing actions, so they are larger: 40 px targets with 20 px icons and 14 px text.
+   * Buttons are matched by their size attribute, which a tooltip trigger keeps (it replaces
+   * data-slot); the class plus attribute selector outranks the one-class size utilities in this
+   * same layer.
+   */
+  .canvas-chrome :is(button, a)[data-size] {
+    height: 2.5rem;
+    font-size: 0.875rem;
+  }
+
+  .canvas-chrome :is(button, a)[data-size^="icon"] {
+    width: 2.5rem;
+  }
+
+  .canvas-chrome :is(button, a)[data-size] svg:not([class*="size-"]) {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 }

@@ -1,8 +1,9 @@
-// Geometry for the static architecture preview: node boxes at their layout positions and straight
-// edge segments between box borders, framed by a padded view box. Pure data so it can be tested
-// without rendering.
+// Geometry for the static architecture preview: node boxes at their layout positions and
+// orthogonal connectors between them (the same routing as the landing page's example), framed by
+// a padded view box. Pure data so it can be tested without rendering.
 import type { CascadeDocument, NodeKind } from '@cascade/model'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
+import { connectorBetween } from '~/landing/demoGeometry'
 
 export const PREVIEW_NODE_WIDTH = 200
 export const PREVIEW_NODE_HEIGHT = 64
@@ -30,6 +31,18 @@ export const NODE_KIND_LABEL: Record<NodeKind, string> = {
   external: 'External API',
 }
 
+/** What each kind is for, in plain language: the palette's line, also used by the landing example. */
+export const NODE_KIND_DESCRIPTION: Record<NodeKind, string> = {
+  gateway: 'Front door: receives outside requests and sends each to the right service',
+  service: 'Does the work: answers requests and handles messages',
+  worker: 'Works through messages in the background, with no web address',
+  broker: 'Holds messages so services can work independently',
+  database: 'Stores data that must last (PostgreSQL or SQL Server)',
+  cache: 'Keeps copies of data close by for faster reads (Redis-compatible)',
+  trafficSource: 'Sends simulated requests; used only in simulation',
+  external: 'A service someone else runs, such as a payment provider',
+}
+
 export interface PreviewNode {
   id: string
   name: string
@@ -41,10 +54,8 @@ export interface PreviewNode {
 
 export interface PreviewEdge {
   id: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
+  /** SVG path data from the source's border to the target's. */
+  path: string
   dashed: boolean
 }
 
@@ -52,18 +63,6 @@ export interface PreviewGeometry {
   nodes: PreviewNode[]
   edges: PreviewEdge[]
   viewBox: string
-}
-
-/** Point where the segment from a box's centre towards (tx, ty) leaves the box. */
-function borderPoint(cx: number, cy: number, tx: number, ty: number): [number, number] {
-  const dx = tx - cx
-  const dy = ty - cy
-  if (dx === 0 && dy === 0) return [cx, cy]
-  const scale = Math.min(
-    dx === 0 ? Number.POSITIVE_INFINITY : PREVIEW_NODE_WIDTH / 2 / Math.abs(dx),
-    dy === 0 ? Number.POSITIVE_INFINITY : PREVIEW_NODE_HEIGHT / 2 / Math.abs(dy),
-  )
-  return [cx + dx * scale, cy + dy * scale]
 }
 
 export function previewGeometry(doc: CascadeDocument): PreviewGeometry {
@@ -82,11 +81,9 @@ export function previewGeometry(doc: CascadeDocument): PreviewGeometry {
     const source = byId.get(edge.source.nodeId)
     const target = byId.get(edge.target.nodeId)
     if (!source || !target) continue
-    const sc = [source.x + PREVIEW_NODE_WIDTH / 2, source.y + PREVIEW_NODE_HEIGHT / 2] as const
-    const tc = [target.x + PREVIEW_NODE_WIDTH / 2, target.y + PREVIEW_NODE_HEIGHT / 2] as const
-    const [x1, y1] = borderPoint(sc[0], sc[1], tc[0], tc[1])
-    const [x2, y2] = borderPoint(tc[0], tc[1], sc[0], sc[1])
-    edges.push({ id: edge.id, x1, y1, x2, y2, dashed: edge.kind === 'publish' || edge.kind === 'consume' })
+    const box = (node: PreviewNode) => ({ x: node.x, y: node.y, width: PREVIEW_NODE_WIDTH, height: PREVIEW_NODE_HEIGHT })
+    const { path } = connectorBetween(box(source), box(target))
+    edges.push({ id: edge.id, path, dashed: edge.kind === 'publish' || edge.kind === 'consume' })
   }
 
   if (nodes.length === 0) return { nodes, edges, viewBox: `0 0 ${PREVIEW_NODE_WIDTH * 2} ${PREVIEW_NODE_HEIGHT * 2}` }

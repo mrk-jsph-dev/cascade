@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { fromMore, openSidebar } from './helpers'
 
 // Generate mode against the static build, with the real engine in its worker. The archive the
 // browser builds must be byte-identical to the native CLI's archive of the same document, which
@@ -18,9 +19,9 @@ async function openGenerate(page: Page, template: string): Promise<void> {
   await page.goto('/templates')
   await page.getByRole('article', { name: template }).getByRole('button', { name: 'Open as copy' }).click()
   await expect(page).toHaveURL(/\/design$/)
-  await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Code scaffold' }).click()
+  await fromMore(page, 'Code scaffold')
   await expect(page).toHaveURL(/\/generate$/)
-  await expect(page.getByRole('heading', { level: 1, name: `${template} (Code generation)` })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: `${template} (Code scaffold)` })).toBeVisible()
   await expect(checks(page).getByText('Ready to generate.')).toBeVisible({ timeout: 60_000 })
 }
 
@@ -143,23 +144,23 @@ test('a style left to the coding agent blocks generation until a style is chosen
   await openGenerate(page, 'E-commerce Platform')
   const mode = page.getByRole('navigation', { name: 'Mode' })
   await mode.getByRole('link', { name: 'Design' }).click()
-  const inspector = page.getByRole('complementary', { name: 'Inspector' })
-  await page.getByRole('button', { name: 'Project details', exact: true }).click()
+  const inspector = page.getByRole('complementary', { name: 'Details' })
+  await openSidebar(page, 'Details')
   await expect(inspector.getByTestId('style-provenance')).toHaveText('Filled in by Cascade, not confirmed')
   await inspector.getByRole('button', { name: 'Leave to coding agent' }).click()
   await expect(inspector.getByTestId('style-provenance')).toHaveText('Left to the coding agent')
 
-  await mode.getByRole('link', { name: 'Code scaffold' }).click()
+  await fromMore(page, 'Code scaffold')
   const blocking = checks(page).getByRole('region', { name: /^Blocking/ })
   await expect(blocking).toContainText('CAS-E207', { timeout: 60_000 })
   await expect(blocking).toContainText('The architecture style is left to the coding agent. Choose a style here to generate code.')
   await expect(page.getByRole('button', { name: 'Go to export' })).toBeDisabled()
 
   await mode.getByRole('link', { name: 'Design' }).click()
-  await page.getByRole('button', { name: 'Project details', exact: true }).click()
+  await openSidebar(page, 'Details')
   await inspector.getByRole('combobox', { name: 'Style' }).click()
   await page.getByRole('option', { name: 'Event-driven', exact: true }).click()
   await expect(inspector.getByTestId('style-provenance')).toHaveText('Chosen by you')
-  await mode.getByRole('link', { name: 'Code scaffold' }).click()
+  await fromMore(page, 'Code scaffold')
   await expect(checks(page).getByText('Ready to generate.')).toBeVisible({ timeout: 60_000 })
 })

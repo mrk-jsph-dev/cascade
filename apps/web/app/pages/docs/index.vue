@@ -1,57 +1,87 @@
 <script setup lang="ts">
 // Documentation index, prerendered at build time. Lists every page in the docs registry by section.
+import { ArrowRight, BookOpen } from '@lucide/vue'
 import { DOCS_PAGES, DOCS_SECTIONS } from '~/docs/pages'
 
 useSeoMeta({
   title: 'Documentation · Cascade',
-  description: 'How to use Cascade, how its simulation models a system, and what the generated code contains.',
+  description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and .NET code scaffold.',
 })
 
 const sections = DOCS_SECTIONS.map(section => ({ section, pages: DOCS_PAGES.filter(page => page.section === section) }))
+const sectionId = (section: string) => `docs-${section.replace(/\s+/g, '-').toLowerCase()}`
 </script>
 
 <template>
   <div class="flex min-h-dvh flex-col bg-canvas">
     <SiteHeader />
-    <main
-      id="main"
-      class="mx-auto grid w-full max-w-6xl content-start gap-10 px-6 py-10"
-    >
-      <div class="grid gap-1">
-        <h1 class="text-xl font-semibold text-text">
-          Documentation
-        </h1>
-        <p class="max-w-2xl text-sm text-text-muted">
-          How to use Cascade, what its simulated results mean, and what the generated code contains.
-        </p>
-      </div>
-      <section
-        v-for="group in sections"
-        :key="group.section"
-        :aria-labelledby="`docs-${group.section.replace(/\s+/g, '-').toLowerCase()}`"
-        class="grid gap-4"
+    <div class="mx-auto grid w-full max-w-[1296px] gap-10 px-5 py-10 sm:px-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_12rem]">
+      <DocsNav />
+      <main
+        id="main"
+        class="grid min-w-0 max-w-3xl content-start gap-10"
       >
-        <h2
-          :id="`docs-${group.section.replace(/\s+/g, '-').toLowerCase()}`"
-          class="text-base font-semibold text-text"
+        <div class="grid gap-4">
+          <h1 class="text-[clamp(32px,5vw,44px)] leading-tight font-semibold tracking-tight text-text">
+            Documentation
+          </h1>
+          <p class="text-[16px]/relaxed text-text-muted">
+            How to place and connect components and generate a technical plan package, what the optional
+            simulation model means, and what the optional .NET code scaffold contains.
+          </p>
+        </div>
+        <section
+          v-for="group in sections"
+          :key="group.section"
+          :aria-labelledby="sectionId(group.section)"
+          class="grid gap-3 scroll-mt-6"
         >
-          {{ group.section }}
-        </h2>
-        <ul class="grid gap-4 md:grid-cols-2">
-          <li
-            v-for="page in group.pages"
-            :key="page.path"
+          <h2
+            :id="sectionId(group.section)"
+            class="text-sm font-semibold text-text-muted"
           >
-            <NuxtLink
-              :to="page.path"
-              class="grid h-full content-start gap-1 rounded-xl border border-line bg-panel p-5 hover:border-line-strong"
+            {{ group.section }}
+          </h2>
+          <ul class="grid divide-y divide-line border-y border-line">
+            <li
+              v-for="page in group.pages"
+              :key="page.path"
             >
-              <span class="text-sm font-semibold text-text">{{ page.title }}</span>
-              <span class="text-sm text-text-muted">{{ page.summary }}</span>
-            </NuxtLink>
-          </li>
-        </ul>
-      </section>
-    </main>
+              <NuxtLink
+                :to="page.path"
+                class="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 py-4"
+              >
+                <BookOpen
+                  class="mt-1 size-4 text-text-muted"
+                  aria-hidden="true"
+                />
+                <span class="grid gap-1">
+                  <span class="text-lg font-semibold text-mint group-hover:underline">{{ page.title }}</span>
+                  <span class="text-sm text-text-muted">{{ page.summary }}</span>
+                </span>
+                <ArrowRight
+                  class="mt-1 size-4 text-text-muted group-hover:text-mint"
+                  aria-hidden="true"
+                />
+              </NuxtLink>
+            </li>
+          </ul>
+        </section>
+      </main>
+      <nav
+        aria-label="Browse by topic"
+        class="hidden content-start gap-2 self-start border-l border-line pl-4 text-xs xl:grid"
+      >
+        <p class="font-semibold text-text">
+          Browse by topic
+        </p>
+        <a
+          v-for="group in sections"
+          :key="group.section"
+          :href="`#${sectionId(group.section)}`"
+          class="flex min-h-6 items-center text-text-muted hover:text-text"
+        >{{ group.section }}</a>
+      </nav>
+    </div>
   </div>
 </template>
