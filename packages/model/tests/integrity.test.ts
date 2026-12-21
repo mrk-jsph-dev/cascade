@@ -108,3 +108,64 @@ describe('design integrity', () => {
     expect(checkIntegrity(doc).map(issue => issue.message)).toContain('Edge "e-draft" is not a persistence edge from this node.')
   })
 })
+
+describe('delivery integrity', () => {
+  const delivery = (): CascadeDocument => readDocument('fixtures/readiness/delivery.cascade.json')
+  const after = (edit: (doc: CascadeDocument) => void): string[] => {
+    const doc = delivery()
+    edit(doc)
+    return checkIntegrity(doc).map(issue => `${issue.path}: ${issue.message}`)
+  }
+
+  it('accepts a complete delivery design', async () => {
+    const doc = delivery()
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('keeps the target and platform consistent with their decisions', () => {
+    expect(after((doc) => {
+      delete doc.design.delivery.target
+      delete doc.design.delivery.pipeline.platform
+    })).toEqual([
+      '/design/delivery/targetDecision/status: A confirmed decision needs a value.',
+      '/design/delivery/pipeline/platformDecision/status: A confirmed decision needs a value.',
+    ])
+  })
+
+  it('resolves hosting to existing components, once each, with ordered replica bounds', () => {
+    expect(after((doc) => {
+      const [first, second] = doc.design.delivery.resources
+      first!.nodeId = 'n-missing'
+      second!.nodeId = 'n-delivery'
+      second!.scaling = { minReplicas: 4, maxReplicas: 2 }
+      doc.design.delivery.resources[3]!.decision = { status: 'unresolved' }
+    })).toEqual([
+      '/design/delivery/resources/0/nodeId: Node "n-missing" does not exist.',
+      '/design/delivery/resources/1/scaling: The minimum replica count is above the maximum.',
+      '/design/delivery/resources/2/nodeId: Node "n-delivery" has more than one hosting entry.',
+      '/design/delivery/resources/3/decision/status: A unresolved decision cannot have a value.',
+    ])
+  })
+
+  it('resolves stage dependencies and environments, and keeps commands to custom steps', () => {
+    expect(after((doc) => {
+      const stages = doc.design.delivery.pipeline.stages
+      stages[0]!.dependsOn = ['st-build']
+      stages[1]!.dependsOn = ['st-missing', 'st-build', 'st-build']
+      stages[3]!.environmentId = 'env-missing'
+      stages[4]!.steps[0]!.command = 'echo hi'
+      delete stages[4]!.steps[3]!.command
+      doc.design.delivery.environments[1]!.id = 'env-dev'
+    })).toEqual([
+      '/design/delivery/environments/1/id: Duplicate environment id "env-dev".',
+      '/design/delivery/pipeline/stages/0/dependsOn/0: A stage cannot wait for itself.',
+      '/design/delivery/pipeline/stages/1/dependsOn/0: Stage "st-missing" does not exist.',
+      '/design/delivery/pipeline/stages/1/dependsOn: A stage lists the same dependency twice.',
+      '/design/delivery/pipeline/stages/3/environmentId: Environment "env-missing" does not exist.',
+      '/design/delivery/pipeline/stages/4/environmentId: Environment "env-prod" does not exist.',
+      '/design/delivery/pipeline/stages/4/steps/0/command: Only a custom step has a command.',
+      '/design/delivery/pipeline/stages/4/steps/3/command: A custom step needs a command.',
+    ])
+  })
+})

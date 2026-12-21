@@ -47,7 +47,7 @@ function onTabKeydown(event: KeyboardEvent, index: number) {
     tabindex="-1"
     class="bg-panel outline-none"
     :class="props.interactive
-      ? 'fixed inset-y-0 right-0 z-40 w-[min(30rem,100%)] overflow-y-auto border-l border-control-border/60 shadow-xl'
+      ? 'fixed inset-y-0 right-0 z-40 w-[min(30rem,100%)] overflow-y-auto float-surface'
       : 'border-t border-line'"
     @keydown.esc.stop="emit('close')"
   >

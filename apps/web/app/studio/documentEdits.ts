@@ -305,7 +305,7 @@ function pruneOperations(
 
 /**
  * Drops design records about components and connections that no longer exist: their
- * responsibilities, application membership, scoped selections and decision references. A
+ * responsibilities, application membership, scoped selections, hosting entries and decision references. A
  * scoped item has no meaning without its target, so it goes with it; undo restores both.
  */
 function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: ReadonlyMap<string, Edge>): Design {
@@ -339,13 +339,16 @@ function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: Re
     return relatedIds === decision.relatedIds ? decision : { ...decision, relatedIds }
   })
 
+  const resources = filterIfChanged(design.delivery.resources, r => nodes.has(r.nodeId))
+  const delivery = resources === design.delivery.resources ? design.delivery : { ...design.delivery, resources }
   const unchanged = components === design.components
+    && delivery === design.delivery
     && applications.every((app, i) => app === design.applications[i])
     && technologies === design.technologies
     && patterns === design.patterns
     && qualityRequirements === design.qualityRequirements
     && decisions.every((decision, i) => decision === design.decisions[i])
-  return unchanged ? design : { ...design, components, applications, technologies, patterns, qualityRequirements, decisions }
+  return unchanged ? design : { ...design, components, applications, technologies, patterns, qualityRequirements, decisions, delivery }
 }
 
 function sameDocument(a: CascadeDocument, b: CascadeDocument): boolean {

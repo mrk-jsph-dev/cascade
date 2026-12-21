@@ -33,8 +33,8 @@ interface EngineExports {
   Catalog(): string
   GeneratePreview(documentJson: string): string
   GenerateArchive(documentJson: string): Uint8Array
-  PlanPreview(documentJson: string): string
-  PlanArchive(documentJson: string): Uint8Array
+  PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): string
+  PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): Uint8Array
 }
 
 const MAX_UNACKED_BATCHES = 4
@@ -215,7 +215,7 @@ async function generateArchive(request: Extract<EngineRequest, { type: 'generate
 
 async function planArchive(request: Extract<EngineRequest, { type: 'plan.archive' }>): Promise<void> {
   const started = performance.now()
-  const archive = toTransferable(requireEngine().PlanArchive(request.document))
+  const archive = toTransferable(requireEngine().PlanArchive(request.document, request.references.infrastructure, request.references.pipeline))
   const sha256 = await sha256Hex(archive)
   post({ type: 'plan.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
 }
@@ -265,7 +265,7 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
         break
       case 'plan.preview': {
         const started = performance.now()
-        const preview = JSON.parse(requireEngine().PlanPreview(request.document)) as PlanPreview
+        const preview = JSON.parse(requireEngine().PlanPreview(request.document, request.references.infrastructure, request.references.pipeline)) as PlanPreview
         post({ type: 'plan.preview', requestId: request.requestId, preview, ms: performance.now() - started })
         break
       }

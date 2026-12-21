@@ -231,11 +231,14 @@ public static partial class EngineExports
     /// name, readiness and file list) as camel-case JSON.
     /// </summary>
     /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    /// <param name="includeInfrastructure">Include the infrastructure reference when it is available.</param>
+    /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
     [JSExport]
-    public static string PlanPreview(string documentJson)
+    public static string PlanPreview(string documentJson, bool includeInfrastructure, bool includePipeline)
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        return JsonSerializer.Serialize(PlanPackageBuilder.Preview(PlanPackageBuilder.Build(document)), PlanningJsonContext.Default.PlanPreview);
+        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
+        return JsonSerializer.Serialize(PlanPackageBuilder.Preview(PlanPackageBuilder.Build(document, options)), PlanningJsonContext.Default.PlanPreview);
     }
 
     /// <summary>
@@ -243,11 +246,15 @@ public static partial class EngineExports
     /// <c>cascade plan --out file.zip</c> for the same document.
     /// </summary>
     /// <exception cref="InvalidOperationException">The design has blocking errors.</exception>
+    /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
+    /// <param name="includeInfrastructure">Include the infrastructure reference when it is available.</param>
+    /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
     [JSExport]
-    public static byte[] PlanArchive(string documentJson)
+    public static byte[] PlanArchive(string documentJson, bool includeInfrastructure, bool includePipeline)
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document));
+        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
+        return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document, options));
     }
 
     // Three components, as the CLI reports it, so banners and manifests match across hosts.

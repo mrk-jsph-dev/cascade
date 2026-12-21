@@ -34,6 +34,23 @@ internal sealed class DuplicateIdRule() : ValidationRule(
             Check(report, scenario.Traffic, t => t.Id, Invariant($"/simulation/scenarios/{s}/traffic"), "traffic profile");
             Check(report, scenario.Faults, f => f.Id, Invariant($"/simulation/scenarios/{s}/faults"), "fault");
         }
+
+        Delivery delivery = doc.Design.Delivery;
+        Check(report, delivery.Environments, e => e.Id, "/design/delivery/environments", "environment");
+        Check(report, delivery.Pipeline.Stages, s => s.Id, "/design/delivery/pipeline/stages", "pipeline stage");
+        for (int s = 0; s < delivery.Pipeline.Stages.Count; s++)
+        {
+            Check(report, delivery.Pipeline.Stages[s].Steps, step => step.Id, Invariant($"/design/delivery/pipeline/stages/{s}/steps"), "pipeline step");
+        }
+
+        var hosted = new HashSet<string>(StringComparer.Ordinal);
+        for (int r = 0; r < delivery.Resources.Count; r++)
+        {
+            if (!hosted.Add(delivery.Resources[r].NodeId))
+            {
+                report.AddForNode($"Hosting is set twice for component \"{delivery.Resources[r].NodeId}\".", delivery.Resources[r].NodeId, Invariant($"/design/delivery/resources/{r}/nodeId"));
+            }
+        }
     }
 
     private static void Check<T>(RuleReport report, IReadOnlyList<T> items, Func<T, string> id, string basePath, string what, string? nodeId = null)
@@ -148,6 +165,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
         CheckLayout(context, report, groupIds);
         CheckSimulation(context, report);
         CheckImplementation(context, report);
+        CheckDelivery(context, report);
     }
 
     private static void CheckEndpoint(ValidationContext context, RuleReport report, Edge edge, int index, string end, string nodeId, string? channelId)
@@ -245,6 +263,38 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
             if (context.FindNode(implementation.Deployment.Mapping[i].NodeId) is null)
             {
                 report.AddForNode($"A deployment mapping names component \"{implementation.Deployment.Mapping[i].NodeId}\", which does not exist.", null, Invariant($"/implementation/deployment/mapping/{i}/nodeId"));
+            }
+        }
+    }
+
+    private static void CheckDelivery(ValidationContext context, RuleReport report)
+    {
+        Delivery delivery = context.Document.Design.Delivery;
+        var environments = new HashSet<string>(delivery.Environments.Select(e => e.Id), StringComparer.Ordinal);
+        var stages = new HashSet<string>(delivery.Pipeline.Stages.Select(s => s.Id), StringComparer.Ordinal);
+        for (int r = 0; r < delivery.Resources.Count; r++)
+        {
+            HostingResource resource = delivery.Resources[r];
+            if (context.FindNode(resource.NodeId) is null)
+            {
+                report.AddForNode($"Hosting is set for component \"{resource.NodeId}\", which does not exist.", null, Invariant($"/design/delivery/resources/{r}/nodeId"));
+            }
+        }
+
+        for (int s = 0; s < delivery.Pipeline.Stages.Count; s++)
+        {
+            PipelineStage stage = delivery.Pipeline.Stages[s];
+            for (int d = 0; d < stage.DependsOn.Count; d++)
+            {
+                if (!stages.Contains(stage.DependsOn[d]))
+                {
+                    report.AddForNode($"Stage {stage.Name} waits for stage \"{stage.DependsOn[d]}\", which does not exist.", null, Invariant($"/design/delivery/pipeline/stages/{s}/dependsOn/{d}"));
+                }
+            }
+
+            if (stage.EnvironmentId is { } environmentId && !environments.Contains(environmentId))
+            {
+                report.AddForNode($"Stage {stage.Name} deploys to environment \"{environmentId}\", which does not exist.", null, Invariant($"/design/delivery/pipeline/stages/{s}/environmentId"));
             }
         }
     }

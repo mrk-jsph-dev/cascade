@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "id": "fixture-full",
   "name": "Design",
   "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",
@@ -1231,6 +1231,19 @@
         "id": "a-1",
         "statement": "Peak traffic is about ten times the daily average"
       }
-    ]
+    ],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
   }
 }

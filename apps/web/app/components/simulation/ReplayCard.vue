@@ -70,7 +70,7 @@ const STATUS_LABEL: Record<string, string> = { Completed: 'Completed', EventLimi
       <dt class="text-text-muted">
         Seed
       </dt>
-      <dd class="truncate font-mono text-text">
+      <dd class="min-w-0 font-mono break-all text-text">
         {{ props.run?.scenario.seed ?? '—' }}
       </dd>
       <dd>
@@ -86,7 +86,7 @@ const STATUS_LABEL: Record<string, string> = { Completed: 'Completed', EventLimi
         Run ID
       </dt>
       <dd
-        class="truncate font-mono text-text"
+        class="min-w-0 font-mono break-all text-text"
         data-testid="run-id"
       >
         {{ props.run?.id ?? '—' }}
@@ -104,7 +104,7 @@ const STATUS_LABEL: Record<string, string> = { Completed: 'Completed', EventLimi
         Fingerprint
       </dt>
       <dd
-        class="truncate font-mono text-text"
+        class="min-w-0 font-mono break-all text-text"
         data-testid="run-fingerprint"
       >
         {{ props.summary?.fingerprint ?? (props.state === 'running' ? 'computing…' : '—') }}

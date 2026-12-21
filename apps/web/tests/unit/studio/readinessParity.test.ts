@@ -59,7 +59,8 @@ describe('design labels shared with the engine', () => {
     const { CAPABILITY_LABEL, ORGANIZATION_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL } = await import('~/studio/designLabels')
     const { EDGE_KIND_LABEL } = await import('~/studio/connectionRules')
     const { NODE_KIND_LABEL } = await import('~/utils/architecturePreview')
-    const labels = JSON.parse(readModelFile('fixtures/readiness/labels.json')) as Record<string, Record<string, string>>
+    const delivery = await import('~/studio/deliveryLabels')
+    const labels = JSON.parse(readModelFile('fixtures/readiness/labels.json')) as Record<string, unknown>
     expect(labels).toEqual({
       capability: CAPABILITY_LABEL,
       pattern: PATTERN_LABEL,
@@ -68,6 +69,14 @@ describe('design labels shared with the engine', () => {
       style: Object.fromEntries(ARCHITECTURE_STYLES.map(s => [s.value, s.label])),
       nodeKind: NODE_KIND_LABEL,
       edgeKind: EDGE_KIND_LABEL,
+      deliveryTarget: delivery.DELIVERY_TARGET_LABEL,
+      pipelinePlatform: delivery.PIPELINE_PLATFORM_LABEL,
+      environmentKind: delivery.ENVIRONMENT_KIND_LABEL,
+      approval: delivery.APPROVAL_LABEL,
+      ingress: delivery.INGRESS_LABEL,
+      stageKind: delivery.STAGE_KIND_LABEL,
+      stepAction: delivery.STEP_ACTION_LABEL,
+      referenceHosting: delivery.REFERENCE_HOSTING,
     })
   })
 })

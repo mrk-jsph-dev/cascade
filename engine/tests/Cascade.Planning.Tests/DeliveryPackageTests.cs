@@ -1,0 +1,267 @@
+using System.Text.Json.Nodes;
+using Cascade.Planning.Package;
+
+namespace Cascade.Planning.Tests;
+
+/// <summary>Deployment and pipeline documents, delivery rules and the optional reference artifacts.</summary>
+public sealed class DeliveryPackageTests
+{
+    private static readonly PlanOptions Both = new() { IncludeInfrastructure = true, IncludePipeline = true };
+
+    [Fact]
+    public void A_complete_delivery_design_makes_both_references_available_but_includes_them_only_on_request()
+    {
+        PlanPackage plain = PlanPackageBuilder.Build(Fixtures.Load("delivery"));
+        PlanPackage full = PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both);
+
+        Assert.All(plain.Readiness.Artifacts, a =>
+        {
+            Assert.Equal(ArtifactStatus.NeedsExternalValidation, a.Status);
+            Assert.False(a.Included);
+        });
+        Assert.All(full.Readiness.Artifacts, a => Assert.True(a.Included));
+        Assert.DoesNotContain(plain.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
+        Assert.Equal(
+            ["reference/README.md", "reference/infra/main.bicep", "reference/infra/main.bicepparam", "reference/github-workflows/delivery.yml"],
+            full.Files.Where(f => f.Path.StartsWith("reference/", StringComparison.Ordinal)).Select(f => f.Path));
+        Assert.Contains("deployment.md", plain.Files.Select(f => f.Path));
+        Assert.Contains("pipeline.md", plain.Files.Select(f => f.Path));
+    }
+
+    [Fact]
+    public void Each_reference_can_be_requested_alone()
+    {
+        string[] infrastructure = [.. PlanPackageBuilder.Build(Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true }).Files.Select(f => f.Path).Where(p => p.StartsWith("reference/", StringComparison.Ordinal))];
+        string[] pipeline = [.. PlanPackageBuilder.Build(Fixtures.Load("delivery"), new PlanOptions { IncludePipeline = true }).Files.Select(f => f.Path).Where(p => p.StartsWith("reference/", StringComparison.Ordinal))];
+
+        Assert.Equal(["reference/README.md", "reference/infra/main.bicep", "reference/infra/main.bicepparam"], infrastructure);
+        Assert.Equal(["reference/README.md", "reference/github-workflows/delivery.yml"], pipeline);
+    }
+
+    [Theory]
+    [InlineData("simple-ready")]
+    [InlineData("complex")]
+    public void Designs_without_delivery_intent_get_no_delivery_documents(string name)
+    {
+        PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load(name), Both);
+
+        Assert.DoesNotContain(package.Files, f => f.Path is "deployment.md" or "pipeline.md" || f.Path.StartsWith("reference/", StringComparison.Ordinal));
+        Assert.All(package.Readiness.Artifacts, a => Assert.False(a.Included));
+    }
+
+    [Fact]
+    public void A_service_outside_the_qualified_set_makes_the_template_unsupported_and_says_which()
+    {
+        CascadeDocument document = Fixtures.Mutate("delivery-open", json =>
+            json["design"]!["delivery"]!["targetDecision"] = new JsonObject { ["status"] = "confirmed", ["source"] = "user" });
+        PlanPackage package = PlanPackageBuilder.Build(document, Both);
+        ReferenceArtifact infrastructure = package.Readiness.Artifacts[0];
+        ReferenceArtifact pipeline = package.Readiness.Artifacts[1];
+
+        Assert.Equal(ArtifactStatus.Unsupported, infrastructure.Status);
+        Assert.Contains("Azure Managed Redis (Order Cache)", infrastructure.Reason, StringComparison.Ordinal);
+        Assert.Equal(ArtifactStatus.NeedsConfiguration, pipeline.Status);
+        Assert.Equal("Choose GitHub Actions as the pipeline platform in Deployment and pipeline.", pipeline.Reason);
+        Assert.DoesNotContain(package.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("target-proposed", "Confirm the deployment target in Deployment and pipeline.")]
+    [InlineData("hosting-proposed", "Confirm hosting for Notification API.")]
+    [InlineData("no-ingress", "Choose ingress for Notification API.")]
+    [InlineData("misfit", "Choose hosting that fits Notifications DB.")]
+    public void The_template_waits_for_settings_it_needs(string change, string reason)
+    {
+        CascadeDocument document = Fixtures.Mutate("delivery", json =>
+        {
+            JsonObject delivery = json["design"]!["delivery"]!.AsObject();
+            JsonArray resources = delivery["resources"]!.AsArray();
+            switch (change)
+            {
+                case "target-proposed":
+                    delivery["targetDecision"] = new JsonObject { ["status"] = "proposed", ["source"] = "recommendation" };
+                    break;
+                case "hosting-proposed":
+                    resources[1]!["decision"] = new JsonObject { ["status"] = "proposed", ["source"] = "recommendation" };
+                    break;
+                case "no-ingress":
+                    resources[1]!.AsObject().Remove("ingress");
+                    break;
+                case "misfit":
+                    resources[4]!["mappingId"] = "azure-container-apps";
+                    break;
+            }
+        });
+
+        ReferenceArtifact infrastructure = PlanPackageBuilder.Build(document, Both).Readiness.Artifacts[0];
+        Assert.Equal(ArtifactStatus.NeedsConfiguration, infrastructure.Status);
+        Assert.Equal(reason, infrastructure.Reason);
+    }
+
+    [Theory]
+    [InlineData("no-environment", "Choose an environment for Deploy to Development.")]
+    [InlineData("empty-stage", "Add steps to Scan.")]
+    [InlineData("deploy-before-login", "In Deploy to Development, add Sign in to Azure (OIDC) before Deploy infrastructure (Bicep).")]
+    public void The_workflow_waits_for_settings_it_needs(string change, string reason)
+    {
+        CascadeDocument document = Fixtures.Mutate("delivery", json =>
+        {
+            JsonArray stages = json["design"]!["delivery"]!["pipeline"]!["stages"]!.AsArray();
+            switch (change)
+            {
+                case "no-environment":
+                    stages[3]!.AsObject().Remove("environmentId");
+                    break;
+                case "empty-stage":
+                    stages[2]!["steps"] = new JsonArray();
+                    break;
+                case "deploy-before-login":
+                    JsonArray steps = stages[3]!["steps"]!.AsArray();
+                    JsonNode login = steps[1]!;
+                    steps.RemoveAt(1);
+                    steps.Add(login);
+                    break;
+            }
+        });
+
+        ReferenceArtifact pipeline = PlanPackageBuilder.Build(document, Both).Readiness.Artifacts[1];
+        Assert.Equal(ArtifactStatus.NeedsConfiguration, pipeline.Status);
+        Assert.Equal(reason, pipeline.Reason);
+    }
+
+    [Fact]
+    public void The_template_uses_parameters_for_every_value_cascade_cannot_know()
+    {
+        string bicep = File(Both, "reference/infra/main.bicep");
+        string parameters = File(Both, "reference/infra/main.bicepparam");
+
+        // Images, ports, SKUs, versions, storage and credentials have no defaults.
+        foreach (string name in new[] { "apiGatewayImage", "apiGatewayTargetPort", "notificationsDbSkuName", "notificationsDbVersion", "notificationsDbStorageSizeGB", "messageBrokerSku" })
+        {
+            Assert.Contains($"param {name} ", bicep, StringComparison.Ordinal);
+            Assert.DoesNotMatch($@"param {name} \w+ =", bicep);
+        }
+
+        Assert.Contains("@secure()\n@description('Administrator password of Notifications DB.')\nparam notificationsDbAdministratorPassword string", bicep, StringComparison.Ordinal);
+        Assert.Contains("param notificationsDbAdministratorPassword = readEnvironmentVariable('NOTIFICATIONS_DB_ADMINISTRATOR_PASSWORD')", parameters, StringComparison.Ordinal);
+        Assert.Contains("param apiGatewayTargetPort = int(readEnvironmentVariable('API_GATEWAY_TARGET_PORT'))", parameters, StringComparison.Ordinal);
+
+        // The worker has no ingress, so no port; replica bounds and the channel's delivery limit carry over.
+        Assert.DoesNotContain("deliveryWorkerTargetPort", bicep, StringComparison.Ordinal);
+        Assert.Contains("minReplicas: 0\n        maxReplicas: 10", bicep, StringComparison.Ordinal);
+        Assert.Contains("name: 'notifications.requested'\n  properties: {\n    maxDeliveryCount: 8", bicep, StringComparison.Ordinal);
+        Assert.Contains("@allowed(['Basic', 'Standard', 'Premium'])\nparam messageBrokerSku string", bicep, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_workflow_pins_actions_scopes_tokens_and_passes_template_parameters_from_variables_and_secrets()
+    {
+        string yaml = File(Both, "reference/github-workflows/delivery.yml");
+
+        Assert.Contains("on:\n  workflow_dispatch:\npermissions:\n  contents: read\n", yaml, StringComparison.Ordinal);
+        Assert.Contains("  deploy-to-production:\n    name: \"Deploy to Production\"\n    needs: [deploy-to-development]\n    runs-on: ubuntu-latest\n    environment: \"Production\"\n    permissions:\n      contents: read\n      id-token: write\n", yaml, StringComparison.Ordinal);
+        Assert.Contains("  test:\n    name: \"Test\"\n    needs: [build]\n    runs-on: ubuntu-latest\n    steps:\n", yaml, StringComparison.Ordinal);
+        Assert.Contains("uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1", yaml, StringComparison.Ordinal);
+        Assert.Contains("NOTIFICATIONS_DB_ADMINISTRATOR_PASSWORD: ${{ secrets.NOTIFICATIONS_DB_ADMINISTRATOR_PASSWORD }}", yaml, StringComparison.Ordinal);
+        Assert.Contains("API_GATEWAY_IMAGE: ${{ vars.API_GATEWAY_IMAGE }}", yaml, StringComparison.Ordinal);
+        Assert.Contains("        # Custom command from the design. Cascade does not verify it.\n        run: \"az containerapp revision list --name \\\"$APP_NAME\\\" --resource-group \\\"$RESOURCE_GROUP\\\" --output table\"\n", yaml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Free_text_cannot_break_out_of_bicep_strings_or_yaml_scalars()
+    {
+        const string hostile = "Evil' }\nresource x ${bad} \"quote\" # end";
+        CascadeDocument document = Fixtures.Mutate("delivery", json =>
+        {
+            json["name"] = "Evil' ${x} \"q\"";
+            json["nodes"]![2]!["name"] = "API ' ${x}";
+            json["design"]!["delivery"]!["pipeline"]!["stages"]![0]!["name"] = "Build \" # x: y";
+        });
+
+        PlanPackage package = PlanPackageBuilder.Build(document, Both);
+        string bicep = package.Files.Single(f => f.Path == "reference/infra/main.bicep").Content;
+        string yaml = package.Files.Single(f => f.Path == "reference/github-workflows/delivery.yml").Content;
+        Assert.Contains(@"@description('Container image of API \' \${x}, including its registry and tag.')", bicep, StringComparison.Ordinal);
+        Assert.Contains("name: \"Build \\\" # x: y\"", yaml, StringComparison.Ordinal);
+        Assert.DoesNotContain(hostile, bicep, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Delivery_documents_state_decisions_and_unmapped_components()
+    {
+        PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("delivery-open"));
+        string deployment = package.Files.Single(f => f.Path == "deployment.md").Content;
+        string pipeline = package.Files.Single(f => f.Path == "pipeline.md").Content;
+        string open = package.Files.Single(f => f.Path == "open-decisions.md").Content;
+
+        Assert.Contains("Target: Azure (Proposed, not confirmed (recommended by Cascade))", deployment, StringComparison.Ordinal);
+        Assert.Contains("| Payments DB (`n-payments-db`) | Not chosen | Unresolved: not decided yet | Not set | Not set |", deployment, StringComparison.Ordinal);
+        Assert.Contains("The design records no hosting for Orders DB (`n-orders-db`), Message Broker", deployment, StringComparison.Ordinal);
+        Assert.Contains("Platform: Not chosen (Unresolved: not decided yet)", pipeline, StringComparison.Ordinal);
+        Assert.Contains("| `hosting:n-payments-db` | Hosting of Payments DB (`n-payments-db`) | Unresolved |", open, StringComparison.Ordinal);
+        Assert.Contains("- `hosting:n-inventory-db` Hosting of Inventory DB (`n-inventory-db`)", open, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Delivery_rules_report_cycles_missing_environments_and_unapproved_production_deploys()
+    {
+        Assert.Equal(["CAS-W009", "CAS-W010"], Codes(Fixtures.Load("delivery-open"), "CAS-W009", "CAS-W010", "CAS-E014"));
+        CascadeDocument cycle = Fixtures.Mutate("delivery", json =>
+            json["design"]!["delivery"]!["pipeline"]!["stages"]![0]!["dependsOn"] = new JsonArray("st-prod"));
+        // Test and Scan both wait for Build, which now waits for the last stage: two loops.
+        Assert.Equal(["CAS-E014", "CAS-E014"], Codes(cycle, "CAS-E014"));
+        Assert.False(PlanPackageBuilder.Build(cycle).Readiness.Exportable);
+        Assert.Empty(Codes(Fixtures.Load("delivery"), "CAS-W009", "CAS-W010", "CAS-E014"));
+    }
+
+    [Fact]
+    public void The_archive_with_references_is_deterministic()
+    {
+        byte[] first = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both));
+        byte[] second = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both));
+        Assert.Equal(first, second);
+    }
+
+    // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
+    [Fact]
+    public void The_archive_with_references_matches_its_golden_hash()
+    {
+        byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both));
+        Assert.Equal("814ad7c3a5f736b847a0f5faa3a71b9c6ff5bdff4dd6972cec074785f5f5b8be", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archive)));
+    }
+
+    [Fact]
+    public void Template_symbols_stay_unique_when_a_component_is_named_like_a_generated_parameter()
+    {
+        // The gateway's identifier would be notificationApiImage, which is also the parameter the
+        // Notification API's image gets; the later symbol takes a numbered name.
+        CascadeDocument document = Fixtures.Mutate("delivery", json => Node(json, "n-gateway")["slug"] = "notification-api-image");
+        string main = PlanPackageBuilder.Build(document, Both).Files.Single(f => f.Path.EndsWith("reference/infra/main.bicep", StringComparison.Ordinal)).Content;
+        string[] symbols = [.. main.Split('\n')
+            .Where(line => line.StartsWith("param ", StringComparison.Ordinal) || line.StartsWith("resource ", StringComparison.Ordinal) || line.StartsWith("output ", StringComparison.Ordinal))
+            .Select(line => line.Split(' ')[1])];
+        Assert.Equal(symbols.Length, symbols.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains("notificationApiImage2", symbols);
+    }
+
+    [Fact]
+    public void Service_bus_names_fit_the_50_character_limit_and_premium_asks_for_messaging_units()
+    {
+        CascadeDocument document = Fixtures.Mutate("delivery", json => Node(json, "n-broker")["slug"] = "message-broker-for-every-order-and-event");
+        string main = PlanPackageBuilder.Build(document, Both).Files.Single(f => f.Path.EndsWith("reference/infra/main.bicep", StringComparison.Ordinal)).Content;
+        // namePrefix is at most 12 characters, plus the hyphen.
+        string name = main.Split('\n').Single(l => l.Contains("-message-broker", StringComparison.Ordinal)).Trim();
+        Assert.Equal("name: '${namePrefix}-message-broker-for-every-order-and-ev'", name);
+        Assert.True(12 + 1 + "message-broker-for-every-order-and-ev".Length <= 50);
+        Assert.Contains("capacity: messageBrokerForEveryOrderAndEventSku == 'Premium' ? messageBrokerForEveryOrderAndEventPremiumCapacity : null", main, StringComparison.Ordinal);
+    }
+
+    private static JsonObject Node(JsonObject json, string id) =>
+        json["nodes"]!.AsArray().Select(n => n!.AsObject()).Single(n => n["id"]!.GetValue<string>() == id);
+
+    private static string File(PlanOptions options, string path) =>
+        PlanPackageBuilder.Build(Fixtures.Load("delivery"), options).Files.Single(f => f.Path == path).Content;
+
+    private static string[] Codes(CascadeDocument document, params string[] codes) =>
+        [.. ArchitectureValidator.Validate(document).Issues.Select(i => i.Code).Where(codes.Contains)];
+}

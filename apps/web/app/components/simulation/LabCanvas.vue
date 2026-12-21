@@ -196,6 +196,21 @@ function onViewportChange(viewport: { zoom: number }): void {
   background: transparent;
 }
 
+/*
+ * The attribution leaves the bottom-right corner, where the help button floats, for the canvas's
+ * top right: below the header controls from the sm breakpoint, where they overlay the canvas.
+ */
+.lab-canvas :deep(.vue-flow__attribution) {
+  top: 0;
+  bottom: auto;
+}
+
+@media (min-width: 640px) {
+  .lab-canvas :deep(.vue-flow__attribution) {
+    top: 4.5rem;
+  }
+}
+
 /* The library's default grey link is below 4.5:1 and 12 px tall; muted text and a 24 px target meet both. */
 .lab-canvas :deep(.vue-flow__attribution a) {
   display: inline-flex;
@@ -210,7 +225,7 @@ function onViewportChange(viewport: { zoom: number }): void {
 }
 
 .lab-canvas :deep(.vue-flow__node:focus-visible) {
-  outline: 2px solid var(--color-mint);
+  outline: 2px solid var(--color-focus);
   outline-offset: 4px;
 }
 </style>
