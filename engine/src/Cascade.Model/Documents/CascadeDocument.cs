@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Cascade.Model;
 
-/// <summary>A Cascade architecture document, the single source of truth for simulation and generation.</summary>
+/// <summary>A Cascade architecture document, the single source of truth for simulation and planning.</summary>
 public sealed record CascadeDocument
 {
     /// <summary>Always "cascade.architecture".</summary>
@@ -46,8 +46,8 @@ public sealed record CascadeDocument
     /// <summary>Data shapes exchanged between components.</summary>
     public required IReadOnlyList<Contract> Contracts { get; init; }
 
-    /// <summary>Visual placement; never affects simulation or generation.</summary>
-    public required Layout Layout { get; init; }
+    /// <summary>Pages in display order, each with its own layout and annotations; never affects simulation.</summary>
+    public required IReadOnlyList<Page> Pages { get; init; }
 
     /// <summary>Simulation scenarios.</summary>
     public required SimulationSettings Simulation { get; init; }

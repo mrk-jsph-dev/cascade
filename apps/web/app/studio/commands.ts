@@ -3,11 +3,11 @@
 // command and hand it to the DocumentStore, which records it for undo/redo.
 import { createId } from '@cascade/model'
 import type {
-  ArchitectureStyle, CascadeDocument, Channel, Contract, Decision, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
+  ArchitectureStyle, CascadeDocument, Channel, ColorToken, Contract, Decision, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
 } from '@cascade/model'
 import { checkConnection, checkDraftConnection, edgeChannelId } from './connectionRules'
 import {
-  findEdge, findNode, isServiceLike, NODE_HEIGHT, NODE_WIDTH, operationsOf, pruneDangling, replaceEdge, replaceNode,
+  findEdge, findNode, isServiceLike, layoutOf, pageOf, NODE_HEIGHT, NODE_WIDTH, operationsOf, pruneDangling, replaceEdge, replaceNode,
   replaceOperation, setPositions, slugify, toIdentifier, uniqueName, uniqueSlug, withGroupId,
 } from './documentEdits'
 import { createDraftEdge, createEdge, createNode, DEFAULT_NODE_NAME, defaultChannel } from './nodeDefaults'
@@ -36,7 +36,7 @@ function expectEntity<T>(value: T | undefined, what: string): T {
   return value
 }
 
-export function addNode(kind: NodeKind, position: { x: number, y: number }, newId: IdSource = createId): { command: Command, nodeId: string } {
+export function addNode(kind: NodeKind, position: { x: number, y: number }, newId: IdSource = createId, pageId?: string): { command: Command, nodeId: string } {
   const nodeId = newId()
   const channelId = newId()
   const trafficId = newId()
@@ -48,7 +48,7 @@ export function addNode(kind: NodeKind, position: { x: number, y: number }, newI
         const name = uniqueName(DEFAULT_NODE_NAME[kind], doc.nodes.map(n => n.name))
         const slug = uniqueSlug(slugify(name), doc.nodes.map(n => n.slug))
         const node = createNode(kind, { id: nodeId, name, slug, channelId })
-        let next = setPositions({ ...doc, nodes: [...doc.nodes, node] }, [{ nodeId, ...position }])
+        let next = setPositions({ ...doc, nodes: [...doc.nodes, node] }, [{ nodeId, ...position }], pageId)
         if (kind === 'trafficSource') next = withDefaultTraffic(next, nodeId, trafficId)
         return next
       },
@@ -65,10 +65,67 @@ function withDefaultTraffic(doc: CascadeDocument, sourceNodeId: string, trafficI
   return { ...doc, simulation: { ...doc.simulation, scenarios } }
 }
 
-export function moveNodes(positions: ReadonlyArray<{ nodeId: string, x: number, y: number }>): Command {
+export function moveNodes(positions: ReadonlyArray<{ nodeId: string, x: number, y: number }>, pageId?: string): Command {
   return {
     label: positions.length === 1 ? 'Move component' : `Move ${positions.length} components`,
-    apply: doc => setPositions(doc, positions),
+    apply: doc => setPositions(doc, positions, pageId),
+  }
+}
+
+/**
+ * Moves components after a drag and updates their group membership in the same undo step: a
+ * component whose centre lands inside a group's frame on this page joins that group, and one
+ * whose centre leaves its own group's frame leaves the group. Frames are compared as they were
+ * before the move, since refitting afterwards would always grow a group around its members.
+ */
+export function dragNodes(positions: ReadonlyArray<{ nodeId: string, x: number, y: number }>, pageId?: string): Command {
+  return {
+    label: positions.length === 1 ? 'Move component' : `Move ${positions.length} components`,
+    apply(doc) {
+      const frames = layoutOf(doc, pageId).groups
+      const inside = (frame: { x: number, y: number, width: number, height: number }, cx: number, cy: number) =>
+        cx >= frame.x && cx <= frame.x + frame.width && cy >= frame.y && cy <= frame.y + frame.height
+      const membership = new Map<string, string | undefined>()
+      for (const position of positions) {
+        const node = findNode(doc, position.nodeId)
+        if (!node) continue
+        const cx = position.x + NODE_WIDTH / 2
+        const cy = position.y + NODE_HEIGHT / 2
+        const own = frames.find(f => f.groupId === node.groupId)
+        if (own && inside(own, cx, cy)) continue
+        // The innermost (smallest) frame wins where frames overlap.
+        const target = frames.filter(f => f.groupId !== node.groupId && inside(f, cx, cy))
+          .sort((a, b) => a.width * a.height - b.width * b.height)[0]
+        if (target) membership.set(node.id, target.groupId)
+        else if (node.groupId !== undefined && own) membership.set(node.id, undefined)
+      }
+      const moved = setPositions(doc, positions, pageId)
+      if (membership.size === 0) return moved
+      return pruneDangling({
+        ...moved,
+        nodes: moved.nodes.map(n => (membership.has(n.id) ? withGroupId(n, membership.get(n.id)) : n)),
+      })
+    },
+  }
+}
+
+/**
+ * The frame tool: the components lying fully inside `rect` on the page become one new group, as
+ * one undo step. Refuses when the rectangle holds no component.
+ */
+export function frameGroup(rect: { x: number, y: number, width: number, height: number }, pageId?: string, newId: IdSource = createId): { command: Command, groupId: string } {
+  const groupId = newId()
+  return {
+    groupId,
+    command: {
+      label: 'Group components',
+      apply(doc) {
+        const enclosed = layoutOf(doc, pageId).nodes.filter(p => p.x >= rect.x && p.y >= rect.y
+          && p.x + NODE_WIDTH <= rect.x + rect.width && p.y + NODE_HEIGHT <= rect.y + rect.height).map(p => p.nodeId)
+        if (enclosed.length === 0) throw new CommandError('Draw the frame around the components to group.')
+        return groupNodes(enclosed, () => groupId).command.apply(doc)
+      },
+    },
   }
 }
 
@@ -170,6 +227,14 @@ export function setDraftIntent(edgeId: string, intent: string): Command {
   }, 'intent')
 }
 
+/** Describes what a "uses" relationship means, or clears the description. */
+export function setUsesDescription(edgeId: string, description: string): Command {
+  return updateEdge(edgeId, description ? 'Describe relationship' : 'Clear relationship description', (edge) => {
+    if (edge.kind !== 'uses') return edge
+    return { ...edge, spec: description ? { description } : {} }
+  }, 'description')
+}
+
 export function reconnect(edgeId: string, sourceId: string, targetId: string): Command {
   return {
     label: 'Reconnect components',
@@ -215,20 +280,37 @@ export interface Selection {
   edgeIds: readonly string[]
 }
 
-export function deleteElements(selection: Selection): Command {
-  const count = selection.nodeIds.length + selection.edgeIds.length
+/**
+ * Deletes components and connections from the project (every page), and annotations from the
+ * page `pageId`, as one undo step.
+ */
+export function deleteElements(selection: Selection & { annotationIds?: readonly string[] }, pageId?: string): Command {
+  const annotations = selection.annotationIds ?? []
+  const count = selection.nodeIds.length + selection.edgeIds.length + annotations.length
+  const single = selection.nodeIds.length === 1 ? 'Delete component' : selection.edgeIds.length === 1 ? 'Delete connection' : 'Delete shape'
   return {
-    label: count === 1 ? (selection.nodeIds.length === 1 ? 'Delete component' : 'Delete connection') : `Delete ${count} items`,
+    label: count === 1 ? single : `Delete ${count} items`,
     apply(doc) {
       const nodes = new Set(selection.nodeIds)
       const edges = new Set(selection.edgeIds)
+      const gone = new Set(annotations)
+      const target = annotations.length > 0 ? pageOf(doc, pageId).id : undefined
       return pruneDangling({
         ...doc,
         nodes: doc.nodes.filter(n => !nodes.has(n.id)),
         edges: doc.edges.filter(e => !edges.has(e.id)),
+        pages: target === undefined ? doc.pages : doc.pages.map(p => (p.id === target ? { ...p, annotations: p.annotations.filter(a => !gone.has(a.id)) } : p)),
       })
     },
   }
+}
+
+/** Sets or clears a component's color, keeping the schema's property order (color follows groupId). */
+export function setNodeColor(nodeId: string, color: ColorToken | undefined): Command {
+  return updateNode(nodeId, color ? 'Change color' : 'Use default color', (node) => {
+    const { kind, id, name, slug, groupId, spec, sim } = node
+    return { kind, id, name, slug, ...(groupId === undefined ? {} : { groupId }), ...(color ? { color } : {}), spec, sim } as Node
+  })
 }
 
 export function groupNodes(nodeIds: readonly string[], newId: IdSource = createId): { command: Command, groupId: string } {
@@ -554,13 +636,15 @@ export function nextFreePosition(
   doc: CascadeDocument,
   near?: { x: number, y: number },
   within?: { x: number, y: number, width: number, height: number },
+  pageId?: string,
 ): { x: number, y: number } {
+  const placed = layoutOf(doc, pageId).nodes
   if (near) {
     // Searches outward from `near`, row by row, for a spot where the new card overlaps no
     // existing one (with a gap), so an added component never hides another. With `within` (the
     // visible area, in flow coordinates), spots that leave the card partly outside it are skipped
     // first; the unconstrained search runs only when no free spot fits there.
-    const overlaps = (x: number, y: number) => doc.layout.nodes.some(p =>
+    const overlaps = (x: number, y: number) => placed.some(p =>
       x < p.x + NODE_WIDTH + PLACEMENT_GAP && p.x < x + NODE_WIDTH + PLACEMENT_GAP
       && y < p.y + NODE_HEIGHT + PLACEMENT_GAP && p.y < y + NODE_HEIGHT + PLACEMENT_GAP)
     const inside = (x: number, y: number) => !within
@@ -579,9 +663,9 @@ export function nextFreePosition(
     }
     return near
   }
-  if (doc.layout.nodes.length === 0) return { x: 0, y: 0 }
-  const maxX = Math.max(...doc.layout.nodes.map(p => p.x))
-  const rightmost = doc.layout.nodes.find(p => p.x === maxX)!
+  if (placed.length === 0) return { x: 0, y: 0 }
+  const maxX = Math.max(...placed.map(p => p.x))
+  const rightmost = placed.find(p => p.x === maxX)!
   return { x: maxX + 300, y: rightmost.y }
 }
 

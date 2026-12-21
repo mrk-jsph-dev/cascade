@@ -53,6 +53,21 @@
   --cascade-decision-soft: #fdf3e3;
   --cascade-decision-line: #a46c26;
 
+  /* Named colors for components and annotations: a stroke (borders, icons; at least 4.5:1 on the
+     node and panel fills) and a soft fill. Color is never the only signal: the kind icon and label stay. */
+  --cascade-tint-slate: #56635b;
+  --cascade-tint-slate-soft: #f2f4f2;
+  --cascade-tint-green: #1f5137;
+  --cascade-tint-green-soft: #f4f7f4;
+  --cascade-tint-blue: #215a78;
+  --cascade-tint-blue-soft: #eef5f9;
+  --cascade-tint-amber: #86551d;
+  --cascade-tint-amber-soft: #fdf3e3;
+  --cascade-tint-red: #a63131;
+  --cascade-tint-red-soft: #fbeeee;
+  --cascade-tint-violet: #654894;
+  --cascade-tint-violet-soft: #f3effa;
+
   /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
   --cascade-duration-fast: 120ms;
   --cascade-duration-base: 200ms;
@@ -161,6 +176,18 @@
   --color-decision: var(--cascade-decision);
   --color-decision-soft: var(--cascade-decision-soft);
   --color-decision-line: var(--cascade-decision-line);
+  --color-tint-slate: var(--cascade-tint-slate);
+  --color-tint-slate-soft: var(--cascade-tint-slate-soft);
+  --color-tint-green: var(--cascade-tint-green);
+  --color-tint-green-soft: var(--cascade-tint-green-soft);
+  --color-tint-blue: var(--cascade-tint-blue);
+  --color-tint-blue-soft: var(--cascade-tint-blue-soft);
+  --color-tint-amber: var(--cascade-tint-amber);
+  --color-tint-amber-soft: var(--cascade-tint-amber-soft);
+  --color-tint-red: var(--cascade-tint-red);
+  --color-tint-red-soft: var(--cascade-tint-red-soft);
+  --color-tint-violet: var(--cascade-tint-violet);
+  --color-tint-violet-soft: var(--cascade-tint-violet-soft);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -256,6 +283,46 @@
  * transparent: forced-colors mode drops box-shadows and paints that border in the system
  * colour, so the surface keeps an edge there. Declared with @utility so variants (sm:) apply.
  */
+/* Menus and popovers that open from a floating control. Slightly translucent with a light blur, so
+   the canvas shows faintly through and the menu reads as part of the same layer as the island; the
+   edge is a faint tint plus a wide, soft shadow instead of a ring. The fill stays at 94 % so text
+   contrast is that of the panel. Opening fades in and lifts 4 px; closing only fades, faster. */
+@utility float-menu {
+  border: 1px solid color-mix(in srgb, var(--color-panel) 60%, transparent);
+  border-radius: 0.875rem;
+  background-color: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-text) 5%, transparent),
+    0 2px 6px -2px color-mix(in srgb, var(--color-text) 8%, transparent),
+    0 16px 40px -12px color-mix(in srgb, var(--color-text) 18%, transparent);
+  transform-origin: var(--reka-dropdown-menu-content-transform-origin, var(--reka-popover-content-transform-origin, top));
+
+  &[data-state="open"] {
+    animation: float-menu-in var(--cascade-duration-base) var(--cascade-ease-out);
+  }
+
+  &[data-state="closed"] {
+    animation: float-menu-out var(--cascade-duration-fast) ease-in forwards;
+  }
+
+  &[data-side="top"][data-state="open"] {
+    animation-name: float-menu-in-up;
+  }
+}
+
+@keyframes float-menu-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@keyframes float-menu-in-up {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+@keyframes float-menu-out {
+  to { opacity: 0; }
+}
+
 @utility float-surface {
   border: 1px solid transparent;
   background-color: var(--color-panel);

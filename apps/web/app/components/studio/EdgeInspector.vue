@@ -6,7 +6,7 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { deleteElements, refineDraft, setDraftIntent, setEdgeChannel, updateEdge } from '~/studio/commands'
+import { deleteElements, refineDraft, setDraftIntent, setUsesDescription, setEdgeChannel, updateEdge } from '~/studio/commands'
 import { checkConnection, EDGE_KIND_LABEL, edgeChannelId } from '~/studio/connectionRules'
 import { findNode, operationsOf } from '~/studio/documentEdits'
 import { statement } from '~/studio/fieldRules'
@@ -33,8 +33,8 @@ const usedBy = computed(() => doc.value.nodes.flatMap(node => operationsOf(node)
   .filter(op => op.steps.some(s => s.edgeId === props.edge.id) || (op.trigger.type === 'message' && op.trigger.edgeId === props.edge.id))
   .map(op => `${node.name}.${op.name}`)))
 
-/** The edge when it has a chosen kind; drafts have no simulation parameters to edit. */
-const typed = computed(() => props.edge.kind === 'draft' ? undefined : props.edge)
+/** The edge when it has simulation parameters; drafts and uses relationships have none to edit. */
+const typed = computed(() => props.edge.kind === 'draft' || props.edge.kind === 'uses' ? undefined : props.edge)
 
 /** What refining the draft would produce, or why it cannot be refined. */
 const refinement = computed(() => {
@@ -43,7 +43,7 @@ const refinement = computed(() => {
 })
 
 function patchSim(label: string, key: string, update: (sim: EdgeSim) => EdgeSim): void {
-  studio.execute(updateEdge(props.edge.id, label, e => (e.kind === 'draft' ? e : { ...e, sim: update(e.sim) }) as Edge, `sim.${key}`))
+  studio.execute(updateEdge(props.edge.id, label, e => (e.kind === 'draft' || e.kind === 'uses' ? e : { ...e, sim: update(e.sim) }) as Edge, `sim.${key}`))
 }
 
 function withoutLatency({ dropProbability }: EdgeSim): EdgeSim {
@@ -143,6 +143,22 @@ function remove(): void {
             :options="broker.spec.channels.map(c => ({ value: c.id, label: `${c.name} (${c.type})` }))"
             :disabled="disabled"
             @commit="v => studio.execute(setEdgeChannel(props.edge.id, v))"
+          />
+        </InspectorSection>
+        <InspectorSection
+          v-if="props.edge.kind === 'uses'"
+          title="Relationship"
+        >
+          <p class="text-xs text-text-muted">
+            A "uses" relationship connects a component that is described but not simulated. It appears in the plan with your description; it carries no simulated traffic.
+          </p>
+          <TextField
+            label="What it means"
+            :value="props.edge.spec.description ?? ''"
+            placeholder="For example: signs users in"
+            :validate="text => text === '' ? null : statement(text)"
+            :disabled="disabled"
+            @commit="v => studio.execute(setUsesDescription(props.edge.id, v.trim()))"
           />
         </InspectorSection>
         <InspectorSection

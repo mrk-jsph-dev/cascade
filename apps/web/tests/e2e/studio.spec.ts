@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { fromMore, openSidebar, showView, tools, viewOption } from './helpers'
+import { fromMore, openLibrary, openSidebar, showView, viewOption } from './helpers'
 
 // Design studio flows against the static build, with the real engine validating in its worker.
 // Components are selected through the Outline view, which lists every component as a button
@@ -52,7 +52,7 @@ async function setText(scope: Locator, label: string, value: string): Promise<vo
 /** Adds a component from the palette and renames it; it stays selected. */
 async function addComponent(page: Page, kind: string, name: string): Promise<void> {
   const palette = page.getByRole('complementary', { name: 'Components' })
-  if (!await palette.isVisible()) await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  if (!await palette.isVisible()) await openLibrary(page)
   await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
   await openInspector(page)
   await setText(inspector(page), 'Name', name)
@@ -342,7 +342,7 @@ test('advanced settings start collapsed and remember their state, and default va
   await page.setViewportSize({ width: 1600, height: 1000 })
   await createBlankProject(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   await expect(palette).toContainText('Holds messages so services can work independently')
 
   await addComponent(page, 'Service', 'Orders')

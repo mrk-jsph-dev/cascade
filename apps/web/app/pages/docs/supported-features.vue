@@ -44,9 +44,9 @@
     <h3>Plan package</h3>
     <ul>
       <li>
-        Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, when
-        there are components, an SVG diagram. The set of documents depends on what you have
-        specified, and a design with blocking errors cannot be exported as a plan. Business
+        Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and an SVG
+        diagram for each architecture page that is not empty. The set of documents depends on what
+        you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
       </li>
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>

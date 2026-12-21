@@ -191,20 +191,24 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
 
     private static void CheckLayout(ValidationContext context, RuleReport report, HashSet<string> groupIds)
     {
-        Layout layout = context.Document.Layout;
-        for (int i = 0; i < layout.Nodes.Count; i++)
+        for (int p = 0; p < context.Document.Pages.Count; p++)
         {
-            if (context.FindNode(layout.Nodes[i].NodeId) is null)
+            Page page = context.Document.Pages[p];
+            Layout layout = page.Layout;
+            for (int i = 0; i < layout.Nodes.Count; i++)
             {
-                report.AddForNode($"The layout positions component \"{layout.Nodes[i].NodeId}\", which does not exist.", null, Invariant($"/layout/nodes/{i}/nodeId"));
+                if (context.FindNode(layout.Nodes[i].NodeId) is null)
+                {
+                    report.AddForNode($"Page {page.Name} positions component \"{layout.Nodes[i].NodeId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/nodes/{i}/nodeId"));
+                }
             }
-        }
 
-        for (int i = 0; i < layout.Groups.Count; i++)
-        {
-            if (!groupIds.Contains(layout.Groups[i].GroupId))
+            for (int i = 0; i < layout.Groups.Count; i++)
             {
-                report.AddForNode($"The layout sizes group \"{layout.Groups[i].GroupId}\", which does not exist.", null, Invariant($"/layout/groups/{i}/groupId"));
+                if (!groupIds.Contains(layout.Groups[i].GroupId))
+                {
+                    report.AddForNode($"Page {page.Name} sizes group \"{layout.Groups[i].GroupId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/groups/{i}/groupId"));
+                }
             }
         }
     }

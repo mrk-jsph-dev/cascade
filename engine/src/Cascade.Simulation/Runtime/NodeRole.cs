@@ -10,4 +10,7 @@ internal enum NodeRole : byte
     Database,
     Cache,
     External,
+
+    // Described in the plan but not simulated: nothing is ever routed to it.
+    Descriptive,
 }

@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cascade.local/schema/cascade.architecture.v2.json",
+  "$id": "https://cascade.local/schema/cascade.architecture.v4.json",
   "title": "CascadeDocument",
-  "description": "A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
+  "description": "A Cascade architecture document, schema version 4. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "layout", "simulation", "implementation", "design"],
+  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "pages", "simulation", "implementation", "design"],
   "properties": {
     "format": { "const": "cascade.architecture" },
-    "schemaVersion": { "const": 3 },
+    "schemaVersion": { "const": 4 },
     "id": { "$ref": "#/$defs/Id" },
     "name": { "$ref": "#/$defs/DisplayName" },
     "description": { "$ref": "#/$defs/Description" },
@@ -23,7 +23,7 @@
     "edges": { "type": "array", "maxItems": 300, "items": { "$ref": "#/$defs/Edge" } },
     "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Group" } },
     "contracts": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Contract" } },
-    "layout": { "$ref": "#/$defs/Layout" },
+    "pages": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Page" } },
     "simulation": { "$ref": "#/$defs/Simulation" },
     "implementation": { "$ref": "#/$defs/Implementation" },
     "design": { "$ref": "#/$defs/Design" }
@@ -308,13 +308,20 @@
         { "$ref": "#/$defs/BrokerNode" },
         { "$ref": "#/$defs/DatabaseNode" },
         { "$ref": "#/$defs/CacheNode" },
-        { "$ref": "#/$defs/ExternalNode" }
+        { "$ref": "#/$defs/ExternalNode" },
+        { "$ref": "#/$defs/WebAppNode" },
+        { "$ref": "#/$defs/MobileAppNode" },
+        { "$ref": "#/$defs/FunctionNode" },
+        { "$ref": "#/$defs/IdentityProviderNode" },
+        { "$ref": "#/$defs/ObjectStorageNode" },
+        { "$ref": "#/$defs/CdnNode" },
+        { "$ref": "#/$defs/CustomNode" }
       ]
     },
     "NodeKind": {
       "title": "NodeKind",
       "type": "string",
-      "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external"]
+      "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external", "webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "custom"]
     },
     "TrafficSourceNode": {
       "title": "TrafficSourceNode",
@@ -328,6 +335,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/TrafficSourceSpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -358,6 +366,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/GatewaySpec" },
         "sim": { "$ref": "#/$defs/LatencySim" }
       }
@@ -401,6 +410,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/ServiceSpec" },
         "sim": { "$ref": "#/$defs/ProcessingSim" }
       }
@@ -440,6 +450,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/WorkerSpec" },
         "sim": { "$ref": "#/$defs/ProcessingSim" }
       }
@@ -468,6 +479,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/BrokerSpec" },
         "sim": { "$ref": "#/$defs/BrokerSim" }
       }
@@ -518,6 +530,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/DatabaseSpec" },
         "sim": { "$ref": "#/$defs/DatabaseSim" }
       }
@@ -553,6 +566,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/CacheSpec" },
         "sim": { "$ref": "#/$defs/CacheSim" }
       }
@@ -589,6 +603,7 @@
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
         "spec": { "$ref": "#/$defs/ExternalSpec" },
         "sim": { "$ref": "#/$defs/ExternalSim" }
       }
@@ -613,6 +628,148 @@
       }
     },
 
+    "WebAppNode": {
+      "title": "WebAppNode",
+      "description": "Browser front end. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "webApp" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "MobileAppNode": {
+      "title": "MobileAppNode",
+      "description": "Mobile client app. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "mobileApp" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "FunctionNode": {
+      "title": "FunctionNode",
+      "description": "Function run on demand by an event or request. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "function" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "IdentityProviderNode": {
+      "title": "IdentityProviderNode",
+      "description": "Service that signs users in and issues tokens. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "identityProvider" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "ObjectStorageNode": {
+      "title": "ObjectStorageNode",
+      "description": "Store for files and other unstructured objects. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "objectStorage" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "CdnNode": {
+      "title": "CdnNode",
+      "description": "Content delivery network that serves cached content from locations near users. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "cdn" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "CustomNode": {
+      "title": "CustomNode",
+      "description": "Component the designer names and describes. Exported as custom; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "custom" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "spec": { "$ref": "#/$defs/CustomSpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "CustomSpec": {
+      "title": "CustomSpec",
+      "description": "label says what the component is, in the designer's words (for example: Search index); icon picks one of Cascade's generic icons.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["icon"],
+      "properties": {
+        "label": { "$ref": "#/$defs/DisplayName" },
+        "icon": { "$ref": "#/$defs/CustomIcon" }
+      }
+    },
+    "CustomIcon": {
+      "title": "CustomIcon",
+      "type": "string",
+      "enum": ["box", "cpu", "database", "file", "globe", "lock", "search", "user", "bell", "chart"]
+    },
+    "ColorToken": {
+      "title": "ColorToken",
+      "description": "One of Cascade's named colors. Absent on a component means its kind's default color. Color is never the only signal: the kind icon and label stay.",
+      "type": "string",
+      "enum": ["slate", "green", "blue", "amber", "red", "violet"]
+    },
+
     "Edge": {
       "title": "Edge",
       "type": "object",
@@ -623,7 +780,8 @@
         { "$ref": "#/$defs/ConsumeEdge" },
         { "$ref": "#/$defs/PersistenceEdge" },
         { "$ref": "#/$defs/CacheEdge" },
-        { "$ref": "#/$defs/DraftEdge" }
+        { "$ref": "#/$defs/DraftEdge" },
+        { "$ref": "#/$defs/UsesEdge" }
       ]
     },
     "EdgeKind": {
@@ -782,6 +940,30 @@
       }
     },
 
+    "UsesEdge": {
+      "title": "UsesEdge",
+      "description": "A described relationship with a component Cascade does not simulate (a web app, CDN, custom component and so on). It is listed in the plan but never simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "source", "target", "spec"],
+      "properties": {
+        "kind": { "const": "uses" },
+        "id": { "$ref": "#/$defs/Id" },
+        "source": { "$ref": "#/$defs/NodeEndpoint" },
+        "target": { "$ref": "#/$defs/NodeEndpoint" },
+        "spec": { "$ref": "#/$defs/UsesEdgeSpec" }
+      }
+    },
+    "UsesEdgeSpec": {
+      "title": "UsesEdgeSpec",
+      "description": "description says what the relationship is for, in the designer's words.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/Statement" }
+      }
+    },
+
     "Group": {
       "title": "Group",
       "type": "object",
@@ -789,7 +971,8 @@
       "required": ["id", "name"],
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
-        "name": { "$ref": "#/$defs/DisplayName" }
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "linkPageId": { "description": "A page the group links to.", "$ref": "#/$defs/Id" }
       }
     },
 
@@ -822,9 +1005,70 @@
       }
     },
 
+    "Page": {
+      "title": "Page",
+      "description": "One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a planning page holds only annotations. Pages are in display order.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "layout", "annotations"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "kind": { "$ref": "#/$defs/PageKind" },
+        "layout": { "$ref": "#/$defs/Layout" },
+        "annotations": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Annotation" } }
+      }
+    },
+    "PageKind": {
+      "title": "PageKind",
+      "type": "string",
+      "enum": ["architecture", "planning"]
+    },
+    "AnnotationShape": {
+      "title": "AnnotationShape",
+      "type": "string",
+      "enum": ["rectangle", "ellipse", "diamond", "text", "note", "arrow"]
+    },
+    "Point": {
+      "title": "Point",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "$ref": "#/$defs/Coordinate" },
+        "y": { "$ref": "#/$defs/Coordinate" }
+      }
+    },
+    "Annotation": {
+      "title": "Annotation",
+      "description": "A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "shape", "text"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "shape": { "$ref": "#/$defs/AnnotationShape" },
+        "x": { "$ref": "#/$defs/Coordinate" },
+        "y": { "$ref": "#/$defs/Coordinate" },
+        "width": { "type": "integer", "minimum": 8, "maximum": 10000 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 10000 },
+        "points": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Point" } },
+        "text": { "$ref": "#/$defs/AnnotationText" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "includeInPlan": { "type": "boolean" },
+        "linkPageId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "AnnotationText": {
+      "title": "AnnotationText",
+      "type": "string",
+      "maxLength": 1000,
+      "pattern": "^[^\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]*$"
+    },
+
     "Layout": {
       "title": "Layout",
-      "description": "Visual placement only; never affects simulation or generation.",
+      "description": "Visual placement on one page only; never affects simulation or planning content. Every node listed is shown on the page.",
       "type": "object",
       "additionalProperties": false,
       "required": ["nodes", "groups", "viewport"],

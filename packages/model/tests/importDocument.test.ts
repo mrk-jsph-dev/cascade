@@ -83,7 +83,7 @@ describe('importDocument', () => {
     ['control characters in names', (d: CascadeDocument) => { d.name = 'a\u0000b' }],
     ['script-like ids', (d: CascadeDocument) => { d.nodes[0]!.id = '<script>' }],
     ['over-long names', (d: CascadeDocument) => { d.name = 'x'.repeat(81) }],
-    ['fractional coordinates', (d: CascadeDocument) => { d.layout.nodes[0]!.x = 1.5 }],
+    ['fractional coordinates', (d: CascadeDocument) => { d.pages[0]!.layout.nodes[0]!.x = 1.5 }],
     ['probabilities above one', (d: CascadeDocument) => { (d.nodes[4] as { sim: { errorProbability: number } }).sim.errorProbability = 1.01 }],
   ])('rejects %s', async (_, mutate) => {
     const doc = full()
@@ -101,7 +101,7 @@ describe('importDocument', () => {
 
   it('caps the number of reported integrity issues', async () => {
     const doc = full()
-    doc.layout.nodes = Array.from({ length: 100 }, (_, i) => ({ nodeId: `ghost${i}`, x: 0, y: 0 }))
+    doc.pages[0]!.layout.nodes = Array.from({ length: 100 }, (_, i) => ({ nodeId: `ghost${i}`, x: 0, y: 0 }))
     const error = await expectError(text(doc), 'integrity')
     expect(error?.issues).toHaveLength(MAX_REPORTED_ISSUES)
   })

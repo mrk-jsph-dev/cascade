@@ -7,7 +7,7 @@
 import type { CatalogBundle } from './catalog'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 8
+export const PROTOCOL_VERSION = 9
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -145,6 +145,8 @@ export type EngineRequest
     | { type: 'catalog', requestId: number }
     | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences }
     | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences }
+    | { type: 'page.svg', requestId: number, document: string, pageId: string }
+    | { type: 'page.images', requestId: number, document: string }
 
 export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }
@@ -157,6 +159,8 @@ export type EngineResponse
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
     | { type: 'plan.preview', requestId: number, preview: PlanPreview, ms: number }
     | { type: 'plan.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
+    | { type: 'page.svg', requestId: number, svg: string }
+    | { type: 'page.images', requestId: number, archive: ArrayBuffer, sha256: string }
     /**
      * `fatal`: the runtime is unusable after this error; the page replaces the worker.
      * `load`: the runtime's files could not be loaded (during init), for example while offline

@@ -5,10 +5,11 @@
 
 /**
  * What Generate plan downloads. Conditional on purpose: the engine lists files by what the design
- * specifies, adds the SVG diagram only when there are components, and refuses a design whose
- * readiness is a blocking contradiction (`PlanReadiness`, `PlanDocuments`).
+ * specifies, draws one SVG diagram per architecture page that is not empty (planning pages get
+ * none), and refuses a design whose readiness is a blocking contradiction (`PlanReadiness`,
+ * `PlanDocuments`).
  */
-export const PLAN_PACKAGE_SENTENCE = 'Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, when there are components, an SVG diagram. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.'
+export const PLAN_PACKAGE_SENTENCE = 'Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and an SVG diagram for each architecture page that is not empty. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.'
 
 /** Typed connections come from the connection matrix; a draft is refused only between a component and itself. */
 export const CONNECTION_RULE_SENTENCE = 'Typed connections follow allowed combinations; any other pair can be recorded as a draft.'

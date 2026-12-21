@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "fixture-full",
   "name": "Design",
   "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",
@@ -699,84 +699,92 @@
       ]
     }
   ],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-src",
-        "x": -100000,
-        "y": 100000
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-src",
+            "x": -100000,
+            "y": 100000
+          },
+          {
+            "nodeId": "n-src2",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "nodeId": "n-gw",
+            "x": 10,
+            "y": -10
+          },
+          {
+            "nodeId": "n-gw2",
+            "x": 20,
+            "y": 20
+          },
+          {
+            "nodeId": "n-svc",
+            "x": 300,
+            "y": 0
+          },
+          {
+            "nodeId": "n-ext",
+            "x": 300,
+            "y": 200
+          },
+          {
+            "nodeId": "n-wrk",
+            "x": 600,
+            "y": 0
+          },
+          {
+            "nodeId": "n-brk",
+            "x": 600,
+            "y": 200
+          },
+          {
+            "nodeId": "n-db",
+            "x": 900,
+            "y": 0
+          },
+          {
+            "nodeId": "n-db2",
+            "x": 900,
+            "y": 200
+          },
+          {
+            "nodeId": "n-cache",
+            "x": 900,
+            "y": 400
+          },
+          {
+            "nodeId": "n-third",
+            "x": 1200,
+            "y": 0
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g-1",
+            "x": 560,
+            "y": -40,
+            "width": 300,
+            "height": 1
+          }
+        ],
+        "viewport": {
+          "x": -250,
+          "y": 120,
+          "zoom": 0.75
+        }
       },
-      {
-        "nodeId": "n-src2",
-        "x": 0,
-        "y": 0
-      },
-      {
-        "nodeId": "n-gw",
-        "x": 10,
-        "y": -10
-      },
-      {
-        "nodeId": "n-gw2",
-        "x": 20,
-        "y": 20
-      },
-      {
-        "nodeId": "n-svc",
-        "x": 300,
-        "y": 0
-      },
-      {
-        "nodeId": "n-ext",
-        "x": 300,
-        "y": 200
-      },
-      {
-        "nodeId": "n-wrk",
-        "x": 600,
-        "y": 0
-      },
-      {
-        "nodeId": "n-brk",
-        "x": 600,
-        "y": 200
-      },
-      {
-        "nodeId": "n-db",
-        "x": 900,
-        "y": 0
-      },
-      {
-        "nodeId": "n-db2",
-        "x": 900,
-        "y": 200
-      },
-      {
-        "nodeId": "n-cache",
-        "x": 900,
-        "y": 400
-      },
-      {
-        "nodeId": "n-third",
-        "x": 1200,
-        "y": 0
-      }
-    ],
-    "groups": [
-      {
-        "groupId": "g-1",
-        "x": 560,
-        "y": -40,
-        "width": 300,
-        "height": 1
-      }
-    ],
-    "viewport": {
-      "x": -250,
-      "y": 120,
-      "zoom": 0.75
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

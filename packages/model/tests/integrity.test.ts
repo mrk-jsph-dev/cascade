@@ -169,3 +169,72 @@ describe('delivery integrity', () => {
     ])
   })
 })
+
+describe('page integrity', () => {
+  const planning = { id: 'notes', name: 'Notes', kind: 'planning' as const, layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
+
+  it('accepts several pages, shared components and every annotation shape', async () => {
+    const doc = design()
+    const overview = doc.pages[0]!
+    doc.pages.push(
+      { ...structuredClone(overview), id: 'detail', name: 'Detail', layout: { ...overview.layout, nodes: overview.layout.nodes.slice(0, 1), groups: [] } },
+      {
+        ...planning,
+        annotations: [
+          { id: 'r', shape: 'rectangle', x: 0, y: 0, width: 80, height: 40, text: 'Box', color: 'blue' },
+          { id: 'e', shape: 'ellipse', x: 0, y: 0, width: 80, height: 40, text: '' },
+          { id: 'd', shape: 'diamond', x: 0, y: 0, width: 80, height: 40, text: '' },
+          { id: 't', shape: 'text', x: 0, y: 0, width: 80, height: 40, text: 'Heading' },
+          { id: 'n', shape: 'note', x: 0, y: 0, width: 160, height: 120, text: 'Ask the team', includeInPlan: true, linkPageId: 'detail' },
+          { id: 'a', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 40, y: 10 }], text: '' },
+        ],
+      },
+    )
+    doc.groups.push({ id: 'linked', name: 'Linked', linkPageId: 'notes' })
+    doc.nodes[0] = { ...doc.nodes[0]!, groupId: 'linked' }
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('rejects duplicate pages, components on planning pages and broken links', () => {
+    expect(issuesAfter((doc) => {
+      doc.pages.push({ ...planning, id: 'overview' })
+      doc.pages.push({ ...planning, layout: { ...planning.layout, nodes: [{ nodeId: doc.nodes[0]!.id, x: 0, y: 0 }] } })
+      doc.groups.push({ id: 'g', name: 'G', linkPageId: 'gone' })
+    })).toEqual([
+      `/groups/${design().groups.length}/linkPageId: Page "gone" does not exist.`,
+      '/pages/1/id: Duplicate page id "overview".',
+      '/pages/2/layout: A planning page holds only shapes and notes, not components.',
+    ])
+  })
+
+  it('checks each annotation against its shape', () => {
+    const issues = issuesAfter((doc) => {
+      doc.pages[0]!.annotations = [
+        { id: 'a', shape: 'rectangle', text: '' },
+        { id: 'a', shape: 'arrow', x: 0, points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], text: '' },
+        { id: 'b', shape: 'text', x: 0, y: 0, width: 10, height: 10, text: '', includeInPlan: true },
+        { id: 'c', shape: 'note', x: 0, y: 0, width: 10, height: 10, text: '', linkPageId: 'overview' },
+        { id: 'd', shape: 'arrow', text: '' },
+      ]
+    })
+    expect(issues).toEqual([
+      '/pages/0/annotations/1/id: Duplicate annotation id "a".',
+      '/pages/0/annotations/0: A rectangle needs x, y, width and height.',
+      '/pages/0/annotations/1: An arrow has points instead of a box.',
+      '/pages/0/annotations/2/includeInPlan: Only a note can be included in the plan.',
+      '/pages/0/annotations/3/linkPageId: A note cannot link to its own page.',
+      '/pages/0/annotations/4: An arrow needs at least two points.',
+    ])
+  })
+
+  it('rejects a component placed twice on one page or a page past the limit', async () => {
+    expect(issuesAfter((doc) => {
+      const layout = doc.pages[0]!.layout
+      layout.nodes.push({ ...layout.nodes[0]! })
+    })).toEqual([`/pages/0/layout/nodes/${design().pages[0]!.layout.nodes.length}/nodeId: Node "${design().pages[0]!.layout.nodes[0]!.nodeId}" is positioned twice.`])
+    const doc = design()
+    doc.pages = Array.from({ length: 21 }, (_, i) => ({ ...planning, id: `p${i}` }))
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: false })
+  })
+})

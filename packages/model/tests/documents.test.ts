@@ -42,7 +42,7 @@ describe('shipped documents', () => {
       expect(operations.length, path).toBeGreaterThan(0)
       expect(doc.contracts.length, path).toBeGreaterThan(0)
       expect(doc.simulation.scenarios.length, path).toBeGreaterThanOrEqual(2)
-      expect(doc.layout.nodes.map(p => p.nodeId).sort(), path).toEqual(doc.nodes.map(n => n.id).sort())
+      expect(doc.pages.flatMap(page => page.layout.nodes).map(p => p.nodeId).sort(), path).toEqual(doc.nodes.map(n => n.id).sort())
     }
   })
 

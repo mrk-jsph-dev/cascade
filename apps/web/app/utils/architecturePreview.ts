@@ -4,44 +4,19 @@
 import type { CascadeDocument, NodeKind } from '@cascade/model'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
 import { connectorBetween } from '~/landing/demoGeometry'
+import { layoutOf } from '~/studio/pages'
+import { KIND_DESCRIPTION, KIND_LABEL, KIND_TONE } from '~/studio/kindCatalog'
 
 export const PREVIEW_NODE_WIDTH = 200
 export const PREVIEW_NODE_HEIGHT = 64
 const PADDING = 40
 
-export const NODE_TONE: Record<NodeKind, ComponentTone> = {
-  trafficSource: 'neutral',
-  gateway: 'neutral',
-  external: 'neutral',
-  service: 'compute',
-  worker: 'compute',
-  broker: 'messaging',
-  cache: 'messaging',
-  database: 'storage',
-}
+export const NODE_TONE: Record<NodeKind, ComponentTone> = KIND_TONE
 
-export const NODE_KIND_LABEL: Record<NodeKind, string> = {
-  trafficSource: 'Traffic source',
-  gateway: 'API gateway',
-  service: 'Service',
-  worker: 'Worker',
-  broker: 'Message broker',
-  database: 'Database',
-  cache: 'Cache',
-  external: 'External API',
-}
+export const NODE_KIND_LABEL: Record<NodeKind, string> = KIND_LABEL
 
 /** What each kind is for, in plain language: the palette's line, also used by the landing example. */
-export const NODE_KIND_DESCRIPTION: Record<NodeKind, string> = {
-  gateway: 'Front door: receives outside requests and sends each to the right service',
-  service: 'Does the work: answers requests and handles messages',
-  worker: 'Works through messages in the background, with no web address',
-  broker: 'Holds messages so services can work independently',
-  database: 'Stores data that must last (PostgreSQL or SQL Server)',
-  cache: 'Keeps copies of data close by for faster reads (Redis-compatible)',
-  trafficSource: 'Sends simulated requests; used only in simulation',
-  external: 'A service someone else runs, such as a payment provider',
-}
+export const NODE_KIND_DESCRIPTION: Record<NodeKind, string> = KIND_DESCRIPTION
 
 export interface PreviewNode {
   id: string
@@ -65,10 +40,12 @@ export interface PreviewGeometry {
   viewBox: string
 }
 
-export function previewGeometry(doc: CascadeDocument): PreviewGeometry {
-  const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
+/** Preview of one page (by default the first architecture page). */
+export function previewGeometry(doc: CascadeDocument, pageId?: string): PreviewGeometry {
+  const layout = layoutOf(doc, pageId)
+  const positions = new Map(layout.nodes.map(p => [p.nodeId, p]))
   // Nodes without a stored position are laid out in a row below the positioned ones.
-  const maxY = doc.layout.nodes.reduce((max, p) => Math.max(max, p.y), 0)
+  const maxY = layout.nodes.reduce((max, p) => Math.max(max, p.y), 0)
   let unplaced = 0
   const nodes: PreviewNode[] = doc.nodes.map((node) => {
     const position = positions.get(node.id) ?? { x: unplaced++ * (PREVIEW_NODE_WIDTH + 40), y: maxY + 160 }

@@ -4,13 +4,28 @@ namespace Cascade.Validation.Tests;
 
 public sealed class ConnectionRulesTests
 {
-    private static readonly string[] EdgeKinds = ["http", "publish", "consume", "persistence", "cache", "draft"];
+    private static readonly string[] EdgeKinds = ["http", "publish", "consume", "persistence", "cache", "draft", "uses"];
 
     // One node of each kind; the rule only looks at the runtime type and the id.
     private static readonly Dictionary<string, Node> NodesByKind = Examples.Load(Examples.Ecommerce).Nodes
         .Concat(Examples.Load("notifications").Nodes)
+        .Concat(Described())
         .GroupBy(KindOf)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+    // One component of each described kind; the examples have none.
+    private static IEnumerable<Node> Described()
+    {
+        EmptySpec spec = new();
+        EmptySim sim = new();
+        yield return new WebAppNode { Id = "web", Name = "Web", Slug = "web", Spec = spec, Sim = sim };
+        yield return new MobileAppNode { Id = "mobile", Name = "Mobile", Slug = "mobile", Spec = spec, Sim = sim };
+        yield return new FunctionNode { Id = "fn", Name = "Fn", Slug = "fn", Spec = spec, Sim = sim };
+        yield return new IdentityProviderNode { Id = "idp", Name = "IdP", Slug = "idp", Spec = spec, Sim = sim };
+        yield return new ObjectStorageNode { Id = "blob", Name = "Blob", Slug = "blob", Spec = spec, Sim = sim };
+        yield return new CdnNode { Id = "cdn", Name = "CDN", Slug = "cdn", Spec = spec, Sim = sim };
+        yield return new CustomNode { Id = "custom", Name = "Custom", Slug = "custom", Spec = new CustomSpec { Icon = CustomIcon.Box }, Sim = sim };
+    }
 
     [Fact]
     public void Matrix_matches_the_shared_fixture_for_every_triple()
@@ -20,7 +35,8 @@ public sealed class ConnectionRulesTests
             .Select(e => (e.GetProperty("kind").GetString()!, e.GetProperty("source").GetString()!, e.GetProperty("target").GetString()!))
             .ToHashSet();
         bool draftLinksAnyPair = fixture.RootElement.GetProperty("draftLinksAnyPair").GetBoolean();
-        Assert.Equal(8, NodesByKind.Count);
+        var described = fixture.RootElement.GetProperty("describedKinds").EnumerateArray().Select(e => e.GetString()!).ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(15, NodesByKind.Count);
 
         foreach (string kind in EdgeKinds)
         {
@@ -30,7 +46,12 @@ public sealed class ConnectionRulesTests
                 {
                     // Distinct ids so the self-connection check does not interfere.
                     Node other = target with { Id = $"{target.Id}-other" };
-                    bool expected = kind == "draft" ? draftLinksAnyPair : allowed.Contains((kind, sourceKind, targetKind));
+                    bool expected = kind switch
+                    {
+                        "draft" => draftLinksAnyPair,
+                        "uses" => described.Contains(sourceKind) || described.Contains(targetKind),
+                        _ => allowed.Contains((kind, sourceKind, targetKind)),
+                    };
                     Assert.True(expected == (ConnectionRules.Check(kind, source, other) is null), $"{kind} {sourceKind} → {targetKind}");
                 }
             }
@@ -56,6 +77,13 @@ public sealed class ConnectionRulesTests
         DatabaseNode => "database",
         CacheNode => "cache",
         ExternalNode => "external",
+        WebAppNode => "webApp",
+        MobileAppNode => "mobileApp",
+        FunctionNode => "function",
+        IdentityProviderNode => "identityProvider",
+        ObjectStorageNode => "objectStorage",
+        CdnNode => "cdn",
+        CustomNode => "custom",
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };
 }

@@ -175,6 +175,31 @@ public class SimulationRunTests
         Assert.Equal(11_000, r.Of(EventKind.RequestSucceeded).First().Value);
     }
 
+    [Fact]
+    public void Described_components_and_uses_relationships_carry_nothing()
+    {
+        TestDocument Base() => new TestDocument()
+            .Source("src", "op")
+            .Service("svc", $"[{HttpOperation("op")}]")
+            .Http("e", "src", "svc")
+            .Constant("src", 100)
+            .Duration(5_000);
+        RunRecorder plain = RunRecorder.Run_(Base().Build());
+
+        // Appended after the simulated parts, so every simulated index stays the same.
+        RunRecorder described = RunRecorder.Run_(Base()
+            .Described("web", "webApp")
+            .Described("cdn", "cdn")
+            .Described("search", "custom")
+            .Uses("u1", "web", "svc")
+            .Uses("u2", "cdn", "web")
+            .Uses("u3", "svc", "search")
+            .Build());
+
+        Assert.Equal(plain.Summary.Fingerprint, described.Summary.Fingerprint);
+        Assert.Equal(plain.Summary.Requests.Succeeded, described.Summary.Requests.Succeeded);
+    }
+
     [Theory]
     [InlineData("""{"type":"ramp","fromRps":0,"toRps":100}""", 500)]
     [InlineData("""{"type":"step","fromRps":10,"toRps":50,"atMs":5000}""", 300)]

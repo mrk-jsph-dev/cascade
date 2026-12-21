@@ -6,6 +6,7 @@ import { checkIntegrity } from '@cascade/model'
 import type { CascadeDocument, DocumentSchemaValidator } from '@cascade/model'
 import { shallowRef, type ShallowRef } from 'vue'
 import { CommandError, type Command } from './commands'
+import { PlanningPageError } from './documentEdits'
 import { CommandHistory } from './history'
 
 export type ExecuteResult = { ok: true } | { ok: false, reason: string }
@@ -34,8 +35,11 @@ export class DocumentStore {
     this.document = shallowRef(initial)
   }
 
-  /** Applies a command. Rejected commands leave the document and history unchanged. */
-  execute(command: Command): ExecuteResult {
+  /**
+   * Applies a command. Rejected commands leave the document and history unchanged. `pageId` is the
+   * page the edit was made on; undo and redo return it so the view can follow.
+   */
+  execute(command: Command, context: { pageId?: string } = {}): ExecuteResult {
     if (this.readOnly.value) return { ok: false, reason: 'This project is read-only here.' }
     const before = this.document.value
     let after: CascadeDocument
@@ -43,31 +47,33 @@ export class DocumentStore {
       after = command.apply(before)
     }
     catch (error) {
-      if (error instanceof CommandError) return { ok: false, reason: error.message }
+      if (error instanceof CommandError || error instanceof PlanningPageError) return { ok: false, reason: error.message }
       throw error
     }
     if (after === before) return { ok: true }
     const problem = this.check(after)
     if (problem) return { ok: false, reason: problem }
-    this.history.record({ label: command.label, before, after, coalesceKey: command.coalesceKey, at: (this.options.now ?? Date.now)() })
+    this.history.record({ label: command.label, before, after, coalesceKey: command.coalesceKey, at: (this.options.now ?? Date.now)(), pageId: context.pageId })
     this.commit(after)
     return { ok: true }
   }
 
-  undo(): boolean {
+  /** Restores the state before the newest edit. Returns false when there is none, else the edit's page (if recorded). */
+  undo(): false | { pageId?: string } {
     if (this.readOnly.value) return false
     const entry = this.history.undo()
     if (!entry) return false
     this.commit(entry.before)
-    return true
+    return { pageId: entry.pageId }
   }
 
-  redo(): boolean {
+  /** Reapplies the newest undone edit. Returns false when there is none, else the edit's page (if recorded). */
+  redo(): false | { pageId?: string } {
     if (this.readOnly.value) return false
     const entry = this.history.redo()
     if (!entry) return false
     this.commit(entry.after)
-    return true
+    return { pageId: entry.pageId }
   }
 
   /** Ends the current coalescing run, e.g. when an inspector field loses focus. */

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "template-starter",
   "name": "Starter: web app, API and database",
   "description": "A minimal three-part starting point: a web app calling an API that stores data in a database. Add the details you know and leave the rest open.",
@@ -145,31 +145,39 @@
   ],
   "groups": [],
   "contracts": [],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-web",
-        "x": 0,
-        "y": 0
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-web",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "nodeId": "n-api",
+            "x": 300,
+            "y": 0
+          },
+          {
+            "nodeId": "n-db",
+            "x": 600,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
       },
-      {
-        "nodeId": "n-api",
-        "x": 300,
-        "y": 0
-      },
-      {
-        "nodeId": "n-db",
-        "x": 600,
-        "y": 0
-      }
-    ],
-    "groups": [],
-    "viewport": {
-      "x": 0,
-      "y": 0,
-      "zoom": 1
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

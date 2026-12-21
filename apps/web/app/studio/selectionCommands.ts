@@ -2,14 +2,14 @@ import { createId, reachableOperations } from '@cascade/model'
 import type { CascadeDocument, Channel, Edge, Node, NodePosition } from '@cascade/model'
 import { NAME_MAX_LENGTH } from '~/utils/projectForm'
 import { CommandError, moveNodes, nextFreePosition, type Command, type IdSource } from './commands'
-import { isServiceLike, operationsOf, pruneDangling, setPositions, slugify, uniqueName, uniqueSlug, withGroupId } from './documentEdits'
+import { isServiceLike, layoutOf, operationsOf, pruneDangling, setPositions, slugify, uniqueName, uniqueSlug, withGroupId } from './documentEdits'
 
 export type Placement = 'align-x' | 'align-y' | 'distribute-x' | 'distribute-y'
 
-export function arrangeComponents(doc: CascadeDocument, nodeIds: readonly string[], placement: Placement): Command {
+export function arrangeComponents(doc: CascadeDocument, nodeIds: readonly string[], placement: Placement, pageId?: string): Command {
   const selected = new Set(nodeIds)
   const axis = placement.endsWith('x') ? 'x' : 'y'
-  const positions = doc.layout.nodes.filter(position => selected.has(position.nodeId))
+  const positions = layoutOf(doc, pageId).nodes.filter(position => selected.has(position.nodeId))
     .sort((a, b) => a[axis] - b[axis])
   const first = positions[0]
   if (!first) return moveNodes([])
@@ -17,7 +17,7 @@ export function arrangeComponents(doc: CascadeDocument, nodeIds: readonly string
   const distance = positions.at(-1)![axis] - first[axis]
   const interval = distribute && positions.length > 1 ? distance / (positions.length - 1) : 0
   return {
-    ...moveNodes(positions.map((position, index) => ({ ...position, [axis]: first[axis] + index * interval }))),
+    ...moveNodes(positions.map((position, index) => ({ ...position, [axis]: first[axis] + index * interval })), pageId),
     label: distribute ? 'Distribute components' : 'Align components',
   }
 }
@@ -29,15 +29,15 @@ export interface ComponentClipboard {
   positions: NodePosition[]
 }
 
-/** A same-project clipboard contains the induced subgraph. Contracts stay shared. */
-export function copyComponents(doc: CascadeDocument, nodeIds: readonly string[]): ComponentClipboard {
+/** A same-project clipboard contains the induced subgraph, with positions from the page copied from. Contracts stay shared. */
+export function copyComponents(doc: CascadeDocument, nodeIds: readonly string[], pageId?: string): ComponentClipboard {
   const selected = new Set(nodeIds)
   const subgraph = pruneDangling({
     ...doc,
     nodes: doc.nodes.filter(node => selected.has(node.id)),
     groups: [],
   })
-  return { projectId: doc.id, nodes: subgraph.nodes, edges: subgraph.edges, positions: subgraph.layout.nodes }
+  return { projectId: doc.id, nodes: subgraph.nodes, edges: subgraph.edges, positions: layoutOf(subgraph, pageId).nodes }
 }
 
 function allocateCopyIds(clipboard: ComponentClipboard, newId: IdSource) {
@@ -98,7 +98,7 @@ function cloneNode(node: Node, name: string, slug: string, clipboard: ComponentC
     : { ...node, ...identity, spec: { ...node.spec, operations } }
 }
 
-export function pasteComponents(clipboard: ComponentClipboard, newId: IdSource = createId): { command: Command, nodeIds: string[] } {
+export function pasteComponents(clipboard: ComponentClipboard, newId: IdSource = createId, pageId?: string): { command: Command, nodeIds: string[] } {
   const ids = allocateCopyIds(clipboard, newId)
   return {
     nodeIds: [...ids.nodes.values()],
@@ -115,7 +115,7 @@ export function pasteComponents(clipboard: ComponentClipboard, newId: IdSource =
           slugs.add(slug)
           return cloneNode(withGroupId(node, undefined), name, slug, clipboard, ids)
         })
-        const origin = nextFreePosition(doc)
+        const origin = nextFreePosition(doc, undefined, undefined, pageId)
         const firstX = Math.min(...clipboard.positions.map(position => position.x))
         const firstY = Math.min(...clipboard.positions.map(position => position.y))
         const original = new Map(clipboard.positions.map(position => [position.nodeId, position]))
@@ -131,7 +131,7 @@ export function pasteComponents(clipboard: ComponentClipboard, newId: IdSource =
           ...doc,
           nodes: [...doc.nodes, ...nodes],
           edges: [...doc.edges, ...clipboard.edges.map(edge => cloneEdge(edge, ids))],
-        }, positions)
+        }, positions, pageId)
       },
     },
   }

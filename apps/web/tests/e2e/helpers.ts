@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
-/** The Design editor's tool island: canvas tools, the component kinds and More components. */
+/** The Design editor's build rail: Add component, Connect, Select, Pan and the Sketch tools. */
 export const tools = (page: Page): Locator => page.getByRole('toolbar', { name: 'Canvas tools' })
 
 /**
@@ -69,4 +69,13 @@ export async function fromMore(page: Page, name: string): Promise<void> {
 export async function backToProjects(page: Page): Promise<void> {
   await page.getByTestId('project-menu').click()
   await page.getByRole('menuitem', { name: 'Local projects' }).click()
+}
+
+/** The build rail's Add component button, which opens the component picker popover. */
+export const choosePicker = (page: Page): Locator => tools(page).getByRole('button', { name: 'Add component', exact: true })
+
+/** Opens the full component library: the picker, then its "All components" link. */
+export async function openLibrary(page: Page): Promise<void> {
+  await choosePicker(page).click()
+  await page.getByRole('button', { name: 'All components, with descriptions' }).click()
 }

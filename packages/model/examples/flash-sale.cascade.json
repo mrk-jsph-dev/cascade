@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "id": "example-flash-sale",
   "name": "Flash Sale",
   "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue.",
@@ -598,66 +598,74 @@
       ]
     }
   ],
-  "layout": {
-    "nodes": [
-      {
-        "nodeId": "n-buyers",
-        "x": 0,
-        "y": 200
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-buyers",
+            "x": 0,
+            "y": 200
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 260,
+            "y": 200
+          },
+          {
+            "nodeId": "n-checkout",
+            "x": 520,
+            "y": 200
+          },
+          {
+            "nodeId": "n-checkout-db",
+            "x": 520,
+            "y": 380
+          },
+          {
+            "nodeId": "n-inventory",
+            "x": 800,
+            "y": 60
+          },
+          {
+            "nodeId": "n-stock-cache",
+            "x": 1060,
+            "y": -60
+          },
+          {
+            "nodeId": "n-inventory-db",
+            "x": 1060,
+            "y": 120
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 800,
+            "y": 320
+          },
+          {
+            "nodeId": "n-fulfillment",
+            "x": 1060,
+            "y": 320
+          },
+          {
+            "nodeId": "n-fulfillment-db",
+            "x": 1320,
+            "y": 320
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
       },
-      {
-        "nodeId": "n-gateway",
-        "x": 260,
-        "y": 200
-      },
-      {
-        "nodeId": "n-checkout",
-        "x": 520,
-        "y": 200
-      },
-      {
-        "nodeId": "n-checkout-db",
-        "x": 520,
-        "y": 380
-      },
-      {
-        "nodeId": "n-inventory",
-        "x": 800,
-        "y": 60
-      },
-      {
-        "nodeId": "n-stock-cache",
-        "x": 1060,
-        "y": -60
-      },
-      {
-        "nodeId": "n-inventory-db",
-        "x": 1060,
-        "y": 120
-      },
-      {
-        "nodeId": "n-broker",
-        "x": 800,
-        "y": 320
-      },
-      {
-        "nodeId": "n-fulfillment",
-        "x": 1060,
-        "y": 320
-      },
-      {
-        "nodeId": "n-fulfillment-db",
-        "x": 1320,
-        "y": 320
-      }
-    ],
-    "groups": [],
-    "viewport": {
-      "x": 0,
-      "y": 0,
-      "zoom": 1
+      "annotations": []
     }
-  },
+  ],
   "simulation": {
     "scenarios": [
       {

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Group, Trash2, Ungroup } from '@lucide/vue'
-import { computed } from 'vue'
+import { EyeOff, Group, Trash2, Ungroup } from '@lucide/vue'
+import { computed, ref, watch } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument, type StudioSelection } from '~/composables/useStudio'
 import { deleteElements, groupNodes, renameGroup, ungroup } from '~/studio/commands'
+import { pagesShowing } from '~/studio/documentEdits'
+import { hideFromPage, setGroupLink } from '~/studio/pageCommands'
 import { displayName } from '~/studio/fieldRules'
 import { arrangeComponents, type Placement } from '~/studio/selectionCommands'
 
@@ -24,10 +26,35 @@ function makeGroup(): void {
 }
 
 function arrange(placement: Placement): void {
-  studio.execute(arrangeComponents(doc.value, members.value.map(node => node.id), placement))
+  studio.execute(arrangeComponents(doc.value, members.value.map(node => node.id), placement, studio.pageId.value))
 }
 
+const NO_LINK = '__none__'
+/** A group can link to another page, for example a page with the detail of what it frames. */
+const linkOptions = computed(() => [
+  { value: NO_LINK, label: 'No link' },
+  ...doc.value.pages.filter(p => p.id !== studio.pageId.value).map(p => ({ value: p.id, label: p.name })),
+])
+
+/** Hides the selected components from the page shown; they stay in the project and on other pages. */
+function removeFromPage(): void {
+  const page = studio.pageId.value
+  if (page && studio.execute(hideFromPage(page, members.value.map(node => node.id)))) emit('close')
+}
+
+/** Components that other pages also show; deleting them asks a second time. */
+const elsewhere = computed(() => members.value.filter(node => pagesShowing(doc.value, node.id).some(p => p.id !== studio.pageId.value)))
+const confirmDelete = ref(false)
+watch(() => props.selection, () => {
+  confirmDelete.value = false
+})
+
 function remove(): void {
+  if (elsewhere.value.length > 0 && !confirmDelete.value) {
+    confirmDelete.value = true
+    return
+  }
+  confirmDelete.value = false
   if (studio.execute(deleteElements({ nodeIds: props.selection.nodeIds, edgeIds: props.selection.edgeIds }))) emit('close')
 }
 </script>
@@ -48,6 +75,15 @@ function remove(): void {
           :validate="displayName"
           :disabled="disabled"
           @commit="v => studio.execute(renameGroup(group!.id, v))"
+        />
+        <SelectField
+          v-if="group && linkOptions.length > 1"
+          label="Links to page"
+          :value="group.linkPageId ?? NO_LINK"
+          :options="linkOptions"
+          :disabled="disabled"
+          help="The group's frame shows a link that opens that page."
+          @commit="v => studio.execute(setGroupLink(group!.id, v === NO_LINK ? undefined : v))"
         />
         <p class="text-sm text-text">
           {{ members.length }} component{{ members.length === 1 ? '' : 's' }}<template v-if="!group && props.selection.edgeIds.length">
@@ -144,6 +180,21 @@ function remove(): void {
             </Button>
           </DisabledReason>
           <DisabledReason
+            v-if="members.length > 0"
+            v-slot="{ describedBy }"
+            :reason="disabled ? 'Editing is unavailable here.' : undefined"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              :disabled="disabled"
+              :aria-describedby="describedBy"
+              @click="removeFromPage"
+            >
+              <EyeOff aria-hidden="true" /> Remove from this page
+            </Button>
+          </DisabledReason>
+          <DisabledReason
             v-slot="{ describedBy }"
             :reason="disabled ? 'Editing is unavailable here.' : undefined"
           >
@@ -157,6 +208,13 @@ function remove(): void {
               <Trash2 aria-hidden="true" /> Delete selection
             </Button>
           </DisabledReason>
+          <p
+            v-if="confirmDelete"
+            role="alert"
+            class="text-xs text-text"
+          >
+            {{ elsewhere.length === 1 ? `${elsewhere[0]!.name} also shows` : `${elsewhere.length} of these components also show` }} on another page. Deleting removes them from every page and the plan. Press Delete selection again to confirm.
+          </p>
         </template>
       </div>
     </div>

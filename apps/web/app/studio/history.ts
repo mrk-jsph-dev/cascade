@@ -16,6 +16,8 @@ export interface HistoryEntry {
   coalesceKey?: string
   /** Time of the latest command merged into this entry. */
   at: number
+  /** The page the edit was made on, so undo and redo can show it there. */
+  pageId?: string
 }
 
 export class CommandHistory {

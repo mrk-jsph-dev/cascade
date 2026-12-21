@@ -3,13 +3,13 @@
 // works the other way round is flipped, and a pair with no allowed kind becomes a draft whose
 // meaning is chosen later. Moving an existing connection's endpoint never goes through here: a
 // reconnect keeps its kind and is refused rather than flipped or turned into a draft.
-import type { CascadeDocument, Edge, EdgeKind, Node } from '@cascade/model'
+import type { CascadeDocument, Edge, Node } from '@cascade/model'
 import type { InjectionKey, ShallowRef } from 'vue'
-import { checkConnection, EDGE_KIND_LABEL, edgeKindFor } from './connectionRules'
+import { checkConnection, drawnKindFor, EDGE_KIND_LABEL, type DrawnKind } from './connectionRules'
 import { findNode } from './documentEdits'
 
 export type NewConnectionOutcome
-  = | { action: 'connect', sourceId: string, targetId: string, kind: EdgeKind, flipped: boolean }
+  = | { action: 'connect', sourceId: string, targetId: string, kind: DrawnKind, flipped: boolean }
     | { action: 'draft', sourceId: string, targetId: string }
     | { action: 'selectDraft', edgeId: string }
     | { action: 'refuse', reason: string }
@@ -27,7 +27,7 @@ export function describeEdge(doc: CascadeDocument, edge: Edge): string {
   return `${source} → ${target} (${label(edge)})`
 }
 
-function refusal(doc: CascadeDocument, source: Node, target: Node, kind: EdgeKind, fallback: string): NewConnectionOutcome {
+function refusal(doc: CascadeDocument, source: Node, target: Node, kind: DrawnKind, fallback: string): NewConnectionOutcome {
   // With a kind in hand, the matrix refuses only a duplicate or a broker without a free channel.
   // A plain duplicate is named; the broker's reason already says which channels are taken.
   const existing = doc.edges.find(edge => edge.kind === kind && edge.source.nodeId === source.id && edge.target.nodeId === target.id)
@@ -51,10 +51,10 @@ export function resolveNewConnection(doc: CascadeDocument, sourceId: string, tar
 
   const forward = checkConnection(source, target, doc.edges)
   if (forward.ok) return { action: 'connect', sourceId, targetId, kind: forward.kind, flipped: false }
-  const forwardKind = edgeKindFor(source.kind, target.kind)
+  const forwardKind = drawnKindFor(source.kind, target.kind)
   if (forwardKind.ok) return refusal(doc, source, target, forwardKind.kind, forward.reason)
 
-  const reverseKind = edgeKindFor(target.kind, source.kind)
+  const reverseKind = drawnKindFor(target.kind, source.kind)
   if (reverseKind.ok) {
     const reverse = checkConnection(target, source, doc.edges)
     if (reverse.ok) return { action: 'connect', sourceId: targetId, targetId: sourceId, kind: reverse.kind, flipped: true }

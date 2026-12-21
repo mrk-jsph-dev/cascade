@@ -83,7 +83,7 @@ describe('inspector wiring', () => {
     // Names, the slug and the base URL variable are derived from what the user named the component
     // or channel (and do not follow a rename), and the traffic target is a choice among this
     // design's operations, so none of them has a kind-wide default.
-    const exempt = new Set(['Name', 'Slug', 'Calls operation', 'Base URL variable', 'Channel name'])
+    const exempt = new Set(['Name', 'Slug', 'Calls operation', 'Base URL variable', 'Channel name', 'What it is'])
     const fields = [...fieldsOf(read('NodeInspector.vue')), ...fieldsOf(read('ResilienceEditor.vue')), ...fieldsOf(read('ChannelsEditor.vue'))]
     expect(fields.length).toBeGreaterThan(20)
     for (const { component, label, attrs } of fields) {

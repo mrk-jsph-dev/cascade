@@ -10,10 +10,10 @@ describe('DocumentStore', () => {
     expect(store.execute(addNode('service', { x: 0, y: 0 }, () => 's').command)).toEqual({ ok: true })
     const added = store.document.value
     expect(store.historyState.value).toEqual({ undo: 'Add Service', redo: undefined })
-    expect(store.undo()).toBe(true)
+    expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(initial)
     expect(store.historyState.value).toEqual({ undo: undefined, redo: 'Add Service' })
-    expect(store.redo()).toBe(true)
+    expect(store.redo()).toBeTruthy()
     expect(store.document.value).toBe(added)
   })
 

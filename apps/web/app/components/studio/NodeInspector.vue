@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { reachableOperationIds, type Node } from '@cascade/model'
-import { Cable, ChevronRight, Cpu, FolderOpen, Shield, Trash2 } from '@lucide/vue'
+import { reachableOperationIds, type CustomIcon, type Node } from '@cascade/model'
+import { Cable, ChevronRight, Cpu, EyeOff, FolderOpen, Shield, Trash2 } from '@lucide/vue'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { deleteElements, renameNode, setTrafficTarget, updateNode } from '~/studio/commands'
-import { isServiceLike, operationsOf } from '~/studio/documentEdits'
+import { deleteElements, renameNode, setNodeColor, setTrafficTarget, updateNode } from '~/studio/commands'
+import { hideFromPage } from '~/studio/pageCommands'
+import { CUSTOM_ICONS, KIND_DEFINITION } from '~/studio/kindCatalog'
+import { nodeColor } from '~/studio/projection'
+import { isServiceLike, operationsOf, pagesShowing } from '~/studio/documentEdits'
 import { isDefault } from '~/studio/defaultValues'
 import { FIELD_HELP } from '~/studio/fieldHelp'
 import { componentNameRule, envVar, slug, unique } from '~/studio/fieldRules'
 import { DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
-import { NODE_KIND_INFO } from '~/studio/nodeKinds'
+import { NODE_KIND_INFO, nodeIcon } from '~/studio/nodeKinds'
 import { applicationOf } from '~/studio/designCommands'
 import { ORGANIZATION_LABEL, sameScope } from '~/studio/designLabels'
 import { describeDecision } from '~/studio/readiness'
@@ -27,6 +30,27 @@ const emit = defineEmits<{ close: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const info = computed(() => NODE_KIND_INFO[props.node.kind])
+/** The sections this kind shows, from the kind catalog. */
+const sections = computed(() => new Set(KIND_DEFINITION[props.node.kind].inspector))
+const defaultColor = computed(() => nodeColor({ ...props.node, color: undefined } as Node))
+const shownOn = computed(() => pagesShowing(doc.value, props.node.id))
+const onThisPage = computed(() => shownOn.value.some(p => p.id === studio.pageId.value))
+const otherPages = computed(() => shownOn.value.filter(p => p.id !== studio.pageId.value))
+const confirmDelete = ref(false)
+
+function setCustom(label: string, patch: { label?: string, icon?: CustomIcon }): void {
+  studio.execute(updateNode(props.node.id, label, (n) => {
+    if (n.kind !== 'custom') return n
+    const next = { ...n.spec, ...patch }
+    const spec = next.label ? { label: next.label, icon: next.icon } : { icon: next.icon }
+    return { ...n, spec }
+  }, `spec.custom.${Object.keys(patch)[0]}`))
+}
+
+function removeFromPage(): void {
+  const page = studio.pageId.value
+  if (page && studio.execute(hideFromPage(page, [props.node.id]))) emit('close')
+}
 const disabled = computed(() => !studio.editable.value)
 const hasOperations = computed(() => isServiceLike(props.node))
 const atDefault = (path: string): boolean => isDefault(props.node, path)
@@ -68,7 +92,11 @@ const tab = defineModel<string>('tab', { default: 'general' })
 const OPERATION_TABS = new Set(['resilience', 'operations'])
 watch([() => props.node.id, hasOperations, tab], () => {
   if (OPERATION_TABS.has(tab.value) && !hasOperations.value) tab.value = 'general'
+  if (tab.value === 'technology' && !sections.value.has('technology')) tab.value = 'general'
 }, { immediate: true })
+watch(() => props.node.id, () => {
+  confirmDelete.value = false
+})
 
 const nodeScope = computed(() => ({ level: 'component' as const, targetId: props.node.id }))
 const technologyCount = computed(() => {
@@ -93,7 +121,13 @@ const structureOpen = ref(false)
 // element and returns focus to the row explicitly.
 const structureRow = useTemplateRef<HTMLButtonElement>('structureRow')
 
+/** Deleting removes the component from the whole project, so it asks first when other pages show it. */
 function remove(): void {
+  if (otherPages.value.length > 0 && !confirmDelete.value) {
+    confirmDelete.value = true
+    return
+  }
+  confirmDelete.value = false
   if (studio.execute(deleteElements({ nodeIds: [props.node.id], edgeIds: [] }))) emit('close')
 }
 </script>
@@ -101,7 +135,7 @@ function remove(): void {
 <template>
   <SidePanel
     :title="props.node.name"
-    :icon="info.icon"
+    :icon="nodeIcon(props.node)"
     closable
     @close="emit('close')"
   >
@@ -116,7 +150,10 @@ function remove(): void {
         <TabsTrigger value="general">
           General
         </TabsTrigger>
-        <TabsTrigger value="technology">
+        <TabsTrigger
+          v-if="sections.has('technology')"
+          value="technology"
+        >
           Technology
         </TabsTrigger>
         <TabsTrigger value="requirements">
@@ -186,6 +223,39 @@ function remove(): void {
               </Button>
             </DisabledReason>
           </div>
+          <template v-if="props.node.kind === 'custom'">
+            <TextField
+              label="What it is"
+              :value="props.node.spec.label ?? ''"
+              :disabled="disabled"
+              placeholder="For example: Search index"
+              help="Your words for this component; shown on its card and in the plan."
+              @commit="v => setCustom('Change custom label', { label: v.trim() || undefined })"
+            />
+            <SelectField
+              label="Icon"
+              :value="props.node.spec.icon"
+              :options="CUSTOM_ICONS"
+              :is-default="props.node.spec.icon === 'box'"
+              :disabled="disabled"
+              help="Drawn on its card and in the diagrams; the label says what it is."
+              @commit="v => setCustom('Change icon', { icon: v as CustomIcon })"
+            />
+          </template>
+          <p
+            v-if="!info.simulated"
+            class="text-xs text-text-muted"
+          >
+            Described in the plan, not simulated. It connects to other components with "uses" relationships, which you can describe.
+          </p>
+          <ColorField
+            label="Color"
+            :value="props.node.color"
+            :fallback="defaultColor"
+            :disabled="disabled"
+            help="For your own grouping or emphasis. The icon and kind still say what it is."
+            @commit="v => studio.execute(setNodeColor(props.node.id, v))"
+          />
           <template v-if="props.node.kind === 'trafficSource'">
             <SelectField
               label="Calls operation"
@@ -339,7 +409,7 @@ function remove(): void {
           class="grid divide-y divide-line border-y border-line"
           aria-label="Design"
         >
-          <li>
+          <li v-if="sections.has('technology')">
             <button
               type="button"
               class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
@@ -416,8 +486,59 @@ function remove(): void {
           <ChannelsEditor :node="props.node" />
         </InspectorSection>
 
+        <InspectorSection title="Pages">
+          <p
+            v-if="shownOn.length === 0"
+            class="text-xs text-text-muted"
+          >
+            Not on any page. It is still part of the project, the review and the plan.
+          </p>
+          <ul
+            v-else
+            class="flex flex-wrap gap-1.5"
+            aria-label="Pages showing this component"
+          >
+            <li
+              v-for="page in shownOn"
+              :key="page.id"
+            >
+              <Button
+                variant="outline"
+                size="xs"
+                :aria-current="page.id === studio.pageId.value ? 'page' : undefined"
+                :class="page.id === studio.pageId.value ? 'border-mint text-text' : ''"
+                @click="studio.showPage(page.id)"
+              >
+                {{ page.name }}
+              </Button>
+            </li>
+          </ul>
+          <DisabledReason
+            v-if="onThisPage"
+            v-slot="{ describedBy }"
+            :reason="disabled ? 'Editing is unavailable here.' : undefined"
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              class="justify-self-start"
+              :disabled="disabled"
+              :aria-describedby="describedBy"
+              @click="removeFromPage"
+            >
+              <EyeOff aria-hidden="true" /> Remove from this page
+            </Button>
+          </DisabledReason>
+          <p
+            v-if="onThisPage"
+            class="text-xs text-text-muted"
+          >
+            Only hides it here. It stays in the project and on its other pages.
+          </p>
+        </InspectorSection>
+
         <InspectorSection
-          v-if="props.node.kind !== 'trafficSource'"
+          v-if="sections.has('simulation') && props.node.kind !== 'trafficSource'"
           title="Simulation"
         >
           <p class="text-xs text-text-muted">
@@ -575,6 +696,13 @@ function remove(): void {
               <Trash2 aria-hidden="true" /> Delete component
             </Button>
           </DisabledReason>
+          <p
+            v-if="confirmDelete"
+            role="alert"
+            class="text-xs text-text"
+          >
+            It also shows on {{ otherPages.map(p => p.name).join(', ') }}. Deleting removes it from every page and the plan. Press Delete component again to confirm, or use Remove from this page on the General tab.
+          </p>
           <p class="text-xs text-text-muted">
             Also removes its connections and the steps that use them. Undo restores everything.
           </p>
