@@ -29,7 +29,7 @@ test.describe('landing page: prerendered content', () => {
     for (const id of ['how', 'who', 'optional', 'privacy', 'limitations']) expect(html, id).toContain(`id="${id}"`)
     for (const text of ['Map it before', 'Simulations are models, not benchmarks.', 'Private by design', 'Know the limits', 'Cascade does not replace engineering review.',
       PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE, CONNECTION_RULE_SENTENCE, SCAFFOLD_SENTENCE,
-      EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL, HOW_DRAWER_TITLE, ABOUT_DRAWER_TITLE, ...Object.values(ABOUT_TABS).map(t => t.replace('\'', '&#39;')),
+      EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL, HOW_DRAWER_TITLE, ABOUT_DRAWER_TITLE, ...Object.values(ABOUT_TABS).map(t => t.replace(/'/g, '&#39;')),
       ...names.values()]) {
       expect(html, text).toContain(text)
     }
