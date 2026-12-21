@@ -35,7 +35,8 @@ describe('previewGeometry', () => {
   })
 
   it('lays out nodes without stored positions below the others', () => {
-    const doc = { ...example, layout: { ...example.layout, nodes: example.layout.nodes.slice(1) } }
+    const page = example.pages[0]!
+    const doc = { ...example, pages: [{ ...page, layout: { ...page.layout, nodes: page.layout.nodes.slice(1) } }] }
     const first = previewGeometry(doc).nodes[0]!
     expect(first.y).toBe(420 + 160)
   })

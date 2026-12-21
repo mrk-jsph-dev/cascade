@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { fitCanvas, showView, tools } from './helpers'
+import { fitCanvas, openLibrary, showView, tools } from './helpers'
 
 /** Opens a blank design with the given components; the last one added stays selected. */
 async function design(page: Page, kinds: string[], width = 1440): Promise<void> {
@@ -8,7 +8,7 @@ async function design(page: Page, kinds: string[], width = 1440): Promise<void> 
   await page.goto('/app/sketch')
   await showView(page, 'Outline')
   const palette = page.getByRole('complementary', { name: 'Components' })
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   // Below 1280 px the library is a drawer that stays open for repeated adds until Done.
   for (const kind of kinds) await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
   await palette.getByRole('button', { name: width >= 1280 ? 'Close panel' : 'Done', exact: true }).click()

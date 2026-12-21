@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Visual placement of nodes and groups; never affects simulation or generation.</summary>
+/// <summary>Visual placement of nodes and groups on one page; never affects simulation or planning content.</summary>
 public sealed record Layout
 {
     /// <summary>Node positions.</summary>

@@ -8,20 +8,22 @@ import '@xyflow/vue/style.css'
 import { useElementSize, useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, defineAsyncComponent, markRaw, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { Cable, Copy, Cpu, Group, ListChecks, PanelRight, Pencil, Trash2 } from '@lucide/vue'
+import type { Command } from '~/studio/commands'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { formatKeys, isApplePlatform } from '~/composables/useShortcuts'
 import { EMPTY_SELECTION, useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addNode, connect, connectAsDraft, moveNodes, nextFreePosition, reconnect, renameNode } from '~/studio/commands'
+import { addNode, connect, connectAsDraft, dragNodes, frameGroup, moveNodes, nextFreePosition, reconnect, renameNode } from '~/studio/commands'
+import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, showOnPage, type DrawTool } from '~/studio/pageCommands'
 import { CONNECT_STATE, connectedMessage, connectPreview, DRAFT_CREATED_MESSAGE, resolveNewConnection, type ConnectPreview, type NewConnectionOutcome } from '~/studio/connectionIntent'
 import { technologyUnavailableReason, type SelectionAction } from '~/studio/actionBar'
 import { checkConnection } from '~/studio/connectionRules'
-import { findNode, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
+import { findNode, layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
 import { NODE_KIND_INFO, PALETTE_DRAG_TYPE } from '~/studio/nodeKinds'
 import { revealOffset, type PaneInsets } from '~/studio/reveal'
-import { GROUP_NODE_PREFIX, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
+import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, isComponentNodeId, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
 import ArchEdge from './ArchEdge.vue'
 import ArchNode from './ArchNode.vue'
 import BoundaryNode from './BoundaryNode.vue'
@@ -32,6 +34,8 @@ const CanvasWelcome = defineAsyncComponent(() => import('./CanvasWelcome.vue'))
 // The component search opens on `/`, a double-click or a connection released on empty canvas.
 const ComponentSearchPopover = defineAsyncComponent(() => import('./ComponentSearchPopover.vue'))
 const CanvasNameField = defineAsyncComponent(() => import('./CanvasNameField.vue'))
+// Shapes and notes, with their resize handles, load when a page first shows one.
+const AnnotationNode = defineAsyncComponent(() => import('./AnnotationNode.vue'))
 
 /**
  * The editable architecture canvas: a projection of the document (see studio/projection.ts).
@@ -42,6 +46,8 @@ const CanvasNameField = defineAsyncComponent(() => import('./CanvasNameField.vue
 const zoom = defineModel<number>('zoom', { default: 1 })
 /** Connect mode: tap a source, then a target. Dragging and selecting are off meanwhile. */
 const connectMode = defineModel<boolean>('connectMode', { default: false })
+/** The drawing tool chosen in the tool island, if any; it returns to Select after one drawing. */
+const drawTool = defineModel<DrawTool | null>('drawTool', { default: null })
 const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean, annotations?: CanvasAnnotations }>(), { minimap: false, showIssues: false, annotations: undefined })
 const emit = defineEmits<{
   announce: [message: string]
@@ -50,12 +56,20 @@ const emit = defineEmits<{
   action: [action: SelectionAction, event?: MouseEvent]
   /** The context menu's Details: the page opens the sidebar's Details tab. */
   details: []
+  /** The selection hint's Group button. */
+  group: []
 }>()
 
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
-const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode), archBoundary: markRaw(BoundaryNode) }
+const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode), archBoundary: markRaw(BoundaryNode), annotation: markRaw(AnnotationNode) }
+/** The page shown; every placement and move acts on its layout. */
+const pageId = computed(() => studio.pageId.value)
+const planning = computed(() => studio.page.value?.kind === 'planning')
+const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
+const editAnnotation = shallowRef<string | null>(null)
+provide(EDIT_ANNOTATION, editAnnotation)
 const edgeTypes = { arch: markRaw(ArchEdge) }
 
 const flowNodes = shallowRef<FlowNode[]>([])
@@ -84,6 +98,7 @@ const canvasState = <T extends CanvasState & { id: string }>(items: readonly T[]
 function rebuild(): void {
   const input = {
     doc: doc.value,
+    pageId: pageId.value,
     issues: props.showIssues ? studio.validation.report.value?.issues ?? [] : [],
     validated: props.showIssues && studio.validation.validated.value === doc.value,
     compact: true,
@@ -100,7 +115,11 @@ function rebuild(): void {
 /** Mirrors the studio's selection onto the flow's `selected` flags. */
 function applySelection(): void {
   const selection = studio.selection.value
-  const nodes = new Set([...selection.nodeIds, ...(selection.groupId ? [`${GROUP_NODE_PREFIX}${selection.groupId}`] : [])])
+  const nodes = new Set([
+    ...selection.nodeIds,
+    ...(selection.groupId ? [`${GROUP_NODE_PREFIX}${selection.groupId}`] : []),
+    ...(selection.annotationIds ?? []).map(id => `${ANNOTATION_NODE_PREFIX}${id}`),
+  ])
   const edges = new Set(selection.edgeIds)
   if (flowNodes.value.some(n => !!n.selected !== nodes.has(n.id))) {
     flowNodes.value = flowNodes.value.map(n => (!!n.selected === nodes.has(n.id) ? n : { ...n, selected: nodes.has(n.id) }))
@@ -110,21 +129,24 @@ function applySelection(): void {
   }
 }
 
-watch([doc, studio.validation.report, studio.editable, () => props.showIssues, () => props.annotations], rebuild, { immediate: true })
+watch([doc, pageId, studio.validation.report, studio.editable, () => props.showIssues, () => props.annotations], rebuild, { immediate: true })
 watch(studio.selection, applySelection)
 
 function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
   const groups = nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX))
+  const annotationIds = nodes.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).map(n => n.id.slice(ANNOTATION_NODE_PREFIX.length))
   const next = {
-    nodeIds: nodes.filter(n => !n.id.startsWith(GROUP_NODE_PREFIX)).map(n => n.id),
+    nodeIds: nodes.filter(n => isComponentNodeId(n.id)).map(n => n.id),
     edgeIds: edges.map(e => e.id),
     groupId: groups.length === 1 && nodes.length === 1 ? groups[0]!.id.slice(GROUP_NODE_PREFIX.length) : undefined,
+    ...(annotationIds.length > 0 ? { annotationIds } : {}),
   }
   const current = studio.selection.value
-  const same = next.groupId === current.groupId
-    && next.nodeIds.length === current.nodeIds.length && next.nodeIds.every(id => current.nodeIds.includes(id))
-    && next.edgeIds.length === current.edgeIds.length && next.edgeIds.every(id => current.edgeIds.includes(id))
-  if (!same) studio.select(next.nodeIds.length || next.edgeIds.length || next.groupId ? next : EMPTY_SELECTION)
+  const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(id => b.includes(id))
+  const same = next.groupId === current.groupId && sameList(next.nodeIds, current.nodeIds) && sameList(next.edgeIds, current.edgeIds)
+    && sameList(next.annotationIds ?? [], current.annotationIds ?? [])
+  if (next.nodeIds.length < 2) groupHint.value = false
+  if (!same) studio.select(next.nodeIds.length || next.edgeIds.length || next.groupId || annotationIds.length ? next : EMPTY_SELECTION)
 }
 
 /** Double-click on a connection selects it and opens its popover; a draft opens at its purpose. */
@@ -173,7 +195,7 @@ async function endRename(): Promise<void> {
 }
 
 function onNodeDoubleClick({ node }: NodeMouseEvent): void {
-  if (!studio.editable.value || node.id.startsWith(GROUP_NODE_PREFIX)) return
+  if (!studio.editable.value || !isComponentNodeId(node.id)) return
   studio.select({ nodeIds: [node.id], edgeIds: [] })
   emit('rename')
 }
@@ -185,7 +207,8 @@ function onNodeDrag({ node, nodes }: NodeDragEvent): void {
   const tolerance = 6 / viewport.zoom
   let snapX: number | undefined
   let snapY: number | undefined
-  for (const position of doc.value.layout.nodes) {
+  if (!isComponentNodeId(node.id)) return
+  for (const position of layoutOf(doc.value, pageId.value).nodes) {
     if (moving.has(position.nodeId)) continue
     if (Math.abs(node.position.x - position.x) <= tolerance) snapX ??= position.x
     if (Math.abs(node.position.y - position.y) <= tolerance) snapY ??= position.y
@@ -199,11 +222,35 @@ function onNodeDrag({ node, nodes }: NodeDragEvent): void {
 
 const draggingNode = shallowRef(false)
 
+/** Where an annotation's node sits in the document, to turn a drag into an offset. */
+function annotationOrigin(id: string): { x: number, y: number } | undefined {
+  const annotation = studio.page.value?.annotations.find(a => a.id === id)
+  if (!annotation) return undefined
+  if (annotation.shape === 'arrow') return arrowBox(annotation.points?.length ? annotation.points : [{ x: 0, y: 0 }])
+  return { x: annotation.x ?? 0, y: annotation.y ?? 0 }
+}
+
+/**
+ * Ends a drag: components move (joining or leaving groups by where they land) and annotations move
+ * by the same offset, all in one undo step.
+ */
 function onDragStop({ nodes }: NodeDragEvent): void {
   draggingNode.value = false
   guides.value = {}
-  const moved = nodes.filter(n => !n.id.startsWith(GROUP_NODE_PREFIX)).map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
-  if (moved.length > 0) studio.execute(moveNodes(moved))
+  const moved = nodes.filter(n => isComponentNodeId(n.id)).map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
+  const shifted = nodes.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).flatMap((n) => {
+    const id = n.id.slice(ANNOTATION_NODE_PREFIX.length)
+    const origin = annotationOrigin(id)
+    return origin ? [{ id, dx: Math.round(n.position.x - origin.x), dy: Math.round(n.position.y - origin.y) }] : []
+  })
+  const page = pageId.value
+  const commands: Command[] = []
+  if (moved.length > 0) commands.push(dragNodes(moved, page))
+  if (shifted.length > 0 && page) commands.push(moveAnnotations(page, shifted))
+  if (commands.length === 1) studio.execute(commands[0]!)
+  else if (commands.length > 1) {
+    studio.execute({ label: `Move ${nodes.length} items`, apply: d => commands.reduce((acc, command) => command.apply(acc), d) })
+  }
 }
 
 function connectionCheck(connection: { source: string, target: string }) {
@@ -305,7 +352,7 @@ function onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
     if (point && studio.editable.value) openSearch({ clientX: point.clientX, clientY: point.clientY }, connectionState.fromNode.id)
     return
   }
-  if (targetId.startsWith(GROUP_NODE_PREFIX)) return
+  if (!isComponentNodeId(targetId)) return
   apply(resolveNewConnection(doc.value, connectionState.fromNode.id, targetId))
 }
 
@@ -337,6 +384,16 @@ function cancelPending(): boolean {
     emit('announce', 'Placement cancelled.')
     return true
   }
+  if (drawing.value || boxSelect.value) {
+    drawing.value = null
+    boxSelect.value = null
+    return true
+  }
+  if (drawTool.value) {
+    drawTool.value = null
+    emit('announce', 'Drawing cancelled.')
+    return true
+  }
   return false
 }
 
@@ -347,6 +404,12 @@ function cancelPending(): boolean {
  * that follows is swallowed for the same reason.
  */
 const armed = shallowRef<NodeKind | null>(null)
+
+/**
+ * The tool in use, for the pointer it shows over the canvas: a drawing tool's name, `place` while
+ * a component kind is armed, `connect`, `pan`, or `select`.
+ */
+const canvasTool = computed(() => drawTool.value ?? (armed.value ? 'place' : connectMode.value ? 'connect' : props.panMode ? 'pan' : 'select'))
 /** The pointer over the pane, in pane pixels, while placement is armed. */
 const ghost = shallowRef<{ x: number, y: number } | null>(null)
 
@@ -363,7 +426,7 @@ function placeAt(clientX: number, clientY: number): void {
   ghost.value = null
   const point = flow.screenToFlowPosition({ x: clientX, y: clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
-  add(kind, nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }))
+  add(kind, nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, pageId.value))
 }
 
 /** Keyboard path: places the armed component in the visible area and focuses its card. */
@@ -390,6 +453,11 @@ let lastPointer: { clientX: number, clientY: number } | null = null
 function openSearch(at?: { clientX: number, clientY: number }, source?: string): void {
   const rect = root.value?.getBoundingClientRect()
   if (!rect || !studio.editable.value) return
+  if (planning.value) {
+    toast(PLANNING_REASON)
+    emit('announce', PLANNING_REASON)
+    return
+  }
   armed.value = null
   const point = at ?? lastPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }
   search.value = { x: point.clientX - rect.left, y: point.clientY - rect.top, clientX: point.clientX, clientY: point.clientY, source, opener: globalThis.document.activeElement }
@@ -408,14 +476,14 @@ async function chooseFromSearch(kind: NodeKind): Promise<void> {
   search.value = null
   const point = flow.screenToFlowPosition({ x: open.clientX, y: open.clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
-  const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) })
+  const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, pageId.value)
   if (!open.source) {
     add(kind, position)
   }
   else {
     const { addAndConnect } = await import('~/studio/createAndConnect')
     const before = doc.value
-    const { command, nodeId } = addAndConnect(kind, position, open.source)
+    const { command, nodeId } = addAndConnect(kind, position, open.source, undefined, pageId.value)
     // A refused command (its source was deleted while the chunk loaded) is reported by execute;
     // focus goes back to where the search was opened from, as when it is closed.
     if (!studio.execute(command)) {
@@ -436,6 +504,23 @@ async function chooseFromSearch(kind: NodeKind): Promise<void> {
   await nextTick()
   const id = studio.selection.value.nodeIds[0]
   if (id) root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(id)}"]`)?.focus()
+}
+
+/** Shows an existing component (from another page) at the search point, and selects it. */
+async function chooseExisting(nodeId: string): Promise<void> {
+  const open = search.value
+  const page = pageId.value
+  if (!open || !flow || !page) return
+  search.value = null
+  const point = flow.screenToFlowPosition({ x: open.clientX, y: open.clientY })
+  const snap = (value: number) => Math.round(value / 10) * 10
+  const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, page)
+  if (!studio.execute(showOnPage(page, nodeId, position))) return
+  studio.select({ nodeIds: [nodeId], edgeIds: [] })
+  reveal(position)
+  emit('announce', `Added ${findNode(doc.value, nodeId)?.name ?? 'the component'} to this page. It is the same component as on its other pages.`)
+  await nextTick()
+  root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"]`)?.focus()
 }
 
 const ghostStyle = computed(() => {
@@ -476,7 +561,7 @@ function clearSource(): void {
 
 /** Connect mode: the first tap picks the source, the second the target; tapping the source again clears it. */
 function onNodeClick({ node }: NodeMouseEvent): void {
-  if (!connectMode.value || !studio.editable.value || node.id.startsWith(GROUP_NODE_PREFIX)) return
+  if (!connectMode.value || !studio.editable.value || !isComponentNodeId(node.id)) return
   const source = connectSource.value
   if (source === null) {
     chooseSource(node.id)
@@ -534,7 +619,7 @@ function onReconnectEnd({ edge, event, handleType, connectionState }: EdgeReconn
   preview.value = null
   if (wasCancelled || connectionState.isValid) return
   const chosen = droppedComponent(event, connectionState.toNode?.id)
-  if (!chosen || chosen.startsWith(GROUP_NODE_PREFIX)) return
+  if (!chosen || !isComponentNodeId(chosen)) return
   const fixedSource = handleType === 'source'
   moveEndpoint(edge.id, fixedSource ? edge.source : chosen, fixedSource ? chosen : edge.target)
 }
@@ -562,10 +647,15 @@ function add(kind: NodeKind, at?: { x: number, y: number }): boolean {
     const rect = root.value?.getBoundingClientRect()
     const area = rect && visibleFlowArea(rect)
     const centre = area ? { x: area.x + area.width / 2, y: area.y + area.height / 2 } : { x: 0, y: 0 }
-    position = nextFreePosition(doc.value, { x: Math.round(centre.x - NODE_WIDTH / 2), y: Math.round(centre.y - NODE_HEIGHT / 2) }, area)
+    position = nextFreePosition(doc.value, { x: Math.round(centre.x - NODE_WIDTH / 2), y: Math.round(centre.y - NODE_HEIGHT / 2) }, area, pageId.value)
   }
-  const placed = position ?? nextFreePosition(doc.value)
-  const { command, nodeId } = addNode(kind, placed)
+  if (planning.value) {
+    toast(PLANNING_REASON)
+    emit('announce', PLANNING_REASON)
+    return false
+  }
+  const placed = position ?? nextFreePosition(doc.value, undefined, undefined, pageId.value)
+  const { command, nodeId } = addNode(kind, placed, undefined, pageId.value)
   if (!studio.execute(command)) return false
   studio.select({ nodeIds: [nodeId], edgeIds: [] })
   reveal(placed)
@@ -574,9 +664,6 @@ function add(kind: NodeKind, at?: { x: number, y: number }): boolean {
 }
 
 const phone = useMediaQuery('(max-width: 639px)')
-/** From 1280 px the tool island fits between the top corner groups; below, it takes a second row. */
-const oneTopRow = useMediaQuery('(min-width: 1280px)')
-
 /**
  * Pointer gestures on empty canvas. A plain left drag draws a selection box; the middle and right
  * buttons pan (the library then suppresses the pane's context menu), as do Space + drag (the
@@ -589,20 +676,20 @@ const MULTI_SELECT_KEYS = ['Shift', isApplePlatform() ? 'Meta' : 'Control']
 
 /**
  * Pane space the floating controls cover. From 640 px the corner groups (50 px tall, 16 px in)
- * and the tool island with its hint line sit along the top: about 100 px, or 160 px below
- * 1280 px, where the island takes a second row. The zoom, history and review groups take about
- * 76 px along the bottom. On a phone the header is a bar above the canvas, and the tool island
- * sits just above the bottom groups, so the bottom band is the taller one.
+ * sit along the top with the hint line under them: about 100 px. The build rail runs down the
+ * left edge (60 px wide, 16 px in), so 76 px plus a margin there. The zoom, history and review
+ * groups take about 76 px along the bottom. On a phone the header is a bar above the canvas, and
+ * the rail is a row just above the bottom groups, so the bottom band is the taller one.
  *
  * `forPlacement` also keeps clear of the left column, where the selection panel (288 px wide,
- * 16 px in) shows the card just added, or the library card stays open for the next one: a card
- * placed there automatically would be hidden at once. Only the automatic spot search uses it; a
- * card dropped or double-clicked into that column stays where the user put it, and a fit leaves
- * the column alone, because nothing is selected after it.
+ * beside the rail at 88 px) shows the card just added, or the library card stays open for the
+ * next one: a card placed there automatically would be hidden at once. Only the automatic spot
+ * search uses it; a card dropped or double-clicked into that column stays where the user put it,
+ * and a fit leaves the column alone, because nothing is selected after it.
  */
 const chromeInsets = (forPlacement = false): PaneInsets => phone.value
   ? { top: 12, right: 12, bottom: 130, left: 12 }
-  : { top: oneTopRow.value ? 104 : 164, right: 20, bottom: 80, left: forPlacement ? 320 : 20 }
+  : { top: 104, right: 20, bottom: 80, left: forPlacement ? 392 : 96 }
 
 /**
  * The pane area where an added card can go without being covered, in flow coordinates. It keeps
@@ -644,11 +731,25 @@ function reveal(at: { x: number, y: number }): void {
 function onInit(instance: VueFlowInstance): void {
   flow = instance
   viewport.value = instance.getViewport()
-  if (doc.value.nodes.length === 0) {
-    const { x, y, zoom } = doc.value.layout.viewport
+  if (pageEmpty.value) {
+    const { x, y, zoom } = layoutOf(doc.value, pageId.value).viewport
     void instance.setViewport({ x, y, zoom })
   }
 }
+
+// Another page opens fitted to what it shows, or at its saved view when it is empty.
+watch(pageId, async () => {
+  armed.value = null
+  drawing.value = null
+  groupHint.value = false
+  await nextTick()
+  if (!flow) return
+  if (pageEmpty.value) {
+    const { x, y, zoom } = layoutOf(doc.value, pageId.value).viewport
+    void flow.setViewport({ x, y, zoom })
+  }
+  else requestAnimationFrame(fitClear)
+})
 
 const root = useTemplateRef<HTMLElement>('root')
 
@@ -687,9 +788,177 @@ useEventListener(root, 'pointerdown', (event: PointerEvent) => {
   swallowClick = true
   placeAt(event.clientX, event.clientY)
 }, { capture: true })
-// A tab that becomes read-only, or a switch to the Pan tool or Connect mode, ends placement.
+// A tab that becomes read-only, or a switch to the Pan tool or Connect mode, ends placement and drawing.
 watch(() => [studio.editable.value, props.panMode, connectMode.value] as const, ([editable, pan, connecting]) => {
   if (armed.value && (!editable || pan || connecting)) armed.value = null
+  if (drawTool.value && (!editable || pan || connecting)) drawTool.value = null
+})
+watch(drawTool, (tool) => {
+  if (tool) armed.value = null
+})
+watch(armed, (kind) => {
+  if (kind) drawTool.value = null
+})
+
+/**
+ * Drawing: with a drawing tool chosen, a drag on the canvas (over anything but a control) draws
+ * the shape from corner to corner, or the arrow from start to end; a click without a drag places a
+ * text box or note at its default size. The frame tool groups the components fully inside the
+ * rectangle drawn. Like placement, the pointer is taken in the capture phase, before the flow.
+ */
+const drawing = shallowRef<{ tool: DrawTool, start: { x: number, y: number }, end: { x: number, y: number } } | null>(null)
+const DEFAULT_BOX: Record<Exclude<DrawTool, 'arrow' | 'frame'>, { width: number, height: number }> = {
+  rectangle: { width: 160, height: 100 },
+  ellipse: { width: 160, height: 100 },
+  diamond: { width: 160, height: 120 },
+  text: { width: 200, height: 40 },
+  note: { width: 200, height: 140 },
+}
+const SHAPE_WORD: Record<DrawTool, string> = { rectangle: 'rectangle', ellipse: 'ellipse', diamond: 'diamond', text: 'text', note: 'note', arrow: 'arrow', frame: 'frame' }
+
+function panePoint(event: PointerEvent): { x: number, y: number } {
+  const rect = root.value!.getBoundingClientRect()
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+}
+
+useEventListener(root, 'pointerdown', (event: PointerEvent) => {
+  const tool = drawTool.value
+  if (!tool || !studio.editable.value || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, [role="group"], input, textarea'))) return
+  event.preventDefault()
+  event.stopPropagation()
+  swallowClick = true
+  const point = panePoint(event)
+  drawing.value = { tool, start: point, end: point }
+}, { capture: true })
+
+useEventListener(globalThis.window, 'pointermove', (event: PointerEvent) => {
+  if (drawing.value && root.value) drawing.value = { ...drawing.value, end: panePoint(event) }
+  if (boxSelect.value && root.value) boxSelect.value = { ...boxSelect.value, end: panePoint(event) }
+})
+
+useEventListener(globalThis.window, 'pointerup', () => {
+  if (drawing.value) finishDrawing()
+  if (boxSelect.value) finishBoxSelect()
+})
+
+function toFlow(point: { x: number, y: number }): { x: number, y: number } {
+  const { x, y, zoom: scale } = flow!.getViewport()
+  return { x: Math.round((point.x - x) / scale), y: Math.round((point.y - y) / scale) }
+}
+
+function finishDrawing(): void {
+  const current = drawing.value
+  drawing.value = null
+  const page = pageId.value
+  if (!current || !flow || !page) return
+  const { tool } = current
+  const start = toFlow(current.start)
+  const end = toFlow(current.end)
+  const dragged = Math.hypot(current.end.x - current.start.x, current.end.y - current.start.y) >= 6
+  drawTool.value = null
+  if (tool === 'frame') {
+    if (!dragged) return
+    const rect = { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y) }
+    const { command, groupId } = frameGroup(rect, page)
+    if (studio.execute(command)) {
+      studio.select({ nodeIds: [], edgeIds: [], groupId })
+      emit('announce', 'Grouped the components inside the frame.')
+    }
+    return
+  }
+  if (tool === 'arrow') {
+    if (!dragged) return
+    create(page, { shape: 'arrow', points: [start, end] }, tool)
+    return
+  }
+  const size = DEFAULT_BOX[tool]
+  const box = dragged
+    ? { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y) }
+    : { x: start.x - size.width / 2, y: start.y - size.height / 2, ...size }
+  create(page, { shape: tool, ...box }, tool)
+}
+
+function create(page: string, input: Parameters<typeof addAnnotation>[1], tool: DrawTool): void {
+  const { command, annotationId } = addAnnotation(page, input)
+  if (!studio.execute(command)) return
+  studio.select({ nodeIds: [], edgeIds: [], annotationIds: [annotationId] })
+  emit('announce', `Added ${SHAPE_WORD[tool]}.`)
+  if (tool === 'text' || tool === 'note' || tool === 'rectangle' || tool === 'ellipse' || tool === 'diamond') editAnnotation.value = annotationId
+}
+
+/** The shape or frame being drawn, in pane pixels. */
+const drawingBox = computed(() => {
+  const d = drawing.value
+  if (!d || d.tool === 'arrow') return undefined
+  return { left: `${Math.min(d.start.x, d.end.x)}px`, top: `${Math.min(d.start.y, d.end.y)}px`, width: `${Math.abs(d.end.x - d.start.x)}px`, height: `${Math.abs(d.end.y - d.start.y)}px` }
+})
+
+/**
+ * Alt + drag draws a selection box even when it starts on a component (a plain drag there moves
+ * the component). It selects the components and shapes lying fully inside, as the flow's own box
+ * does on empty canvas.
+ */
+const boxSelect = shallowRef<{ start: { x: number, y: number }, end: { x: number, y: number } } | null>(null)
+
+useEventListener(root, 'pointerdown', (event: PointerEvent) => {
+  if (!event.altKey || event.button !== 0 || drawTool.value || armed.value || props.panMode || connectMode.value) return
+  if (!(event.target instanceof Element) || !event.target.closest('.vue-flow__node') || event.target.closest('button, input, textarea')) return
+  event.preventDefault()
+  event.stopPropagation()
+  swallowClick = true
+  const point = panePoint(event)
+  boxSelect.value = { start: point, end: point }
+}, { capture: true })
+
+function finishBoxSelect(): void {
+  const box = boxSelect.value
+  boxSelect.value = null
+  if (!box || !flow) return
+  const a = toFlow(box.start)
+  const b = toFlow(box.end)
+  const left = Math.min(a.x, b.x)
+  const top = Math.min(a.y, b.y)
+  const right = Math.max(a.x, b.x)
+  const bottom = Math.max(a.y, b.y)
+  const within = (n: FlowNode) => {
+    const width = n.width === undefined ? NODE_WIDTH : Number(n.width)
+    const height = n.height === undefined ? NODE_HEIGHT : Number(n.height)
+    return n.position.x >= left && n.position.y >= top && n.position.x + width <= right && n.position.y + height <= bottom
+  }
+  const inside = flowNodes.value.filter(n => n.type !== 'archBoundary' && n.type !== 'archGroup' && within(n))
+  const nodeIds = inside.filter(n => isComponentNodeId(n.id)).map(n => n.id)
+  const annotationIds = inside.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).map(n => n.id.slice(ANNOTATION_NODE_PREFIX.length))
+  studio.select(nodeIds.length || annotationIds.length ? { nodeIds, edgeIds: [], ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
+  showGroupHint()
+}
+
+const selectBoxStyle = computed(() => {
+  const box = boxSelect.value
+  if (!box) return undefined
+  return { left: `${Math.min(box.start.x, box.end.x)}px`, top: `${Math.min(box.start.y, box.end.y)}px`, width: `${Math.abs(box.end.x - box.start.x)}px`, height: `${Math.abs(box.end.y - box.start.y)}px` }
+})
+
+/**
+ * After a box selection of two or more components, a small Group (⌘G) button shows just above
+ * them, since grouping is the usual next step; it goes once the selection changes.
+ */
+const groupHint = shallowRef(false)
+
+function showGroupHint(): void {
+  groupHint.value = studio.editable.value && studio.selection.value.nodeIds.length >= 2
+  if (groupHint.value) emit('announce', `${studio.selection.value.nodeIds.length} components selected. Press ${keyLabel('mod+g')} to group them.`)
+}
+
+const groupHintStyle = computed(() => {
+  if (!groupHint.value) return undefined
+  const ids = new Set(studio.selection.value.nodeIds)
+  const placed = layoutOf(doc.value, pageId.value).nodes.filter(p => ids.has(p.nodeId))
+  if (placed.length < 2) return undefined
+  const { x, y, zoom: scale } = viewport.value
+  const left = Math.min(...placed.map(p => p.x)) * scale + x
+  const right = (Math.max(...placed.map(p => p.x)) + NODE_WIDTH) * scale + x
+  const top = Math.min(...placed.map(p => p.y)) * scale + y
+  return { left: `${Math.round((left + right) / 2)}px`, top: `${Math.max(8, Math.round(top - 40))}px` }
 })
 
 /**
@@ -733,7 +1002,7 @@ function nudgeSelection(event: KeyboardEvent, dx: number, dy: number): void {
   const positions = flowNodes.value
     .filter(node => ids.has(node.id))
     .map(node => ({ nodeId: node.id, x: node.position.x + dx, y: node.position.y + dy }))
-  const command = moveNodes(positions)
+  const command = moveNodes(positions, pageId.value)
   if (studio.execute({ ...command, coalesceKey: `nudge:${[...ids].sort().join(',')}` })) emit('announce', 'Moved selection.')
 }
 
@@ -746,7 +1015,7 @@ useShortcut({ ...shortcut('studio.nudge-down'), when: canNudge, handler: event =
 const nodesReady = shallowRef(false)
 const { width: paneWidth, height: paneHeight } = useElementSize(root)
 // A blank sketch already has its viewport. Fit only a graph present when the canvas opens.
-let fitted = doc.value.nodes.length === 0
+let fitted = layoutOf(doc.value, pageId.value).nodes.length === 0 && (studio.page.value?.annotations.length ?? 0) === 0
 
 function onNodesInitialized(): void {
   nodesReady.value = true
@@ -755,7 +1024,7 @@ function onNodesInitialized(): void {
 watch([nodesReady, paneWidth, paneHeight], ([ready, width, height]) => {
   if (fitted || !ready || !flow || width === 0 || height === 0) return
   fitted = true
-  if (doc.value.nodes.length === 0) return
+  if (pageEmpty.value) return
   requestAnimationFrame(fitClear)
 })
 
@@ -782,11 +1051,13 @@ function onViewportChange(next: { x: number, y: number, zoom: number }): void {
 watch(studio.reveal, (request) => {
   if (!request || !flow) return
   const nodeId = request.nodeId ?? (request.edgeId ? doc.value.edges.find(e => e.id === request.edgeId)?.source.nodeId : undefined)
-  const position = doc.value.layout.nodes.find(p => p.nodeId === nodeId)
+  const position = layoutOf(doc.value, pageId.value).nodes.find(p => p.nodeId === nodeId)
   if (position) void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, { zoom: Math.max(flow.getViewport().zoom, 0.8), duration: 200 })
 })
 
 const empty = computed(() => doc.value.nodes.length === 0)
+/** Whether the open page shows nothing yet: no component and no shape. */
+const pageEmpty = computed(() => layoutOf(doc.value, pageId.value).nodes.length === 0 && (studio.page.value?.annotations.length ?? 0) === 0)
 
 /** The flow's pan and zoom, mirrored for sizing the placement ghost in pane pixels. */
 const viewport = shallowRef({ x: 0, y: 0, zoom: 1 })
@@ -840,6 +1111,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
   <div
     ref="root"
     class="studio-canvas relative size-full overflow-hidden"
+    :data-tool="canvasTool"
     @keydown="onEdgeKeydown"
     @dragover="onDragOver"
     @drop="onDrop"
@@ -851,12 +1123,12 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       :edge-types="edgeTypes"
       :connection-mode="ConnectionMode.Loose"
       :is-valid-connection="isValidConnection"
-      :nodes-draggable="studio.editable.value && !props.panMode && !connectMode"
+      :nodes-draggable="studio.editable.value && !props.panMode && !connectMode && !drawTool"
       :nodes-connectable="studio.editable.value && !props.panMode && !connectMode"
       :edges-reconnectable="studio.editable.value && !props.panMode && !connectMode"
       :elements-selectable="!props.panMode && !connectMode"
       :pan-on-drag="props.panMode ? true : PAN_BUTTONS"
-      :selection-on-drag="!props.panMode && !connectMode"
+      :selection-on-drag="!props.panMode && !connectMode && !drawTool"
       :selection-key-code="null"
       :multi-selection-key-code="MULTI_SELECT_KEYS"
       :zoom-on-double-click="false"
@@ -866,11 +1138,12 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       :snap-to-grid="!freeDrag"
       :snap-grid="[10, 10]"
       color-mode="light"
-      attribution-position="bottom-center"
+      attribution-position="top-right"
       aria-label="Architecture canvas"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"
       @selection-change="onSelectionChange"
+      @selection-end="showGroupHint"
       @node-double-click="onNodeDoubleClick"
       @edge-double-click="onEdgeDoubleClick"
       @node-drag-start="draggingNode = true"
@@ -910,6 +1183,47 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       class="pointer-events-none absolute inset-x-0 z-1 border-t border-dashed border-mint"
       :style="{ top: `${guides.y}px` }"
     />
+    <div
+      v-if="drawingBox && drawing"
+      aria-hidden="true"
+      class="pointer-events-none absolute z-5 border-2 border-dashed border-mint"
+      :class="[drawing.tool === 'ellipse' ? 'rounded-[50%]' : 'rounded-md', drawing.tool === 'frame' ? 'bg-mint/5' : '']"
+      :style="drawingBox"
+      data-testid="drawing-preview"
+    />
+    <svg
+      v-if="drawing && drawing.tool === 'arrow'"
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-0 z-5 size-full"
+    >
+      <line
+        :x1="drawing.start.x"
+        :y1="drawing.start.y"
+        :x2="drawing.end.x"
+        :y2="drawing.end.y"
+        class="stroke-mint"
+        stroke-width="2"
+        stroke-dasharray="6 4"
+      />
+    </svg>
+    <div
+      v-if="selectBoxStyle"
+      aria-hidden="true"
+      class="pointer-events-none absolute z-5 rounded-sm border border-mint bg-mint/10"
+      :style="selectBoxStyle"
+      data-testid="alt-selection-box"
+    />
+    <Button
+      v-if="groupHintStyle"
+      variant="outline"
+      size="sm"
+      class="absolute z-6 -translate-x-1/2 float-surface"
+      :style="groupHintStyle"
+      data-testid="group-hint"
+      @click="groupHint = false; emit('group')"
+    >
+      <Group aria-hidden="true" /> Group <span class="text-text-muted">{{ keyLabel('mod+g') }}</span>
+    </Button>
     <DropdownMenu v-model:open="menuOpen">
       <DropdownMenuTrigger as-child>
         <span
@@ -986,6 +1300,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       :pane="{ width: paneWidth, height: paneHeight }"
       :source="search.source"
       @choose="chooseFromSearch"
+      @choose-existing="chooseExisting"
       @close="closeSearch"
     />
     <div
@@ -1032,7 +1347,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
     </div>
     <!-- The welcome steps aside while a component is being chosen or placed. -->
     <CanvasWelcome
-      v-if="empty && studio.editable.value && !search && !armed"
+      v-if="empty && !planning && studio.editable.value && !search && !armed && !drawTool"
       :compact="phone"
       :note="!props.panMode"
     />
@@ -1058,6 +1373,80 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
   pointer-events: none;
 }
 
+/* An arrow's box only frames it; its stroke takes the pointer (see AnnotationNode). */
+.studio-canvas :deep(.vue-flow__node.annotation-arrow) {
+  pointer-events: none;
+}
+
+/*
+ * The pointer says what a press on the canvas will do:
+ * - a shape, frame or arrow is drawn by dragging: a crosshair, over components as well;
+ * - text and notes go where they are clicked: the text cursor and a crosshair;
+ * - an armed component kind is placed with a click: the copy pointer (an arrow with a plus);
+ * - Pan drags the view: an open hand, closed while dragging;
+ * - Connect mode picks components: a hand over them, and the plain pointer elsewhere, where a
+ *   tap clears the source.
+ * The library draws the pane's pointer on its `::before` overlay, so the rules cover that too.
+ * Resize handles set their own pointers, which win over these inherited ones.
+ */
+.studio-canvas[data-tool="frame"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="frame"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="frame"] :deep(.vue-flow__node),
+.studio-canvas[data-tool="rectangle"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="rectangle"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="rectangle"] :deep(.vue-flow__node),
+.studio-canvas[data-tool="ellipse"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="ellipse"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="ellipse"] :deep(.vue-flow__node),
+.studio-canvas[data-tool="diamond"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="diamond"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="diamond"] :deep(.vue-flow__node),
+.studio-canvas[data-tool="arrow"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="arrow"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="arrow"] :deep(.vue-flow__node),
+.studio-canvas[data-tool="note"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="note"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="note"] :deep(.vue-flow__node) {
+  cursor: crosshair;
+}
+
+.studio-canvas[data-tool="text"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="text"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="text"] :deep(.vue-flow__node) {
+  cursor: text;
+}
+
+.studio-canvas[data-tool="place"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="place"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="place"] :deep(.vue-flow__node) {
+  cursor: copy;
+}
+
+.studio-canvas[data-tool="pan"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="pan"] :deep(.vue-flow__pane::before),
+.studio-canvas[data-tool="pan"] :deep(.vue-flow__node) {
+  cursor: grab;
+}
+
+.studio-canvas[data-tool="pan"] :deep(.vue-flow__pane.dragging),
+.studio-canvas[data-tool="pan"] :deep(.vue-flow__pane.dragging::before) {
+  cursor: grabbing;
+}
+
+.studio-canvas[data-tool="connect"] :deep(.vue-flow__pane),
+.studio-canvas[data-tool="connect"] :deep(.vue-flow__pane::before) {
+  cursor: default;
+}
+
+.studio-canvas[data-tool="connect"] :deep(.vue-flow__node-arch) {
+  cursor: pointer;
+}
+
+/* The cursor is inherited: the inline text editor of a shape or note keeps the text cursor. */
+.studio-canvas :deep(.vue-flow__node textarea) {
+  cursor: text;
+}
+
 .studio-canvas :deep(.vue-flow__node-arch),
 .studio-canvas :deep(.vue-flow__node-group) {
   border-radius: 0.5rem;
@@ -1073,16 +1462,17 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
 }
 
 /*
- * The attribution sits at the bottom centre, between the zoom and review groups. On a phone the
- * tool island takes that place, so it moves to the canvas's top right, clear of every control.
+ * The bottom edge holds the zoom, history, page and review groups, so the attribution sits at the
+ * canvas's top right: below the header controls from the sm breakpoint, where they overlay the canvas.
  */
-@media (max-width: 639px) {
+.studio-canvas :deep(.vue-flow__attribution) {
+  top: 0;
+  bottom: auto;
+}
+
+@media (min-width: 640px) {
   .studio-canvas :deep(.vue-flow__attribution) {
-    top: 0;
-    bottom: auto;
-    left: auto;
-    right: 0;
-    transform: none;
+    top: 4.5rem;
   }
 }
 

@@ -103,6 +103,7 @@ internal sealed class ValidationContext
         PersistenceEdge persistence => persistence.Source.NodeId,
         CacheEdge cache => cache.Source.NodeId,
         DraftEdge draft => draft.Source.NodeId,
+        UsesEdge uses => uses.Source.NodeId,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -114,6 +115,7 @@ internal sealed class ValidationContext
         PersistenceEdge persistence => persistence.Target.NodeId,
         CacheEdge cache => cache.Target.NodeId,
         DraftEdge draft => draft.Target.NodeId,
+        UsesEdge uses => uses.Target.NodeId,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -133,6 +135,7 @@ internal sealed class ValidationContext
         PersistenceEdge => "persistence",
         CacheEdge => "cache",
         DraftEdge => "draft",
+        UsesEdge => "uses",
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -147,6 +150,13 @@ internal sealed class ValidationContext
         DatabaseNode => "database",
         CacheNode => "cache",
         ExternalNode => "external dependency",
+        WebAppNode => "web app",
+        MobileAppNode => "mobile app",
+        FunctionNode => "function",
+        IdentityProviderNode => "identity provider",
+        ObjectStorageNode => "object storage",
+        CdnNode => "CDN",
+        CustomNode => "custom component",
         _ => throw new ArgumentOutOfRangeException(nameof(node), node.GetType().Name, "Unknown node type."),
     };
 

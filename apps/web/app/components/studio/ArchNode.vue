@@ -2,7 +2,8 @@
 import { Handle, Position, type NodeProps } from '@xyflow/vue'
 import { computed, inject } from 'vue'
 import { CONNECT_STATE } from '~/studio/connectionIntent'
-import { NODE_KIND_INFO } from '~/studio/nodeKinds'
+import { COLOR_CLASSES } from '~/studio/colors'
+import { KIND_ICON, NODE_KIND_INFO } from '~/studio/nodeKinds'
 import type { ArchFlowNode } from '~/studio/projection'
 
 /**
@@ -20,14 +21,15 @@ import type { ArchFlowNode } from '~/studio/projection'
 const props = defineProps<NodeProps<ArchFlowNode>>()
 
 const info = computed(() => NODE_KIND_INFO[props.data.kind])
+/** A custom component shows its chosen icon; every other kind its own. */
+const icon = computed(() => (props.data.icon ? KIND_ICON[props.data.icon] : info.value.icon))
+const color = computed(() => COLOR_CLASSES[props.data.color])
 const connectState = inject(CONNECT_STATE, null)
 /** While a connection is made: whether this card is the source, a typed target, or neither. */
 const connectRole = computed(() => {
   if (connectState?.sourceId.value === props.id) return 'source'
   return connectState?.preview.value?.get(props.id)
 })
-const TONE_BORDER = { compute: 'border-mint/70', messaging: 'border-messaging/70', storage: 'border-storage/70', neutral: 'border-control-border' } as const
-const TONE_TEXT = { compute: 'text-mint', messaging: 'text-messaging', storage: 'text-storage', neutral: 'text-text-muted' } as const
 const HANDLES = [
   { id: 'top', position: Position.Top },
   { id: 'right', position: Position.Right },
@@ -40,7 +42,8 @@ const HANDLES = [
   <div
     class="arch-node relative flex h-[72px] w-[240px] items-center gap-3 rounded-lg border bg-node px-3 shadow-sm"
     :class="[
-      props.data.status?.kind === 'failed' ? 'border-failure' : TONE_BORDER[info.tone],
+      props.data.status?.kind === 'failed' ? 'border-failure' : color.border,
+      info.simulated ? '' : 'border-dashed',
       props.selected || connectRole === 'source' ? 'ring-2 ring-mint ring-offset-2 ring-offset-canvas' : '',
       connectRole === 'connect' ? 'outline-2 outline-offset-4 outline-mint outline-dashed' : '',
     ]"
@@ -52,12 +55,12 @@ const HANDLES = [
       class="pointer-events-none absolute -top-3 right-3 rounded-full border border-mint bg-panel px-2 text-2xs leading-5 font-semibold text-mint"
     >{{ connectRole === 'source' ? 'From' : 'Connect' }}</span>
     <span
-      class="grid size-10 shrink-0 place-items-center rounded-md bg-elevated"
-      :class="[TONE_TEXT[info.tone], connectRole === 'blocked' ? 'opacity-40' : '']"
+      class="grid size-10 shrink-0 place-items-center rounded-md"
+      :class="[color.text, color.fill, connectRole === 'blocked' ? 'opacity-40' : '']"
       aria-hidden="true"
     >
       <component
-        :is="info.icon"
+        :is="icon"
         class="size-5"
       />
     </span>

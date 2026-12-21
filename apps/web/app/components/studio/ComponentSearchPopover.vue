@@ -3,17 +3,20 @@ import type { NodeKind } from '@cascade/model'
 import { useEventListener } from '@vueuse/core'
 import { Info, Search } from '@lucide/vue'
 import { computed, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
-import { useStudioDocument } from '~/composables/useStudio'
+import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { searchComponents } from '~/studio/componentSearch'
 import { createOutcome, type CreateOutcome } from '~/studio/createAndConnect'
-import { findNode } from '~/studio/documentEdits'
+import { findNode, layoutOf } from '~/studio/documentEdits'
+import { nodeIcon } from '~/studio/nodeKinds'
+import { kindName } from '~/studio/projection'
 
 /**
  * Component search at a point on the canvas: type to filter (an empty query lists every kind),
  * then Enter or a click places the chosen kind there. With `source` it is the create-and-connect
  * search for a connection released on empty canvas: Traffic source is left out, and each result
- * says what its connection would become before it is chosen. Escape, or a click elsewhere, places
- * nothing.
+ * says what its connection would become before it is chosen. Without a source it also lists the
+ * project's components that this page does not show yet, under "On other pages": choosing one
+ * shows that same component here (it is not a copy). Escape, or a click elsewhere, places nothing.
  */
 const props = defineProps<{
   /** Where it opens, in pane pixels, and what had focus when it was asked for. */
@@ -21,8 +24,9 @@ const props = defineProps<{
   pane: { width: number, height: number }
   source?: string
 }>()
-const emit = defineEmits<{ choose: [kind: NodeKind], close: [] }>()
+const emit = defineEmits<{ choose: [kind: NodeKind], chooseExisting: [nodeId: string], close: [] }>()
 const doc = useStudioDocument()
+const studio = useStudioContext()
 const query = ref('')
 const active = ref(0)
 const root = useTemplateRef<HTMLElement>('root')
@@ -31,9 +35,20 @@ const id = useId()
 
 const sourceName = computed(() => (props.source ? findNode(doc.value, props.source)?.name : undefined))
 const result = computed(() => searchComponents(query.value))
-const options = computed(() => result.value.items
+const kindOptions = computed(() => result.value.items
   .filter(item => !props.source || item.kind !== 'trafficSource')
-  .map(item => ({ ...item, outcome: props.source ? createOutcome(doc.value, props.source, item.kind) : undefined as CreateOutcome | undefined })))
+  .map(item => ({ ...item, key: item.kind, nodeId: undefined as string | undefined, outcome: props.source ? createOutcome(doc.value, props.source, item.kind) : undefined as CreateOutcome | undefined })))
+/** Components of the project not on this page, matching the query by name or kind; at most 20. */
+const existingOptions = computed(() => {
+  if (props.source) return []
+  const placed = new Set(layoutOf(doc.value, studio.pageId.value).nodes.map(p => p.nodeId))
+  const text = query.value.trim().toLowerCase()
+  return doc.value.nodes
+    .filter(node => !placed.has(node.id) && (!text || `${node.name} ${kindName(node)}`.toLowerCase().includes(text)))
+    .slice(0, 20)
+    .map(node => ({ key: `node-${node.id}`, kind: node.kind, nodeId: node.id as string | undefined, label: node.name, icon: nodeIcon(node), outcome: { action: 'connect' as const, label: `${kindName(node)} · already in the project` } as CreateOutcome | undefined }))
+})
+const options = computed(() => [...kindOptions.value, ...existingOptions.value])
 watch(query, () => {
   active.value = 0
 })
@@ -53,7 +68,8 @@ const style = computed(() => {
 function choose(index: number): void {
   const option = options.value[index]
   if (!option || option.outcome?.action === 'refuse') return
-  emit('choose', option.kind)
+  if (option.nodeId) emit('chooseExisting', option.nodeId)
+  else emit('choose', option.kind)
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -107,7 +123,7 @@ useEventListener(globalThis.window, 'pointerdown', (event: PointerEvent) => {
         aria-expanded="true"
         aria-autocomplete="list"
         :aria-controls="`${id}-list`"
-        :aria-activedescendant="options[active] ? `${id}-${options[active]!.kind}` : undefined"
+        :aria-activedescendant="options[active] ? `${id}-${options[active]!.key}` : undefined"
         :aria-describedby="`${id}-hint`"
         aria-label="Component to place"
         placeholder="Search components…"
@@ -136,31 +152,49 @@ useEventListener(globalThis.window, 'pointerdown', (event: PointerEvent) => {
       class="max-h-64 overflow-y-auto px-1 pb-1"
     >
       <li
-        v-for="(option, index) in options"
-        :id="`${id}-${option.kind}`"
-        :key="option.kind"
-        role="option"
-        :aria-selected="index === active"
-        :aria-disabled="option.outcome?.action === 'refuse' || undefined"
-        :data-kind="option.kind"
-        class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-        :class="index === active ? 'bg-mint-soft' : 'hover:bg-elevated'"
-        @pointermove="active = index"
-        @click="choose(index)"
+        v-if="existingOptions.length > 0 && kindOptions.length === 0"
+        aria-hidden="true"
+        class="px-2 pt-2 pb-1 text-2xs font-semibold tracking-wide text-text-muted uppercase"
       >
-        <component
-          :is="option.icon"
-          class="size-5 shrink-0 text-text-muted"
-          aria-hidden="true"
-        />
-        <span class="min-w-0">
-          <span class="block font-semibold text-text">{{ option.label }}</span>
-          <span
-            v-if="option.outcome"
-            class="block text-xs text-text-muted"
-          >{{ option.outcome.label }}</span>
-        </span>
+        On other pages
       </li>
+      <template
+        v-for="(option, index) in options"
+        :key="option.key"
+      >
+        <li
+          v-if="option.nodeId && index === kindOptions.length && kindOptions.length > 0"
+          aria-hidden="true"
+          class="px-2 pt-2 pb-1 text-2xs font-semibold tracking-wide text-text-muted uppercase"
+        >
+          On other pages
+        </li>
+        <li
+          :id="`${id}-${option.key}`"
+          role="option"
+          :aria-selected="index === active"
+          :aria-disabled="option.outcome?.action === 'refuse' || undefined"
+          :data-kind="option.nodeId ? undefined : option.kind"
+          :data-node-id="option.nodeId"
+          class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+          :class="index === active ? 'bg-mint-soft' : 'hover:bg-elevated'"
+          @pointermove="active = index"
+          @click="choose(index)"
+        >
+          <component
+            :is="option.icon"
+            class="size-5 shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+          <span class="min-w-0">
+            <span class="block font-semibold text-text">{{ option.label }}</span>
+            <span
+              v-if="option.outcome"
+              class="block text-xs text-text-muted"
+            >{{ option.outcome.label }}</span>
+          </span>
+        </li>
+      </template>
       <li
         v-if="options.length === 0"
         class="px-2 py-3 text-xs text-text-muted"

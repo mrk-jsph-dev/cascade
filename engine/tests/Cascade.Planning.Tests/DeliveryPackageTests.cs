@@ -255,7 +255,7 @@ public sealed class DeliveryPackageTests
     public void The_archive_with_references_matches_its_golden_hash()
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both));
-        Assert.Equal("07b906c8e4dd785d13500445e4e1ec656ccb3977c51a41d875045f60adf574c4", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archive)));
+        Assert.Equal("e6c926417f02ad56db3cc62f5c57cd94655e2c3b58f6d4bfe198abbca9ddb62d", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archive)));
     }
 
     [Fact]

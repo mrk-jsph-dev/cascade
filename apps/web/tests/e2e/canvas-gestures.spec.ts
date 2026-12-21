@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { tools } from './helpers'
+import { openLibrary } from './helpers'
 
 /** A blank design with two Services placed side by side, shown on the canvas with nothing selected. */
 async function twoCards(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const library = page.getByRole('complementary', { name: 'Components' })
   for (let index = 0; index < 2; index++) await library.getByRole('button', { name: /^Add Service / }).click()
   await library.getByRole('button', { name: 'Close panel' }).click()
@@ -17,10 +17,10 @@ const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 const selected = (page: Page): Locator => page.locator('.vue-flow__node-arch.selected')
 const transform = (page: Page): Promise<string> => page.locator('.vue-flow__viewport').evaluate(el => (el as HTMLElement).style.transform)
 
-/** A point on empty canvas, left of every card. */
+/** A point on empty canvas, left of every card and right of the build rail (76 px wide with its inset). */
 async function emptyPoint(page: Page): Promise<{ x: number, y: number }> {
   const pane = (await page.locator('.vue-flow').boundingBox())!
-  return { x: pane.x + 40, y: pane.y + pane.height / 2 }
+  return { x: pane.x + 110, y: pane.y + pane.height / 2 }
 }
 
 /** Corners just outside both cards' combined box. */

@@ -59,7 +59,14 @@
     "broker": "Message broker",
     "database": "Database",
     "cache": "Cache",
-    "external": "External API"
+    "external": "External API",
+    "function": "Function",
+    "objectStorage": "Object storage",
+    "webApp": "Web app",
+    "mobileApp": "Mobile app",
+    "cdn": "CDN",
+    "identityProvider": "Identity provider",
+    "custom": "Custom component"
   },
   "edgeKind": {
     "http": "HTTP",
@@ -67,7 +74,8 @@
     "consume": "Consume",
     "persistence": "SQL",
     "cache": "Cache",
-    "draft": "Draft"
+    "draft": "Draft",
+    "uses": "Uses"
   },
   "deliveryTarget": {
     "azure": "Azure"

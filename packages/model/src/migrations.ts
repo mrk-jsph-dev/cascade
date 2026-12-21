@@ -136,8 +136,30 @@ const v2ToV3: Migration = document => ({
     : {}),
 })
 
+/** Id of the page a version-3 document's layout moves to. */
+export const OVERVIEW_PAGE_ID = 'overview'
+
+/**
+ * Version 4 replaces the single `layout` with `pages`: each page has its own layout, viewport and
+ * annotations, and all pages share the one semantic model. The version-3 layout moves unchanged
+ * into one architecture page called "Overview" with no annotations, so nothing is lost or
+ * rearranged. A `layout` that is missing or not an object is carried into the page as it is, for
+ * the schema validator to report.
+ */
+const v3ToV4: Migration = (document) => {
+  // `pages` takes the place of `layout`, so the property order stays the schema's, which keeps the
+  // serialized form identical to the engine's.
+  const result: JsonObject = {}
+  for (const [key, value] of Object.entries(document)) {
+    if (key === 'layout') result.pages = [{ id: OVERVIEW_PAGE_ID, name: 'Overview', kind: 'architecture', layout: value, annotations: [] }]
+    else result[key] = key === 'schemaVersion' ? 4 : value
+  }
+  if (!('layout' in document)) result.pages = [{ id: OVERVIEW_PAGE_ID, name: 'Overview', kind: 'architecture', layout: undefined, annotations: [] }]
+  return result
+}
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

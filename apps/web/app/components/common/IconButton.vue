@@ -13,6 +13,7 @@ import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
  * `to` makes it a link to that route (rendered as an anchor, so it is announced as a link, and
  * marked current on that route); a disabled one renders as a disabled button, since anchors
  * cannot be disabled.
+ * `tooltipSide` places the tooltip, such as to the right of a vertical toolbar.
  * `focus()` is exposed so callers can return focus here after the region it controls closes.
  */
 const props = withDefaults(defineProps<{
@@ -26,7 +27,8 @@ const props = withDefaults(defineProps<{
   variant?: ButtonVariants['variant']
   size?: 'icon' | 'icon-sm' | 'icon-xs' | 'icon-lg'
   to?: string
-}>(), { variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, controls: undefined, to: undefined })
+  tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
+}>(), { tooltipSide: undefined, variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, controls: undefined, to: undefined })
 
 defineEmits<{ click: [event: MouseEvent] }>()
 
@@ -70,7 +72,7 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
             :aria-describedby="describedBy"
             :aria-keyshortcuts="props.shortcut ? toAriaKeyShortcuts(props.shortcut) : undefined"
             :disabled="!!props.disabledReason"
-            :class="props.pressed || props.expanded ? 'bg-elevated text-mint' : undefined"
+            :class="(props.pressed || props.expanded) && props.variant !== 'default' ? 'bg-elevated text-mint' : undefined"
             @click="$emit('click', $event)"
           >
             <component
@@ -79,7 +81,10 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
             />
           </Button>
         </TooltipTrigger>
-        <TooltipContent class="flex items-center gap-2">
+        <TooltipContent
+          :side="props.tooltipSide"
+          class="flex items-center gap-2"
+        >
           {{ props.label }}
           <span
             v-if="props.shortcut"

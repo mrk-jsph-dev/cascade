@@ -114,10 +114,11 @@ async function generate(): Promise<void> {
   }
 }
 
-// The same document the package would carry as architecture.json: the saved viewport is a view
-// preference, so it is reset as in the package.
+// The same document the package would carry as architecture.json: each page's saved viewport is a
+// view preference, so it is reset, and annotations are visual only, so they are left out, as in the
+// package.
 function exportArchitecture(): void {
-  const doc = { ...props.doc, layout: { ...props.doc.layout, viewport: { x: 0, y: 0, zoom: 1 } } }
+  const doc = { ...props.doc, pages: props.doc.pages.map(page => ({ ...page, layout: { ...page.layout, viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] })) }
   downloadText('architecture.json', serializeDocument(doc))
 }
 

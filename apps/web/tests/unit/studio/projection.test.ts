@@ -57,8 +57,8 @@ describe('edge labels and overlay chips', () => {
     const { chipBlocks, clearOfChips } = await import('~/studio/projection')
     const { NODE_HEIGHT, NODE_WIDTH } = await import('~/studio/documentEdits')
     const doc = example('ecommerce')
-    const nodeId = doc.layout.nodes[0]!.nodeId
-    const position = doc.layout.nodes[0]!
+    const nodeId = doc.pages[0]!.layout.nodes[0]!.nodeId
+    const position = doc.pages[0]!.layout.nodes[0]!
     const chip = { key: 'k', label: 'Scaling target undecided', tone: 'open' as const }
     const blocks = chipBlocks(doc, { nodes: new Map([[nodeId, [chip, { ...chip, key: 'k2' }]]]), edges: new Map(), boundaries: [] })
 

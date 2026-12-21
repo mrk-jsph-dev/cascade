@@ -47,8 +47,8 @@ export function createOutcome(doc: CascadeDocument, sourceId: string, kind: Node
  * undo step. Every id is allocated here, before `apply`, so redo recreates the same component and
  * connection.
  */
-export function addAndConnect(kind: NodeKind, position: { x: number, y: number }, sourceId: string, newId: IdSource = createId): { command: Command, nodeId: string } {
-  const { command: add, nodeId } = addNode(kind, position, newId)
+export function addAndConnect(kind: NodeKind, position: { x: number, y: number }, sourceId: string, newId: IdSource = createId, pageId?: string): { command: Command, nodeId: string } {
+  const { command: add, nodeId } = addNode(kind, position, newId, pageId)
   const edgeId = newId()
   const sameEdgeId = () => edgeId
   return {

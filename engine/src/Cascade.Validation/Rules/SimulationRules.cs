@@ -106,7 +106,7 @@ internal sealed class DistributionRule() : ValidationRule(
         }
     }
 
-    // Draft connections carry no simulation parameters; an empty set leaves nothing to check.
+    // Draft and uses connections carry no simulation parameters; an empty set leaves nothing to check.
     private static readonly EdgeSim DraftSim = new();
 
     internal static EdgeSim EdgeSimOf(Edge edge) => edge switch
@@ -116,7 +116,7 @@ internal sealed class DistributionRule() : ValidationRule(
         ConsumeEdge consume => consume.Sim,
         PersistenceEdge persistence => persistence.Sim,
         CacheEdge cache => cache.Sim,
-        DraftEdge => DraftSim,
+        DraftEdge or UsesEdge => DraftSim,
         _ => throw new ArgumentOutOfRangeException(nameof(edge), edge.GetType().Name, "Unknown edge type."),
     };
 
@@ -216,9 +216,10 @@ internal sealed class FaultTargetKindRule() : ValidationRule(
             for (int f = 0; f < scenario.Faults.Count; f++)
             {
                 Fault fault = scenario.Faults[f];
-                if (FaultTargets.Of(fault).EdgeId is { } edgeId && context.FindEdge(edgeId) is DraftEdge draft)
+                if (FaultTargets.Of(fault).EdgeId is { } edgeId && context.FindEdge(edgeId) is { } target and (DraftEdge or UsesEdge))
                 {
-                    report.AddForEdge($"Fault \"{fault.Id}\" in {scenario.Name} targets {context.EdgeLabel(draft)}, but draft connections are not simulated.", draft.Id, Invariant($"/simulation/scenarios/{s}/faults/{f}"));
+                    string what = target is DraftEdge ? "draft connections" : "uses relationships";
+                    report.AddForEdge($"Fault \"{fault.Id}\" in {scenario.Name} targets {context.EdgeLabel(target)}, but {what} are not simulated.", target.Id, Invariant($"/simulation/scenarios/{s}/faults/{f}"));
                     continue;
                 }
 
@@ -230,6 +231,7 @@ internal sealed class FaultTargetKindRule() : ValidationRule(
                 string? problem = (fault, node) switch
                 {
                     (_, TrafficSourceNode) => "traffic sources cannot fail",
+                    (_, DescriptiveNode) => "that kind of component is not simulated",
                     (BrokerDelayFault, not BrokerNode) => "broker delays apply only to message brokers",
                     (DatabaseSlowdownFault, not DatabaseNode) => "slowdowns apply only to databases",
                     _ => null,

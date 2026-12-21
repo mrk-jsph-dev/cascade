@@ -10,6 +10,7 @@ namespace Cascade.Model;
 [JsonDerivedType(typeof(PersistenceEdge), "persistence")]
 [JsonDerivedType(typeof(CacheEdge), "cache")]
 [JsonDerivedType(typeof(DraftEdge), "draft")]
+[JsonDerivedType(typeof(UsesEdge), "uses")]
 public abstract record Edge
 {
     /// <summary>Edge id.</summary>

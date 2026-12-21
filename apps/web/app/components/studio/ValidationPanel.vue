@@ -37,7 +37,17 @@ const issues = computed(() => (checked.value?.issues ?? []).filter(issue =>
 interface IssueGroup {
   key: string
   title: string
+  /** Where it shows, when the project has more than one page: "on Overview", or "on no page". */
+  where?: string
   issues: ValidationIssue[]
+}
+
+/** The pages showing all of `ends`, as a short phrase; only when the project has several pages. */
+function pageNames(ends: readonly string[]): string | undefined {
+  if (doc.value.pages.length < 2 || ends.length === 0) return undefined
+  const names = doc.value.pages.filter(p => ends.every(id => p.layout.nodes.some(n => n.nodeId === id))).map(p => p.name)
+  if (names.length === 0) return 'on no page'
+  return names.length > 2 ? `on ${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : `on ${names.join(', ')}`
 }
 
 const groups = computed<IssueGroup[]>(() => {
@@ -48,7 +58,9 @@ const groups = computed<IssueGroup[]>(() => {
     const key = node?.id ?? edge?.id ?? 'architecture'
     const title = node?.name
       ?? (edge ? `${doc.value.nodes.find(n => n.id === edge.source.nodeId)?.name} → ${doc.value.nodes.find(n => n.id === edge.target.nodeId)?.name}` : 'Architecture')
-    const group = byKey.get(key) ?? { key, title, issues: [] }
+    const ends = node ? [node.id] : edge ? [edge.source.nodeId, edge.target.nodeId] : []
+    const where = pageNames(ends)
+    const group = byKey.get(key) ?? { key, title, ...(where ? { where } : {}), issues: [] }
     group.issues.push(issue)
     byKey.set(key, group)
   }
@@ -172,6 +184,10 @@ const SEVERITY = {
       >
         <h3 class="text-xs font-semibold text-text">
           {{ group.title }}
+          <span
+            v-if="group.where"
+            class="font-normal text-text-muted"
+          >· {{ group.where }}</span>
         </h3>
         <ul class="grid gap-1">
           <li

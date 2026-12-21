@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { tools } from './helpers'
+import { openLibrary } from './helpers'
 
 async function openTemplate(page: Page, name: string): Promise<void> {
   await page.goto('/templates')
@@ -27,8 +27,7 @@ test('Escape closes the components panel on the Design page', async ({ page }) =
   await page.setViewportSize({ width: 1100, height: 900 })
   await openTemplate(page, 'Digital Wallet')
 
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).focus()
-  await page.keyboard.press('Enter')
+  await openLibrary(page)
   const drawer = page.getByRole('complementary', { name: 'Components' })
   await expect(drawer).toBeVisible()
 

@@ -1,18 +1,22 @@
 // Projects the document onto the canvas: one flow node per component, one background node per
 // group, one flow edge per connection. The canvas owns transient state (measured sizes, selection,
 // in-progress drags); everything else is derived from the document on each change.
-import type { CascadeDocument, Edge, Node as ModelNode, NodeKind } from '@cascade/model'
+import type { Annotation, CascadeDocument, ColorToken, CustomIcon, Edge, Node as ModelNode, NodeKind } from '@cascade/model'
 import type { Edge as FlowEdgeBase, Node } from '@xyflow/vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import type { ValidationIssue } from '~/engine/protocol'
 import { EDGE_KIND_LABEL, type ConnectionKind } from './connectionRules'
-import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
-import { NODE_KIND_INFO } from './nodeKinds'
+import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
+import { KIND_DEFINITION, KIND_LABEL, TONE_COLOR } from './kindCatalog'
 import type { OverlayChip } from './overlays'
 
 export interface ArchNodeData extends Record<string, unknown> {
   kind: NodeKind
   name: string
+  /** The component's own color, or its kind's default. */
+  color: ColorToken
+  /** A custom component's chosen icon. */
+  icon?: CustomIcon
   subtitle: string
   status: { kind: StatusKind, label: string } | null
   /** Overlay or review annotations shown under the card. */
@@ -21,6 +25,16 @@ export interface ArchNodeData extends Record<string, unknown> {
 
 export interface GroupNodeData extends Record<string, unknown> {
   name: string
+  /** Name of the page the group links to, if any. */
+  linkPageName?: string
+  linkPageId?: string
+}
+
+export interface AnnotationNodeData extends Record<string, unknown> {
+  annotation: Annotation
+  /** For an arrow, its points relative to the node's top left corner. */
+  points?: ReadonlyArray<{ x: number, y: number }>
+  linkPageName?: string
 }
 
 export interface ArchEdgeData extends Record<string, unknown> {
@@ -51,9 +65,9 @@ const LABEL_HALF_WIDTH = 40
 const LABEL_HALF_HEIGHT = 12
 
 /** Where each annotated card's chips sit. */
-export function chipBlocks(doc: CascadeDocument, annotations: CanvasAnnotations | undefined): ChipBlock[] {
+export function chipBlocks(doc: CascadeDocument, annotations: CanvasAnnotations | undefined, pageId?: string): ChipBlock[] {
   if (!annotations) return []
-  const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
+  const positions = new Map(layoutOf(doc, pageId).nodes.map(p => [p.nodeId, p]))
   const blocks: ChipBlock[] = []
   for (const [nodeId, chips] of annotations.nodes) {
     const position = positions.get(nodeId)
@@ -96,6 +110,16 @@ export interface CanvasAnnotations {
 export const GROUP_NODE_PREFIX = 'group:'
 /** Boundary nodes drawn by an overlay; like groups they are not components. */
 export const BOUNDARY_NODE_PREFIX = 'boundary:'
+/** Annotation nodes (shapes, text, notes, arrows); never components. */
+export const ANNOTATION_NODE_PREFIX = 'annotation:'
+
+/** Whether a flow node id is a component's (not a group, boundary or annotation). */
+export function isComponentNodeId(id: string): boolean {
+  return !id.startsWith(GROUP_NODE_PREFIX) && !id.startsWith(BOUNDARY_NODE_PREFIX) && !id.startsWith(ANNOTATION_NODE_PREFIX)
+}
+
+/** Padding around an arrow's points inside its node, so its head and stroke are not clipped. */
+export const ARROW_PADDING = 12
 
 /** Fields of a flow node or edge the canvas maintains; carried over when the projection is rebuilt. */
 export interface CanvasState {
@@ -108,7 +132,8 @@ export interface CanvasState {
 export type ArchFlowNode = Node<ArchNodeData, 'arch'>
 export type GroupFlowNode = Node<GroupNodeData, 'archGroup'>
 export type BoundaryFlowNode = Node<BoundaryNodeData, 'archBoundary'>
-export type FlowNode = ArchFlowNode | GroupFlowNode | BoundaryFlowNode
+export type AnnotationFlowNode = Node<AnnotationNodeData, 'annotation'>
+export type FlowNode = ArchFlowNode | GroupFlowNode | BoundaryFlowNode | AnnotationFlowNode
 export type FlowEdge = FlowEdgeBase<ArchEdgeData, 'arch'>
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -143,7 +168,26 @@ export function nodeSubtitle(node: ModelNode, doc: CascadeDocument): string {
       return `Redis-compatible · TTL ${formatDuration(node.spec.ttlMs)}`
     case 'external':
       return node.spec.baseUrlEnvVar
+    case 'custom':
+      return node.spec.label ? `${node.spec.label} · not simulated` : 'Custom · not simulated'
+    case 'webApp':
+    case 'mobileApp':
+    case 'function':
+    case 'identityProvider':
+    case 'objectStorage':
+    case 'cdn':
+      return `${KIND_LABEL[node.kind]} · not simulated`
   }
+}
+
+/** The color a component is drawn in: its own, or its kind's default. */
+export function nodeColor(node: ModelNode): ColorToken {
+  return node.color ?? TONE_COLOR[KIND_DEFINITION[node.kind].tone]
+}
+
+/** The label of a component's kind, as cards and screen readers name it. */
+export function kindName(node: ModelNode): string {
+  return node.kind === 'custom' && node.spec.label ? node.spec.label : KIND_LABEL[node.kind]
 }
 
 export interface IssueSummary {
@@ -199,6 +243,8 @@ export function edgeHandles(source: { x: number, y: number }, target: { x: numbe
 
 export interface ProjectionInput {
   doc: CascadeDocument
+  /** The page shown; only its components, connections between them and annotations are projected. */
+  pageId?: string
   issues: readonly ValidationIssue[]
   /** False until the first report for this document arrives; statuses are hidden until then. */
   validated: boolean
@@ -221,19 +267,23 @@ function chipText(chips: readonly OverlayChip[] | undefined): string {
 
 export function projectNodes(input: ProjectionInput): FlowNode[] {
   const { doc, editable } = input
-  const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
+  const layout = layoutOf(doc, input.pageId)
+  const page = doc.pages.find(p => p.layout === layout)
+  const pageNames = new Map(doc.pages.map(p => [p.id, p.name]))
+  const positions = new Map(layout.nodes.map(p => [p.nodeId, p]))
   const { nodes: issuesByNode } = summarizeIssues(input.issues)
   const result: FlowNode[] = []
 
-  for (const bounds of doc.layout.groups) {
+  for (const bounds of layout.groups) {
     const group = doc.groups.find(g => g.id === bounds.groupId)
     if (!group) continue
     const id = `${GROUP_NODE_PREFIX}${group.id}`
+    const linkPageName = group.linkPageId === undefined ? undefined : pageNames.get(group.linkPageId)
     result.push(carry<GroupFlowNode>({
       id,
       type: 'archGroup',
       position: { x: bounds.x, y: bounds.y },
-      data: { name: group.name },
+      data: { name: group.name, ...(linkPageName === undefined ? {} : { linkPageName, linkPageId: group.linkPageId }) },
       width: bounds.width,
       height: bounds.height,
       draggable: false,
@@ -268,37 +318,103 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
     })
   }
 
-  doc.nodes.forEach((node, index) => {
-    const position = positions.get(node.id) ?? { x: index * 280, y: 0 }
+  for (const annotation of page?.annotations ?? []) result.push(projectAnnotation(annotation, editable, pageNames, input.previousNodes))
+
+  for (const node of doc.nodes) {
+    const position = positions.get(node.id)
+    if (!position) continue
     const status = nodeStatus(issuesByNode.get(node.id), input.validated)
     result.push(carry<ArchFlowNode>({
       id: node.id,
       type: 'arch',
       position: { x: position.x, y: position.y },
-      data: { kind: node.kind, name: node.name, subtitle: input.compact ? NODE_KIND_INFO[node.kind].label : nodeSubtitle(node, doc), status, chips: input.annotations?.nodes.get(node.id) },
+      data: {
+        kind: node.kind,
+        name: node.name,
+        color: nodeColor(node),
+        ...(node.kind === 'custom' ? { icon: node.spec.icon } : {}),
+        subtitle: input.compact ? kindName(node) : nodeSubtitle(node, doc),
+        status,
+        chips: input.annotations?.nodes.get(node.id),
+      },
       // The card has a fixed size. Declaring it lets the flow lay out and show the node at once,
       // including after the projection is rebuilt, instead of hiding it until it is re-measured.
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       draggable: editable,
       connectable: editable,
-      ariaLabel: `${node.name}, ${node.kind}${status ? `, ${status.label}` : ''}${chipText(input.annotations?.nodes.get(node.id))}`,
+      ariaLabel: `${node.name}, ${kindName(node)}${status ? `, ${status.label}` : ''}${chipText(input.annotations?.nodes.get(node.id))}`,
     }, input.previousNodes.get(node.id)))
-  })
+  }
   return result
+}
+
+const SHAPE_NAME: Record<Annotation['shape'], string> = {
+  rectangle: 'Rectangle', ellipse: 'Ellipse', diamond: 'Diamond', text: 'Text', note: 'Note', arrow: 'Arrow',
+}
+
+/** A screen-reader name for an annotation: its shape and the start of its text. */
+export function annotationLabel(annotation: Annotation): string {
+  const text = annotation.text.replace(/\s+/g, ' ').trim()
+  return text ? `${SHAPE_NAME[annotation.shape]}: ${text.length > 60 ? `${text.slice(0, 59)}…` : text}` : SHAPE_NAME[annotation.shape]
+}
+
+/** The rectangle an arrow's points span, padded so its head is not clipped. */
+export function arrowBox(points: ReadonlyArray<{ x: number, y: number }>): { x: number, y: number, width: number, height: number } {
+  const xs = points.map(p => p.x)
+  const ys = points.map(p => p.y)
+  const x = Math.min(...xs) - ARROW_PADDING
+  const y = Math.min(...ys) - ARROW_PADDING
+  return { x, y, width: Math.max(...xs) + ARROW_PADDING - x, height: Math.max(...ys) + ARROW_PADDING - y }
+}
+
+function projectAnnotation(annotation: Annotation, editable: boolean, pageNames: ReadonlyMap<string, string>, previous: ReadonlyMap<string, CanvasState>): AnnotationFlowNode {
+  const id = `${ANNOTATION_NODE_PREFIX}${annotation.id}`
+  const linkPageName = annotation.linkPageId === undefined ? undefined : pageNames.get(annotation.linkPageId)
+  if (annotation.shape === 'arrow') {
+    const points = annotation.points ?? []
+    const box = arrowBox(points.length > 0 ? points : [{ x: 0, y: 0 }])
+    return carry<AnnotationFlowNode>({
+      id,
+      type: 'annotation',
+      position: { x: box.x, y: box.y },
+      data: { annotation, points: points.map(p => ({ x: p.x - box.x, y: p.y - box.y })) },
+      // The node's box only frames the arrow; only its stroke takes the pointer (see AnnotationNode).
+      class: 'annotation-arrow',
+      width: box.width,
+      height: box.height,
+      draggable: editable,
+      connectable: false,
+      zIndex: 1,
+      ariaLabel: annotationLabel(annotation),
+    }, previous.get(id))
+  }
+  return carry<AnnotationFlowNode>({
+    id,
+    type: 'annotation',
+    position: { x: annotation.x ?? 0, y: annotation.y ?? 0 },
+    data: { annotation, ...(linkPageName === undefined ? {} : { linkPageName }) },
+    width: annotation.width ?? 120,
+    height: annotation.height ?? 60,
+    draggable: editable,
+    connectable: false,
+    zIndex: -1,
+    ariaLabel: `${annotationLabel(annotation)}${linkPageName ? `, links to page ${linkPageName}` : ''}`,
+  }, previous.get(id))
 }
 
 export function projectEdges(input: ProjectionInput): FlowEdge[] {
   const { doc } = input
-  const positions = new Map(doc.layout.nodes.map(p => [p.nodeId, p]))
+  const positions = new Map(layoutOf(doc, input.pageId).nodes.map(p => [p.nodeId, p]))
   const names = new Map(doc.nodes.map(n => [n.id, n.name]))
   // Like node statuses, edge problems wait for a report on the current document, so an edit
   // never shows the previous report's markers on a changed graph.
   const { edges: issuesByEdge } = summarizeIssues(input.validated ? input.issues : [])
-  const avoid = chipBlocks(doc, input.annotations)
-  return doc.edges.map((edge: Edge) => {
-    const source = positions.get(edge.source.nodeId) ?? { x: 0, y: 0 }
-    const target = positions.get(edge.target.nodeId) ?? { x: 0, y: 0 }
+  const avoid = chipBlocks(doc, input.annotations, input.pageId)
+  // Only connections whose two ends are both on the page are drawn there.
+  return doc.edges.filter(edge => positions.has(edge.source.nodeId) && positions.has(edge.target.nodeId)).map((edge: Edge) => {
+    const source = positions.get(edge.source.nodeId)!
+    const target = positions.get(edge.target.nodeId)!
     const issues = issuesByEdge.get(edge.id)
     const label = EDGE_KIND_LABEL[edge.kind]
     return carry<FlowEdge>({
@@ -313,7 +429,9 @@ export function projectEdges(input: ProjectionInput): FlowEdge[] {
       domAttributes: { tabindex: 0 },
       ariaLabel: (edge.kind === 'draft'
         ? `Draft connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}${edge.spec.intent ? `: ${edge.spec.intent}` : ''}, meaning not chosen`
-        : `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`) + chipText(input.annotations?.edges.get(edge.id)),
+        : edge.kind === 'uses'
+          ? `${names.get(edge.source.nodeId)} uses ${names.get(edge.target.nodeId)}${edge.spec.description ? `: ${edge.spec.description}` : ''}, not simulated`
+          : `${label} connection from ${names.get(edge.source.nodeId)} to ${names.get(edge.target.nodeId)}`) + chipText(input.annotations?.edges.get(edge.id)),
     }, input.previousEdges.get(edge.id))
   })
 }

@@ -104,7 +104,7 @@ public sealed class PlanSecurityTests
 
         Assert.Empty(svg.Descendants(ns + "script"));
         Assert.DoesNotContain(svg.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName.StartsWith("on", StringComparison.Ordinal)));
-        Assert.Equal("</title><script>alert(1)</script> architecture", svg.Root!.Element(ns + "title")!.Value);
+        Assert.Equal("</title><script>alert(1)</script>: Overview", svg.Root!.Element(ns + "title")!.Value);
         Assert.Contains(svg.Descendants(ns + "text"), t => t.Value.StartsWith("<g onload=", StringComparison.Ordinal));
     }
 

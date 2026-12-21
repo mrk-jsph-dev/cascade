@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { backToProjects, fitCanvas, fromMore, openSidebar, showView, tools } from './helpers'
+import { backToProjects, choosePicker, fitCanvas, fromMore, openLibrary, openSidebar, showView } from './helpers'
 
 test('opening and leaving a fresh sketch creates no saved project', async ({ page }) => {
   await page.goto('/')
@@ -18,11 +18,11 @@ test('desktop library and inspector toggle independently without losing canvas s
   await page.goto('/app/sketch')
   const library = page.getByRole('complementary', { name: 'Components' })
   const inspector = page.getByRole('complementary', { name: 'Details' })
-  const add = tools(page).getByRole('button', { name: 'More components', exact: true })
+  const add = choosePicker(page)
 
   await expect(library).toBeHidden()
   await expect(inspector).toBeHidden()
-  await add.click()
+  await openLibrary(page)
   await library.getByRole('button', { name: /^Add Service / }).click()
   const node = page.locator('.vue-flow__node-arch')
   await expect(node).toHaveCount(1)
@@ -59,10 +59,10 @@ test('desktop library and inspector toggle independently without losing canvas s
 test('floating sketch tools remain available at tablet and phone widths', async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 800 })
   await page.goto('/app/sketch')
-  const add = tools(page).getByRole('button', { name: 'More components', exact: true })
+  const add = choosePicker(page)
   const library = page.getByRole('dialog', { name: 'Components' })
 
-  await add.click()
+  await openLibrary(page)
   await library.getByRole('button', { name: /^Add Service / }).click()
   // The drawer stays open for further adds until Done.
   await library.getByRole('button', { name: 'Done', exact: true }).click()
@@ -79,7 +79,7 @@ test('floating sketch tools remain available at tablet and phone widths', async 
   await expect(connect).toBeVisible()
   // The header swaps to its compact form from a media query, a frame after the resize.
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
-  await add.click()
+  await openLibrary(page)
   await expect(library.getByRole('searchbox')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(add).toBeFocused()
@@ -93,11 +93,10 @@ test('a narrow sketch can be saved, connected and reopened while persistence app
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
   await showView(page, 'Outline')
-  const add = tools(page).getByRole('button', { name: 'More components', exact: true })
+  const add = choosePicker(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
 
-  await add.focus()
-  await page.keyboard.press('Enter')
+  await openLibrary(page)
   await expect(page.getByRole('dialog', { name: 'Components' })).toBeVisible()
   await expect(palette.getByRole('searchbox')).toBeFocused()
   await palette.getByRole('button', { name: /^Add Service / }).click()
@@ -126,7 +125,7 @@ test('reconnects a selected edge using the endpoint picker and undoes the change
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
   await showView(page, 'Outline')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
   await palette.getByRole('button', { name: /^Add Service / }).click()
   await palette.getByRole('button', { name: /^Add Database / }).click()
@@ -151,7 +150,7 @@ async function exportArchitecture(page: Page) {
   const download = await pendingDownload
   return JSON.parse(await readFile((await download.path())!, 'utf8')) as {
     nodes: { kind: string }[]
-    layout: { nodes: { x: number, y: number }[] }
+    pages: { layout: { nodes: { x: number, y: number }[] } }[]
   }
 }
 
@@ -168,7 +167,7 @@ test('a failed first write allows export and explicit retry without duplicate pr
     }
   })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   await page.getByRole('button', { name: /^Add Service / }).click()
   const retry = page.getByRole('button', { name: 'Retry save' })
   await expect(retry).toBeVisible()
@@ -186,7 +185,7 @@ test('a failed first write allows export and explicit retry without duplicate pr
 test('multiple placements during the initial save reopen as one project', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   // The library loads on first opening; wait for its entries before clicking them synchronously.
   await expect(page.getByRole('complementary', { name: 'Components' }).locator('[data-kind="database"]')).toBeVisible()
   await page.getByRole('complementary', { name: 'Components' }).evaluate((palette) => {
@@ -203,7 +202,7 @@ test('multiple placements during the initial save reopen as one project', async 
 test('keyboard rename edits the name on the card while the inspector shows another tab, and keyboard movement persists and undoes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   await page.getByRole('button', { name: /^Add Service / }).click()
   await openSidebar(page, 'Details')
   await page.getByRole('tab', { name: 'Operations' }).click()
@@ -217,16 +216,16 @@ test('keyboard rename edits the name on the card while the inspector shows anoth
   await expect(node).toBeFocused()
   await expect(page.getByRole('tab', { name: 'Operations' })).toHaveAttribute('aria-selected', 'true')
 
-  const initial = (await exportArchitecture(page)).layout.nodes[0]!
+  const initial = (await exportArchitecture(page)).pages[0]!.layout.nodes[0]!
   await node.focus()
   await page.keyboard.press('ArrowRight')
-  expect((await exportArchitecture(page)).layout.nodes[0]!.x).toBe(initial.x + 10)
+  expect((await exportArchitecture(page)).pages[0]!.layout.nodes[0]!.x).toBe(initial.x + 10)
   await page.getByRole('button', { name: 'Undo' }).click()
-  expect((await exportArchitecture(page)).layout.nodes[0]!.x).toBe(initial.x)
+  expect((await exportArchitecture(page)).pages[0]!.layout.nodes[0]!.x).toBe(initial.x)
   await page.getByRole('button', { name: 'Redo' }).click()
   await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
   await page.reload()
-  expect((await exportArchitecture(page)).layout.nodes[0]!.x).toBe(initial.x + 10)
+  expect((await exportArchitecture(page)).pages[0]!.layout.nodes[0]!.x).toBe(initial.x + 10)
 })
 
 test('endpoint drops preserve the edge id, support one-step undo, and refuse an incompatible endpoint without flipping or drafting', async ({ page }) => {
@@ -234,7 +233,7 @@ test('endpoint drops preserve the edge id, support one-step undo, and refuse an 
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
   await showView(page, 'Outline')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
   for (const kind of ['Service', 'Database', 'Service', 'Database']) {
     await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
@@ -291,7 +290,7 @@ test('a refused pair can be connected as a draft, which stays unsimulated until 
   await expect(inspector.getByTestId('design-readiness')).toContainText('Conceptual draft')
 
   await showView(page, 'Outline')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
   await palette.getByRole('button', { name: /^Add Database / }).click()
   await palette.getByRole('button', { name: /^Add Service / }).click()
@@ -322,7 +321,7 @@ test('a refused pair can be connected as a draft, which stays unsimulated until 
 test('refining a draft keeps its identity and undoes in one step', async ({ page }) => {
   await page.goto('/app/sketch')
   await showView(page, 'Outline')
-  await tools(page).getByRole('button', { name: 'More components', exact: true }).click()
+  await openLibrary(page)
   const palette = page.getByRole('complementary', { name: 'Components' })
   await palette.getByRole('button', { name: /^Add Service / }).click()
   await palette.getByRole('button', { name: /^Add Database / }).click()

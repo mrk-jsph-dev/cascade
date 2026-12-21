@@ -95,9 +95,9 @@ test.describe('editor frame', () => {
     await page.locator('#main').focus()
     await page.keyboard.press('o')
     await expect(page.locator('.vue-flow')).toHaveCount(0)
-    // The tool island stays: its canvas tools say why they are unavailable; More components works.
+    // The tool island stays: its canvas tools say why they are unavailable; the component picker works.
     await expect(tools(page).getByRole('button', { name: 'Pan' })).toBeDisabled()
-    await expect(tools(page).getByRole('button', { name: 'More components' })).toBeEnabled()
+    await expect(tools(page).getByRole('button', { name: 'Add component' })).toBeEnabled()
     await showView(page, 'Canvas')
     await expect(page.locator('.vue-flow')).toHaveCount(1)
   })
@@ -148,13 +148,14 @@ test.describe('editor frame', () => {
   }
 
   for (const width of [1280, 1440]) {
-    test(`at ${width} px the outline view starts below the tool island`, async ({ page }) => {
+    test(`at ${width} px the outline view starts clear of the build rail`, async ({ page }) => {
       await blank(page, width)
       await firstSave(page)
       await showView(page, 'Outline')
-      const island = (await tools(page).boundingBox())!
+      const rail = (await tools(page).boundingBox())!
       const heading = (await page.getByRole('heading', { level: 2, name: 'Outline', exact: true }).boundingBox())!
-      expect(heading.y).toBeGreaterThanOrEqual(island.y + island.height)
+      const clear = heading.x >= rail.x + rail.width || heading.y + heading.height <= rail.y || heading.y >= rail.y + rail.height
+      expect(clear).toBe(true)
     })
   }
 })

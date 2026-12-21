@@ -39,7 +39,21 @@ export type VersionString = string
  * via the `definition` "Node".
  */
 export type Node =
-  TrafficSourceNode | GatewayNode | ServiceNode | WorkerNode | BrokerNode | DatabaseNode | CacheNode | ExternalNode
+  | TrafficSourceNode
+  | GatewayNode
+  | ServiceNode
+  | WorkerNode
+  | BrokerNode
+  | DatabaseNode
+  | CacheNode
+  | ExternalNode
+  | WebAppNode
+  | MobileAppNode
+  | FunctionNode
+  | IdentityProviderNode
+  | ObjectStorageNode
+  | CdnNode
+  | CustomNode
 /**
  * Lower-case kebab-case name used to derive generated identifiers.
  *
@@ -47,6 +61,13 @@ export type Node =
  * via the `definition` "Slug".
  */
 export type Slug = string
+/**
+ * One of Cascade's named colors. Absent on a component means its kind's default color. Color is never the only signal: the kind icon and label stay.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ColorToken".
+ */
+export type ColorToken = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet'
 /**
  * Latency distribution sampled by the simulation.
  *
@@ -88,9 +109,14 @@ export type DurationMs = number
 export type Probability = number
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CustomIcon".
+ */
+export type CustomIcon = 'box' | 'cpu' | 'database' | 'file' | 'globe' | 'lock' | 'search' | 'user' | 'bell' | 'chart'
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Edge".
  */
-export type Edge = HttpEdge | PublishEdge | ConsumeEdge | PersistenceEdge | CacheEdge | DraftEdge
+export type Edge = HttpEdge | PublishEdge | ConsumeEdge | PersistenceEdge | CacheEdge | DraftEdge | UsesEdge
 /**
  * One short line of free text.
  *
@@ -99,10 +125,29 @@ export type Edge = HttpEdge | PublishEdge | ConsumeEdge | PersistenceEdge | Cach
  */
 export type Statement = string
 /**
+ * Stable identifier, unique within its collection in the document.
+ */
+export type Id1 = string
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PageKind".
+ */
+export type PageKind = 'architecture' | 'planning'
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Coordinate".
  */
 export type Coordinate = number
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "AnnotationShape".
+ */
+export type AnnotationShape = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'note' | 'arrow'
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "AnnotationText".
+ */
+export type AnnotationText = string
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "TrafficPattern".
@@ -186,7 +231,22 @@ export type QualityAttribute =
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "NodeKind".
  */
-export type NodeKind = 'trafficSource' | 'gateway' | 'service' | 'worker' | 'broker' | 'database' | 'cache' | 'external'
+export type NodeKind =
+  | 'trafficSource'
+  | 'gateway'
+  | 'service'
+  | 'worker'
+  | 'broker'
+  | 'database'
+  | 'cache'
+  | 'external'
+  | 'webApp'
+  | 'mobileApp'
+  | 'function'
+  | 'identityProvider'
+  | 'objectStorage'
+  | 'cdn'
+  | 'custom'
 /**
  * Kinds of confirmed relationships. A draft edge is not one of them.
  *
@@ -196,11 +256,11 @@ export type NodeKind = 'trafficSource' | 'gateway' | 'service' | 'worker' | 'bro
 export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
 
 /**
- * A Cascade architecture document, schema version 2. Visual placement (layout), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
+ * A Cascade architecture document, schema version 4. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 3
+  schemaVersion: 4
   id: Id
   name: DisplayName
   description: Description
@@ -227,7 +287,10 @@ export interface CascadeDocument {
    * @maxItems 200
    */
   contracts: Contract[]
-  layout: Layout
+  /**
+   * @maxItems 20
+   */
+  pages: Page[]
   simulation: Simulation
   implementation: Implementation
   design: Design
@@ -252,6 +315,7 @@ export interface TrafficSourceNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: TrafficSourceSpec
   sim: EmptySim
 }
@@ -279,6 +343,7 @@ export interface GatewayNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: GatewaySpec
   sim: LatencySim
 }
@@ -344,6 +409,7 @@ export interface ServiceNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: ServiceSpec
   sim: ProcessingSim
 }
@@ -505,6 +571,7 @@ export interface WorkerNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: WorkerSpec
   sim: ProcessingSim
 }
@@ -536,6 +603,7 @@ export interface BrokerNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: BrokerSpec
   sim: BrokerSim
 }
@@ -585,6 +653,7 @@ export interface DatabaseNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: DatabaseSpec
   sim: DatabaseSim
 }
@@ -617,6 +686,7 @@ export interface CacheNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: CacheSpec
   sim: CacheSim
 }
@@ -648,6 +718,7 @@ export interface ExternalNode {
   name: DisplayName
   slug: Slug
   groupId?: Id
+  color?: ColorToken
   spec: ExternalSpec
   sim: ExternalSim
 }
@@ -668,6 +739,133 @@ export interface ExternalSpec {
 export interface ExternalSim {
   latency: Distribution
   errorProbability: Probability
+}
+/**
+ * Browser front end. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "WebAppNode".
+ */
+export interface WebAppNode {
+  kind: 'webApp'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "EmptySpec".
+ */
+export interface EmptySpec {}
+/**
+ * Mobile client app. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "MobileAppNode".
+ */
+export interface MobileAppNode {
+  kind: 'mobileApp'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Function run on demand by an event or request. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "FunctionNode".
+ */
+export interface FunctionNode {
+  kind: 'function'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Service that signs users in and issues tokens. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "IdentityProviderNode".
+ */
+export interface IdentityProviderNode {
+  kind: 'identityProvider'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Store for files and other unstructured objects. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ObjectStorageNode".
+ */
+export interface ObjectStorageNode {
+  kind: 'objectStorage'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Content delivery network that serves cached content from locations near users. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CdnNode".
+ */
+export interface CdnNode {
+  kind: 'cdn'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Component the designer names and describes. Exported as custom; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CustomNode".
+ */
+export interface CustomNode {
+  kind: 'custom'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  spec: CustomSpec
+  sim: EmptySim
+}
+/**
+ * label says what the component is, in the designer's words (for example: Search index); icon picks one of Cascade's generic icons.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CustomSpec".
+ */
+export interface CustomSpec {
+  label?: DisplayName
+  icon: CustomIcon
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -728,11 +926,6 @@ export interface ChannelEndpoint {
   nodeId: Id
   channelId: Id
 }
-/**
- * This interface was referenced by `CascadeDocument`'s JSON-Schema
- * via the `definition` "EmptySpec".
- */
-export interface EmptySpec {}
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ConsumeEdge".
@@ -802,12 +995,35 @@ export interface DraftEdgeSpec {
   intent?: Statement
 }
 /**
+ * A described relationship with a component Cascade does not simulate (a web app, CDN, custom component and so on). It is listed in the plan but never simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "UsesEdge".
+ */
+export interface UsesEdge {
+  kind: 'uses'
+  id: Id
+  source: NodeEndpoint
+  target: NodeEndpoint
+  spec: UsesEdgeSpec
+}
+/**
+ * description says what the relationship is for, in the designer's words.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "UsesEdgeSpec".
+ */
+export interface UsesEdgeSpec {
+  description?: Statement
+}
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Group".
  */
 export interface Group {
   id: Id
   name: DisplayName
+  linkPageId?: Id1
 }
 /**
  * Data shape exchanged between components. Serialized as camelCase JSON; carries no business rules.
@@ -839,7 +1055,23 @@ export interface ContractField {
   required: boolean
 }
 /**
- * Visual placement only; never affects simulation or generation.
+ * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a planning page holds only annotations. Pages are in display order.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Page".
+ */
+export interface Page {
+  id: Id
+  name: DisplayName
+  kind: PageKind
+  layout: Layout
+  /**
+   * @maxItems 200
+   */
+  annotations: Annotation[]
+}
+/**
+ * Visual placement on one page only; never affects simulation or planning content. Every node listed is shown on the page.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Layout".
@@ -883,6 +1115,36 @@ export interface Viewport {
   x: Coordinate
   y: Coordinate
   zoom: number
+}
+/**
+ * A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Annotation".
+ */
+export interface Annotation {
+  id: Id
+  shape: AnnotationShape
+  x?: Coordinate
+  y?: Coordinate
+  width?: number
+  height?: number
+  /**
+   * @maxItems 32
+   */
+  points?: Point[]
+  text: AnnotationText
+  color?: ColorToken
+  includeInPlan?: boolean
+  linkPageId?: Id
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Point".
+ */
+export interface Point {
+  x: Coordinate
+  y: Coordinate
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema

@@ -33,7 +33,7 @@ describe('addNode', () => {
     const second = addNode('service', { x: 300, y: 0 }, ids)
     const doc = run(blank(), first.command, second.command)
     expect(doc.nodes.map(n => [n.name, n.slug])).toEqual([['Service', 'service'], ['Service 2', 'service-2']])
-    expect(doc.layout.nodes[0]).toEqual({ nodeId: first.nodeId, x: 10, y: 21 })
+    expect(doc.pages[0]!.layout.nodes[0]).toEqual({ nodeId: first.nodeId, x: 10, y: 21 })
     expectLoadable(doc)
   })
 
@@ -99,7 +99,7 @@ describe('reconnect', () => {
     const before = store.document.value
     expect(store.execute(reconnect(call.edgeId, gateway.nodeId, original.target.nodeId)).ok).toBe(true)
     expect(store.document.value.edges.at(-1)).toMatchObject({ id: call.edgeId, target: original.target, spec: { timeoutMs: 3000 } })
-    expect(store.undo()).toBe(true)
+    expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(before)
   })
 })
@@ -150,12 +150,12 @@ describe('component clipboard', () => {
 
   it('distributes selected components without moving the endpoints', () => {
     const doc = example('ecommerce')
-    const selected = doc.layout.nodes.slice(0, 3).map(position => position.nodeId)
+    const selected = doc.pages[0]!.layout.nodes.slice(0, 3).map(position => position.nodeId)
     const after = arrangeComponents(doc, selected, 'distribute-y').apply(doc)
-    const coordinates = doc.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
-    const actual = after.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
+    const coordinates = doc.pages[0]!.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
+    const actual = after.pages[0]!.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
     expect(actual).toEqual([coordinates[0], Math.round((coordinates[0]! + coordinates[2]!) / 2), coordinates[2]])
-    expect(after.layout.nodes.slice(3)).toEqual(doc.layout.nodes.slice(3))
+    expect(after.pages[0]!.layout.nodes.slice(3)).toEqual(doc.pages[0]!.layout.nodes.slice(3))
   })
 })
 
@@ -183,7 +183,7 @@ describe('deleteElements', () => {
     const next = deleteElements({ nodeIds: ['n-provider', 'n-payments', 'n-payments-db'], edgeIds: [] }).apply(example('ecommerce'))
     expect(next.simulation.scenarios[1]!.faults).toEqual([])
     expect(next.groups).toEqual([])
-    expect(next.layout.groups).toEqual([])
+    expect(next.pages[0]!.layout.groups).toEqual([])
     expectLoadable(next)
   })
 
@@ -201,10 +201,10 @@ describe('groups', () => {
     const doc = example('ecommerce')
     const { command, groupId } = groupNodes(['n-orders', 'n-orders-db'], () => 'g-new')
     const grouped = command.apply(doc)
-    const bounds = grouped.layout.groups.find(g => g.groupId === groupId)!
+    const bounds = grouped.pages[0]!.layout.groups.find(g => g.groupId === groupId)!
     expect(bounds).toEqual({ groupId, x: 520 - 24, y: 240 - 24 - 28, width: NODE_WIDTH + 48, height: 180 + NODE_HEIGHT + 24 + 24 + 28 })
     const moved = moveNodes([{ nodeId: 'n-orders-db', x: 600, y: 500 }]).apply(grouped)
-    expect(moved.layout.groups.find(g => g.groupId === groupId)!.height).toBe(260 + NODE_HEIGHT + 76)
+    expect(moved.pages[0]!.layout.groups.find(g => g.groupId === groupId)!.height).toBe(260 + NODE_HEIGHT + 76)
     expectLoadable(moved)
   })
 
