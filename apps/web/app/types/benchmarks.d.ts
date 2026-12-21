@@ -21,7 +21,6 @@ export interface EngineBenchmarkResults {
   binary?: RunMeasurement
   json?: RunMeasurement
   cancelLatencyMs?: number
-  generation?: { sha256: string, bytes: number, ms: number }
   error?: string
 }
 

@@ -2,7 +2,7 @@
 // for each. Options come only from the engine's catalog (dependency categories, target frameworks
 // and deployment targets); nothing is suggested that the catalog does not list.
 import type { CapabilityGroup, Node, TechnologySelection } from '@cascade/model'
-import type { CatalogBundle, SupportStatus } from '~/engine/generation'
+import type { CatalogBundle, SupportStatus } from '~/engine/catalog'
 import { CAPABILITY_LABEL } from './designLabels'
 
 export interface TechnologyOption {
@@ -66,7 +66,7 @@ export function capabilitiesFor(node: Node, catalog: CatalogBundle): CapabilityC
     result.push({
       capability: 'language-framework',
       label: CAPABILITY_LABEL['language-framework'],
-      description: 'C# on .NET; the release generated projects target.',
+      description: 'C# on .NET, from the releases in Cascade\'s catalog.',
       options: frameworks.map(f => ({ id: f.id, label: `C# · ${f.label}`, description: f.note, disabledReason: f.status === 'blocked' ? f.note : unavailable(f.status, f.note) })),
       catalogDefault: frameworks.find(f => f.status === 'recommended')?.id,
     })

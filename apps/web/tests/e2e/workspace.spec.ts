@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { backToProjects, fromMore } from './helpers'
+import { backToProjects } from './helpers'
 
 // Workspace flows against the static build. Every test starts with an empty browser profile
 // (Playwright gives each test a fresh context), so IndexedDB starts empty.
@@ -213,14 +213,21 @@ test('no WCAG 2.2 AA violations on an open project and the populated workspace',
   await expectNoAxeViolations(page)
 })
 
-test('every mode of a project is reachable: Simulate and Design link to each other, and the project menu opens the code scaffold', async ({ page }) => {
+test('every mode of a project is reachable: Simulate and Design link to each other, and an old Code scaffold link opens Design', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
   const modes = page.getByRole('navigation', { name: 'Mode' })
   await modes.getByRole('link', { name: 'Simulate' }).click()
   await expect(page).toHaveURL(/\/simulate$/)
   await modes.getByRole('link', { name: 'Design' }).click()
   await expect(page).toHaveURL(/\/design$/)
-  await fromMore(page, 'Code scaffold')
-  await expect(page).toHaveURL(/\/generate$/)
-  await expect(page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Code scaffold' })).toHaveAttribute('aria-current', 'page')
+  // Design links only to the other mode; the retired Code scaffold mode is gone.
+  await expect(modes.getByRole('link')).toHaveText([/^\s*Simulate$/])
+  await page.getByTestId('project-menu').click()
+  await expect(page.getByRole('menuitem', { name: 'Code scaffold' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Bookmarks to the retired page land on Design with a notice instead of a dead end.
+  await page.goto(page.url().replace(/\/design$/, '/generate'))
+  await expect(page).toHaveURL(/\/design$/)
+  await expect(page.getByText('Code scaffold export is no longer available.', { exact: false })).toBeVisible()
 })

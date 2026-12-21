@@ -152,7 +152,7 @@ public sealed partial class PlanPackageTests
         string readme = PlanPackageBuilder.Build(Fixtures.Load(name)).Files.Single(f => f.Path == "README.md").Content;
         string precedence = readme[readme.IndexOf("## Canonical data and precedence", StringComparison.Ordinal)..readme.IndexOf("## Decision labels", StringComparison.Ordinal)];
 
-        Assert.Contains("`implementation` holds settings for Cascade's separate code scaffold", precedence, StringComparison.Ordinal);
+        Assert.Contains("`implementation` holds settings kept from Cascade's retired code scaffold", precedence, StringComparison.Ordinal);
         Assert.Contains("`simulation` and each `sim` object hold simulation assumptions", precedence, StringComparison.Ordinal);
         Assert.Contains("Neither is a technology decision or a quality target of this plan", precedence, StringComparison.Ordinal);
         Assert.Contains("The components, connections and their settings are the design as drawn.", precedence, StringComparison.Ordinal);
@@ -168,7 +168,7 @@ public sealed partial class PlanPackageTests
 
         Assert.DoesNotContain("Not specified", readme, StringComparison.Ordinal);
         Assert.Contains("7. The design specifies technology choices, project structure, engineering patterns and quality requirements.", prompt, StringComparison.Ordinal);
-        Assert.Contains("10. Stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
+        Assert.Contains("9. Stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -197,11 +197,11 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "2536a50080a73492d7944e5f31d7773d3f5fb677580d8cb6f9d19b9a507d7e20")]
-    [InlineData("delegated-only", "f325f502c23a4474db388128e45b02b9deafa8c8ec02d6bf2efd3fc322a3aadb")]
-    [InlineData("draft-only", "f34b6c30041068e883fc451ab873977e18c87882d0cfeabbe825a770aebd3d6b")]
-    [InlineData("complex", "3e7be59b5ca3ed3796eb6bfc5ff5805bfe6c0b7871f52dbdc27a4be58436bb3a")]
-    [InlineData("delivery", "9fc17ce558bcfee544397aa0067a397bab7fb9940195d0e8b410273262eb3795")]
+    [InlineData("simple-ready", "32c5a17ed85a7aa5a2340210a033b970264097e701bca17e7e8f61f1408e93b7")]
+    [InlineData("delegated-only", "82b4dfa2e4dd25f5b8b458e66c56cd624ea0e80e2cb08a2984b1348d39c0985e")]
+    [InlineData("draft-only", "db01464826dedd0fcebd1b06931ecec9177fe278a7fadc3991acf43e9c251d74")]
+    [InlineData("complex", "8209d3cf0101c1bb4a5343aa71bb4e28f34d4d6085b800866ef434556e23084c")]
+    [InlineData("delivery", "d28669b480d6c620fc646a8faf7198192d63fc72bc5fb3df07efa1fba60b018e")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

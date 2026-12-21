@@ -146,9 +146,12 @@ test('the landing page links to the documentation from its header; the footer ke
 
 test('the rule reference lists every code with its severity and what it blocks', async ({ request }) => {
   const html = await (await request.get('/docs/rules')).text()
-  const rules = JSON.parse(readFileSync(new URL('../../app/docs/rules.json', import.meta.url), 'utf8')) as { validation: Array<{ code: string }>, compatibility: Array<{ code: string }> }
-  for (const rule of [...rules.validation, ...rules.compatibility]) expect(html, rule.code).toContain(`id="${rule.code}"`)
-  expect(html).toContain('Error · Blocks the plan package, simulation runs and code generation.')
-  expect(html).toContain('Error · Blocks code generation.')
+  const rules = JSON.parse(readFileSync(new URL('../../app/docs/rules.json', import.meta.url), 'utf8')) as { validation: Array<{ code: string }> }
+  for (const rule of rules.validation) expect(html, rule.code).toContain(`id="${rule.code}"`)
+  expect(html).toContain('Error · Blocks the plan package and simulation runs.')
+  expect(html).toContain('Error · Blocks simulation runs.')
   expect(html).toContain('Warning · Blocks nothing.')
+  // Codes of the retired code scaffold are reserved and no longer listed.
+  expect(html).not.toMatch(/id="CAS-(?:E20[1-7]|W201|[EWI]3\d\d)"/)
+  expect(html).not.toContain('code generation')
 })

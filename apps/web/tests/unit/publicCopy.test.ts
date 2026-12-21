@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONNECTION_RULE_SENTENCE, PLAN_PACKAGE_SENTENCE, SCAFFOLD_SENTENCE, SIMULATION_SENTENCE } from '~/utils/publicCopy'
+import { CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE } from '~/utils/publicCopy'
 
 const WEB_DIR = fileURLToPath(new URL('../../', import.meta.url))
 const read = (path: string): string => readFileSync(`${WEB_DIR}${path}`, 'utf8')
@@ -43,6 +43,13 @@ const FORBIDDEN = [
   /whiteboard/i, /\blike (?:figma|miro|lucidchart|draw\.io|visio|tldraw)\b/i, /\b(?:better|faster|simpler) than\b/i,
 ]
 
+/**
+ * Application-source generation was retired. Only the redirect from the old Code scaffold address
+ * may name it, to say it is no longer available.
+ */
+const RETIRED_SCAFFOLD = [/code scaffold/i, /code generation/i, /generated (?:project|code|solution|scaffold|sample)/i, /\bscaffold\b/i, /\bSAMPLE:/]
+const SCAFFOLD_NOTICE_SOURCE = 'app/pages/app/p/[id]/generate.vue'
+
 /** The string literals and template text of a source file: what can reach the screen as copy. */
 function visibleText(source: string): string {
   const literals = [...source.matchAll(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`[^`]*`/g)].map(match => match[0])
@@ -63,6 +70,15 @@ describe('public copy', () => {
     for (const phrase of FORBIDDEN) expect(text, `${path} ${phrase}`).not.toMatch(phrase)
   })
 
+  it.each(PUBLIC_SOURCES.filter(path => path !== SCAFFOLD_NOTICE_SOURCE))('%s does not describe the retired scaffold', (path) => {
+    const text = visibleText(read(path))
+    for (const phrase of RETIRED_SCAFFOLD) expect(text, `${path} ${phrase}`).not.toMatch(phrase)
+  })
+
+  it('the redirect from the old Code scaffold address says it is no longer available', () => {
+    expect(read(SCAFFOLD_NOTICE_SOURCE)).toContain('Code scaffold export is no longer available.')
+  })
+
   it('the forbidden-phrase scan actually matches the phrases it guards against', () => {
     const samples = ['We guarantee it', 'production-ready code', 'instant results', 'runs quickly', 'done in seconds', 'Like Excalidraw', 'Cascade only allows', 'a runnable project', 'a whiteboard for systems', 'works like Miro', 'simpler than diagram tools']
     for (const sample of samples) expect(FORBIDDEN.some(phrase => phrase.test(sample)), sample).toBe(true)
@@ -72,19 +88,19 @@ describe('public copy', () => {
   it('the landing page states the plan package, the connection rule and both optional modes from the shared sentences', () => {
     const landing = read('app/pages/index.vue')
     // Each name appears once in the import and at least once where the copy uses it.
-    for (const name of ['PLAN_PACKAGE_SENTENCE', 'CONNECTION_RULE_SENTENCE', 'SCAFFOLD_SENTENCE', 'SIMULATION_SENTENCE']) {
+    for (const name of ['PLAN_PACKAGE_SENTENCE', 'CONNECTION_RULE_SENTENCE', 'DELIVERY_SENTENCE', 'SIMULATION_SENTENCE']) {
       expect(landing.match(new RegExp(`\\b${name}\\b`, 'g'))?.length ?? 0, name).toBeGreaterThanOrEqual(2)
     }
   })
 
   it('What is Cascade? repeats the shared sentences word for word', () => {
     const whatIs = normalize(read('app/pages/docs/what-is-cascade.vue'))
-    for (const sentence of [PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, SCAFFOLD_SENTENCE, SIMULATION_SENTENCE]) expect(whatIs).toContain(sentence)
+    for (const sentence of [PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, SIMULATION_SENTENCE]) expect(whatIs).toContain(sentence)
   })
 
   it('Supported features repeats the plan package and connection sentences word for word', () => {
     const supported = normalize(read('app/pages/docs/supported-features.vue'))
-    for (const sentence of [PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, SCAFFOLD_SENTENCE]) expect(supported).toContain(sentence)
+    for (const sentence of [PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE]) expect(supported).toContain(sentence)
   })
 
   // Cascade places and connects typed components; it has no freehand drawing, so the copy never
@@ -102,7 +118,7 @@ describe('public copy', () => {
     expect(visibleText('const sketch = route.query.sketch === \'1\'')).not.toMatch(/sketch/)
   })
 
-  it('names the review panel Design review and the scaffold mode Code scaffold', () => {
+  it('names the review panel Design review', () => {
     for (const path of PUBLIC_SOURCES.filter(p => p.endsWith('.vue'))) {
       const text = normalize(read(path))
       expect(text, path).not.toMatch(/<strong>Check<\/strong>/)

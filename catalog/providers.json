@@ -24,8 +24,8 @@
     {
       "id": "azure",
       "label": "Azure",
-      "status": "roadmap",
-      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "status": "supported",
+      "reason": null,
       "requiredTransports": ["azure-service-bus"],
       "mappings": [
         { "semantics": "service", "mappingId": "azure-container-apps", "label": "Container Apps" },
@@ -42,7 +42,7 @@
       "id": "aws",
       "label": "AWS",
       "status": "roadmap",
-      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "reason": "Deployment design covers Azure only in this release.",
       "requiredTransports": ["rabbitmq"],
       "mappings": [
         { "semantics": "service", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
@@ -59,7 +59,7 @@
       "id": "gcp",
       "label": "Google Cloud",
       "status": "roadmap",
-      "reason": "Cloud targets arrive after v1.0 as OpenTofu modules and OIDC pipelines.",
+      "reason": "Deployment design covers Azure only in this release.",
       "requiredTransports": ["gcp-pubsub"],
       "mappings": [
         { "semantics": "service", "mappingId": "gcp-cloud-run", "label": "Cloud Run service" },

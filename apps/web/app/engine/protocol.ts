@@ -4,10 +4,10 @@
 // ArrayBuffers passed in postMessage's transfer list, so ownership moves to the receiver without
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
-import type { CatalogBundle, GenerationPreview } from './generation'
+import type { CatalogBundle } from './catalog'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 7
+export const PROTOCOL_VERSION = 8
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -114,9 +114,9 @@ export interface SimulationSummary {
 }
 
 export type IssueSeverity = 'error' | 'warning' | 'info'
-export type RuleScope = 'model' | 'simulation' | 'generation' | 'practice'
+export type RuleScope = 'model' | 'simulation' | 'practice'
 
-/** Catalog entry of a validation or compatibility code (C# RuleDescriptor). */
+/** Catalog entry of a validation code (C# RuleDescriptor). */
 export interface RuleDescriptor {
   code: string
   title: string
@@ -142,10 +142,7 @@ export type EngineRequest
     | { type: 'simulate', runId: number, document: string, scenarioId: string, maxEvents: number, sliceBudgetMs: number }
     | { type: 'ack', runId: number, seq: number }
     | { type: 'cancel', runId: number }
-    | { type: 'bench.generate', endpoints: number }
     | { type: 'catalog', requestId: number }
-    | { type: 'generate.preview', requestId: number, document: string }
-    | { type: 'generate.archive', requestId: number, document: string }
     | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences }
     | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences }
 
@@ -156,11 +153,8 @@ export type EngineResponse
     | { type: 'sim.batch', runId: number, seq: number, slice: SliceStatus, events: ArrayBuffer[], nodeMetrics: ArrayBuffer[], edgeMetrics: ArrayBuffer[] }
     | { type: 'sim.done', runId: number, slice: SliceStatus, summary: SimulationSummary, computeMs: number }
     | { type: 'cancelled', runId: number }
-    | { type: 'generated', archive: ArrayBuffer, sha256: string, ms: number }
     | { type: 'validated', requestId: number, report: ValidationReport, ms: number }
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
-    | { type: 'generate.preview', requestId: number, preview: GenerationPreview, ms: number }
-    | { type: 'generate.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
     | { type: 'plan.preview', requestId: number, preview: PlanPreview, ms: number }
     | { type: 'plan.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
     /**

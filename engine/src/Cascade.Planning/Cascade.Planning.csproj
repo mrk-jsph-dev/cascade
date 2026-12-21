@@ -7,8 +7,8 @@
   <ItemGroup>
     <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
     <ProjectReference Include="../Cascade.Validation/Cascade.Validation.csproj" />
-    <!-- Packaging (deterministic ZIP, safe paths) and the shared escaping rules. -->
-    <ProjectReference Include="../Cascade.Generation/Cascade.Generation.csproj" />
+    <ProjectReference Include="../Cascade.Catalog/Cascade.Catalog.csproj" />
+    <ProjectReference Include="../Cascade.Packaging/Cascade.Packaging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Cascade.Model" />

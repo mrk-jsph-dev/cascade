@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
-import { CircleHelp, Code, Download, Eye, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
+import { CircleHelp, Download, Eye, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -78,7 +78,6 @@ useSeoMeta({ title: () => `${doc.value?.name ?? 'Project'} · Cascade` })
 
 const modes = useProjectModes(projectId)
 const simulateMode = modes.find(mode => mode.id === 'simulate')
-const scaffoldMode = modes.find(mode => mode.id === 'generate')
 /** Wide enough for the labeled Generate plan and Simulate buttons and the full tool island. */
 const smUp = useMediaQuery('(min-width: 640px)')
 const fullscreen = useFullscreen()
@@ -895,14 +894,6 @@ async function exportProject(): Promise<void> {
           @delivery="openDelivery"
         >
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            v-if="scaffoldMode && !studio.draft.value"
-            as-child
-          >
-            <NuxtLink :to="scaffoldMode.to">
-              <Code aria-hidden="true" /> {{ scaffoldMode.label }}
-            </NuxtLink>
-          </DropdownMenuItem>
           <DropdownMenuItem as-child>
             <NuxtLink to="/app/settings">
               <Settings aria-hidden="true" /> Settings

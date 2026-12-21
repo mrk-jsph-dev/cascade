@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Deterministic archives, safe entry paths, and the escaping and slug rules shared by the plan package and its references. -->
+  <PropertyGroup>
+    <RootNamespace>Cascade.Packaging</RootNamespace>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cascade.Packaging.Tests" />
+    <InternalsVisibleTo Include="Cascade.Planning" />
+  </ItemGroup>
+</Project>

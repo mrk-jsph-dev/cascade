@@ -12,7 +12,7 @@
       "title": "Missing reference",
       "scope": "model",
       "severity": "error",
-      "rationale": "Every reference must resolve to an existing entity of the right kind, or simulation and generation cannot interpret it."
+      "rationale": "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it."
     },
     {
       "code": "CAS-E003",
@@ -26,7 +26,7 @@
       "title": "Duplicate slug",
       "scope": "model",
       "severity": "error",
-      "rationale": "Slugs become project, namespace and resource names in generated code, so they must be unique."
+      "rationale": "Slugs name components in the plan package and in resource names of the reference files, so they must be unique."
     },
     {
       "code": "CAS-E005",
@@ -54,7 +54,7 @@
       "title": "Contract of the wrong kind",
       "scope": "model",
       "severity": "error",
-      "rationale": "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the generated types the wrong role."
+      "rationale": "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the contract the wrong role in the design."
     },
     {
       "code": "CAS-E009",
@@ -89,7 +89,7 @@
       "title": "Duplicate connection",
       "scope": "model",
       "severity": "error",
-      "rationale": "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and to generated clients."
+      "rationale": "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and in the plan package."
     },
     {
       "code": "CAS-W001",
@@ -117,21 +117,21 @@
       "title": "Component has no operations",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor generates endpoints."
+      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages."
     },
     {
       "code": "CAS-W005",
       "title": "Connection not used by any operation",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and produces no client code."
+      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan."
     },
     {
       "code": "CAS-I001",
       "title": "Draft connection",
       "scope": "model",
       "severity": "info",
-      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation, generation and verified relationships until its meaning is chosen."
+      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen."
     },
     {
       "code": "CAS-W006",
@@ -209,62 +209,6 @@
       "scope": "simulation",
       "severity": "warning",
       "rationale": "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections."
-    },
-    {
-      "code": "CAS-E201",
-      "title": "Name collides with generated code",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Names of operations, contracts and fields become names in the generated code. Some names are already used by .NET or by the generated code itself, and reusing them makes the project fail to build."
-    },
-    {
-      "code": "CAS-E202",
-      "title": "Duplicate contract name",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Each contract becomes a type and a file; names that differ only in letter case collide on case-insensitive file systems."
-    },
-    {
-      "code": "CAS-E203",
-      "title": "Duplicate operation name",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Operations of one component become methods and handler types of one project, so their names must differ (ignoring letter case)."
-    },
-    {
-      "code": "CAS-E204",
-      "title": "Duplicate field name",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Fields become properties in generated code and members in JSON. Two names that differ only in letter case become the same name there."
-    },
-    {
-      "code": "CAS-E205",
-      "title": "Project names collide",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Generated project names are built from component slugs with the dashes removed, so slugs such as order-service and orderservice produce the same project name and collide."
-    },
-    {
-      "code": "CAS-W201",
-      "title": "Shared base URL variable",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "Each external dependency reads its base URL from its own environment variable; a shared one points both clients at the same address."
-    },
-    {
-      "code": "CAS-E206",
-      "title": "Draft connection cannot be generated",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Generated code would have to guess what a draft connection means. Choose its kind or remove it before generating."
-    },
-    {
-      "code": "CAS-E207",
-      "title": "Architecture style not chosen",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "The scaffold is laid out for one architecture style. Without a chosen style the generator would have to pick one on the user\u0027s behalf."
     },
     {
       "code": "CAS-E014",
@@ -377,155 +321,6 @@
       "scope": "practice",
       "severity": "warning",
       "rationale": "Cached data diverges from its source of truth until it expires. TTLs beyond a day serve stale data for long after a change."
-    }
-  ],
-  "compatibility": [
-    {
-      "code": "CAS-E301",
-      "title": "Ecosystem not available",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Only ecosystems with a generator in this build can be exported; anything else would produce no code."
-    },
-    {
-      "code": "CAS-E302",
-      "title": "Deployment target not available",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Cascade only generates deployment files for targets it can verify. Other targets are listed so you can see what is planned."
-    },
-    {
-      "code": "CAS-E303",
-      "title": "Unknown option",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "The generator only knows the options in its catalog. An unknown one usually comes from a document made with a different version of Cascade."
-    },
-    {
-      "code": "CAS-E304",
-      "title": "Option not available",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Options that are listed but not yet supported have no templates behind them, so generation cannot use them."
-    },
-    {
-      "code": "CAS-E305",
-      "title": "Options that do not work together",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Some libraries depend on another choice, or cannot be combined with it. Generating such a mix would not build."
-    },
-    {
-      "code": "CAS-E306",
-      "title": "Combination not tested",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Cascade only generates library combinations that its CI builds, tests and runs end to end. An untested mix could fail in ways nobody has checked."
-    },
-    {
-      "code": "CAS-E307",
-      "title": "Blocked package version",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "This version has a known security problem or another serious defect, so the generated project must not use it."
-    },
-    {
-      "code": "CAS-E308",
-      "title": "Version outside the tested releases",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Only versions the catalog lists as tested are known to build and pass the generated tests; a different release line may change behaviour or APIs."
-    },
-    {
-      "code": "CAS-E309",
-      "title": "Version does not support the target framework",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "A package version built for another .NET version cannot be restored into the generated projects."
-    },
-    {
-      "code": "CAS-E310",
-      "title": "Dependencies cannot be restored",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Two packages in the same project need incompatible versions of a shared dependency, so the project would fail to restore."
-    },
-    {
-      "code": "CAS-E311",
-      "title": "Different versions of one package",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "The generated solution manages package versions in one place, so every project must use the same version of a package."
-    },
-    {
-      "code": "CAS-E312",
-      "title": "Unrecognized license",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "Using a package whose license terms are unknown could create legal obligations nobody has reviewed."
-    },
-    {
-      "code": "CAS-E314",
-      "title": "Not a version",
-      "scope": "generation",
-      "severity": "error",
-      "rationale": "A pinned version must be a valid version number, or the package cannot be restored."
-    },
-    {
-      "code": "CAS-W301",
-      "title": "Different catalog version",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "The document was made with another dependency catalog. This build uses its own, so versions and advisories may differ from what was chosen before."
-    },
-    {
-      "code": "CAS-W302",
-      "title": "Override has no effect",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "The component does not use this kind of library, so the override changes nothing and can mislead readers of the design."
-    },
-    {
-      "code": "CAS-W303",
-      "title": "Untested patch version",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "Patch releases usually only fix bugs, but this one has not been through Cascade\u0027s generated-project tests."
-    },
-    {
-      "code": "CAS-W304",
-      "title": "Version not verified",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "The catalog lists this version, but Cascade\u0027s CI has not yet built and run generated projects with it."
-    },
-    {
-      "code": "CAS-W305",
-      "title": "License with obligations",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "Copyleft, commercial and development-only licenses are allowed but come with terms you need to meet before shipping."
-    },
-    {
-      "code": "CAS-W306",
-      "title": "Known security advisory",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "A published advisory affects this version. Check whether it applies to how you use the package, or move to a fixed version."
-    },
-    {
-      "code": "CAS-W307",
-      "title": "Unused version pin",
-      "scope": "generation",
-      "severity": "warning",
-      "rationale": "A pin for a package nothing uses has no effect and can hide which versions are really in the solution."
-    },
-    {
-      "code": "CAS-I301",
-      "title": "Tested, not recommended",
-      "scope": "generation",
-      "severity": "info",
-      "rationale": "The version works, but the recommended one has newer fixes."
     }
   ]
 }

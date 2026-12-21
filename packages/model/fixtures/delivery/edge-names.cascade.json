@@ -276,7 +276,7 @@
       "kind": "database",
       "id": "n-payments-db",
       "name": "Payments DB",
-      "slug": "payments-db",
+      "slug": "payments-ledger-database-for-every-order",
       "groupId": "g-payments",
       "spec": {
         "family": "postgresql",

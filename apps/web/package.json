@@ -27,7 +27,6 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "dexie": "4.4.7",
-    "monaco-editor": "0.58.0",
     "nuxt": "4.7.1",
     "reka-ui": "2.12.0",
     "tailwind-merge": "3.7.3",

@@ -3,18 +3,16 @@ import { ChevronRight } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 import { useRuleIndex } from '~/composables/useRuleIndex'
 import type { IssueSeverity, RuleScope } from '~/engine/protocol'
-import { blocksGeneration, blocksSimulation } from '~/validation/issueRules'
+import { blocksPlan, blocksSimulation } from '~/validation/issueRules'
 
 /**
- * "Why it matters" disclosure for one validation or compatibility issue: the rule's rationale from
- * the engine's catalog, and which steps the issue blocks. Collapsed by default so issue lists stay
- * scannable. Compatibility issues have no scope and only ever concern generation, so they state
- * only that flag.
+ * "Why it matters" disclosure for one validation issue: the rule's rationale from the engine's
+ * catalog, and which steps the issue blocks. Collapsed by default so issue lists stay scannable.
  */
 const props = defineProps<{
   code: string
   severity: IssueSeverity
-  scope?: RuleScope
+  scope: RuleScope
 }>()
 
 const { index } = useRuleIndex()
@@ -22,8 +20,8 @@ const open = ref(false)
 const panelId = useId()
 
 const rationale = computed(() => index.value?.get(props.code)?.rationale)
-const generation = computed(() => blocksGeneration(props))
-const simulation = computed(() => props.scope === undefined ? undefined : blocksSimulation(props))
+const plan = computed(() => blocksPlan(props))
+const simulation = computed(() => blocksSimulation(props))
 </script>
 
 <template>
@@ -50,18 +48,15 @@ const simulation = computed(() => props.scope === undefined ? undefined : blocks
       <p>{{ rationale ?? 'The explanation for this code is not available right now.' }}</p>
       <dl class="flex flex-wrap gap-x-4">
         <div class="flex gap-1">
-          <dt>Blocks code generation:</dt>
+          <dt>Blocks the plan package:</dt>
           <dd
             class="font-medium"
-            :class="generation ? 'text-failure' : 'text-text'"
+            :class="plan ? 'text-failure' : 'text-text'"
           >
-            {{ generation ? 'Yes' : 'No' }}
+            {{ plan ? 'Yes' : 'No' }}
           </dd>
         </div>
-        <div
-          v-if="simulation !== undefined"
-          class="flex gap-1"
-        >
+        <div class="flex gap-1">
           <dt>Blocks simulation runs:</dt>
           <dd
             class="font-medium"

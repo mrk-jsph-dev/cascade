@@ -13,8 +13,12 @@ export const PLAN_PACKAGE_SENTENCE = 'Generate plan downloads a ZIP with Markdow
 /** Typed connections come from the connection matrix; a draft is refused only between a component and itself. */
 export const CONNECTION_RULE_SENTENCE = 'Typed connections follow allowed combinations; any other pair can be recorded as a draft.'
 
-/** The scaffold route stays available and its catalog is .NET-only. */
-export const SCAFFOLD_SENTENCE = 'Code scaffold is still available and generates .NET projects only.'
+/**
+ * Deployment and pipeline design and its optional references. The Bicep template covers only the
+ * qualified hosting set (Container Apps, Service Bus, PostgreSQL Flexible Server) and the workflow
+ * only GitHub Actions; Cascade's CI checks representative output, never the user's own files.
+ */
+export const DELIVERY_SENTENCE = 'Deployment and pipeline records where components run on Azure, the environments and the GitHub Actions stages. The plan package can then include Bicep and workflow reference files to adapt; Cascade does not deploy or run them.'
 
 /** Simulation outputs come from user-entered parameters, never from running real software. */
 export const SIMULATION_SENTENCE = 'Simulation is an optional model: its results follow from the latencies, error rates and capacities you enter, and they are not measurements of real software.'

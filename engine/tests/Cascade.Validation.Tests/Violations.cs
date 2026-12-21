@@ -72,7 +72,6 @@ internal static class Violations
         ["CAS-W101"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![1]!["faults"]![0]!["startMs"] = 100_000),
         ["CAS-I001"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
         ["CAS-W103"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
-        ["CAS-E206"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
         ["CAS-E014"] = () => Examples.Ecommerce_(d => d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
             [{"id":"st-a","name":"Build","kind":"build","dependsOn":["st-b"],"steps":[]},
              {"id":"st-b","name":"Test","kind":"test","dependsOn":["st-a"],"steps":[]}]
@@ -87,26 +86,7 @@ internal static class Violations
                 [{"id":"st-a","name":"Release","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[]}]
                 """);
         }),
-        ["CAS-E207"] = () => Examples.Ecommerce_(d =>
-        {
-            d["style"] = null;
-            d["design"]!["system"]!["styleDecision"] = new JsonObject { ["status"] = "unresolved" };
-        }),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
-
-        // Generation
-        ["CAS-E201"] = () => Examples.Ecommerce_(d => d["contracts"]![5]!["name"] = "Task"),
-        ["CAS-E202"] = () => Examples.Ecommerce_(d => d["contracts"]![5]!["name"] = "orderLine"),
-        ["CAS-E203"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-get-order")["name"] = "placeOrder"),
-        ["CAS-E204"] = () => Examples.Ecommerce_(d => d["contracts"]![2]!["fields"]![2]!["name"] = "Status"),
-        ["CAS-E205"] = () => Examples.Ecommerce_(d => d.NodeById("n-inventory")["slug"] = "orderservice"),
-        ["CAS-W201"] = () => Examples.Ecommerce_(d =>
-        {
-            JsonObject copy = d.NodeById("n-provider").Clone();
-            copy["id"] = "n-provider-2";
-            copy["slug"] = "payment-provider-backup";
-            d.Nodes().Add(copy);
-        }),
 
         // Practice
         ["CAS-P001"] = () => Examples.Ecommerce_(d => d.Operation("n-orders", "op-place-order")["steps"]![1]!["delivery"] = "direct"),

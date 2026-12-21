@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { EXAMPLE_DOCUMENT } from '../../app/landing/exampleDocument'
 import {
   ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, EXAMPLE_LABEL, FLOW_NOTICE, HOW_DRAWER_TITLE, MOVE_NOTICE, OUTLINE_LABEL,
-  PLAN_PACKAGE_SENTENCE, SCAFFOLD_SENTENCE, SIMULATION_SENTENCE,
+  DELIVERY_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
 } from '../../app/utils/publicCopy'
 
 const names = new Map(EXAMPLE_DOCUMENT.nodes.map(node => [node.id, node.name]))
@@ -28,7 +28,7 @@ test.describe('landing page: prerendered content', () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
     for (const id of ['how', 'who', 'optional', 'privacy', 'limitations']) expect(html, id).toContain(`id="${id}"`)
     for (const text of ['Map it before', 'Simulations are models, not benchmarks.', 'Private by design', 'Know the limits', 'Cascade does not replace engineering review.',
-      PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE, CONNECTION_RULE_SENTENCE, SCAFFOLD_SENTENCE,
+      PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE,
       EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL, HOW_DRAWER_TITLE, ABOUT_DRAWER_TITLE, ...Object.values(ABOUT_TABS).map(t => t.replace(/'/g, '&#39;')),
       ...names.values()]) {
       expect(html, text).toContain(text)
@@ -92,8 +92,8 @@ test.describe('landing page: drawers', () => {
     await expect(drawer.getByRole('tabpanel')).toContainText('Cascade does not replace engineering review.')
     await drawer.getByRole('tab', { name: 'Optional modes' }).click()
     await expect(page).toHaveURL(/#optional$/)
-    await expect(drawer.getByRole('tabpanel')).toContainText(SCAFFOLD_SENTENCE)
-    await expect(drawer.getByRole('tabpanel').getByRole('heading', { level: 4 })).toHaveText(['Simulate (optional)', 'Code scaffold'])
+    await expect(drawer.getByRole('tabpanel')).toContainText(DELIVERY_SENTENCE)
+    await expect(drawer.getByRole('tabpanel').getByRole('heading', { level: 4 })).toHaveText(['Simulate (optional)', 'Deployment and pipeline (optional)'])
     await drawer.getByRole('tab', { name: 'Privacy' }).click()
     await expect(drawer.getByRole('tabpanel')).toContainText('No account, no tracking.')
     await drawer.getByRole('tab', { name: 'Limitations' }).click()

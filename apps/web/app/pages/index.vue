@@ -14,7 +14,7 @@ import { useEventListener } from '@vueuse/core'
 import { onMounted, ref, watch } from 'vue'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
-  ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, HOW_DRAWER_TITLE, PLAN_PACKAGE_SENTENCE, SCAFFOLD_SENTENCE, SIMULATION_SENTENCE,
+  ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, HOW_DRAWER_TITLE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
 } from '~/utils/publicCopy'
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
@@ -39,7 +39,7 @@ const howTabs = steps.map((step, index) => ({ id: step.id, label: `${index + 1}.
 // Optional modes beside the plan flow. Neither is required to generate a plan.
 const optional = [
   { title: 'Simulate (optional)', term: 'A model, not a measurement', text: `${SIMULATION_SENTENCE} The same scenario and seed always replay the same run.` },
-  { title: 'Code scaffold', term: 'Generates .NET projects only', text: `${SCAFFOLD_SENTENCE} It exports a .NET solution with Docker Compose for library profiles that Cascade's CI builds and tests; the business logic in it is sample code.` },
+  { title: 'Deployment and pipeline (optional)', term: 'References to adapt, not deployments', text: DELIVERY_SENTENCE },
 ]
 
 const audiences = [
@@ -336,7 +336,7 @@ function toggle(name: DrawerName) {
                 class="mt-0.5 size-4 shrink-0 text-mint"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Runs in your browser.</strong> Plan generation, simulation and code generation run on your device in WebAssembly. There is no backend, and once you have opened a project it also works offline.</span>
+              <span><strong class="text-text">Runs in your browser.</strong> Plan generation and simulation run on your device in WebAssembly. There is no backend, and once you have opened a project it also works offline.</span>
             </li>
             <li class="flex gap-3">
               <EyeOff
