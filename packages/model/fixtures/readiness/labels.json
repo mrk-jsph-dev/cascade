@@ -68,5 +68,49 @@
     "persistence": "SQL",
     "cache": "Cache",
     "draft": "Draft"
-  }
+  },
+  "deliveryTarget": {
+    "azure": "Azure"
+  },
+  "pipelinePlatform": {
+    "github-actions": "GitHub Actions"
+  },
+  "environmentKind": {
+    "development": "Development",
+    "test": "Test",
+    "staging": "Staging",
+    "production": "Production"
+  },
+  "approval": {
+    "none": "Automatic",
+    "manual": "Manual approval"
+  },
+  "ingress": {
+    "external": "Public (internet)",
+    "internal": "Internal only",
+    "none": "No HTTP ingress"
+  },
+  "stageKind": {
+    "build": "Build",
+    "test": "Test",
+    "scan": "Scan",
+    "deploy": "Deploy",
+    "custom": "Custom"
+  },
+  "stepAction": {
+    "checkout": "Check out code",
+    "setup-dotnet": "Set up .NET",
+    "dotnet-build": "Build (.NET)",
+    "dotnet-test": "Run tests (.NET)",
+    "dependency-audit": "List vulnerable packages",
+    "azure-login": "Sign in to Azure (OIDC)",
+    "deploy-infrastructure": "Deploy infrastructure (Bicep)",
+    "run": "Custom command"
+  },
+  "referenceHosting": [
+    "azure-container-apps",
+    "azure-container-apps-yarp",
+    "azure-postgresql-flexible",
+    "azure-service-bus"
+  ]
 }

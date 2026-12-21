@@ -1,0 +1,66 @@
+// Editing the delivery design: where each component runs and how changes reach each environment.
+// The dialog edits a draft and applies it with setDelivery as one undoable command; the store
+// rejects a draft that breaks the schema or the integrity rules (dangling stage or environment
+// references, a mapping without a confirmed or proposed decision, and so on).
+import { createId, type CascadeDocument, type Delivery, type HostingResource, type Node, type PipelineStage, type PipelineStep } from '@cascade/model'
+import type { DeploymentTargetEntry } from '~/engine/generation'
+import type { Command, IdSource } from './commands'
+import { REFERENCE_HOSTING } from './deliveryLabels'
+import { hostingSemantics } from './technologyOptions'
+
+export function setDelivery(delivery: Delivery): Command {
+  return {
+    label: 'Change deployment and pipeline',
+    apply: (doc: CascadeDocument) => ({ ...doc, design: { ...doc.design, delivery } }),
+  }
+}
+
+/** Components that run somewhere: everything except traffic sources and external systems. */
+export function hostableNodes(doc: CascadeDocument): Node[] {
+  return doc.nodes.filter(node => node.kind !== 'trafficSource' && node.kind !== 'external')
+}
+
+export interface HostingOption {
+  mappingId: string
+  label: string
+  /** Whether the optional infrastructure reference can describe it. */
+  inReference: boolean
+}
+
+/** The catalog's hosting choices for `node` on `target`, matched by the component's semantics. */
+export function hostingOptions(node: Node, target: DeploymentTargetEntry | undefined): HostingOption[] {
+  const semantics = hostingSemantics(node)
+  if (!semantics || !target) return []
+  return target.mappings
+    .filter(mapping => mapping.semantics === semantics)
+    .map(mapping => ({ mappingId: mapping.mappingId, label: mapping.label, inReference: REFERENCE_HOSTING.includes(mapping.mappingId) }))
+}
+
+/** Components that serve HTTP get an ingress choice; brokers, databases and caches do not. */
+export function takesIngress(node: Node): boolean {
+  return node.kind === 'service' || node.kind === 'worker' || node.kind === 'gateway'
+}
+
+/** The ingress a new hosting entry starts with: the gateway faces the internet, the rest stay internal. */
+export function defaultIngress(node: Node): HostingResource['ingress'] {
+  if (node.kind === 'gateway') return 'external'
+  return node.kind === 'worker' ? 'none' : 'internal'
+}
+
+const PRESETS: Record<PipelineStage['kind'], PipelineStep['action'][]> = {
+  build: ['checkout', 'setup-dotnet', 'dotnet-build'],
+  test: ['checkout', 'setup-dotnet', 'dotnet-test'],
+  scan: ['checkout', 'setup-dotnet', 'dependency-audit'],
+  deploy: ['checkout', 'azure-login', 'deploy-infrastructure'],
+  custom: [],
+}
+
+/** The steps a new stage of `kind` starts with; a custom stage starts empty. */
+export function presetSteps(kind: PipelineStage['kind'], newId: IdSource = createId): PipelineStep[] {
+  return PRESETS[kind].map(action => ({ id: newId(), action }))
+}
+
+/** Removes a stage and every reference to it from the stages that waited for it. */
+export function removeStage(stages: PipelineStage[], id: string): PipelineStage[] {
+  return stages.filter(s => s.id !== id).map(s => (s.dependsOn.includes(id) ? { ...s, dependsOn: s.dependsOn.filter(d => d !== id) } : s))
+}

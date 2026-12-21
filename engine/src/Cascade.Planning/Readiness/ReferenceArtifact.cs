@@ -14,4 +14,7 @@ public sealed record ReferenceArtifact
 
     /// <summary>Why the artifact is not emitted or what it needs, when that applies.</summary>
     public string? Reason { get; init; }
+
+    /// <summary>Whether the package includes it: the export asked for it and it is available.</summary>
+    public bool Included { get; init; }
 }

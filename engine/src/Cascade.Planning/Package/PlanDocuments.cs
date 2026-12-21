@@ -11,7 +11,7 @@ namespace Cascade.Planning.Package;
 /// the user's ordering carries through. Values the user has not confirmed are labeled as such, and
 /// quality targets are stated only when their requirement is confirmed.
 /// </summary>
-internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness readiness)
+internal sealed partial class PlanDocuments(CascadeDocument document, PackageReadiness readiness, IReadOnlyList<PlanFile> references)
 {
     public const string Readme = "README.md";
     public const string Prompt = "PLAN-PROMPT.md";
@@ -20,6 +20,8 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
     public const string ProjectStructure = "project-structure.md";
     public const string EngineeringPatterns = "engineering-patterns.md";
     public const string NonFunctionalRequirements = "non-functional-requirements.md";
+    public const string Deployment = "deployment.md";
+    public const string Pipeline = "pipeline.md";
     public const string VerificationCriteria = "verification-criteria.md";
     public const string OpenDecisions = "open-decisions.md";
     public const string ArchitectureJson = "architecture.json";
@@ -61,6 +63,16 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
             bodies.Add((NonFunctionalRequirements, WriteRequirements));
         }
 
+        if (HasDeployment())
+        {
+            bodies.Add((Deployment, WriteDeployment));
+        }
+
+        if (HasPipeline())
+        {
+            bodies.Add((Pipeline, WritePipeline));
+        }
+
         if (_design.Patterns.Any(p => p.Verification.Count > 0) || _design.QualityRequirements.Any(q => q.Verification.Count > 0))
         {
             bodies.Add((VerificationCriteria, WriteVerification));
@@ -90,6 +102,7 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
             files.Add(new PlanFile { Path = ArchitectureDiagram, Content = ArchitectureSvg.Render(document) });
         }
 
+        files.AddRange(references);
         return files;
     }
 
@@ -166,7 +179,7 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
 
         foreach (ReferenceArtifact artifact in readiness.Artifacts)
         {
-            md.Bullet($"{artifact.Label}: not included. {artifact.Reason}");
+            md.Bullet(ArtifactLine(artifact));
         }
 
         md.Line().Heading(2, "Reading order")
@@ -180,6 +193,11 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
         foreach (string path in data)
         {
             md.Line(Invariant($"{step++}. [{path}]({path}): {Describe(path)}"));
+        }
+
+        if (references.Count > 0)
+        {
+            md.Line(Invariant($"{step}. [{References.ReferenceArtifacts.ReadmePath}]({References.ReferenceArtifacts.ReadmePath}): optional reference artifacts, subordinate to the documents above, and what they need before use."));
         }
 
         md.Line().Heading(2, "Canonical data and precedence")
@@ -536,6 +554,11 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
         {
             yield return $"quality:{item.Id}";
         }
+
+        foreach (string key in DelegatedDeliveryKeys())
+        {
+            yield return key;
+        }
     }
 
     // What an open-item key refers to, in words.
@@ -552,11 +575,15 @@ internal sealed class PlanDocuments(CascadeDocument document, PackageReadiness r
             "technology" => _design.Technologies.First(t => t.Id == id) is var t ? $"{PlanLabels.Capability(t.Capability)} · {ScopeName(t.Scope)}" : id,
             "pattern" => _design.Patterns.First(p => p.Id == id) is var p ? $"{PlanLabels.Pattern(p.Pattern)} · {ScopeName(p.Scope)}" : id,
             "quality" => _design.QualityRequirements.First(q => q.Id == id) is var q ? $"{PlanLabels.Quality(q.Attribute)}: {M.Text(q.Requirement)} · {ScopeName(q.Scope)}" : id,
+            "delivery" => id == "target" ? "Deployment target" : "Pipeline platform",
+            "hosting" => $"Hosting of {NodeName(id)}",
             TechnicalDesign => "System, components, connections, constraints, assumptions and recorded decisions.",
             TechnologyStack => "Technology choices per capability, with provenance.",
             ProjectStructure => "Application organization, modules, dependency rules and conventions.",
             EngineeringPatterns => "Engineering patterns with their scope and purpose.",
             NonFunctionalRequirements => "Scoped quality requirements, targets, mechanisms and implementation requirements.",
+            Deployment => "Deployment target, environments and how each component is hosted.",
+            Pipeline => "Pipeline platform, stages, their order and steps.",
             VerificationCriteria => "How each requirement and pattern should be verified.",
             OpenDecisions => "Unresolved, unconfirmed, draft and delegated decisions.",
             ArchitectureJson => "The canonical Cascade document.",

@@ -1,6 +1,6 @@
 // Design readiness: how far a design is from being a planning input, and which decisions are
 // still open. Derived from the document and the latest validation report; nothing is stored.
-import { ARCHITECTURE_STYLES, type CascadeDocument, type Decision } from '@cascade/model'
+import { ARCHITECTURE_STYLES, type CascadeDocument, type Decision, type Delivery } from '@cascade/model'
 import type { ValidationIssue } from '~/engine/protocol'
 import { blocksPlan } from '~/validation/issueRules'
 import { CAPABILITY_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
@@ -64,6 +64,15 @@ function openState(decision: Decision): OpenItem['state'] | null {
   return null
 }
 
+/**
+ * Whether the user has started a delivery design. Until then its decisions are not open items, so a
+ * design without deployment or pipeline intent keeps the readiness it had before.
+ */
+export function deliveryInUse(delivery: Delivery): boolean {
+  return delivery.environments.length > 0 || delivery.resources.length > 0 || delivery.pipeline.stages.length > 0
+    || delivery.targetDecision.status !== 'unresolved' || delivery.pipeline.platformDecision.status !== 'unresolved'
+}
+
 export function assessReadiness(doc: CascadeDocument, issues: readonly ValidationIssue[]): Readiness {
   const open: OpenItem[] = []
   const names = new Map(doc.nodes.map(node => [node.id, node.name]))
@@ -104,6 +113,15 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
   for (const item of doc.design.qualityRequirements) {
     const { where, ...target } = scoped(item.scope)
     visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
+  }
+
+  const delivery = doc.design.delivery
+  if (deliveryInUse(delivery)) {
+    visit(delivery.targetDecision, { key: 'delivery:target', label: 'Deployment target' })
+    for (const resource of delivery.resources) {
+      visit(resource.decision, { key: `hosting:${resource.nodeId}`, label: `Hosting · ${names.get(resource.nodeId) ?? resource.nodeId}`, target: { nodeId: resource.nodeId } })
+    }
+    visit(delivery.pipeline.platformDecision, { key: 'delivery:pipeline', label: 'Pipeline platform' })
   }
 
   const contradictions = issues.filter(blocksPlan).length

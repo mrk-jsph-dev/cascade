@@ -74,7 +74,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
     <button
       v-if="props.selected"
       type="button"
-      class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-mint"
+      class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
       :style="{ transform: `translate(-50%, -100%) translate(${labelPoint.x}px, ${labelPoint.y - 14}px)` }"
       :aria-label="`Edit connection ${data.label}`"
       aria-haspopup="dialog"

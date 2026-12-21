@@ -27,8 +27,8 @@ const host = computed(() => props.docked ? dockHost.value : drawerHost.value)
     :aria-label="label"
     class="min-h-0 shrink-0 overflow-hidden bg-panel outline-none"
     :class="side === 'left'
-      ? 'order-first mt-[82px] mb-4 ml-4 w-[280px] rounded-xl border border-control-border/60 shadow-sm'
-      : 'order-last mt-[82px] mb-4 mr-4 w-[340px] rounded-xl border border-control-border/60 shadow-sm'"
+      ? 'order-first mt-[82px] mb-4 ml-4 w-[280px] rounded-xl float-surface'
+      : 'order-last mt-[82px] mb-4 mr-4 w-[340px] rounded-xl float-surface'"
     tabindex="-1"
   />
   <Sheet

@@ -12,7 +12,8 @@ import { shortcutSheetOpen } from '~/composables/useShortcuts'
  * the controls the sentence names; they are hidden from assistive technology because the sentence
  * already says the same, and on a phone they are left out.
  */
-const props = defineProps<{ compact: boolean }>()
+/** `note` shows the pointer to the toolbar; it gives way to the editor's hint in the same place. */
+const props = withDefaults(defineProps<{ compact: boolean, note?: boolean }>(), { note: true })
 
 const workspace = useWorkspace()
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
@@ -38,7 +39,7 @@ async function onFileChange(event: Event): Promise<void> {
     data-testid="canvas-empty"
   >
     <p
-      v-if="!props.compact"
+      v-if="!props.compact && props.note"
       class="welcome-note absolute top-[134px] left-1/2 -translate-x-1/2 xl:top-[74px]"
       aria-hidden="true"
     >
@@ -53,7 +54,7 @@ async function onFileChange(event: Event): Promise<void> {
     </p>
     <section
       aria-labelledby="canvas-welcome-title"
-      class="pointer-events-auto grid w-[min(440px,100%)] justify-items-center gap-3 rounded-2xl border border-line bg-panel/95 px-8 py-8 text-center shadow-sm"
+      class="pointer-events-auto grid w-[min(440px,100%)] justify-items-center gap-3 rounded-2xl float-surface px-8 py-8 text-center"
     >
       <h2
         id="canvas-welcome-title"

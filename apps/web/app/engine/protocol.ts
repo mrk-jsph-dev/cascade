@@ -5,9 +5,9 @@
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
 import type { CatalogBundle, GenerationPreview } from './generation'
-import type { PlanPreview } from './plan'
+import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 6
+export const PROTOCOL_VERSION = 7
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -146,8 +146,8 @@ export type EngineRequest
     | { type: 'catalog', requestId: number }
     | { type: 'generate.preview', requestId: number, document: string }
     | { type: 'generate.archive', requestId: number, document: string }
-    | { type: 'plan.preview', requestId: number, document: string }
-    | { type: 'plan.archive', requestId: number, document: string }
+    | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences }
+    | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences }
 
 export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }

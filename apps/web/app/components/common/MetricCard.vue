@@ -43,26 +43,26 @@ const delta = computed(() => {
     class="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-panel p-4"
     :aria-label="props.title"
   >
-    <header class="flex items-center gap-2">
+    <header class="flex flex-wrap items-center gap-x-2 gap-y-1">
       <component
         :is="props.icon"
         v-if="props.icon"
         class="size-4 text-mint"
         aria-hidden="true"
       />
-      <h3 class="text-sm font-semibold text-text">
+      <h3 class="min-w-0 text-sm font-semibold text-text">
         {{ props.title }}
       </h3>
       <span
         v-if="props.simulated"
-        class="ml-auto rounded-sm border border-line-strong px-1.5 text-2xs text-text-muted"
+        class="ml-auto shrink-0 rounded-sm bg-elevated px-1.5 text-2xs text-text-muted"
       >Simulated</span>
     </header>
-    <div class="flex items-baseline gap-2">
-      <span class="font-mono text-xl font-semibold text-text tabular-nums">{{ props.value }}</span>
+    <div class="flex flex-wrap items-baseline gap-x-2">
+      <span class="font-mono text-xl font-semibold whitespace-nowrap text-text tabular-nums">{{ props.value }}</span>
       <span
         v-if="props.unit"
-        class="text-xs text-text-muted"
+        class="min-w-0 text-xs text-text-muted"
       >{{ props.unit }}</span>
       <span
         v-if="delta"

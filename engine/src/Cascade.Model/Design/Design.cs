@@ -30,4 +30,7 @@ public sealed record Design
 
     /// <summary>Assumptions.</summary>
     public required IReadOnlyList<DesignNote> Assumptions { get; init; }
+
+    /// <summary>Deployment and pipeline intent.</summary>
+    public required Delivery Delivery { get; init; }
 }

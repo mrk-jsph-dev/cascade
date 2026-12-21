@@ -416,7 +416,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           type="button"
           :data-node-id="node.id"
           :aria-pressed="selection?.id === node.id"
-          class="absolute flex items-center gap-3 rounded-xl border bg-node px-3 text-left transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint"
+          class="absolute flex items-center gap-3 rounded-xl border bg-node px-3 text-left transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           :class="[
             selection?.id === node.id ? 'border-mint shadow-[0_0_0_4px_var(--cascade-mint-soft)]' : 'border-control-border',
             'cursor-move touch-none',
@@ -448,7 +448,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           :data-edge-id="c.edge.id"
           :aria-label="edgeName(c.edge)"
           :aria-pressed="selection?.id === c.edge.id"
-          class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-mint"
+          class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus"
           :class="[ASYNC.has(c.edge.kind) ? 'text-messaging' : 'text-mint', selection?.id === c.edge.id ? 'ring-2 ring-mint' : undefined]"
           :style="{ transform: labelTransform(c.label) }"
           data-edge-label
@@ -463,7 +463,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
     <section
       v-if="ready && (selectedNode || selectedEdge)"
       :aria-labelledby="ids.inspector"
-      class="absolute inset-x-3 top-3 z-10 rounded-xl border border-control-border/60 bg-panel shadow-sm sm:inset-x-auto sm:top-4 sm:right-4 sm:w-[300px]"
+      class="absolute inset-x-3 top-3 z-10 rounded-xl float-surface sm:inset-x-auto sm:top-4 sm:right-4 sm:w-[300px]"
       data-testid="landing-inspector"
     >
       <div class="flex items-center gap-2 border-b border-line py-2 pr-2 pl-4">
@@ -548,7 +548,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
     <section
       v-if="outlineOpen"
       :aria-labelledby="ids.outline"
-      class="absolute inset-x-3 z-10 flex flex-col overflow-hidden rounded-xl border border-control-border/60 bg-panel shadow-sm sm:inset-x-auto sm:left-4 sm:w-[340px]"
+      class="absolute inset-x-3 z-10 flex flex-col overflow-hidden rounded-xl float-surface sm:inset-x-auto sm:left-4 sm:w-[340px]"
       :style="outlineStyle"
       data-testid="landing-outline"
     >
@@ -570,7 +570,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
         tabindex="0"
         :aria-labelledby="ids.outline"
         role="region"
-        class="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mint"
+        class="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
       >
         <div class="grid gap-2">
           <h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -644,7 +644,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
       <div
         role="toolbar"
         aria-label="Example tools"
-        class="canvas-group canvas-chrome pointer-events-auto flex items-center gap-1 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm sm:col-start-2"
+        class="canvas-group canvas-chrome pointer-events-auto flex items-center gap-1 rounded-xl float-surface p-1 sm:col-start-2"
       >
         <IconButton
           ref="outlineToggle"
@@ -669,7 +669,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
       <div
         role="group"
         aria-label="View"
-        class="canvas-group canvas-chrome pointer-events-auto ml-auto flex items-center gap-1 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm sm:justify-self-end"
+        class="canvas-group canvas-chrome pointer-events-auto ml-auto flex items-center gap-1 rounded-xl float-surface p-1 sm:justify-self-end"
       >
         <IconButton
           label="Fit to view"
@@ -699,7 +699,6 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
 .canvas-group :deep([aria-pressed="true"]) {
   background-color: var(--cascade-mint-soft);
   color: var(--cascade-mint);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cascade-mint) 35%, transparent);
 }
 
 /* A short dash that travels each connection in its direction: calls go out and back, messages are

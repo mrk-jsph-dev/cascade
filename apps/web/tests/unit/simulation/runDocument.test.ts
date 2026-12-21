@@ -8,10 +8,10 @@ const require = createRequire(import.meta.url)
 const readShared = (path: string) => readFileSync(require.resolve(`@cascade/model/${path}`), 'utf8')
 
 describe('readRunDocument', () => {
-  it('migrates a run stored with a version 1 document without changing what it simulated', () => {
+  it('migrates a run stored with a version 1 document to the current version without changing what it simulated', () => {
     const v1 = readShared('fixtures/full.v1.cascade.json')
     const doc = readRunDocument(v1)
-    expect(doc.schemaVersion).toBe(2)
+    expect(doc.schemaVersion).toBe(3)
     expect(serializeDocument(doc)).toBe(readShared('fixtures/full.cascade.json'))
     const old = JSON.parse(v1) as Record<string, unknown>
     expect(doc.nodes).toEqual(old.nodes)

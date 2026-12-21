@@ -21,9 +21,9 @@ describe('migrateDocument', () => {
   it('upgrades version 1 by adding an empty design and keeping the style as inherited', () => {
     const v1 = JSON.parse(readText('fixtures/full.v1.cascade.json')) as Record<string, unknown>
     const before = structuredClone(v1)
-    const result = migrateDocument(v1)
+    const result = migrateDocument(v1, MIGRATIONS.slice(0, 2))
     expect(result).toMatchObject({ fromVersion: 1, toVersion: 2 })
-    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.v2.cascade.json'))
     const doc = result.document as CascadeDocument
     expect(doc.style).toBe(v1.style)
     expect(doc.design.system.styleDecision).toEqual({ status: 'proposed', source: 'inherited' })
@@ -37,6 +37,30 @@ describe('migrateDocument', () => {
     expect(v1).toEqual(before)
   })
 
+  it('upgrades version 2 by adding an empty delivery design and nothing else', () => {
+    const v2 = JSON.parse(readText('fixtures/full.v2.cascade.json')) as Record<string, unknown>
+    const before = structuredClone(v2)
+    const result = migrateDocument(v2)
+    expect(result).toMatchObject({ fromVersion: 2, toVersion: 3 })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    const doc = result.document as CascadeDocument
+    // The scaffold's deployment profile is not a deployment decision, so nothing is read from it.
+    expect(doc.design.delivery).toEqual({
+      targetDecision: { status: 'unresolved' },
+      environments: [],
+      resources: [],
+      pipeline: { platformDecision: { status: 'unresolved' }, stages: [] },
+    })
+    expect(doc.implementation).toEqual(before.implementation)
+    const { delivery: _delivery, ...design } = doc.design
+    expect(design).toEqual(before.design)
+    expect(v2).toEqual(before)
+  })
+
+  it('leaves a version 2 design that is not an object for the schema validator', () => {
+    expect(migrateDocument({ schemaVersion: 2, design: 'nonsense' }).document).toEqual({ schemaVersion: 3, design: 'nonsense' })
+  })
+
   it('upgrades version 0 through every step to the current version', () => {
     const v0 = JSON.parse(readText('fixtures/full.v0.cascade.json')) as unknown
     const result = migrateDocument(v0)
@@ -46,7 +70,7 @@ describe('migrateDocument', () => {
 
   it('leaves current documents unchanged', () => {
     const doc = readDocument('fixtures/full.cascade.json')
-    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 2, toVersion: 2 })
+    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 3, toVersion: 3 })
   })
 
   it('places keys missing from the node list after the known ones, sorted', () => {
@@ -65,7 +89,7 @@ describe('migrateDocument', () => {
   })
 
   it.each([
-    [3, /newer version of Cascade/],
+    [4, /newer version of Cascade/],
     [-1, /Unknown schema version/],
     [0.5, /Unknown schema version/],
     ['1', /Unknown schema version/],

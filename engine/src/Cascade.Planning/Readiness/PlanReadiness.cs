@@ -1,3 +1,5 @@
+using Cascade.Planning.Package;
+
 namespace Cascade.Planning.Readiness;
 
 /// <summary>
@@ -68,6 +70,18 @@ public static class PlanReadiness
             Visit(item.Decision, $"quality:{item.Id}", TargetOf(item.Scope));
         }
 
+        Delivery delivery = design.Delivery;
+        if (DeliveryInUse(delivery))
+        {
+            Visit(delivery.TargetDecision, "delivery:target", null);
+            foreach (HostingResource resource in delivery.Resources)
+            {
+                Visit(resource.Decision, $"hosting:{resource.NodeId}", new OpenItemTarget { NodeId = resource.NodeId });
+            }
+
+            Visit(delivery.Pipeline.PlatformDecision, "delivery:pipeline", null);
+        }
+
         int contradictions = report.Issues.Count(i => i.Severity == IssueSeverity.Error && i.Scope == RuleScope.Model);
         ReadinessLevel level = contradictions > 0
             ? ReadinessLevel.Contradiction
@@ -77,12 +91,25 @@ public static class PlanReadiness
         return new ReadinessAssessment { Level = level, Delegated = delegated, Contradictions = contradictions, Open = open };
     }
 
-    /// <summary>Reason shown for every optional reference artifact until a format is qualified.</summary>
-    public const string UnqualifiedArtifactReason = "Not supported yet: no format has been qualified for this artifact.";
+    /// <summary>
+    /// Whether the user has started a delivery design. Until then its decisions are not open items,
+    /// so a design without deployment or pipeline intent keeps the readiness it had before.
+    /// </summary>
+    public static bool DeliveryInUse(Delivery delivery)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        return delivery.Environments.Count > 0 || delivery.Resources.Count > 0 || delivery.Pipeline.Stages.Count > 0
+            || delivery.TargetDecision.Status != DecisionStatus.Unresolved || delivery.Pipeline.PlatformDecision.Status != DecisionStatus.Unresolved;
+    }
 
     /// <summary>Package readiness for <paramref name="document"/>; see <see cref="PackageReadiness"/>.</summary>
-    public static PackageReadiness Package(CascadeDocument document, ValidationReport report)
+    public static PackageReadiness Package(CascadeDocument document, ValidationReport report) =>
+        Package(document, report, PlanOptions.Default);
+
+    /// <summary>Package readiness for <paramref name="document"/> when exported with <paramref name="options"/>.</summary>
+    public static PackageReadiness Package(CascadeDocument document, ValidationReport report, PlanOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         ReadinessAssessment design = Assess(document, report);
         bool exportable = design.Level != ReadinessLevel.Contradiction;
         return new PackageReadiness
@@ -90,11 +117,7 @@ public static class PlanReadiness
             Design = design,
             Exportable = exportable,
             BlockedReason = exportable ? null : "The design has blocking errors. Fix them in Design review before generating a plan.",
-            Artifacts =
-            [
-                new ReferenceArtifact { Id = "infrastructure", Label = "Infrastructure template", Status = ArtifactStatus.Unsupported, Reason = UnqualifiedArtifactReason },
-                new ReferenceArtifact { Id = "pipeline", Label = "Pipeline template", Status = ArtifactStatus.Unsupported, Reason = UnqualifiedArtifactReason },
-            ],
+            Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default),
         };
     }
 

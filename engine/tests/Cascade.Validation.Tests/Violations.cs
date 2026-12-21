@@ -73,6 +73,20 @@ internal static class Violations
         ["CAS-I001"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
         ["CAS-W103"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
         ["CAS-E206"] = () => Examples.Ecommerce_(d => d.Edges().Add(Draft("e-draft", "n-orders-db", "n-payments"))),
+        ["CAS-E014"] = () => Examples.Ecommerce_(d => d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+            [{"id":"st-a","name":"Build","kind":"build","dependsOn":["st-b"],"steps":[]},
+             {"id":"st-b","name":"Test","kind":"test","dependsOn":["st-a"],"steps":[]}]
+            """)),
+        ["CAS-W009"] = () => Examples.Ecommerce_(d => d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+            [{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"steps":[]}]
+            """)),
+        ["CAS-W010"] = () => Examples.Ecommerce_(d =>
+        {
+            d["design"]!["delivery"]!["environments"] = JsonNode.Parse("""[{"id":"env-prod","name":"Production","kind":"production","approval":"none"}]""");
+            d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+                [{"id":"st-a","name":"Release","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[]}]
+                """);
+        }),
         ["CAS-E207"] = () => Examples.Ecommerce_(d =>
         {
             d["style"] = null;

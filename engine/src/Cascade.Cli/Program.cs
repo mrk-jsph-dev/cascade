@@ -25,7 +25,7 @@ using Cascade.Validation;
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //   cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]
-//   cascade plan <document.cascade.json> --out <dir|file.zip>
+//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]
 //   cascade scan-practices <dir>
 //   cascade rules [--out file.json]
 //
@@ -188,7 +188,7 @@ static int PlanDocument(string path, CliOptions options)
 {
     string output = options.GetString("--out") ?? throw new UsageException("--out is required");
     CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
-    PlanPackage package = PlanPackageBuilder.Build(document);
+    PlanPackage package = PlanPackageBuilder.Build(document, PlanOptionsFrom(options.GetString("--include")));
     if (!package.Readiness.Exportable)
     {
         Console.Error.WriteLine($"error: {package.Readiness.BlockedReason}");
@@ -214,6 +214,20 @@ static int PlanDocument(string path, CliOptions options)
     string level = package.Readiness.Design.Level.ToString();
     Console.WriteLine($$"""{"root":"{{package.Root}}","files":{{package.Files.Count}},"bytes":{{archive.Length}},"sha256":"{{sha256}}","readiness":"{{level}}"}""");
     return 0;
+}
+
+// "--include infrastructure,pipeline" asks for the optional reference artifacts; each is included only
+// when it is available for the design, exactly as in the browser's export dialog.
+static PlanOptions PlanOptionsFrom(string? include)
+{
+    string[] parts = include?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
+    string? unknown = parts.FirstOrDefault(p => p is not ("infrastructure" or "pipeline"));
+    if (unknown is not null)
+    {
+        throw new UsageException($"--include takes infrastructure and/or pipeline, got '{unknown}'");
+    }
+
+    return new PlanOptions { IncludeInfrastructure = parts.Contains("infrastructure"), IncludePipeline = parts.Contains("pipeline") };
 }
 
 // Checks a generated directory against the practices baseline; prints findings and fails on any.
@@ -265,7 +279,7 @@ static int Usage()
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
         "       cascade generate <document.cascade.json> --out <dir|file.zip> [--profile ID]\n" +
-        "       cascade plan <document.cascade.json> --out <dir|file.zip>\n" +
+        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]\n" +
         "       cascade scan-practices <dir>\n" +
         "       cascade rules [--out file.json]");
     return 2;
