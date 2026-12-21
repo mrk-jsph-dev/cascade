@@ -50,7 +50,8 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   const connectFrom = shallowRef<string | null>(null)
   const reconnectEnd = shallowRef<{ edgeId: string, end: 'source' | 'target' } | null>(null)
   /** Connection whose popover is open, with the element it is anchored to and returns focus to. */
-  const connectionEditor = shallowRef<{ edgeId: string, anchor: HTMLElement } | null>(null)
+  /** The connection popover's connection and anchor; `focusIntent` opens a draft at its purpose field. */
+  const connectionEditor = shallowRef<{ edgeId: string, anchor: HTMLElement, focusIntent?: boolean } | null>(null)
 
   /** The Design workspace supports compact editing. Other modes still use wide editing controls. */
   const lockedElsewhere = computed(() => open.readOnly.value)

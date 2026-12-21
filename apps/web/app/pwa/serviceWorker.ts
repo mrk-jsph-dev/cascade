@@ -106,9 +106,14 @@ export async function registerServiceWorker(
     })
   }
 
+  // Only a worker that starts installing while an older one controls the page is an update. Whether
+  // the page is controlled is read when installation starts, not when it finishes: WebKit can
+  // deliver the first worker's "installed" state change after that worker has already claimed the
+  // page, which would otherwise look like an update on a first visit.
   const watch = (worker: ServiceWorker): void => {
+    const update = container.controller !== null
     worker.addEventListener('statechange', () => {
-      if (worker.state === 'installed' && container.controller) offer()
+      if (update && worker.state === 'installed' && container.controller) offer()
     })
   }
 

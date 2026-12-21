@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { Fault, Node, Scenario, TrafficPattern, TrafficProfile } from '@cascade/model'
-import { Activity, Copy, Dices, Play, Plus, Square, Trash2 } from '@lucide/vue'
+import { Activity, Copy, Dices, Plus, Trash2 } from '@lucide/vue'
 import { useClipboard } from '@vueuse/core'
 import { computed, ref } from 'vue'
 import { toast } from 'vue-sonner'
-import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { updateNode } from '~/studio/commands'
 import { displayName, unique } from '~/studio/fieldRules'
@@ -17,14 +16,9 @@ import {
 /**
  * Scenario settings of the Lab: which scenario runs, its traffic, injected faults, the resilience
  * policies of the components that make calls, and the seed. Every change is an undoable edit of
- * the document; the run button simulates the active scenario.
+ * the document. The page's run controls simulate the active scenario.
  */
-const props = defineProps<{
-  running: boolean
-  /** Why a run cannot start, if it cannot. */
-  runDisabledReason?: string
-}>()
-const emit = defineEmits<{ run: [], stop: [] }>()
+const emit = defineEmits<{ close: [] }>()
 
 const studio = useStudioContext()
 const doc = useStudioDocument()
@@ -135,8 +129,10 @@ async function copySeed(): Promise<void> {
 
 <template>
   <SidePanel
-    title="Simulation"
+    title="Simulation settings"
     :icon="Activity"
+    closable
+    @close="emit('close')"
   >
     <div class="flex flex-col gap-1">
       <CollapsibleSection title="Scenario">
@@ -427,37 +423,5 @@ async function copySeed(): Promise<void> {
         </p>
       </CollapsibleSection>
     </div>
-
-    <template #footer>
-      <Button
-        v-if="props.running"
-        size="lg"
-        variant="outline"
-        class="w-full"
-        @click="emit('stop')"
-      >
-        <Square aria-hidden="true" />
-        Stop simulation
-      </Button>
-      <div
-        v-else
-        class="[&>span]:flex [&>span]:w-full"
-      >
-        <DisabledReason :reason="props.runDisabledReason">
-          <template #default="{ describedBy }">
-            <Button
-              size="lg"
-              class="w-full"
-              :disabled="!!props.runDisabledReason"
-              :aria-describedby="describedBy"
-              @click="emit('run')"
-            >
-              <Play aria-hidden="true" />
-              Run simulation
-            </Button>
-          </template>
-        </DisabledReason>
-      </div>
-    </template>
   </SidePanel>
 </template>

@@ -1,53 +1,79 @@
 <template>
   <DocsArticle path="/docs/what-is-cascade">
     <p>
-      Cascade helps you design how a software system should work, see how it behaves when parts of
-      it fail, and generate the foundation that developers build on. It runs entirely in your
-      browser and needs no account.
+      Cascade helps you map out how a software system should be built, record the technical
+      decisions you have made and the ones that are still open, and generate a technical plan
+      package that a coding agent can work from. It runs entirely in your browser and needs no
+      account.
     </p>
 
     <h2>What you do with it</h2>
     <p>
-      Choose <strong>Start sketching</strong> to open a blank canvas. Add a component to save the
-      project locally. Use <strong>Edit details</strong> to refine a selection, or
-      <strong>Check</strong> to inspect validation. The Outline view lets you select, edit, and
-      connect components without dragging. On the canvas, hold Alt while moving a component to
-      bypass snapping.
+      Choose <strong>Open the canvas</strong> to start from a blank canvas. Add a component to save the
+      project locally. Select a component to rename, connect or refine it, or open
+      <strong>Design review</strong> to see errors, warnings and open decisions. The Outline view
+      lets you select, edit, and connect components without dragging. On the canvas, hold Alt while
+      moving a component to bypass snapping.
     </p>
     <ol>
       <li>
-        <strong>Design the system.</strong> Place components (gateways, services, workers, message
-        brokers, databases, caches and external APIs) on a canvas and connect them. Each connection
-        has a type, such as an HTTP call or publishing to a queue, and Cascade only allows
-        connections that make sense between the two components.
+        <strong>Place and connect components.</strong> Place components (gateways, services,
+        workers, message brokers, databases, caches and external APIs) on a canvas and connect them.
+        Each typed connection has a kind, such as an HTTP call or publishing to a queue.
+        Typed connections follow allowed combinations; any other pair can be recorded as a draft.
       </li>
       <li>
-        <strong>Catch problems early.</strong> Validation checks the design as you edit it: missing
-        pieces, settings that contradict each other, and patterns known to lose data or overload a
-        system. Many issues come with a fix you can apply in one step.
+        <strong>Optionally add technologies, patterns and quality requirements.</strong> Choose them
+        per component or for the whole system where you know them. Anything you leave out stays
+        marked as not decided rather than being filled in silently.
       </li>
       <li>
-        <strong>See how it behaves.</strong> Run a scenario: simulated traffic flows through the
-        design while you switch components off, slow them down or make them fail. Timeouts, retries,
-        circuit breakers, queues and dead-letter queues respond the way they are configured.
+        <strong>Review open decisions.</strong> Design review checks the design as you edit it:
+        missing pieces, settings that contradict each other, and patterns known to lose data or
+        overload a system. Many issues come with a fix you can apply in one step.
       </li>
       <li>
-        <strong>Generate the foundation.</strong> Export a .NET solution with the projects,
-        endpoints, messaging, persistence, resilience settings, containers and tests that the design
-        describes. The business logic inside it is sample code that developers replace.
+        <strong>Generate plan.</strong> Generate plan downloads a ZIP with Markdown documents, a
+        JSON copy of the design and, when there are components, an SVG diagram. The set of
+        documents depends on what you have specified, and a design with blocking errors cannot be
+        exported as a plan. Business requirements are not included; supply them separately.
+        The package includes <code>PLAN-PROMPT.md</code>, written for whichever coding agent you
+        use, and states its own readiness: a draft is marked as a draft.
       </li>
     </ol>
 
+    <h2>Optional modes</h2>
+    <ul>
+      <li>
+        <strong>Simulate.</strong> Simulation is an optional model: its results follow from the
+        latencies, error rates and capacities you enter, and they are not measurements of real
+        software. Simulated traffic flows through the design while you switch components off, slow
+        them down or make them fail, and timeouts, retries, circuit breakers, queues and
+        dead-letter queues respond the way they are configured.
+      </li>
+      <li>
+        <strong>Code scaffold.</strong> Code scaffold is still available and generates .NET
+        projects only. It exports a .NET solution with projects, endpoints, messaging,
+        persistence, containers and tests for the design; the business logic inside it is sample
+        code that developers replace. See
+        <NuxtLink to="/docs/running-generated-projects">Running a generated project</NuxtLink>.
+      </li>
+    </ul>
+    <p>
+      Simulate and Code scaffold appear in the project once it has been saved. Neither is needed to
+      generate a plan.
+    </p>
+
     <h2>Who it is for</h2>
     <p>
-      Engineers and architects use Cascade to design a system, test their assumptions about how it
-      fails, and start the implementation from a verified project instead of an empty folder.
-      Stakeholders can review the design on the canvas or in the Outline view, which lists every
-      component and connection as text.
+      Engineers and architects use Cascade to record a technical design and its open decisions,
+      then give the plan package to the coding agent they use, together with their business
+      requirements. Stakeholders can review the design on the canvas or in the Outline view, which
+      lists every component and connection as text.
     </p>
     <p>
-      <strong>Cascade does not replace engineering review.</strong> A design that passes validation
-      and behaves well in simulation can still be wrong for your requirements. See
+      <strong>Cascade does not replace engineering review.</strong> A design that passes Design
+      review can still be wrong for your requirements. See
       <NuxtLink to="/docs/who-reviews-what">Who reviews what</NuxtLink>.
     </p>
 
@@ -69,7 +95,7 @@
         them as a file.
       </li>
       <li>
-        Simulation and code generation run on your device in WebAssembly. There is no server, no
+        Plan generation, simulation and code generation run on your device in WebAssembly. There is no server, no
         sign-in and no analytics, and the site's security policy blocks requests to other sites.
         After the first visit Cascade works offline: its pages are stored by the browser, and the
         engine is stored the first time you open a project.
@@ -87,10 +113,11 @@
     <h2>What Cascade does not do</h2>
     <ul>
       <li>It does not deploy anything or create cloud resources.</li>
-      <li>It does not run the generated code. Generated projects are verified in Cascade's own CI.</li>
-      <li>It does not write your business logic.</li>
+      <li>It does not write your business requirements or business logic, and the plan package does not contain them.</li>
+      <li>It does not run a coding agent or call an AI service.</li>
+      <li>It does not run the scaffold code. Scaffold profiles are built and tested in Cascade's own CI.</li>
       <li>
-        It generates .NET services only in this release. See
+        Code scaffold generates .NET projects only. See
         <NuxtLink to="/docs/supported-features">Supported and not yet available</NuxtLink>.
       </li>
     </ul>

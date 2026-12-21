@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { importDocument } from './helpers'
+import { fromMore, importDocument } from './helpers'
 
 // Plan package export from the Design workspace, against the static build with the real engine.
 // The browser archive must be byte-identical to `cascade plan` for the same document, and the
@@ -60,7 +60,7 @@ test('the browser plan archive matches the native CLI byte for byte and the dial
 
   const dir = mkdtempSync(join(tmpdir(), 'cascade-plan-'))
   const exported = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export project' }).click()
+  await fromMore(page, 'Export project')
   const documentPath = join(dir, 'wallet.cascade.json')
   await (await exported).saveAs(documentPath)
 
@@ -115,7 +115,9 @@ test('Design review opens the export, and Cancel returns focus to it', async ({ 
 
 test('at 320 px the export fills the screen without horizontal scroll and the code scaffold stays reachable', async ({ page }) => {
   await openWallet(page, 320)
-  await expect(page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Code scaffold' })).toBeVisible()
+  await page.getByTestId('project-menu').click()
+  await expect(page.getByRole('menuitem', { name: 'Code scaffold' })).toBeVisible()
+  await page.keyboard.press('Escape')
 
   await page.getByTestId('generate-plan').click()
   await expect(dialog(page).getByTestId('plan-file-name')).toHaveText(FILE_NAME, { timeout: 60_000 })

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { fromMore } from './helpers'
 
 // Settings against the static build. Each test starts with an empty browser profile.
 const require = createRequire(import.meta.url)
@@ -37,7 +38,7 @@ test('Settings is reachable from the site header and from a project', async ({ p
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
 
   await openTemplate(page, 'Digital Wallet')
-  await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click()
+  await fromMore(page, 'Settings')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 })
 
@@ -150,24 +151,25 @@ test('the motion preference applies at once and survives a reload', async ({ pag
   await expect(page.locator('html')).not.toHaveAttribute('data-motion')
 })
 
-test('the shortcut reference lists every shortcut, and the ? sheet links to it', async ({ page }) => {
+test('Settings opens the shortcut sheet at All pages, which lists every shortcut by page', async ({ page }) => {
   await page.goto('/app/settings')
-  const reference = page.getByRole('region', { name: 'Keyboard shortcuts' })
-  await expect(reference.getByRole('heading', { level: 3 })).toHaveText(['Every page', 'Design', 'Simulate'])
-  const redo = reference.getByRole('definition').filter({ has: page.getByText('or') }).first()
+  await page.getByRole('button', { name: 'Show all shortcuts' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(sheet.getByRole('button', { name: 'All pages' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Every page', 'Design', 'Simulate'])
+  const redo = sheet.getByRole('definition').filter({ has: page.getByText('or') }).first()
   await expect(redo).toBeVisible()
-  await expect(reference.getByRole('term')).toContainText(['Show keyboard shortcuts', 'Undo', 'Redo', 'Run the simulation'])
+  await expect(sheet.getByRole('term')).toContainText(['Show keyboard shortcuts', 'Undo', 'Redo', 'Run the simulation'])
+  await page.keyboard.press('Escape')
 
   // The sheet's binding registers once the client-only part of the page has mounted, which the
-  // loaded project listing confirms.
+  // loaded project listing confirms. `?` opens it at This page.
   await page.goto('/app')
   await expect(page.getByText('No projects yet')).toBeVisible()
   await page.keyboard.press('?')
-  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-  await expect(sheet).toBeVisible()
-  await sheet.getByRole('link', { name: 'All shortcuts' }).click()
-  await expect(page).toHaveURL(/\/app\/settings#shortcuts$/)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'This page' })).toHaveAttribute('aria-pressed', 'true')
+  await sheet.getByRole('button', { name: 'All pages' }).click()
+  await expect(sheet.getByRole('heading', { level: 3, name: 'Design' })).toBeVisible()
 })
 
 test('no WCAG 2.2 AA violations on Settings, empty and populated', async ({ page }) => {

@@ -32,7 +32,7 @@ describe('StorageMeter', () => {
 
 describe('ProjectCard', () => {
   const mountCard = (props: { busy?: boolean } = {}) => mountSuspended({
-    render: () => h(TooltipProvider, null, () => h(ProjectCard, { project, ...props })),
+    render: () => h(TooltipProvider, null, () => h(ProjectCard, { project, preview: () => Promise.resolve(null), ...props })),
   })
 
   it('links the title to the project and names each action after the project', async () => {

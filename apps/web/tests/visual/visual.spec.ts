@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openSidebar, tools } from '../e2e/helpers'
 
 // Screenshot comparisons against committed baselines. Pixel output depends on OS, fonts and browser
 // build, so baselines are produced and compared only inside the official Playwright Linux image
@@ -33,7 +34,7 @@ test('design system gallery', async ({ page }) => {
 test('Connected Flow canvas and independent panels', async ({ page }) => {
   const screenshot = { animations: 'disabled', caret: 'hide' } as const
   await page.goto('/app/sketch')
-  const add = page.getByRole('button', { name: 'Add component', exact: true })
+  const add = tools(page).getByRole('button', { name: 'More components', exact: true })
   await expect(add).toBeVisible()
   await expect(page).toHaveScreenshot('connected-flow-empty.png', screenshot)
 
@@ -44,9 +45,9 @@ test('Connected Flow canvas and independent panels', async ({ page }) => {
   await page.mouse.move(900, 250)
   await expect(page).toHaveScreenshot('connected-flow-library.png', screenshot)
 
-  await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  await openSidebar(page, 'Details')
   await page.mouse.move(900, 250)
-  const inspector = page.getByRole('complementary', { name: 'Inspector' })
+  const inspector = page.getByRole('complementary', { name: 'Details' })
   await expect(inspector).toBeVisible()
   await expect(page).toHaveScreenshot('connected-flow-both-panels.png', screenshot)
 

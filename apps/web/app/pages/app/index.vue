@@ -2,17 +2,18 @@
 // Workspace: every project stored in this browser, with create, import, export, duplicate and
 // delete. Imports accept a project or backup file, picked with the button or dropped anywhere on
 // the page; an imported project opens, a restored backup stays on the listing.
-import { FilePlus2, FileUp, LayoutTemplate } from '@lucide/vue'
+import { Layers, Plus, Upload } from '@lucide/vue'
 import { useDropZone } from '@vueuse/core'
 import { MAX_IMPORT_BYTES } from '@cascade/model'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import type { ProjectRecord } from '~/persistence/db'
 import { Button } from '~/components/ui/button'
+import { EXAMPLE_DOCUMENT } from '~/landing/exampleDocument'
 
 useSeoMeta({ title: 'Projects · Cascade' })
 
 const workspace = useWorkspace()
-const { status, projects, estimate, busy, importError, restoreReport, reminder } = workspace
+const { status, projects, busy, importError, restoreReport, reminder } = workspace
 
 onMounted(() => workspace.refresh())
 
@@ -50,9 +51,6 @@ async function confirmDelete(): Promise<void> {
   if (pendingDelete.value) await workspace.remove(pendingDelete.value)
 }
 
-const deleteAllOpen = ref(false)
-const DELETE_ALL_PHRASE = 'delete all'
-
 const busyReason = computed(() => (busy.value ? 'Another operation is in progress.' : undefined))
 const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
 </script>
@@ -64,26 +62,27 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
     <main
       id="main"
       ref="main"
-      class="relative mx-auto grid w-full max-w-6xl flex-1 content-start gap-8 px-6 py-10"
+      class="relative mx-auto grid w-full max-w-[1296px] flex-1 content-start gap-8 px-5 py-10 sm:px-8 sm:py-14"
     >
-      <div class="flex flex-wrap items-end gap-4">
-        <div class="mr-auto grid gap-1">
-          <h1 class="text-xl font-semibold text-text">
+      <div class="flex flex-wrap items-end gap-4 border-b border-line pb-8">
+        <div class="mr-auto grid gap-3">
+          <h1 class="text-4xl font-semibold tracking-tight text-text sm:text-5xl">
             Projects
           </h1>
-          <p class="text-sm text-text-muted">
+          <p class="text-base text-text-muted">
             Saved in this browser only. Nothing is uploaded.
           </p>
         </div>
         <DisabledReason :reason="status === 'unavailable' ? 'Browser storage is unavailable.' : busyReason">
           <template #default="{ describedBy }">
             <Button
+              size="lg"
               variant="outline"
               :disabled="status === 'unavailable' || busy"
               :aria-describedby="describedBy"
               @click="fileInput?.click()"
             >
-              <FileUp aria-hidden="true" />
+              <Upload aria-hidden="true" />
               Import
             </Button>
           </template>
@@ -99,10 +98,11 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         >
         <Button
           v-if="status !== 'unavailable'"
+          size="lg"
           as-child
         >
           <NuxtLink to="/app/sketch">
-            <FilePlus2 aria-hidden="true" />
+            <Plus aria-hidden="true" />
             New project
           </NuxtLink>
         </Button>
@@ -112,10 +112,11 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         >
           <template #default="{ describedBy }">
             <Button
+              size="lg"
               disabled
               :aria-describedby="describedBy"
             >
-              <FilePlus2 aria-hidden="true" />
+              <Plus aria-hidden="true" />
               New project
             </Button>
           </template>
@@ -147,77 +148,63 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
         title="Browser storage is unavailable"
         description="Cascade saves projects in this browser's IndexedDB, which is disabled here (for example by a private browsing mode or a site-data setting). Allow site data for this site and reload."
       />
-      <StateMessage
-        v-else-if="projects.length === 0"
-        kind="empty"
-        title="No projects yet"
-        :description="`Start from a template, create a blank project, or drop a .cascade.json file (up to ${maxImportMb} MB) or a Cascade backup anywhere on this page.`"
-      >
-        <template #actions>
-          <Button as-child>
-            <NuxtLink to="/templates">
-              <LayoutTemplate aria-hidden="true" />
-              Browse templates
-            </NuxtLink>
-          </Button>
-          <Button
-            variant="outline"
-            as-child
-          >
-            <NuxtLink to="/app/sketch">
-              <FilePlus2 aria-hidden="true" />
-              Blank project
-            </NuxtLink>
-          </Button>
-        </template>
-      </StateMessage>
-      <ul
-        v-else
-        aria-label="Projects"
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        <li
-          v-for="project in projects"
-          :key="project.id"
-        >
-          <ProjectCard
-            :project="project"
-            :busy="busy"
-            @export="workspace.exportProject(project)"
-            @duplicate="workspace.duplicate(project)"
-            @delete="askDelete(project)"
-          />
-        </li>
-      </ul>
-
       <section
-        v-if="status === 'ready'"
-        aria-labelledby="storage-title"
-        class="grid gap-4 rounded-xl border border-line bg-panel p-5 md:grid-cols-[1fr_auto] md:items-end"
+        v-else-if="projects.length === 0"
+        aria-labelledby="empty-title"
+        class="grid overflow-hidden rounded-md border border-line md:grid-cols-2"
       >
-        <div class="grid gap-3">
+        <div class="grid content-center gap-4 p-6 sm:p-10">
           <h2
-            id="storage-title"
-            class="text-sm font-semibold text-text"
+            id="empty-title"
+            class="text-3xl font-semibold tracking-tight text-text"
           >
-            Storage
+            No projects yet.
           </h2>
-          <StorageMeter :estimate="estimate" />
-        </div>
-        <DisabledReason :reason="projects.length === 0 ? 'There are no projects to delete.' : busyReason">
-          <template #default="{ describedBy }">
+          <p class="max-w-md text-base text-text-muted">
+            Start with New project above, or explore a template to see how components and
+            connections work together. You can also drop a .cascade.json file (up to {{ maxImportMb }} MB)
+            or a Cascade backup anywhere on this page.
+          </p>
+          <div class="flex flex-wrap gap-3">
             <Button
+              size="lg"
               variant="outline"
-              class="text-failure"
-              :disabled="projects.length === 0 || busy"
-              :aria-describedby="describedBy"
-              @click="deleteAllOpen = true"
+              as-child
             >
-              Delete all projects…
+              <NuxtLink to="/templates">
+                <Layers aria-hidden="true" />
+                Browse templates
+              </NuxtLink>
             </Button>
-          </template>
-        </DisabledReason>
+          </div>
+        </div>
+        <div class="aspect-[2/1] border-t border-line p-4 md:aspect-auto md:min-h-80 md:border-t-0 md:border-l">
+          <ArchitecturePreview :document="EXAMPLE_DOCUMENT" />
+        </div>
       </section>
+      <div
+        v-else
+        class="grid border-y border-line"
+      >
+        <ul
+          aria-label="Projects"
+          class="grid divide-y divide-line"
+        >
+          <li
+            v-for="project in projects"
+            :key="project.id"
+          >
+            <ProjectCard
+              :project="project"
+              :busy="busy"
+              :preview="() => workspace.preview(project.id)"
+              @export="workspace.exportProject(project)"
+              @duplicate="workspace.duplicate(project)"
+              @delete="askDelete(project)"
+            />
+          </li>
+        </ul>
+      </div>
 
       <div
         v-if="isOverDropZone"
@@ -237,15 +224,6 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
       confirm-label="Delete project"
       destructive
       @confirm="confirmDelete"
-    />
-    <ConfirmDialog
-      v-model:open="deleteAllOpen"
-      title="Delete all projects?"
-      :description="`Every project and revision stored by Cascade in this browser is removed. This cannot be undone. Type “${DELETE_ALL_PHRASE}” to confirm.`"
-      confirm-label="Delete all projects"
-      :confirm-text="DELETE_ALL_PHRASE"
-      destructive
-      @confirm="workspace.removeAll()"
     />
   </div>
 </template>

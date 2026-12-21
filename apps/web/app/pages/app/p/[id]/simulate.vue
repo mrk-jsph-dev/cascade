@@ -1,13 +1,16 @@
 <script setup lang="ts">
-// Simulate mode of an open project: the Simulation Lab. Scenario settings on the left; the
-// simulated architecture, playback controls, timeline and metrics in the center; the event log
-// and deterministic replay on the right. The document (and its scenario edits) belongs to the
-// studio context; runs and playback belong to the lab (useSimulationLab).
-import { Download, FlaskConical, ListOrdered, PanelLeft, PanelRight, Play } from '@lucide/vue'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+// Simulate mode of an open project, in the same frame as Design: the simulated architecture is
+// the page, with the project at the top left, the run controls at the top centre, the playback
+// and timeline at the bottom, and the results, event log and replay in one sidebar. Scenario
+// settings open from the run island as a panel on the left. The document (and its scenario
+// edits) belongs to the studio context; runs and playback belong to the lab (useSimulationLab).
+import { CircleHelp, Download, PanelRight, Pencil, Play, SlidersHorizontal, Square, X } from '@lucide/vue'
+import { useMediaQuery } from '@vueuse/core'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { useMotionPreference } from '~/composables/useMotionPreference'
+import { openShortcutSheet } from '~/composables/useShortcuts'
 import { provideStudio, useStudio } from '~/composables/useStudio'
 import { useSimulationLab, type LabRunState } from '~/composables/useSimulationLab'
 import { shortcut } from '~/shell/shortcutCatalog'
@@ -26,6 +29,8 @@ const lab = useSimulationLab(projectId)
 const tier = useLayoutTier()
 const { reduced } = useMotionPreference()
 const modes = useProjectModes(projectId)
+const designMode = modes.find(mode => mode.id === 'design')
+const smUp = useMediaQuery('(min-width: 640px)')
 
 onMounted(async () => {
   await studio.load()
@@ -39,7 +44,15 @@ const saveState = computed(() => (ready.value ? studio.saveStatus.value.state : 
 const savedAt = computed(() => studio.saveStatus.value.savedAt ?? undefined)
 
 const scenarioOpen = ref(false)
-const eventsOpen = ref(true)
+/** The sidebar starts closed; a finished run opens it at Results where there is room to dock it. */
+const sidebarOpen = ref(false)
+const sidebarTab = ref<'results' | 'events'>('results')
+const docked = computed(() => tier.value === 'wide')
+watch(docked, () => {
+  // A drawer covers the canvas, so the layouts do not carry an open panel across the switch.
+  scenarioOpen.value = false
+  sidebarOpen.value = false
+})
 const zoom = ref(1)
 const nodeFilter = ref('all')
 const announcement = ref('')
@@ -104,7 +117,11 @@ const STATE_TEXT: Record<LabRunState, string> = {
   saved: 'Showing a saved run.',
 }
 
-watch(lab.state, (next) => {
+watch(lab.state, (next, previous) => {
+  if (docked.value && previous === 'running' && next !== 'running' && !sidebarOpen.value) {
+    sidebarTab.value = 'results'
+    sidebarOpen.value = true
+  }
   announcement.value = ''
   void nextTick(() => {
     const summary = lab.summary.value
@@ -126,6 +143,37 @@ const topFailures = computed(() => (lab.summary.value?.requests.failuresByReason
   .map(f => `${formatCount(f.count)} ${FAILURE_REASON[f.reason] ?? 'other'}`)
   .join(', '))
 
+const activeScenario = computed(() => doc.value?.simulation.scenarios.find(s => s.id === doc.value?.simulation.activeScenarioId))
+const settingsButton = useTemplateRef<{ $el: HTMLElement }>('settingsButton')
+const SIDEBAR_TABS = [{ id: 'results' as const, label: 'Results' }, { id: 'events' as const, label: 'Events and replay' }]
+
+async function focusPanel(id: string): Promise<void> {
+  await nextTick()
+  globalThis.document.getElementById(id)?.focus()
+}
+
+async function toggleSettings(): Promise<void> {
+  scenarioOpen.value = !scenarioOpen.value
+  if (scenarioOpen.value && docked.value) await focusPanel('sim-settings')
+}
+
+async function closeSettings(): Promise<void> {
+  scenarioOpen.value = false
+  await nextTick()
+  settingsButton.value?.$el?.focus()
+}
+
+/** Arrow keys move between the sidebar's tabs, which follow focus (WAI-ARIA tabs pattern). */
+function onTabKey(event: KeyboardEvent): void {
+  const index = SIDEBAR_TABS.findIndex(tab => tab.id === sidebarTab.value)
+  const next = event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1 : undefined
+  if (next === undefined) return
+  event.preventDefault()
+  const tab = SIDEBAR_TABS[(next + SIDEBAR_TABS.length) % SIDEBAR_TABS.length]!
+  sidebarTab.value = tab.id
+  void nextTick(() => globalThis.document.getElementById(`sim-tab-${tab.id}`)?.focus())
+}
+
 async function exportSummary(): Promise<void> {
   const summary = lab.summary.value
   const shown = lab.run.value
@@ -141,158 +189,210 @@ async function exportSummary(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-dvh flex-col bg-canvas">
-    <AppHeader
-      :tabs="modes"
-      active-mode="simulate"
-      :save-state="saveState"
-      :saved-at="savedAt"
+  <div class="relative flex h-dvh flex-col bg-canvas">
+    <header
+      class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
+      :class="ready ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
     >
-      <template #actions>
-        <IconButton
-          label="Run simulation"
-          :icon="Play"
-          variant="outline"
-          size="icon-lg"
-          shortcut="mod+enter"
-          :disabled-reason="lab.running.value ? 'A run is in progress.' : runDisabledReason"
-          @click="run"
+      <div class="island pointer-events-auto flex min-w-0 items-center gap-1 sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:pr-3 sm:shadow-sm">
+        <NuxtLink
+          to="/"
+          aria-label="Cascade home"
+          class="flex shrink-0 items-center rounded-md p-1.5 hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none"
+        >
+          <CascadeLogo :with-wordmark="false" />
+        </NuxtLink>
+        <h1 class="min-w-0 truncate px-1 text-sm font-semibold text-text">
+          {{ ready ? `${ready.document.name} · Simulation` : 'Simulation' }}
+        </h1>
+        <SaveStatus
+          v-if="saveState"
+          class="shrink-0 max-sm:sr-only"
+          :state="saveState"
+          :saved-at="savedAt"
         />
+      </div>
+      <div
+        v-if="ready"
+        class="pointer-events-auto flex shrink-0 items-center gap-1 sm:rounded-xl sm:border sm:border-control-border/60 sm:bg-panel sm:p-1 sm:shadow-sm"
+      >
+        <nav
+          v-if="designMode"
+          aria-label="Mode"
+        >
+          <Button
+            v-if="smUp"
+            variant="ghost"
+            size="sm"
+            as-child
+          >
+            <NuxtLink :to="designMode.to">
+              <Pencil aria-hidden="true" /> {{ designMode.label }}
+            </NuxtLink>
+          </Button>
+          <IconButton
+            v-else
+            :label="designMode.label"
+            :icon="Pencil"
+            :to="designMode.to"
+          />
+        </nav>
         <IconButton
           label="Export run summary"
           :icon="Download"
-          variant="outline"
-          size="icon-lg"
           :disabled-reason="lab.summary.value ? undefined : 'No finished run to export.'"
           @click="exportSummary"
         />
-      </template>
-    </AppHeader>
+        <IconButton
+          label="Results and events"
+          :icon="PanelRight"
+          controls="sim-sidebar"
+          :expanded="sidebarOpen"
+          @click="sidebarOpen = !sidebarOpen"
+        />
+      </div>
+    </header>
 
     <template v-if="ready && displayDoc">
-      <ProjectBar
-        :title="`${ready.document.name} (Simulation)`"
-        :subtitle="ready.document.description"
-        back-to="/app"
-        back-label="Back to projects"
+      <main
+        id="main"
+        tabindex="-1"
+        class="relative flex min-h-0 flex-1 outline-none"
       >
-        <template #info>
-          <p class="text-xs text-text-muted">
-            Simulations run in this browser on a model of the architecture. Results are simulated, in virtual time; they are not benchmarks of real systems.
-          </p>
-        </template>
-        <template #controls>
-          <IconButton
-            v-if="tier !== 'wide'"
-            label="Show simulation settings"
-            :icon="PanelLeft"
-            variant="outline"
-            size="icon-lg"
-            :expanded="scenarioOpen"
-            @click="scenarioOpen = true"
-          />
-          <IconButton
-            v-if="tier !== 'wide' || !eventsOpen"
-            label="Show events"
-            :icon="PanelRight"
-            variant="outline"
-            size="icon-lg"
-            :expanded="eventsOpen"
-            @click="eventsOpen = true"
-          />
-          <span class="inline-flex h-10 items-center gap-2 rounded-md border border-control-border px-3 text-sm text-text">
-            <FlaskConical
-              class="size-4 text-mint"
-              aria-hidden="true"
-            />
-            Simulation Lab
-          </span>
-          <ZoomControl
-            v-model="zoom"
-            :min="0.1"
-            :max="2"
-          />
-          <FullscreenToggle />
-        </template>
-      </ProjectBar>
+        <h2 class="sr-only">
+          Simulation
+        </h2>
+        <DesignPanel
+          id="sim-settings"
+          v-model:open="scenarioOpen"
+          label="Simulation settings"
+          side="left"
+          :docked="docked"
+          @activated="focusPanel('sim-settings')"
+          @restore-focus="settingsButton?.$el?.focus()"
+        >
+          <ScenarioPanel @close="closeSettings" />
+        </DesignPanel>
 
-      <p
-        v-if="studio.lockedElsewhere.value"
-        role="status"
-        class="border-b border-messaging/50 bg-messaging/10 px-5 py-2 text-sm text-text"
-      >
-        This project is open in another tab. You can run simulations here; scenario changes can only be made there.
-      </p>
-      <p
-        v-else-if="studio.narrow.value"
-        role="status"
-        class="border-b border-line bg-panel px-5 py-2 text-sm text-text"
-      >
-        Editing scenarios needs a wider window (at least 1024 px). You can run and watch simulations here.
-      </p>
-
-      <PanelLayout
-        v-model:left-open="scenarioOpen"
-        v-model:right-open="eventsOpen"
-        auto-save-id="cascade:layout:simulate"
-        left-label="Simulation settings"
-        right-label="Events"
-      >
-        <template #left>
-          <ScenarioPanel
-            :running="lab.running.value"
-            :run-disabled-reason="runDisabledReason"
-            @run="run"
-            @stop="stop"
+        <div class="relative min-h-0 min-w-0 flex-1">
+          <LabCanvas
+            v-model:zoom="zoom"
+            :doc="displayDoc"
+            :buffer="lab.buffer.value"
+            :cursor="lab.cursor.value"
+            :version="lab.view.value.version"
+            :animate="lab.playing.value && !reduced"
+            @select-node="nodeFilter = $event ?? 'all'"
           />
-        </template>
 
-        <template #center>
-          <main
-            id="main"
-            class="flex min-h-0 flex-1 flex-col"
-          >
-            <h2 class="sr-only">
-              Simulation
-            </h2>
-            <div class="relative min-h-0 flex-1 bg-dot-grid">
-              <LabCanvas
-                v-model:zoom="zoom"
-                :doc="displayDoc"
-                :buffer="lab.buffer.value"
-                :cursor="lab.cursor.value"
-                :version="lab.view.value.version"
-                :animate="lab.playing.value && !reduced"
-                @select-node="nodeFilter = $event ?? 'all'"
-              />
-              <div
-                v-if="lab.state.value !== 'idle'"
-                class="pointer-events-none absolute top-3 left-3 flex flex-col gap-1 rounded-md border border-line bg-panel/95 px-3 py-2 text-xs text-text shadow-sm"
-                data-testid="run-status"
+          <!-- Top centre: the run island and what the run is doing. -->
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 top-2 z-5 flex flex-col items-center gap-2 sm:top-[76px] xl:top-4">
+            <div
+              role="toolbar"
+              aria-label="Run"
+              class="pointer-events-auto flex items-center gap-1 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm"
+            >
+              <Button
+                v-if="lab.running.value"
+                size="sm"
+                variant="outline"
+                @click="stop"
               >
-                <span class="flex items-center gap-2">
-                  <StatusBadge
-                    :status="lab.state.value === 'running' ? 'info' : lab.state.value === 'failed' ? 'failed' : lab.state.value === 'completed' || lab.state.value === 'saved' ? 'healthy' : 'degraded'"
-                    :label="lab.state.value === 'running' ? `Computing ${progress}%` : STATE_TEXT[lab.state.value].replace(/\.$/, '')"
-                  />
-                  <span class="text-text-muted">{{ lab.run.value?.scenario.name }} · seed {{ lab.run.value?.scenario.seed }}</span>
-                </span>
-                <span
-                  v-if="lab.summary.value"
-                  class="font-mono text-text-muted"
-                >
-                  {{ formatCount(lab.summary.value.requests.sent) }} sent ·
-                  {{ formatCount(lab.summary.value.requests.failed) }} failed{{ topFailures ? ` (${topFailures})` : '' }} ·
-                  p95 {{ formatLatency(lab.summary.value.requests.p95Micros) }} ·
-                  {{ formatCount(lab.summary.value.messages.deadLettered) }} dead-lettered
-                </span>
-                <span
-                  v-if="lab.error.value"
-                  class="text-failure"
-                >{{ lab.error.value }}</span>
-              </div>
+                <Square aria-hidden="true" /> Stop simulation
+              </Button>
+              <DisabledReason
+                v-else
+                :reason="runDisabledReason"
+              >
+                <template #default="{ describedBy }">
+                  <Button
+                    size="sm"
+                    :disabled="!!runDisabledReason"
+                    :aria-describedby="describedBy"
+                    aria-keyshortcuts="Meta+Enter Control+Enter"
+                    @click="run"
+                  >
+                    <Play aria-hidden="true" /> Run simulation
+                  </Button>
+                </template>
+              </DisabledReason>
+              <Button
+                ref="settingsButton"
+                variant="ghost"
+                size="sm"
+                aria-controls="sim-settings"
+                :aria-expanded="scenarioOpen"
+                @click="toggleSettings"
+              >
+                <SlidersHorizontal aria-hidden="true" />
+                <span class="max-w-40 truncate">{{ activeScenario?.name ?? 'Scenario' }}</span>
+                <span class="sr-only">: simulation settings</span>
+              </Button>
             </div>
-            <div class="flex flex-col gap-3 border-t border-line bg-panel px-4 py-3">
+            <div
+              v-if="lab.state.value !== 'idle'"
+              class="pointer-events-none flex max-w-full flex-col items-center gap-1 text-center text-sm text-text"
+              data-testid="run-status"
+            >
+              <span class="flex flex-wrap items-center justify-center gap-2">
+                <StatusBadge
+                  :status="lab.state.value === 'running' ? 'info' : lab.state.value === 'failed' ? 'failed' : lab.state.value === 'completed' || lab.state.value === 'saved' ? 'healthy' : 'degraded'"
+                  :label="lab.state.value === 'running' ? `Computing ${progress}%` : STATE_TEXT[lab.state.value].replace(/\.$/, '')"
+                />
+                <span class="text-text-muted">{{ lab.run.value?.scenario.name }} · seed {{ lab.run.value?.scenario.seed }}</span>
+              </span>
+              <span
+                v-if="lab.summary.value"
+                class="font-mono text-text-muted"
+              >
+                {{ formatCount(lab.summary.value.requests.sent) }} sent ·
+                {{ formatCount(lab.summary.value.requests.failed) }} failed{{ topFailures ? ` (${topFailures})` : '' }} ·
+                p95 {{ formatLatency(lab.summary.value.requests.p95Micros) }} ·
+                {{ formatCount(lab.summary.value.messages.deadLettered) }} dead-lettered
+              </span>
+              <span
+                v-if="lab.error.value"
+                class="text-failure"
+              >{{ lab.error.value }}</span>
+            </div>
+            <p
+              v-else
+              class="max-w-full px-2 text-center text-sm text-text-muted max-sm:hidden"
+            >
+              Runs in this browser on a model of the architecture, in virtual time. Results are simulated, not benchmarks of real systems.
+            </p>
+            <p
+              v-if="studio.lockedElsewhere.value"
+              role="status"
+              class="pointer-events-auto rounded-lg border border-messaging/50 bg-messaging/10 px-3 py-1.5 text-xs text-text"
+            >
+              This project is open in another tab. You can run simulations here; scenario changes can only be made there.
+            </p>
+            <p
+              v-else-if="studio.narrow.value"
+              role="status"
+              class="pointer-events-auto rounded-lg border border-line bg-panel px-3 py-1.5 text-xs text-text"
+            >
+              Editing scenarios needs a wider window (at least 1024 px). You can run and watch simulations here.
+            </p>
+          </div>
+
+          <!-- Bottom: zoom at the left, playback and the timeline in the middle, help at the right. -->
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex flex-wrap items-end justify-between gap-3 sm:inset-x-4 sm:bottom-4 lg:flex-nowrap">
+            <div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm max-lg:order-2">
+              <ZoomControl
+                v-model="zoom"
+                bare
+                :min="0.1"
+                :max="2"
+              />
+              <FullscreenToggle
+                variant="ghost"
+                size="icon"
+                class="max-sm:hidden"
+              />
+            </div>
+            <div class="pointer-events-auto grid w-full gap-2 rounded-xl border border-control-border/60 bg-panel px-3 py-2 shadow-sm max-lg:order-1 lg:max-w-3xl">
               <TransportBar
                 :cursor="lab.cursor.value"
                 :duration="timelineDuration"
@@ -317,7 +417,68 @@ async function exportSummary(): Promise<void> {
                 @seek="lab.seek($event)"
               />
             </div>
-            <div class="max-h-[42vh] overflow-y-auto px-4 pt-3 pb-4">
+            <div class="pointer-events-auto flex items-center rounded-xl border border-control-border/60 bg-panel p-1 shadow-sm max-lg:order-3">
+              <IconButton
+                label="Help and shortcuts"
+                :icon="CircleHelp"
+                shortcut="?"
+                @click="openShortcutSheet()"
+              />
+            </div>
+          </div>
+        </div>
+
+        <DesignPanel
+          id="sim-sidebar"
+          v-model:open="sidebarOpen"
+          label="Results and events"
+          side="right"
+          :docked="docked"
+          @activated="focusPanel('sim-sidebar')"
+        >
+          <div class="flex h-full min-h-0 flex-col">
+            <div class="flex shrink-0 items-center gap-1 border-b border-line p-2">
+              <div
+                role="tablist"
+                aria-label="Results and events"
+                class="flex flex-1 gap-1"
+                @keydown="onTabKey"
+              >
+                <button
+                  v-for="tab in SIDEBAR_TABS"
+                  :id="`sim-tab-${tab.id}`"
+                  :key="tab.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="sidebarTab === tab.id"
+                  :aria-controls="`sim-panel-${tab.id}`"
+                  :tabindex="sidebarTab === tab.id ? 0 : -1"
+                  class="h-9 flex-1 rounded-md px-2 text-sm font-medium text-text-muted hover:bg-elevated hover:text-text aria-selected:bg-mint-soft aria-selected:text-mint"
+                  @click="sidebarTab = tab.id"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+              <IconButton
+                label="Close panel"
+                :icon="X"
+                size="icon-sm"
+                @click="sidebarOpen = false"
+              />
+            </div>
+            <div
+              v-show="sidebarTab === 'results'"
+              id="sim-panel-results"
+              role="tabpanel"
+              aria-labelledby="sim-tab-results"
+              class="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4"
+            >
+              <p
+                v-if="!lab.summary.value"
+                class="pb-3 text-sm text-text-muted"
+              >
+                Run the simulation to see its results here.
+              </p>
               <RunSummary
                 v-if="lab.summary.value && lab.run.value"
                 :summary="lab.summary.value"
@@ -334,40 +495,38 @@ async function exportSummary(): Promise<void> {
                 All values are simulated in virtual time from the architecture model. They are not measurements of a real system.
               </p>
             </div>
-          </main>
-        </template>
-
-        <template #right>
-          <SidePanel
-            title="Events"
-            :icon="ListOrdered"
-            :closable="tier === 'wide'"
-            @close="eventsOpen = false"
-          >
-            <div class="flex h-[min(56vh,40rem)] flex-col">
-              <EventsPanel
-                v-model:node="nodeFilter"
-                :doc="displayDoc"
-                :buffer="lab.buffer.value"
-                :cursor="lab.view.value.cursor"
-                :version="lab.view.value.version"
-                :metrics-only="lab.state.value === 'saved'"
+            <div
+              v-show="sidebarTab === 'events'"
+              id="sim-panel-events"
+              role="tabpanel"
+              aria-labelledby="sim-tab-events"
+              class="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-4"
+            >
+              <div class="flex h-[min(56vh,40rem)] flex-col">
+                <EventsPanel
+                  v-model:node="nodeFilter"
+                  :doc="displayDoc"
+                  :buffer="lab.buffer.value"
+                  :cursor="lab.view.value.cursor"
+                  :version="lab.view.value.version"
+                  :metrics-only="lab.state.value === 'saved'"
+                />
+              </div>
+              <ReplayCard
+                class="mt-4"
+                :run="lab.run.value"
+                :summary="lab.summary.value"
+                :state="lab.state.value"
+                :saved-runs="lab.savedRuns.value"
+                @replay-current="lab.run.value && lab.start(lab.run.value.document, lab.run.value.scenario.id, lab.summary.value ? { id: lab.run.value.id, fingerprint: lab.summary.value.fingerprint } : undefined)"
+                @replay="lab.replay($event)"
+                @open="lab.open($event)"
+                @remove="lab.remove($event)"
               />
             </div>
-            <ReplayCard
-              class="mt-4"
-              :run="lab.run.value"
-              :summary="lab.summary.value"
-              :state="lab.state.value"
-              :saved-runs="lab.savedRuns.value"
-              @replay-current="lab.run.value && lab.start(lab.run.value.document, lab.run.value.scenario.id, lab.summary.value ? { id: lab.run.value.id, fingerprint: lab.summary.value.fingerprint } : undefined)"
-              @replay="lab.replay($event)"
-              @open="lab.open($event)"
-              @remove="lab.remove($event)"
-            />
-          </SidePanel>
-        </template>
-      </PanelLayout>
+          </div>
+        </DesignPanel>
+      </main>
       <p
         class="sr-only"
         role="status"
@@ -387,20 +546,13 @@ async function exportSummary(): Promise<void> {
         kind="loading"
         title="Opening project…"
       />
-      <StateMessage
+      <NotFoundMessage
         v-else-if="state.status === 'missing'"
-        kind="error"
+        alert
+        title-tag="p"
         title="Project not found"
         description="It may have been deleted, or it was saved in a different browser or browser profile."
-      >
-        <template #actions>
-          <Button as-child>
-            <NuxtLink to="/app">
-              Back to projects
-            </NuxtLink>
-          </Button>
-        </template>
-      </StateMessage>
+      />
       <StateMessage
         v-else-if="state.status === 'unavailable'"
         kind="unsupported"

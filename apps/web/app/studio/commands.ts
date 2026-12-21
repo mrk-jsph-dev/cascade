@@ -541,24 +541,39 @@ export function addScenarioTraffic(scenarioId: string, newId: IdSource = createI
   }
 }
 
-/** Minimum space kept between an added component and existing ones. */
-const PLACEMENT_GAP = 20
+/**
+ * Minimum space kept between an added component and existing ones. Each connection handle's
+ * pointer target reaches 24 px outward from its card edge (ArchNode), so two facing targets need
+ * 48 px to stay apart: with less, a drag that starts at one card's handle can begin on its
+ * neighbor's.
+ */
+const PLACEMENT_GAP = 48
 
 /** The position for a node added without a drop point: right of the rightmost node, or the origin. */
-export function nextFreePosition(doc: CascadeDocument, near?: { x: number, y: number }): { x: number, y: number } {
+export function nextFreePosition(
+  doc: CascadeDocument,
+  near?: { x: number, y: number },
+  within?: { x: number, y: number, width: number, height: number },
+): { x: number, y: number } {
   if (near) {
     // Searches outward from `near`, row by row, for a spot where the new card overlaps no
-    // existing one (with a gap), so an added component never hides another.
+    // existing one (with a gap), so an added component never hides another. With `within` (the
+    // visible area, in flow coordinates), spots that leave the card partly outside it are skipped
+    // first; the unconstrained search runs only when no free spot fits there.
     const overlaps = (x: number, y: number) => doc.layout.nodes.some(p =>
       x < p.x + NODE_WIDTH + PLACEMENT_GAP && p.x < x + NODE_WIDTH + PLACEMENT_GAP
       && y < p.y + NODE_HEIGHT + PLACEMENT_GAP && p.y < y + NODE_HEIGHT + PLACEMENT_GAP)
-    for (let ring = 0; ring < 20; ring++) {
-      for (let dy = -ring; dy <= ring; dy++) {
-        for (let dx = -ring; dx <= ring; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue
-          const x = near.x + dx * (NODE_WIDTH + PLACEMENT_GAP)
-          const y = near.y + dy * (NODE_HEIGHT + PLACEMENT_GAP)
-          if (!overlaps(x, y)) return { x, y }
+    const inside = (x: number, y: number) => !within
+      || (x >= within.x && y >= within.y && x + NODE_WIDTH <= within.x + within.width && y + NODE_HEIGHT <= within.y + within.height)
+    for (const fits of within ? [inside, () => true] : [() => true]) {
+      for (let ring = 0; ring < 20; ring++) {
+        for (let dy = -ring; dy <= ring; dy++) {
+          for (let dx = -ring; dx <= ring; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue
+            const x = near.x + dx * (NODE_WIDTH + PLACEMENT_GAP)
+            const y = near.y + dy * (NODE_HEIGHT + PLACEMENT_GAP)
+            if (fits(x, y) && !overlaps(x, y)) return { x, y }
+          }
         }
       }
     }

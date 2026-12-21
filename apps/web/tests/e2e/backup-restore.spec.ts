@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from '@playwright/test'
+import { fromMore } from './helpers'
 
 // Backup restore paths outside Settings, and the local-data lifecycle across client-side
 // navigation. Each test starts with an empty browser profile.
@@ -79,7 +80,7 @@ test('an entry over the single-document size limit fails on its own and the rest
 
 test('Clear all data is available after a client-side navigation from an open project', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
-  await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click()
+  await fromMore(page, 'Settings')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   // The project's edit lock is released shortly after the navigation; this tab's own lock must
   // not leave the button disabled with a message about another tab.
@@ -89,8 +90,8 @@ test('Clear all data is available after a client-side navigation from an open pr
 test('clearing removes the panel sizes the studio saved and keeps unrelated keys', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
   // Panel sizes are saved by reka-ui's SplitterGroup once a drag changes the layout.
-  await page.getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' }).click()
-  const handle = (await page.getByRole('separator', { name: 'Resize Simulation settings' }).boundingBox())!
+  await fromMore(page, 'Code scaffold')
+  const handle = (await page.getByRole('separator', { name: 'Resize Architecture summary' }).boundingBox())!
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
   await page.mouse.down()
   await page.mouse.move(handle.x + 60, handle.y + handle.height / 2, { steps: 5 })

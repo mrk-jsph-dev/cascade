@@ -40,7 +40,8 @@ test('the header marks Docs on the index and on every docs page, and no other li
   const templates = nav.getByRole('link', { name: 'Templates' })
   // The Tailwind variant utility in the class list contains this name too, so match it as a whole class token.
   const active = /(^|\s)router-link-active(\s|$)/
-  const background = (link: typeof docs) => link.evaluate(el => getComputedStyle(el).backgroundColor)
+  // The current section is marked by its text colour and underline (Open Canvas header).
+  const background = (link: typeof docs) => link.evaluate(el => `${getComputedStyle(el).color} ${getComputedStyle(el).borderBottomColor}`)
 
   await page.goto('/docs')
   await expect(docs).toHaveAttribute('aria-current', 'page')
@@ -131,13 +132,15 @@ for (const path of ['/templates', '/docs', ...DOCS_PAGES.map(p => p.path)]) {
   })
 }
 
-test('the landing page links to the documentation from its header and footer', async ({ page }) => {
+test('the landing page links to the documentation from its header; the footer keeps About', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'Docs', exact: true })).toHaveAttribute('href', '/docs')
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', '/docs')
-  await page.getByRole('link', { name: 'Who it\'s for' }).click()
+  // Docs is in the header, so the footer no longer repeats it.
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Documentation' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'About Cascade' }).click()
   await expect(page).toHaveURL(/#who$/)
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Documentation' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('link', { name: 'Docs', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Documentation' })).toBeVisible()
 })
 
@@ -145,7 +148,7 @@ test('the rule reference lists every code with its severity and what it blocks',
   const html = await (await request.get('/docs/rules')).text()
   const rules = JSON.parse(readFileSync(new URL('../../app/docs/rules.json', import.meta.url), 'utf8')) as { validation: Array<{ code: string }>, compatibility: Array<{ code: string }> }
   for (const rule of [...rules.validation, ...rules.compatibility]) expect(html, rule.code).toContain(`id="${rule.code}"`)
-  expect(html).toContain('Error · Blocks simulation runs and code generation.')
+  expect(html).toContain('Error · Blocks the plan package, simulation runs and code generation.')
   expect(html).toContain('Error · Blocks code generation.')
   expect(html).toContain('Warning · Blocks nothing.')
 })

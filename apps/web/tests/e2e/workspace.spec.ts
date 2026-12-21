@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { backToProjects, fromMore } from './helpers'
 
 // Workspace flows against the static build. Every test starts with an empty browser profile
 // (Playwright gives each test a fresh context), so IndexedDB starts empty.
@@ -39,7 +40,7 @@ test('every template opens its registered pattern guide', async ({ page }) => {
   for (const guide of guides) {
     await page.goto('/templates')
     await page.getByRole('article', { name: guide.name })
-      .getByRole('link', { name: 'Read the pattern guide' })
+      .getByRole('link', { name: `Pattern guide for ${guide.name}` })
       .click()
     await expect(page).toHaveURL(new RegExp(`${guide.path}$`))
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -59,38 +60,33 @@ test('a template opened as a copy persists across reloads', async ({ page }) => 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'E-commerce Platform' })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Back to projects' }).click()
+  await backToProjects(page)
   await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByRole('list', { name: 'Projects' }).getByRole('listitem')).toHaveCount(1)
   expect(foreign).toEqual([])
 })
 
-test('the new-project form validates the name and creates a blank project', async ({ page }) => {
+test('New project opens a blank canvas at once, with nothing to fill in first', async ({ page }) => {
   await page.goto('/app/new')
-  await page.getByRole('button', { name: 'Create project' }).click()
-  const name = page.getByLabel('Name')
-  await expect(name).toHaveAttribute('aria-invalid', 'true')
-  await expect(name).toBeFocused()
-  await expect(page.getByText('Enter a project name.')).toBeVisible()
-
-  await name.fill('Payments platform')
-  await page.getByLabel('Description').fill('Card payments and refunds.')
-  await page.getByRole('button', { name: 'Create project' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Payments platform' })).toBeVisible()
-  await expect(page.getByText('Start your architecture')).toBeVisible()
-
-  await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Payments platform' })).toBeVisible()
-  await page.goto('/app')
-  await expect(page.getByRole('link', { name: 'Payments platform' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
 })
 
-test('cancel on the new-project form returns to the workspace without creating anything', async ({ page }) => {
-  await page.goto('/app/new')
-  await page.getByLabel('Name').fill('Abandoned')
-  await page.getByRole('link', { name: 'Cancel' }).click()
-  await expect(page).toHaveURL(/\/app$/)
+test('a template link to New project opens a stored copy of the template', async ({ page }) => {
+  await page.goto('/app/new?template=wallet')
+  await expect(page).toHaveURL(/\/app\/p\/[^/]+\/design$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await page.goto('/app')
+  await expect(page.getByRole('list', { name: 'Projects' }).getByRole('listitem')).toHaveCount(1)
+})
+
+test('Projects offers one New project button, and storage lives in Settings', async ({ page }) => {
+  await page.goto('/app')
   await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'New project' })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'Browser storage' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Delete all projects…' })).toHaveCount(0)
 })
 
 test('invalid imports are rejected with a reason and store nothing', async ({ page }) => {
@@ -168,22 +164,10 @@ test('projects can be exported, duplicated and deleted', async ({ page }) => {
   await expect(projects).toHaveCount(1)
 })
 
-test('deleting all projects requires typing the confirmation phrase', async ({ page }) => {
-  await openTemplate(page, 'Notification Hub')
-  await page.goto('/app')
-  await page.getByRole('button', { name: 'Delete all projects…' }).click()
-  const dialog = page.getByRole('alertdialog')
-  const confirm = dialog.getByRole('button', { name: 'Delete all projects' })
-  await expect(confirm).toBeDisabled()
-  await dialog.getByRole('textbox').fill('delete all')
-  await confirm.click()
-  await expect(page.getByText('No projects yet')).toBeVisible()
-})
-
 test('an unknown project shows a not-found state', async ({ page }) => {
   await page.goto('/app/p/does-not-exist/design')
   await expect(page.getByRole('alert')).toContainText('Project not found')
-  await page.getByRole('link', { name: 'Back to projects' }).click()
+  await backToProjects(page)
   await expect(page).toHaveURL(/\/app$/)
 })
 
@@ -204,7 +188,15 @@ async function expectNoAxeViolations(page: Page): Promise<void> {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
 }
 
-for (const path of ['/app', '/app/new', '/templates']) {
+const TITLES = { '/app': 'Projects · Cascade', '/app/settings': 'Settings · Cascade' }
+for (const [path, title] of Object.entries(TITLES)) {
+  test(`${path} has its own page title`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page).toHaveTitle(title)
+  })
+}
+
+for (const path of ['/app', '/app/settings', '/templates']) {
   test(`no WCAG 2.2 AA violations on ${path}`, async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     await page.goto(path)
@@ -221,12 +213,14 @@ test('no WCAG 2.2 AA violations on an open project and the populated workspace',
   await expectNoAxeViolations(page)
 })
 
-test('every mode of a project is reachable from the mode tabs', async ({ page }) => {
+test('every mode of a project is reachable: Simulate and Design link to each other, and the project menu opens the code scaffold', async ({ page }) => {
   await openTemplate(page, 'Digital Wallet')
-  const modes = page.getByRole('navigation', { name: /Mode|Project views/ })
-  for (const [mode, path] of [['Simulate', /\/simulate$/], ['Code scaffold', /\/generate$/], ['Design', /\/design$/]] as const) {
-    await modes.getByRole('link', { name: mode }).click()
-    await expect(page).toHaveURL(path)
-    if (mode !== 'Design') await expect(modes.getByRole('link', { name: mode })).toHaveAttribute('aria-current', 'page')
-  }
+  const modes = page.getByRole('navigation', { name: 'Mode' })
+  await modes.getByRole('link', { name: 'Simulate' }).click()
+  await expect(page).toHaveURL(/\/simulate$/)
+  await modes.getByRole('link', { name: 'Design' }).click()
+  await expect(page).toHaveURL(/\/design$/)
+  await fromMore(page, 'Code scaffold')
+  await expect(page).toHaveURL(/\/generate$/)
+  await expect(page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Code scaffold' })).toHaveAttribute('aria-current', 'page')
 })
