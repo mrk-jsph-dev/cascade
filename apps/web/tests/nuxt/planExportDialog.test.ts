@@ -1,0 +1,96 @@
+import { flushPromises } from '@vue/test-utils'
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import type { CascadeDocument } from '@cascade/model'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { TooltipProvider } from '~/components/ui/tooltip'
+import type { ArchiveBytes, PlanPreview, PlanReferences } from '~/engine/plan'
+
+// The engine is replaced so the preview can fail on demand; the dialog must say why and keep
+// "Generate ZIP" disabled, because the listed files would not match the archive.
+const planPreview = vi.fn<(doc: CascadeDocument, references: PlanReferences) => Promise<PlanPreview>>()
+const planArchive = vi.fn<(doc: CascadeDocument, references: PlanReferences) => Promise<ArchiveBytes>>()
+vi.mock('~/engine/engineClient', () => ({ useEngineClient: () => ({ planPreview, planArchive }) }))
+
+const DOC = { name: 'Payments', layout: { viewport: { x: 0, y: 0, zoom: 1 } } } as unknown as CascadeDocument
+
+const PREVIEW: PlanPreview = {
+  fileName: 'payments-plan.zip',
+  readiness: {
+    design: { level: 'configured', delegated: 0, contradictions: 0, open: [] },
+    exportable: true,
+    artifacts: [
+      { id: 'infrastructure', label: 'Infrastructure reference (Bicep)', status: 'needs-external-validation', reason: 'Validate with the Bicep CLI before use.', included: false },
+      { id: 'pipeline', label: 'Pipeline reference (GitHub Actions)', status: 'unsupported', reason: 'No pipeline is designed.', included: false },
+    ],
+  },
+  files: ['README.md', 'PLAN-PROMPT.md'],
+}
+
+async function mountDialog() {
+  const { default: PlanExportDialog } = await import('~/components/studio/PlanExportDialog.vue')
+  // DisabledReason renders a tooltip, which needs the provider the app layout supplies.
+  const Host = defineComponent(() => () => h(TooltipProvider, null, () => h(PlanExportDialog, { doc: DOC, open: true })))
+  const wrapper = await mountSuspended(Host, { attachTo: document.body })
+  await flushPromises()
+  return wrapper
+}
+
+function generateButton(): HTMLButtonElement {
+  const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.includes('Generate ZIP'))
+  if (!button) throw new Error('Generate ZIP button not found')
+  return button
+}
+
+describe('PlanExportDialog preview failures', () => {
+  beforeEach(() => {
+    planPreview.mockReset()
+    planArchive.mockReset()
+  })
+
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('says why the package could not be prepared and keeps Generate ZIP disabled', async () => {
+    planPreview.mockRejectedValue(new Error('The engine stopped responding.'))
+    const wrapper = await mountDialog()
+
+    const alert = document.body.querySelector('[role="alert"]')
+    expect(alert?.textContent).toContain('The package could not be prepared: The engine stopped responding.')
+    expect(generateButton().disabled).toBe(true)
+    expect(planArchive).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('keeps the earlier file list but blocks Generate ZIP when a reference toggle fails to update it', async () => {
+    planPreview.mockResolvedValueOnce(PREVIEW).mockRejectedValueOnce(new Error('Preview failed.'))
+    const wrapper = await mountDialog()
+    expect(generateButton().disabled).toBe(false)
+
+    const checkbox = document.body.querySelector<HTMLInputElement>('[data-testid="plan-artifact-infrastructure"] input[type="checkbox"]')!
+    checkbox.click()
+    await flushPromises()
+
+    expect(planPreview).toHaveBeenLastCalledWith(DOC, { infrastructure: true, pipeline: false })
+    expect(document.body.querySelector('[data-testid="plan-preview-error"]')?.textContent).toContain('The file list could not be updated: Preview failed.')
+    expect(document.body.textContent).toContain('PLAN-PROMPT.md')
+    expect(generateButton().disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('clears the failure once a later preview succeeds', async () => {
+    planPreview.mockResolvedValueOnce(PREVIEW).mockRejectedValueOnce(new Error('Preview failed.')).mockResolvedValueOnce(PREVIEW)
+    const wrapper = await mountDialog()
+    const checkbox = () => document.body.querySelector<HTMLInputElement>('[data-testid="plan-artifact-infrastructure"] input[type="checkbox"]')!
+
+    checkbox().click()
+    await flushPromises()
+    checkbox().click()
+    await flushPromises()
+
+    expect(document.body.querySelector('[data-testid="plan-preview-error"]')).toBeNull()
+    expect(generateButton().disabled).toBe(false)
+    wrapper.unmount()
+  })
+})

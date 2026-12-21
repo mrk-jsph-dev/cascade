@@ -1,4 +1,4 @@
-# Reusable CI (workflow_call): engine, web and CodeQL jobs.
+# Reusable CI (workflow_call): engine, plan-package reference, web and CodeQL jobs.
 # On pull requests each job runs only when its area changed; a skipped job still
 # satisfies its required check. Other events (ci-cd dispatch) run every job.
 # The web job uploads the production static site as the "static-site" artifact,
@@ -91,6 +91,16 @@ jobs:
           dotnet list engine/Cascade.slnx package --vulnerable --include-transitive 2>&1 | tee vuln.txt
           ! grep -q "has the following vulnerable packages" vuln.txt
 
+  # The optional Bicep and GitHub Actions references of the plan package, checked with their native
+  # tools (delivery-references.yml). This replaces the retired generated-project matrix.
+  references:
+    name: Delivery references
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/delivery-references.yml
+
   web:
     name: Web lint, test and build
     needs: changes
@@ -131,6 +141,8 @@ jobs:
         run: |
           node apps/web/scripts/check-budgets.mjs
           test ! -e apps/web/.output/public/dev
+          # "Excalidraw" is an internal design benchmark and never appears in shipped text.
+          if grep -rIli excalidraw apps/web/.output/public; then exit 1; fi
           size=$(du -sm apps/web/.output/public | cut -f1)
           echo "static output: ${size} MB (Static Web Apps Free limit: 250 MB)"
           test "$size" -lt 200

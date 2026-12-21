@@ -2,7 +2,9 @@ namespace Cascade.Validation;
 
 /// <summary>
 /// Names of the editor commands that fixes refer to. They form a contract with the web app's fix
-/// handlers (apps/web/app/studio/fixes.ts); add names, never rename them.
+/// handlers (apps/web/app/studio/fixes.ts); add names, never rename them. Names of retired fixes
+/// (the scaffold's implementation, profile, package-pin, deployment-target and catalog-version fixes)
+/// are not reused.
 /// </summary>
 public static class FixCommands
 {
@@ -44,25 +46,4 @@ public static class FixCommands
 
     /// <summary>Arguments: scenarioId. Adds a constant-rate traffic profile for the first traffic source.</summary>
     public const string AddScenarioTraffic = "addScenarioTraffic";
-
-    /// <summary>Arguments: scope (global or a node id), category, option.</summary>
-    public const string SetImplementationOption = "setImplementationOption";
-
-    /// <summary>Arguments: nodeId, category. Removes the node's override of one category.</summary>
-    public const string ClearOverrideOption = "clearOverrideOption";
-
-    /// <summary>Arguments: profileId, scope (global or a node id). Sets every relevant category to the profile's option.</summary>
-    public const string ApplyProfile = "applyProfile";
-
-    /// <summary>Arguments: scope (global or a node id), packageId, version.</summary>
-    public const string SetPackagePin = "setPackagePin";
-
-    /// <summary>Arguments: scope (global or a node id), packageId.</summary>
-    public const string RemovePackagePin = "removePackagePin";
-
-    /// <summary>Arguments: target.</summary>
-    public const string SetDeploymentTarget = "setDeploymentTarget";
-
-    /// <summary>Arguments: version.</summary>
-    public const string SetCatalogVersion = "setCatalogVersion";
 }

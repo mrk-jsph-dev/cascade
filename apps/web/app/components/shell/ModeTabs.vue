@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 /**
- * Primary mode navigation (Design / Simulate / Generate). Modes are routes, so each tab is a
+ * Primary mode navigation (Design / Simulate). Modes are routes, so each tab is a
  * link: middle-click, history and deep links work, and the active one carries
  * aria-current="page". A mode that cannot be entered yet renders as a disabled button with its
  * reason (see DisabledReason). Below the sm breakpoint only the icons show; the labels stay as

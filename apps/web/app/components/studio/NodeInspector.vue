@@ -421,7 +421,7 @@ function remove(): void {
           title="Simulation"
         >
           <p class="text-xs text-text-muted">
-            How this component behaves in the simulation. These values do not change the generated code.
+            How this component behaves in the simulation. These values are simulation inputs, not technology decisions.
           </p>
           <AdvancedGroup
             id="simulation"
@@ -548,7 +548,7 @@ function remove(): void {
             :value="props.node.slug"
             :validate="slugRule"
             :disabled="disabled"
-            help="Becomes project and resource names in generated code."
+            help="Names this component in the plan package and in reference resource names."
             @commit="v => studio.execute(updateNode(props.node.id, 'Change slug', n => ({ ...n, slug: v })))"
           />
           <FieldRow label="Id">

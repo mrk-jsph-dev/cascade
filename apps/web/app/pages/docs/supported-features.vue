@@ -16,7 +16,7 @@
         64 MB, restored through the same import. Backups hold each project's current version, not
         its revision history or saved runs.
       </li>
-      <li>Four templates (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
+      <li>A starter template and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
       <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
     </ul>
 
@@ -55,10 +55,14 @@
     <h3>Deployment and pipeline</h3>
     <ul>
       <li>
-        Deployment and pipeline, in the project menu, records where each component runs on Azure
-        (Container Apps, Azure Database for PostgreSQL Flexible Server, Service Bus and the other
-        Azure services in the catalog), the environments, and the pipeline stages on GitHub
-        Actions. Each choice can be decided, left open or left to the coding agent.
+        Deployment and pipeline records where components run on Azure, the environments and the
+        GitHub Actions stages. The plan package can then include Bicep and workflow reference files
+        to adapt; Cascade does not deploy or run them.
+      </li>
+      <li>
+        It opens from the project menu. Hosting choices are Container Apps, Azure Database for
+        PostgreSQL Flexible Server, Service Bus and the other Azure services in the catalog. Each
+        choice can be decided, left open or left to the coding agent.
       </li>
       <li>
         The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
@@ -76,19 +80,6 @@
       <li>Saved runs (the newest 20 per project, plus any you pin) that replay identically.</li>
     </ul>
 
-    <h3>Code scaffold (optional)</h3>
-    <p>Code scaffold is still available and generates .NET projects only.</p>
-    <ul>
-      <li>.NET 10 services, workers and a YARP gateway.</li>
-      <li>
-        Four tested profiles combining Minimal APIs or controllers, EF Core or Dapper, data
-        annotations or FluentValidation, and built-in logging or Serilog. Combinations outside these
-        profiles are blocked, with a fix that applies the nearest profile.
-      </li>
-      <li>RabbitMQ messaging, a Redis-compatible cache (Valkey locally) and PostgreSQL or SQL Server.</li>
-      <li>One deployment target: local Docker Compose.</li>
-    </ul>
-
     <h2>Not available yet</h2>
     <table>
       <thead>
@@ -103,12 +94,16 @@
       </thead>
       <tbody>
         <tr>
-          <td>Java, Node.js, Python and Go services</td>
-          <td>Listed on Code scaffold › Scaffold Studio, disabled. Only .NET services are generated.</td>
+          <td>Application source code</td>
+          <td>Not generated. The coding agent writes it from the plan package and your business requirements.</td>
         </tr>
         <tr>
-          <td>TypeScript API client and web front end</td>
-          <td>Not generated.</td>
+          <td>Technologies for Java, Node.js, Python and Go services</td>
+          <td>Not in the catalog. Technology choices cover C# on .NET only.</td>
+        </tr>
+        <tr>
+          <td>Serverless hosting (for example Azure Functions)</td>
+          <td>Not supported. Deployment and pipeline maps services and workers to Container Apps only.</td>
         </tr>
         <tr>
           <td>Deployment designs for AWS and Google Cloud, and pipelines on other platforms</td>
@@ -119,12 +114,8 @@
           <td>Recorded in the plan, but the optional Bicep template does not cover them; it stays disabled with the reason.</td>
         </tr>
         <tr>
-          <td>Cloud deployment targets in Code scaffold (Azure, AWS, Google Cloud)</td>
-          <td>Listed as deployment targets, disabled. Cascade never creates cloud resources.</td>
-        </tr>
-        <tr>
-          <td>Generated documentation and sample data options</td>
-          <td>Disabled. Every solution includes a README; seed data is not generated.</td>
+          <td>Deploying or creating cloud resources</td>
+          <td>Not available, by design. Cascade never signs in to a cloud or runs a pipeline.</td>
         </tr>
         <tr>
           <td>Trace explorer for individual requests</td>

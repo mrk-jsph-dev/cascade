@@ -1,5 +1,5 @@
 using System.Text;
-using Cascade.Generation.Naming;
+using Cascade.Packaging;
 using static System.FormattableString;
 
 namespace Cascade.Planning.References;
@@ -239,9 +239,10 @@ internal sealed class BicepWriter
         });
 
         // Namespace names are 6 to 50 characters: a short slug gets a suffix so the shortest prefix
-        // still fits, and a long one is shortened so the longest prefix does.
-        string slug = ResourceSlug(broker.Slug, ServiceBusSlugLength, _serviceBusNames);
-        string name = NamePrefixMinLength + 1 + slug.Length < 6 ? slug + "-bus" : slug;
+        // still fits, and a long one is shortened so the longest prefix does. The padded name is the
+        // one claimed, so a one-letter broker "x" and a broker whose slug is "x-bus" stay distinct.
+        string padded = NamePrefixMinLength + 1 + broker.Slug.Length < 6 ? broker.Slug + "-bus" : broker.Slug;
+        string name = ResourceSlug(padded, ServiceBusSlugLength, _serviceBusNames);
         _resources
             .Append("// ").Append(BicepText.Comment(broker.Name)).Append('\n')
             .Append("resource ").Append(id).Append(" 'Microsoft.ServiceBus/namespaces@").Append(QualifiedHosting.ServiceBusApiVersion).Append("' = {\n")

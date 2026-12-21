@@ -1,47 +1,43 @@
 import { describe, expect, it } from 'vitest'
 import rules from '~/docs/rules.json'
 import type { IssueSeverity, RuleDescriptor, RuleScope } from '~/engine/protocol'
-import { blocksGeneration, blocksSimulation, indexRules } from '~/validation/issueRules'
+import { blocksPlan, blocksSimulation, indexRules } from '~/validation/issueRules'
 
-const SET = rules as { validation: RuleDescriptor[], compatibility: RuleDescriptor[] }
+const SET = rules as { validation: RuleDescriptor[] }
 
 describe('blocking', () => {
-  it.each<[IssueSeverity, RuleScope | undefined, boolean, boolean]>([
+  it.each<[IssueSeverity, RuleScope, boolean, boolean]>([
     ['error', 'model', true, true],
     ['error', 'simulation', false, true],
-    ['error', 'generation', true, false],
     ['error', 'practice', false, false],
-    ['error', undefined, true, false],
     ['warning', 'model', false, false],
+    ['warning', 'simulation', false, false],
     ['warning', 'practice', false, false],
-    ['warning', undefined, false, false],
-    ['info', undefined, false, false],
-  ])('%s in %s scope → generation %s, simulation %s', (severity, scope, generation, simulation) => {
-    expect(blocksGeneration({ severity, scope })).toBe(generation)
+    ['info', 'model', false, false],
+  ])('%s in %s scope → plan %s, simulation %s', (severity, scope, plan, simulation) => {
+    expect(blocksPlan({ severity, scope })).toBe(plan)
     expect(blocksSimulation({ severity, scope })).toBe(simulation)
   })
 })
 
 describe('rule reference', () => {
-  it('indexes every validation and compatibility code once', () => {
+  it('indexes every validation code once', () => {
     const index = indexRules(SET)
-    expect(index.size).toBe(SET.validation.length + SET.compatibility.length)
+    expect(index.size).toBe(SET.validation.length)
     expect(index.get('CAS-E001')?.title).toBe('Duplicate id')
-    expect(index.get('CAS-E306')?.severity).toBe('error')
   })
 
   it('gives every code a title and a rationale', () => {
-    for (const rule of [...SET.validation, ...SET.compatibility]) {
+    for (const rule of SET.validation) {
       expect(rule.title, rule.code).not.toBe('')
       expect(rule.rationale, rule.code).toMatch(/\.$/)
     }
   })
 
-  it('has compatibility codes only in the generation scope and validation codes outside the 3xx range', () => {
-    for (const rule of SET.compatibility) {
-      expect(rule.code).toMatch(/^CAS-[EWI]3\d\d$/)
-      expect(rule.scope).toBe('generation')
+  it('has no codes of the retired scaffold checks (CAS-x2xx generation, CAS-x3xx compatibility)', () => {
+    for (const rule of SET.validation) {
+      expect(rule.code).not.toMatch(/^CAS-[EWI][23]\d\d$/)
+      expect(['model', 'simulation', 'practice']).toContain(rule.scope)
     }
-    for (const rule of SET.validation) expect(rule.code).not.toMatch(/^CAS-[EWI]3/)
   })
 })

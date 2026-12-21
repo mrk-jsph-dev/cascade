@@ -1,6 +1,6 @@
 import { markRaw, shallowRef } from 'vue'
 import { useEngineClient } from '~/engine/engineClient'
-import type { CatalogBundle } from '~/engine/generation'
+import type { CatalogBundle } from '~/engine/catalog'
 
 // The catalog is constant for a build, so one copy serves every component on every page.
 const catalog = shallowRef<CatalogBundle | null>(null)

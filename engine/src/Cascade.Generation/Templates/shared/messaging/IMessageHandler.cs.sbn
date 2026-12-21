@@ -1,8 +1,0 @@
-namespace {{ solution.name }}.Messaging;
-
-/// <summary>Processes one message type. A thrown exception returns the message to its queue for redelivery.</summary>
-public interface IMessageHandler<in TMessage>
-{
-    /// <summary>Processes a delivered message.</summary>
-    Task HandleAsync(TMessage message, MessageContext context, CancellationToken cancellationToken);
-}

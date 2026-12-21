@@ -13,11 +13,7 @@ public enum RuleScope
     [JsonStringEnumMemberName("simulation")]
     Simulation,
 
-    /// <summary>Constraints of the code generator.</summary>
-    [JsonStringEnumMemberName("generation")]
-    Generation,
-
-    /// <summary>Distributed-systems practices whose absence makes the generated system unreliable.</summary>
+    /// <summary>Distributed-systems practices whose absence makes the designed system unreliable.</summary>
     [JsonStringEnumMemberName("practice")]
     Practice,
 }

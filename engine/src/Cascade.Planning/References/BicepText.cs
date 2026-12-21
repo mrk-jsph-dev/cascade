@@ -1,5 +1,7 @@
 using System.Text;
 
+using Cascade.Packaging;
+
 namespace Cascade.Planning.References;
 
 /// <summary>Literals and identifiers for Bicep files.</summary>
@@ -49,8 +51,8 @@ internal static class BicepText
         return builder.Append('\'').ToString();
     }
 
-    /// <summary>A comment line's text: line breaks become spaces.</summary>
-    public static string Comment(string value) => value.Replace('\r', ' ').Replace('\n', ' ');
+    /// <summary>A comment line's text: control characters and Unicode line breaks become spaces.</summary>
+    public static string Comment(string value) => Escape.CommentLine(value);
 
     /// <summary>ordersApiImage → ORDERS_API_IMAGE; ordersDbStorageSizeGB → ORDERS_DB_STORAGE_SIZE_GB.</summary>
     public static string EnvironmentVariable(string identifier)

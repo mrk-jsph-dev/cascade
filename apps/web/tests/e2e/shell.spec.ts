@@ -6,7 +6,7 @@ test.describe('landing page', () => {
     const templates = await (await request.get('/templates')).text()
     expect(templates).toContain('<meta name="description" content="A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.">')
     const docs = await (await request.get('/docs')).text()
-    expect(docs).toContain('<meta name="description" content="How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and .NET code scaffold.">')
+    expect(docs).toContain('<meta name="description" content="How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and deployment and pipeline design.">')
   })
 
   test('first Tab reaches the skip link, which moves focus to the main content', async ({ page, browserName }) => {

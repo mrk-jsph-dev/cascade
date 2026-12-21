@@ -38,7 +38,6 @@ test.describe('editor frame', () => {
     for (const name of ['Fit canvas', 'Show outline', /full screen/]) await expect(page.getByRole('menuitem', { name })).toBeVisible()
     await page.keyboard.press('Escape')
     await projectMenu(page).click()
-    // Code scaffold needs a stored project; it is checked after the first save below.
     for (const name of ['Export project', 'Settings', 'Keyboard shortcuts']) await expect(page.getByRole('menuitem', { name })).toBeVisible()
     await page.keyboard.press('Escape')
   })
@@ -60,9 +59,6 @@ test.describe('editor frame', () => {
     await blank(page)
     await firstSave(page)
     await expect(header(page).getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' })).toBeVisible()
-    await projectMenu(page).click()
-    await expect(page.getByRole('menuitem', { name: 'Code scaffold' })).toBeVisible()
-    await page.keyboard.press('Escape')
     await projectMenu(page).click()
     await page.getByRole('menuitem', { name: 'Rename' }).click()
     const name = page.getByRole('complementary', { name: 'Details' }).getByRole('textbox', { name: 'Name', exact: true })

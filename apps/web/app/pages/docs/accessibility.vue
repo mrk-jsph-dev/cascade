@@ -43,12 +43,11 @@
       </li>
       <li>
         Arranging components on the canvas is designed for a pointer. Positions do not change how the
-        design behaves or what is generated.
+        design behaves; they only affect where components appear, including in the plan's diagram.
       </li>
       <li>
-        Below 1024 px wide, the Design page stays editable, but editing simulation scenarios and
-        Code scaffold settings needs a wider window. Simulations can still be run and watched, and
-        the scaffold reviewed and downloaded.
+        Below 1024 px wide, the Design page stays editable, but editing simulation scenarios needs a
+        wider window. Simulations can still be run and watched.
       </li>
     </ul>
 

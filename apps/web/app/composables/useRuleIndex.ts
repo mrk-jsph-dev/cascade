@@ -7,7 +7,7 @@ const index = shallowRef<RuleIndex | null>(null)
 let loading: Promise<void> | null = null
 
 /**
- * Titles and rationales of every validation and compatibility code, loaded from the engine's
+ * Titles and rationales of every validation code, loaded from the engine's
  * catalog once. `index` stays null until it arrives, or if the engine cannot provide it; issue rows
  * still show their message and blocking status without it.
  */

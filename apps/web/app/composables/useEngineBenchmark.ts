@@ -25,7 +25,7 @@ const SLICE_BUDGET_MS = 30
 
 /**
  * Drives the engine worker through a fixed measurement sequence: runtime start-up, a binary-batch
- * run, a JSON-batch run of the same scenario, cancellation latency, and sample generation. Every
+ * run, a JSON-batch run of the same scenario, and cancellation latency. Every
  * figure is measured on the real worker and engine; nothing is simulated or estimated here.
  */
 export function useEngineBenchmark() {
@@ -130,12 +130,6 @@ export function useEngineBenchmark() {
       log.value.push(`json: ${results.json.eventsPerSecond} events/s`)
       results.cancelLatencyMs = await measureCancelLatency()
       log.value.push(`cancel latency ${results.cancelLatencyMs} ms`)
-
-      const generated = waitFor<'generated'>((m): m is ResponseOf<'generated'> => m.type === 'generated')
-      send({ type: 'bench.generate', endpoints: 3 })
-      const archive = await generated
-      results.generation = { sha256: archive.sha256, bytes: archive.archive.byteLength, ms: Math.round(archive.ms) }
-      log.value.push(`sample archive sha256 ${archive.sha256}`)
     }
     catch (error) {
       results.error = error instanceof Error ? error.message : JSON.stringify(error)
