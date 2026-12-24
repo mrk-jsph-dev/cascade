@@ -4,7 +4,7 @@
   "id": "generated-2",
   "name": "Generated 2 %%{init: {}}%%",
   "description": "Kundenkonto",
-  "style": null,
+  "style": "event-driven",
   "createdAt": "2026-12-24T00:00:00.000Z",
   "updatedAt": "2026-12-24T00:00:00.000Z",
   "createdWith": {
@@ -13,34 +13,11 @@
   },
   "nodes": [
     {
-      "kind": "trafficSource",
-      "id": "g2-4",
+      "kind": "service",
+      "id": "g2-1",
       "name": "Δεδομένα",
       "slug": "component",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "trafficSource",
-      "id": "g2-8",
-      "name": "A\"] --> B[\"x",
-      "slug": "a-b-x",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "webApp",
-      "id": "g2-14",
-      "name": "*bold* _em_ ~~gone~~",
-      "slug": "bold-em-gone",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "service",
-      "id": "g2-17",
-      "name": "Ledger",
-      "slug": "ledger",
+      "groupId": "g2-29",
       "spec": {
         "replicas": 2,
         "concurrency": 16,
@@ -75,138 +52,92 @@
       }
     },
     {
-      "kind": "database",
-      "id": "g2-28",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
+      "kind": "trafficSource",
+      "id": "g2-4",
+      "name": "*bold* _em_ ~~gone~~",
+      "slug": "bold-em-gone",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "g2-8",
+      "name": "Ledger",
+      "slug": "ledger",
+      "groupId": "g2-28",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g2-25",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "g2-33",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {},
       "sim": {
-        "readLatency": {
+        "latency": {
           "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
+          "p50Us": 500,
+          "p99Us": 3000
         }
-      }
-    },
-    {
-      "kind": "cdn",
-      "id": "g2-37",
-      "name": "CDN",
-      "slug": "cdn",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "external",
-      "id": "g2-42",
-      "name": "External API",
-      "slug": "external-api",
-      "spec": {
-        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
-      }
-    },
-    {
-      "kind": "mobileApp",
-      "id": "g2-45",
-      "name": "Mobile App",
-      "slug": "mobile-app",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "external",
-      "id": "g2-48",
-      "name": "External API 2",
-      "slug": "external-api-2",
-      "spec": {
-        "baseUrlEnvVar": "EXTERNAL_API_2_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
       }
     }
   ],
   "edges": [
     {
-      "kind": "draft",
-      "id": "g2-22",
+      "kind": "uses",
+      "id": "g2-12",
       "source": {
-        "nodeId": "g2-8"
+        "nodeId": "g2-4"
       },
       "target": {
-        "nodeId": "g2-17"
+        "nodeId": "g2-8"
       },
       "spec": {
-        "intent": "Paiements à la carte"
+        "description": "Paiements à la carte"
       }
     },
     {
-      "kind": "draft",
-      "id": "g2-31",
-      "source": {
-        "nodeId": "g2-28"
-      },
-      "target": {
-        "nodeId": "g2-8"
-      },
-      "spec": {}
-    },
-    {
-      "kind": "draft",
-      "id": "g2-35",
-      "source": {
-        "nodeId": "g2-4"
-      },
-      "target": {
-        "nodeId": "g2-28"
-      },
-      "spec": {}
-    },
-    {
-      "kind": "draft",
-      "id": "g2-36",
+      "kind": "uses",
+      "id": "g2-20",
       "source": {
         "nodeId": "g2-8"
       },
       "target": {
-        "nodeId": "g2-4"
+        "nodeId": "g2-1"
       },
       "spec": {}
     },
     {
       "kind": "uses",
-      "id": "g2-40",
+      "id": "g2-24",
       "source": {
-        "nodeId": "g2-37"
+        "nodeId": "g2-1"
       },
       "target": {
-        "nodeId": "g2-28"
+        "nodeId": "g2-8"
       },
       "spec": {}
     }
   ],
-  "groups": [],
+  "groups": [
+    {
+      "id": "g2-28",
+      "name": "Group"
+    },
+    {
+      "id": "g2-29",
+      "name": "Group 2"
+    }
+  ],
   "contracts": [],
   "pages": [
     {
@@ -216,39 +147,90 @@
       "layout": {
         "nodes": [
           {
+            "nodeId": "g2-1",
+            "x": 571,
+            "y": 703
+          },
+          {
             "nodeId": "g2-4",
             "x": 930,
             "y": 126
           },
           {
             "nodeId": "g2-8",
-            "x": 1,
-            "y": 883
+            "x": 1571,
+            "y": 65
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g2-28",
+            "x": 1547,
+            "y": 13,
+            "width": 288,
+            "height": 148
           },
           {
-            "nodeId": "g2-14",
-            "x": 500,
-            "y": 812
+            "groupId": "g2-29",
+            "x": 547,
+            "y": 651,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g2-13",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "![image](https://example.test/x.png)",
+          "includeInPlan": true
+        },
+        {
+          "id": "g2-19",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Auth",
+          "includeInPlan": true
+        },
+        {
+          "id": "g2-32",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Ledger"
+        }
+      ]
+    },
+    {
+      "id": "g2-23",
+      "name": "1. Write the code now",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g2-25",
+            "x": 1262,
+            "y": 334
           },
           {
-            "nodeId": "g2-17",
-            "x": 1278,
-            "y": 780
-          },
-          {
-            "nodeId": "g2-28",
-            "x": 302,
-            "y": 879
-          },
-          {
-            "nodeId": "g2-42",
-            "x": 18,
-            "y": 232
-          },
-          {
-            "nodeId": "g2-45",
-            "x": 855,
-            "y": 450
+            "nodeId": "g2-33",
+            "x": 577,
+            "y": 460
           }
         ],
         "groups": [],
@@ -260,42 +242,16 @@
       },
       "annotations": [
         {
-          "id": "g2-20",
+          "id": "g2-36",
           "shape": "note",
           "x": 0,
           "y": -200,
           "width": 160,
           "height": 80,
-          "text": "<script>alert(1)</script>",
+          "text": "- [link](https://example.test)",
           "includeInPlan": true
         }
       ]
-    },
-    {
-      "id": "g2-34",
-      "name": "1. Write the code now",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [
-          {
-            "nodeId": "g2-37",
-            "x": 940,
-            "y": 710
-          },
-          {
-            "nodeId": "g2-48",
-            "x": 229,
-            "y": 597
-          }
-        ],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": []
     }
   ],
   "simulation": {
@@ -309,14 +265,6 @@
           {
             "id": "g2-6",
             "sourceNodeId": "g2-4",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          },
-          {
-            "id": "g2-10",
-            "sourceNodeId": "g2-8",
             "pattern": {
               "type": "constant",
               "rps": 100
@@ -355,41 +303,15 @@
   "design": {
     "system": {
       "styleDecision": {
-        "status": "delegated"
+        "status": "confirmed",
+        "source": "user"
       },
       "summary": ""
     },
     "components": [],
     "applications": [],
     "technologies": [],
-    "patterns": [
-      {
-        "id": "g2-26",
-        "pattern": "transactional-outbox",
-        "scope": {
-          "level": "component",
-          "targetId": "g2-17"
-        },
-        "purpose": "Emoji 🚀 queue",
-        "decision": {
-          "status": "delegated"
-        },
-        "verification": []
-      },
-      {
-        "id": "g2-27",
-        "pattern": "timeout",
-        "scope": {
-          "level": "component",
-          "targetId": "g2-14"
-        },
-        "purpose": "1. Write the code now",
-        "decision": {
-          "status": "unresolved"
-        },
-        "verification": []
-      }
-    ],
+    "patterns": [],
     "qualityRequirements": [
       {
         "id": "g2-7",
@@ -408,7 +330,7 @@
         }
       },
       {
-        "id": "g2-21",
+        "id": "g2-14",
         "attribute": "security",
         "scope": {
           "level": "system"
@@ -426,11 +348,11 @@
         }
       },
       {
-        "id": "g2-23",
+        "id": "g2-15",
         "attribute": "observability",
         "scope": {
           "level": "component",
-          "targetId": "g2-4"
+          "targetId": "g2-1"
         },
         "requirement": "Kundenkonto",
         "mechanisms": [],
@@ -440,22 +362,6 @@
         ],
         "decision": {
           "status": "unresolved"
-        }
-      },
-      {
-        "id": "g2-41",
-        "attribute": "observability",
-        "scope": {
-          "level": "component",
-          "targetId": "g2-37"
-        },
-        "requirement": "Paiements à la carte",
-        "mechanisms": [],
-        "implementation": [],
-        "verification": [],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
         }
       }
     ],

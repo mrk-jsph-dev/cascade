@@ -53,6 +53,11 @@ export type Node =
   | IdentityProviderNode
   | ObjectStorageNode
   | CdnNode
+  | ModelProviderNode
+  | ModelGatewayNode
+  | VectorIndexNode
+  | AgentNode
+  | ToolServerNode
   | CustomNode
 /**
  * Lower-case kebab-case name used to derive generated identifiers.
@@ -213,6 +218,7 @@ export type CapabilityGroup =
   | 'observability'
   | 'testing'
   | 'api-documentation'
+  | 'ai-model'
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "EngineeringPattern".
@@ -230,6 +236,13 @@ export type EngineeringPattern =
   | 'saga'
   | 'cqrs'
   | 'event-sourcing'
+  | 'guardrails'
+  | 'human-approval'
+  | 'least-privilege-tools'
+  | 'model-fallback'
+  | 'token-budget'
+  | 'evaluation-suite'
+  | 'retrieval-augmented-generation'
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "QualityAttribute".
@@ -261,6 +274,11 @@ export type NodeKind =
   | 'identityProvider'
   | 'objectStorage'
   | 'cdn'
+  | 'modelProvider'
+  | 'modelGateway'
+  | 'vectorIndex'
+  | 'agent'
+  | 'toolServer'
   | 'custom'
 /**
  * Kinds of confirmed relationships. A draft edge is not one of them.
@@ -873,6 +891,91 @@ export interface ObjectStorageNode {
  */
 export interface CdnNode {
   kind: 'cdn'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Service that runs AI models and answers requests to them. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ModelProviderNode".
+ */
+export interface ModelProviderNode {
+  kind: 'modelProvider'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Entry point that routes and controls requests to AI models. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ModelGatewayNode".
+ */
+export interface ModelGatewayNode {
+  kind: 'modelGateway'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Index that finds stored content by the similarity of its embeddings. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "VectorIndexNode".
+ */
+export interface VectorIndexNode {
+  kind: 'vectorIndex'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Program that uses an AI model to decide which steps and tools to use. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "AgentNode".
+ */
+export interface AgentNode {
+  kind: 'agent'
+  id: Id
+  name: DisplayName
+  slug: Slug
+  groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
+  spec: EmptySpec
+  sim: EmptySim
+}
+/**
+ * Server that offers tools and data to AI agents, for example over the Model Context Protocol. Described in the plan; not simulated.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ToolServerNode".
+ */
+export interface ToolServerNode {
+  kind: 'toolServer'
   id: Id
   name: DisplayName
   slug: Slug

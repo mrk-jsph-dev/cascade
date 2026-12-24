@@ -9,7 +9,7 @@ export type SchemaValidationResult
     | { valid: false, issues: IntegrityIssue[] }
 
 /** Turns an Ajv error into a sentence that names the offending location. */
-export function describeSchemaError(error: ErrorObject): IntegrityIssue {
+export function describeSchemaError(error: Omit<ErrorObject, 'schemaPath'>): IntegrityIssue {
   const where = error.instancePath === '' ? 'The document' : `"${error.instancePath}"`
   const params = error.params as Record<string, unknown>
   let message: string

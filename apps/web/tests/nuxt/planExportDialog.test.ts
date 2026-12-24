@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import type { CascadeDocument } from '@cascade/model'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, shallowRef } from 'vue'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import type { ArchiveBytes, PlanPreview, PlanReferences } from '~/engine/plan'
 
@@ -60,6 +60,26 @@ describe('PlanExportDialog preview failures', () => {
     expect(alert?.textContent).toContain('The package could not be prepared: The engine stopped responding.')
     expect(generateButton().disabled).toBe(true)
     expect(planArchive).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('finishes pending saves before it prepares the package', async () => {
+    const order: string[] = []
+    planPreview.mockImplementation(async (doc) => {
+      order.push(`preview ${doc.updatedAt}`)
+      return PREVIEW
+    })
+    const { default: PlanExportDialog } = await import('~/components/studio/PlanExportDialog.vue')
+    const doc = shallowRef({ ...DOC, updatedAt: 'before' })
+    const settle = async () => {
+      await Promise.resolve()
+      order.push('saved')
+      doc.value = { ...doc.value, updatedAt: 'after' }
+    }
+    const Host = defineComponent(() => () => h(TooltipProvider, null, () => h(PlanExportDialog, { doc: doc.value, settle, open: true })))
+    const wrapper = await mountSuspended(Host, { attachTo: document.body })
+    await flushPromises()
+    expect(order).toEqual(['saved', 'preview after'])
     wrapper.unmount()
   })
 

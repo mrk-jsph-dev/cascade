@@ -16,7 +16,7 @@
         64 MB, restored through the same import. Backups hold each project's current version, not
         its revision history or saved runs.
       </li>
-      <li>A starter template and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
+      <li>A starter template, two AI designs that are not simulated (a support assistant and document extraction), and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
       <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
     </ul>
 
@@ -25,8 +25,9 @@
       <li>
         Eight simulated component kinds: gateway, service, worker, message broker, database
         (PostgreSQL or SQL Server), cache (Redis-compatible), traffic source and external API.
-        Seven described kinds that the plan lists but the simulation does not model: web app,
-        mobile app, function, identity provider, object storage, CDN and custom component.
+        Twelve described kinds that the plan lists but the simulation does not model: web app,
+        mobile app, function, identity provider, object storage, CDN, model provider, model
+        gateway, vector index, AI agent, tool server and custom component.
       </li>
       <li>
         Five connection kinds: HTTP call, publish, consume, persistence and cache. Typed connections
@@ -39,9 +40,18 @@
         per component or for the whole system, each either decided or left open.
       </li>
       <li>
-        Technology choices for web and mobile apps, functions, identity providers, object storage
-        and CDNs, from a list checked against each project's official pages. They are recorded in
-        the plan; Cascade does not check them against your repository.
+        Technology choices for web and mobile apps, functions, identity providers, object storage,
+        CDNs and AI components, from a list checked against each project's official pages. They are
+        recorded in the plan; Cascade does not check them against your repository.
+      </li>
+      <li>
+        For a design with AI components, patterns such as guardrails, human approval and an
+        evaluation suite, and a plan section that lists questions to settle, such as what data may
+        be sent to a model. Cascade does not answer them for you and does not call any AI service.
+      </li>
+      <li>
+        Architecture decisions, each with a title, the decision, its rationale, a status (proposed,
+        accepted or superseded) and links to the parts of the design it is about.
       </li>
       <li>
         Changing a component's kind, for example from service to web app, in one undoable step.
@@ -63,7 +73,7 @@
       </li>
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
       <li>The package includes <code>AGENTS-SNIPPET.md</code>, a section to copy into an agent instructions file such as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Cascade never creates or changes that file.</li>
-      <li>Architecture decisions recorded in an imported design file become one Markdown record each in a <code>decisions/</code> folder. The editor does not edit decisions yet.</li>
+      <li>Each recorded architecture decision becomes one Markdown record in a <code>decisions/</code> folder, numbered in the order the design lists them.</li>
     </ul>
 
     <h3>Deployment and pipeline</h3>

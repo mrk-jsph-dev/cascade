@@ -12,9 +12,10 @@ sign-in, no telemetry. Your projects stay in your browser until you export them.
 
 1. **Place and connect components** on a canvas: services, workers, databases, caches, message
    brokers, gateways and external APIs, plus web and mobile apps, functions, CDNs, identity
-   providers and object storage that the plan describes but the simulation does not model.
-2. **Record decisions** where you have made them: technologies, engineering patterns and quality
-   requirements. Anything you leave open stays marked as open; Cascade never fills it in for you.
+   providers, object storage and AI components (model providers and gateways, vector indexes,
+   agents and tool servers) that the plan describes but the simulation does not model.
+2. **Record decisions** where you have made them: technologies, engineering patterns, quality
+   requirements and architecture decisions with their rationale. Anything you leave open stays marked as open; Cascade never fills it in for you.
 3. **Run Design review** to see errors, warnings and open decisions. Many issues have a fix you
    can apply in one step.
 4. **Generate plan** to download a ZIP for your coding agent: Markdown documents, `PLAN-PROMPT.md`
@@ -51,8 +52,8 @@ pnpm --filter @cascade/web generate
 node apps/web/scripts/serve-static.mjs apps/web/.output/public   # http://localhost:4173
 ```
 
-On the home page, choose **Explore templates** to start from the starter or one of the four
-example architectures.
+On the home page, choose **Explore templates** to start from the starter, one of the two
+AI designs or one of the four example architectures.
 
 ## License and versions
 
@@ -65,7 +66,7 @@ Cascade is released under the [MIT License](LICENSE). Releases follow semantic v
 | Area | State |
 |---|---|
 | Canonical document model: JSON Schema (version 4), generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
-| Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template and four example architectures | Implemented |
+| Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template, two AI design templates and four example architectures | Implemented |
 | Design studio: canvas, component library, inspectors, connection rules and draft connections, pages, visual-only shapes and notes, component colors, described (not simulated) component kinds and custom components, image export (SVG, PNG), technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
 | Design review (C#): model, simulation and practice rules with one-step fixes, open decisions, readiness | Implemented; runs in the engine worker |
 | Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, `AGENTS-SNIPPET.md`, decision records, a JSON copy of the design and one SVG diagram with a Mermaid text version per architecture page, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
@@ -89,6 +90,45 @@ engine/scripts/     verify-delivery.sh: render and check the Bicep and workflow 
 catalog/            catalog.json (technologies, versions, advisories), providers.json (deployment targets),
                     practices.json
 ```
+
+## Document compatibility
+
+- A newer Cascade opens every project file, backup and stored project an older version wrote. Files
+  from an older schema version are migrated when they are opened.
+- An older Cascade refuses a file with a newer schema version and says to update; it never opens
+  part of one.
+- The schema allows no unknown properties or values, so once a schema version has been deployed it
+  is frozen. Any new field, component kind or enum value, even an optional one, needs a new
+  `schemaVersion`, a migration in `packages/model/src/migrations.ts` and a fixture of the previous
+  version in `packages/model/fixtures/`.
+- Schema version 4 has not been deployed yet, so it can still change without a version bump until
+  the first deployment.
+
+## Adding a component kind
+
+A described kind (in the plan, not simulated) touches these places. The parity tests fail when one
+is missed.
+
+1. `packages/model/schema/cascade.schema.json`: the node definition, its entry in `Node`, and a
+   capability or pattern value if it needs one. Then `pnpm --filter @cascade/model generate`.
+   A new capability or pattern value also goes in `CapabilityGroup.cs` or `EngineeringPattern.cs`
+   (`engine/src/Cascade.Model/Design/`), and its label in `PlanLabels.cs` and
+   `apps/web/app/studio/designLabels.ts`.
+2. `packages/model/fixtures/connection-rules.json` and `fixtures/readiness/labels.json`.
+3. `engine/src/Cascade.Model/Nodes/`: a node record, and its line in `Node.cs`.
+4. `engine/src/Cascade.Planning/Labels/PlanLabels.cs` and
+   `engine/src/Cascade.Validation/ValidationContext.cs`.
+5. `catalog/catalog.json` `componentChoices`: technology options, each with an HTTPS source and the
+   date it was checked. Leave out anything the source does not confirm.
+6. `apps/web/app/studio/`: `kindCatalog.ts`, `nodeKinds.ts` (icon and group), `nodeDefaults.ts`,
+   `projection.ts`, `componentSearch.ts` (search words) and `designOptions.ts` (patterns that fit).
+7. Rewrite the generated designs on purpose with
+   `CASCADE_UPDATE_RELEASE=1 pnpm --filter @cascade/web test generatedDesigns`, and pick the seeds in
+   `apps/web/tests/e2e/generated-plans.spec.ts` again.
+8. The kind lists in the docs pages and this README.
+
+A simulated kind also needs simulation behavior, validation rules and typed connection rules, and
+changes the simulation fingerprints.
 
 ## Prerequisites
 - .NET SDK 10.0.403+ with the `wasm-tools` workload (`sudo dotnet workload install wasm-tools`)

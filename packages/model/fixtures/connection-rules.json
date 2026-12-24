@@ -1,7 +1,7 @@
 {
   "description": "Every allowed (edge kind, source kind, target kind) triple. Anything not listed is rejected, except that a draft edge may link any two different components (draftLinksAnyPair), and a uses edge links two different components exactly when at least one is a described kind (describedKinds), which no other edge kind connects. Checked against the studio (apps/web/app/studio/connectionRules.ts) and the engine (Cascade.Validation ConnectionRules).",
   "draftLinksAnyPair": true,
-  "describedKinds": ["webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "custom"],
+  "describedKinds": ["webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "modelProvider", "modelGateway", "vectorIndex", "agent", "toolServer", "custom"],
   "allowed": [
     { "kind": "http", "source": "trafficSource", "target": "gateway" },
     { "kind": "http", "source": "trafficSource", "target": "service" },

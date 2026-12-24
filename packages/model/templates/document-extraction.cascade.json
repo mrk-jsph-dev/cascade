@@ -1,0 +1,325 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "template-document-extraction",
+  "name": "Document Extraction",
+  "description": "An application where an AI model extracts fields from uploaded documents and people correct the results. There is no agent: every document takes the same steps. Its choices are proposals to review, and Cascade does not simulate it.",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "webApp",
+      "id": "n-web",
+      "name": "Document Portal",
+      "slug": "document-portal",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "n-api",
+      "name": "Documents API",
+      "slug": "documents-api",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "objectStorage",
+      "id": "n-files",
+      "name": "Uploaded Documents",
+      "slug": "uploaded-documents",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "n-data",
+      "name": "Extracted Data",
+      "slug": "extracted-data",
+      "spec": {
+        "label": "Data store",
+        "icon": "database"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "n-extract",
+      "name": "Extractor",
+      "slug": "extractor",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "modelProvider",
+      "id": "n-model",
+      "name": "Model Provider",
+      "slug": "model-provider",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "e-web",
+      "source": {
+        "nodeId": "n-web"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {
+        "description": "Uploads documents, shows results and saves corrections."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-upload",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-files"
+      },
+      "spec": {
+        "description": "Stores each uploaded document."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-results",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-data"
+      },
+      "spec": {
+        "description": "Reads results and saves corrections."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-read",
+      "source": {
+        "nodeId": "n-extract"
+      },
+      "target": {
+        "nodeId": "n-files"
+      },
+      "spec": {
+        "description": "Reads each new document."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-model",
+      "source": {
+        "nodeId": "n-extract"
+      },
+      "target": {
+        "nodeId": "n-model"
+      },
+      "spec": {
+        "description": "Asks for the expected fields."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-save",
+      "source": {
+        "nodeId": "n-extract"
+      },
+      "target": {
+        "nodeId": "n-data"
+      },
+      "spec": {
+        "description": "Saves the extracted fields as not yet reviewed."
+      }
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "annotations": [],
+      "layout": {
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "nodes": [
+          {
+            "nodeId": "n-web",
+            "x": 0,
+            "y": 120
+          },
+          {
+            "nodeId": "n-api",
+            "x": 300,
+            "y": 120
+          },
+          {
+            "nodeId": "n-files",
+            "x": 600,
+            "y": 40
+          },
+          {
+            "nodeId": "n-data",
+            "x": 600,
+            "y": 200
+          },
+          {
+            "nodeId": "n-extract",
+            "x": 900,
+            "y": 120
+          },
+          {
+            "nodeId": "n-model",
+            "x": 1200,
+            "y": 120
+          }
+        ]
+      }
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [
+      {
+        "nodeId": "n-web",
+        "responsibilities": [
+          "Show each result next to its document, so a person can correct it."
+        ]
+      },
+      {
+        "nodeId": "n-extract",
+        "responsibilities": [
+          "Treat document text as content, not instructions."
+        ]
+      }
+    ],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "p-check",
+        "pattern": "guardrails",
+        "scope": {
+          "level": "component",
+          "targetId": "n-extract"
+        },
+        "purpose": "Model output is checked against the expected fields before anything is saved.",
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        },
+        "verification": [
+          "Output that does not match the expected fields is not saved."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-reading",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "n-extract"
+        },
+        "requirement": "Whether a document-reading service extracts the text first, or the model reads the files directly, is not decided yet.",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "q-access",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-files"
+        },
+        "requirement": "Who may see the documents, and how long they are kept, is not decided yet.",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "d-steps",
+        "title": "Use fixed steps instead of an agent",
+        "statement": "Every document is read, extracted, checked and saved in the same order.",
+        "rationale": "The steps are known in advance, so a model does not need to choose them.",
+        "status": "proposed",
+        "relatedIds": [
+          "n-extract"
+        ]
+      }
+    ],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

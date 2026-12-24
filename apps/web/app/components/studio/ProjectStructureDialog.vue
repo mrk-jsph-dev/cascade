@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '~/components/ui/input'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { applicationOf, setApplicationStructure, type ApplicationStructure } from '~/studio/designCommands'
-import { ORGANIZATIONS } from '~/studio/designLabels'
+import { ORGANIZATIONS } from '~/studio/designOptions'
 import { displayName, statement } from '~/studio/fieldRules'
 import { structurePreview } from '~/studio/structurePreview'
 

@@ -90,6 +90,11 @@ export function createNode(kind: NodeKind, identity: NewNodeIdentity): Node {
     case 'identityProvider':
     case 'objectStorage':
     case 'cdn':
+    case 'modelProvider':
+    case 'modelGateway':
+    case 'vectorIndex':
+    case 'agent':
+    case 'toolServer':
       return { kind, id, name, slug, spec: {}, sim: {} }
   }
 }

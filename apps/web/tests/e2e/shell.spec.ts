@@ -4,7 +4,7 @@ test.describe('landing page', () => {
   // The page's content, drawers and example diagram are covered in landing.spec.ts.
   test('other public pages are prerendered with their own metadata', async ({ request }) => {
     const templates = await (await request.get('/templates')).text()
-    expect(templates).toContain('<meta name="description" content="A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.">')
+    expect(templates).toContain('<meta name="description" content="A minimal starter, two AI designs (a support assistant and document extraction), and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.">')
     const docs = await (await request.get('/docs')).text()
     expect(docs).toContain('<meta name="description" content="How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and deployment and pipeline design.">')
   })

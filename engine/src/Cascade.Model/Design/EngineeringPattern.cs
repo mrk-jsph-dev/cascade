@@ -52,4 +52,32 @@ public enum EngineeringPattern
     /// <summary>Stores state as a sequence of events.</summary>
     [JsonStringEnumMemberName("event-sourcing")]
     EventSourcing,
+
+    /// <summary>Checks what goes into and comes out of a model, and blocks or changes what is not allowed.</summary>
+    [JsonStringEnumMemberName("guardrails")]
+    Guardrails,
+
+    /// <summary>Waits for a person to approve an action before an agent performs it.</summary>
+    [JsonStringEnumMemberName("human-approval")]
+    HumanApproval,
+
+    /// <summary>Gives an agent only the tools and permissions its task needs.</summary>
+    [JsonStringEnumMemberName("least-privilege-tools")]
+    LeastPrivilegeTools,
+
+    /// <summary>Uses another model or a simpler answer when a model fails or is unavailable.</summary>
+    [JsonStringEnumMemberName("model-fallback")]
+    ModelFallback,
+
+    /// <summary>Limits how many model tokens a caller or task may use.</summary>
+    [JsonStringEnumMemberName("token-budget")]
+    TokenBudget,
+
+    /// <summary>Checks model output against a kept set of cases before a change is released.</summary>
+    [JsonStringEnumMemberName("evaluation-suite")]
+    EvaluationSuite,
+
+    /// <summary>Finds relevant content first and gives it to the model with the question.</summary>
+    [JsonStringEnumMemberName("retrieval-augmented-generation")]
+    RetrievalAugmentedGeneration,
 }

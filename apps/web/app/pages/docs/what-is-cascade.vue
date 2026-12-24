@@ -19,9 +19,9 @@
       <li>
         <strong>Place and connect components.</strong> Place components (gateways, services,
         workers, message brokers, databases, caches, external APIs and traffic sources) on a canvas
-        and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs
-        and custom components can be placed too: the plan describes them, and the simulation does
-        not model them. A component's kind can be changed later, after a summary of what changes.
+        and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs,
+        AI components such as agents and model providers, and custom components can be placed too:
+        the plan describes them, and the simulation does not model them. A component's kind can be changed later, after a summary of what changes.
         Each typed connection has a kind, such as an HTTP call or publishing to a queue.
         Typed connections follow allowed combinations; any other pair can be recorded as a draft.
       </li>
