@@ -39,7 +39,7 @@ export function cspProblems(csp) {
 /** SHA-256 CSP sources of the page's executable inline scripts (those without src). */
 export function inlineScriptHashes(html) {
   // Data blocks (type="application/json") do not run, so the CSP does not list them.
-  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+  return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(([, attrs, body]) => body.length > 0 && !/\bsrc\s*=/.test(attrs) && !/\btype\s*=\s*"application\/(ld\+)?json"/i.test(attrs))
     .map(m => m[2])
     .map(body => `'sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}'`)
