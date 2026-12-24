@@ -6,7 +6,7 @@ import { TEMPLATES } from '~/utils/templates'
 
 usePageSeo({
   title: 'Templates · Cascade',
-  description: 'A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.',
+  description: 'A minimal starter, two AI designs (a support assistant and document extraction), and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.',
 })
 
 const workspace = useWorkspace()
@@ -36,8 +36,10 @@ async function open(template: ArchitectureTemplate): Promise<void> {
             About the examples
           </summary>
           <p class="mt-2 text-sm/relaxed">
-            The minimal starter keeps its decisions open. The examples have operations, contracts and
-            simulation scenarios, written to demonstrate messaging and simulation. Each uses the
+            The minimal starter keeps its decisions open. The support assistant and
+            document extraction propose patterns and one decision each for you to review, list
+            questions still open, name no products, and are not simulated. The other four
+            have operations, contracts and simulation scenarios, written to demonstrate messaging and simulation. Each uses the
             transactional outbox for events published alongside database writes, and idempotent
             consumers for redelivered messages. They record no technologies, patterns or quality
             requirements, so a plan generated from one lists those as not specified.

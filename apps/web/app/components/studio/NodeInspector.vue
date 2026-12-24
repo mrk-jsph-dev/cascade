@@ -18,7 +18,8 @@ import { componentNameRule, envVar, slug, unique } from '~/studio/fieldRules'
 import { DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
 import { NODE_KIND_INFO, nodeIcon } from '~/studio/nodeKinds'
 import { applicationOf } from '~/studio/designCommands'
-import { ORGANIZATION_LABEL, sameScope } from '~/studio/designLabels'
+import { sameScope } from '~/studio/designLabels'
+import { ORGANIZATION_LABEL } from '~/studio/designOptions'
 import { describeDecision } from '~/studio/readiness'
 
 /**

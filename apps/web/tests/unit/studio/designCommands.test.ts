@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest'
 import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle } from '~/engine/catalog'
-import { connectAsDraft, deleteElements, type Command } from '~/studio/commands'
+import { addNode, connectAsDraft, deleteElements, type Command } from '~/studio/commands'
 import {
   addQualityRequirement, applicationOf, removeQualityRequirement, setApplicationStructure, setPattern, setTechnology, updateQualityRequirement,
   type RequirementInput,
 } from '~/studio/designCommands'
 import { deriveOverlay } from '~/studio/overlays'
 import { assessReadiness } from '~/studio/readiness'
-import { patternApplies } from '~/studio/designLabels'
+import { patternApplies, patternOffered } from '~/studio/designOptions'
 import { capabilitiesFor, choiceLabel } from '~/studio/technologyOptions'
-import { bareExample, createStore, example, expectLoadable } from './helpers'
+import { bareExample, blank, createStore, example, expectLoadable } from './helpers'
 
 const catalog = { dependencies: catalogJson, providers: providersJson } as unknown as CatalogBundle
 const orders: DesignScope = { level: 'component', targetId: 'n-orders' }
@@ -260,5 +260,19 @@ describe('patternApplies', () => {
     expect(patternApplies('rate-limiting', 'gateway')).toBe(true)
     expect(patternApplies('event-sourcing', undefined)).toBe(true)
     expect(patternApplies('cqrs', 'custom')).toBe(true)
+    expect(patternApplies('least-privilege-tools', 'agent')).toBe(true)
+    expect(patternApplies('least-privilege-tools', 'service')).toBe(false)
+    expect(patternApplies('saga', 'agent')).toBe(false)
+  })
+
+  it('offers the AI patterns only in a design with an AI component', () => {
+    const store = createStore(blank())
+    expect(patternOffered('token-budget', undefined, store.document.value)).toBe(false)
+    expect(patternOffered('token-budget', 'service', store.document.value)).toBe(false)
+    expect(patternOffered('retry', 'service', store.document.value)).toBe(true)
+    store.execute(addNode('modelProvider', { x: 0, y: 0 }).command)
+    expect(patternOffered('token-budget', undefined, store.document.value)).toBe(true)
+    expect(patternOffered('token-budget', 'service', store.document.value)).toBe(true)
+    expect(patternOffered('token-budget', 'database', store.document.value)).toBe(false)
   })
 })

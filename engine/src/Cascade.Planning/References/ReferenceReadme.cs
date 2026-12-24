@@ -1,3 +1,4 @@
+using Cascade.Planning.Package;
 using M = Cascade.Planning.Package.MarkdownText;
 
 namespace Cascade.Planning.References;
@@ -82,6 +83,11 @@ internal static class ReferenceReadme
             .Bullet("Network isolation, firewall rules and private endpoints. The services keep their default network access until you configure it.")
             .Bullet("Role assignments for the container apps' managed identities, and registry credentials for private images.")
             .Bullet("Application settings, connection strings and secrets for the components.");
+        if (document.Nodes.Any(PlanDocuments.IsAi))
+        {
+            md.Bullet("The AI components of the design (model providers and gateways, vector indexes, agents and tool servers). Cascade has no reference for them.");
+        }
+
         if (pipeline)
         {
             md.Bullet("Triggers: the workflow runs only when dispatched manually. Add the triggers the repository uses.")

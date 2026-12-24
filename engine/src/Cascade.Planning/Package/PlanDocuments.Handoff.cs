@@ -43,18 +43,21 @@ internal sealed partial class PlanDocuments
         return md.ToString();
     }
 
+    // The statement and rationale are paragraphs of plain words, which can read like instructions, so
+    // the data rule comes before them: a reader that opens only this file meets the rule first.
     private string WriteDecisionRecord(DesignDecision decision)
     {
-        int number = _design.Decisions.ToList().IndexOf(decision) + 1;
+        int number = _design.Decisions.TakeWhile(d => d.Id != decision.Id).Count() + 1;
         var md = new M()
             .Heading(1, Invariant($"{number:0000}. ") + M.Text(decision.Title))
+            .Paragraph(DataRule)
             .Bullet($"ID: {M.Id(decision.Id)}")
             .Bullet($"Status: {StatusLabel(decision.Status)}")
             .Line()
             .Heading(2, "Decision")
-            .Paragraph(M.Text(decision.Statement))
+            .Paragraph(M.Block(decision.Statement))
             .Heading(2, "Rationale")
-            .Paragraph(string.IsNullOrWhiteSpace(decision.Rationale) ? "Not recorded." : M.Text(decision.Rationale));
+            .Paragraph(string.IsNullOrWhiteSpace(decision.Rationale) ? "Not recorded." : M.Block(decision.Rationale));
         if (decision.RelatedIds.Count > 0)
         {
             md.Heading(2, "Related");
@@ -66,7 +69,7 @@ internal sealed partial class PlanDocuments
             md.Line();
         }
 
-        return md.Paragraph($"Recorded in Cascade. {DataRule} [All records](README.md).").ToString();
+        return md.Paragraph("Recorded in Cascade. [All records](README.md).").ToString();
     }
 
     private string WriteArchitectureText()

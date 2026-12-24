@@ -154,7 +154,7 @@ test.describe('component search', () => {
     await library(page).getByRole('button', { name: 'Clear search' }).click()
     await expect(search(page)).toHaveValue('')
     await expect(search(page)).toBeFocused()
-    await expect(library(page).locator('[data-kind]')).toHaveCount(15)
+    await expect(library(page).locator('[data-kind]')).toHaveCount(20)
   })
 })
 

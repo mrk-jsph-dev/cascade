@@ -2,7 +2,7 @@
   "format": "cascade.architecture",
   "schemaVersion": 4,
   "id": "generated-32",
-  "name": "Generated 32 Paiements à la carte",
+  "name": "Generated 32 注文サービス",
   "description": "```",
   "style": null,
   "createdAt": "2026-12-24T00:00:00.000Z",
@@ -13,46 +13,164 @@
   },
   "nodes": [
     {
-      "kind": "custom",
-      "id": "g32-21",
-      "name": "Cache",
-      "slug": "cache",
+      "kind": "cache",
+      "id": "g32-10",
+      "name": "- [link](https://example.test)",
+      "slug": "link-https-example-test",
       "spec": {
-        "icon": "box"
+        "family": "redis-compatible",
+        "ttlMs": 300000
       },
-      "sim": {}
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
     },
     {
-      "kind": "function",
-      "id": "g32-25",
-      "name": "Service",
-      "slug": "service",
+      "kind": "modelProvider",
+      "id": "g32-17",
+      "name": "Model Provider",
+      "slug": "model-provider",
+      "groupId": "g32-28",
       "spec": {},
       "sim": {}
     },
     {
-      "kind": "objectStorage",
+      "kind": "database",
+      "id": "g32-22",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "groupId": "g32-28",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g32-30",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g32-31",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g32-36",
+      "name": "Δεδομένα",
+      "slug": "component",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g32-37",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "g32-40",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g32-43",
+      "name": "Message Broker 2",
+      "slug": "message-broker-2",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g32-44",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    }
+  ],
+  "edges": [],
+  "groups": [
+    {
       "id": "g32-28",
-      "name": "Object Storage",
-      "slug": "object-storage",
-      "spec": {},
-      "sim": {}
+      "name": "Group"
     }
   ],
-  "edges": [
-    {
-      "kind": "uses",
-      "id": "g32-38",
-      "source": {
-        "nodeId": "g32-25"
-      },
-      "target": {
-        "nodeId": "g32-21"
-      },
-      "spec": {}
-    }
-  ],
-  "groups": [],
   "contracts": [],
   "pages": [
     {
@@ -62,19 +180,82 @@
       "layout": {
         "nodes": [
           {
-            "nodeId": "g32-21",
-            "x": 117,
-            "y": 179
+            "nodeId": "g32-10",
+            "x": 1070,
+            "y": 66
           },
           {
-            "nodeId": "g32-25",
-            "x": 346,
-            "y": 494
+            "nodeId": "g32-17",
+            "x": 1030,
+            "y": 694
           },
           {
-            "nodeId": "g32-28",
-            "x": 82,
-            "y": 503
+            "nodeId": "g32-22",
+            "x": 895,
+            "y": 804
+          },
+          {
+            "nodeId": "g32-36",
+            "x": 641,
+            "y": 206
+          },
+          {
+            "nodeId": "g32-40",
+            "x": 5,
+            "y": 610
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g32-28",
+            "x": 871,
+            "y": 642,
+            "width": 423,
+            "height": 258
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g32-4",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Auth"
+        },
+        {
+          "id": "g32-6",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Emoji 🚀 queue"
+        }
+      ]
+    },
+    {
+      "id": "g32-29",
+      "name": "Inventory",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g32-30",
+            "x": 121,
+            "y": 631
+          },
+          {
+            "nodeId": "g32-43",
+            "x": 1191,
+            "y": 816
           }
         ],
         "groups": [],
@@ -84,26 +265,7 @@
           "zoom": 1
         }
       },
-      "annotations": [
-        {
-          "id": "g32-7",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
-          "width": 160,
-          "height": 80,
-          "text": "Δεδομένα"
-        },
-        {
-          "id": "g32-31",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
-          "width": 160,
-          "height": 80,
-          "text": "<script>alert(1)</script>"
-        }
-      ]
+      "annotations": []
     }
   ],
   "simulation": {
@@ -152,78 +314,63 @@
     },
     "components": [],
     "applications": [],
-    "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [
+    "technologies": [
       {
-        "id": "g32-32",
-        "attribute": "observability",
+        "id": "g32-16",
+        "capability": "hosting",
         "scope": {
           "level": "component",
-          "targetId": "g32-25"
+          "targetId": "g32-10"
         },
-        "requirement": "Ledger",
-        "target": {
-          "metric": "p95 latency",
-          "comparator": "at-most",
-          "value": 286,
-          "unit": "ms"
-        },
-        "mechanisms": [],
-        "implementation": [],
-        "verification": [],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g32-36",
-        "attribute": "operations-cost",
-        "scope": {
-          "level": "component",
-          "targetId": "g32-25"
-        },
-        "requirement": "Orders",
-        "target": {
-          "metric": "p95 latency",
-          "comparator": "at-most",
-          "value": 59,
-          "unit": "ms"
-        },
-        "mechanisms": [
-          "Auth"
-        ],
-        "implementation": [],
-        "verification": [
-          "- [link](https://example.test)"
-        ],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g32-37",
-        "attribute": "reliability",
-        "scope": {
-          "level": "component",
-          "targetId": "g32-28"
-        },
-        "requirement": "%%{init: {}}%%",
-        "mechanisms": [
-          "Auth"
-        ],
-        "implementation": [],
-        "verification": [
-          "注文サービス"
-        ],
         "decision": {
           "status": "unresolved"
         }
       }
     ],
-    "decisions": [],
+    "patterns": [
+      {
+        "id": "g32-27",
+        "pattern": "guardrails",
+        "scope": {
+          "level": "component",
+          "targetId": "g32-17"
+        },
+        "purpose": "Reporting",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g32-13",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "g32-10"
+        },
+        "requirement": "Reporting",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "g32-14",
+        "title": "Paiements à la carte",
+        "statement": "Search",
+        "rationale": "",
+        "status": "superseded",
+        "relatedIds": [
+          "g32-10"
+        ]
+      }
+    ],
     "constraints": [],
     "assumptions": [],
     "delivery": {

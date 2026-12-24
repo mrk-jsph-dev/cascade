@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { MAX_PAGES, type PageKind } from '@cascade/model'
 import { ChevronDown, Copy, Files, FileText, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
-import { Input } from '~/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { addPage, deletePage, duplicatePage, movePage, renamePage } from '~/studio/pageCommands'
+
+// Only narrow screens rename in a dialog, so its code loads the first time one is opened.
+const PageRenameDialog = defineAsyncComponent(() => import('./PageRenameDialog.vue'))
 
 /**
  * The project's pages, along the bottom of the canvas. Pages are views of the one architecture:
@@ -155,17 +156,16 @@ const activePage = computed(() => pages.value.find(p => p.id === activeId.value)
 
 /** On narrow screens the name is edited in a small dialog rather than on a tab. */
 const renameDialog = ref(false)
-const compactName = ref('')
+/** Stays true after the first opening, so closing the dialog can play out and return focus. */
+const renameMounted = ref(false)
 
 function startRenameCompact(): void {
-  compactName.value = activePage.value?.name ?? ''
+  renameMounted.value = true
   renameDialog.value = true
 }
 
-function saveCompactName(): void {
+function saveCompactName(name: string): void {
   const page = activePage.value
-  const name = compactName.value.trim().slice(0, 80)
-  renameDialog.value = false
   if (page && name && name !== page.name && studio.execute(renamePage(page.id, name))) emit('announce', `Renamed page to ${name}.`)
 }
 </script>
@@ -251,48 +251,6 @@ function saveCompactName(): void {
       </template>
     </DropdownMenuContent>
   </DropdownMenu>
-
-  <Dialog
-    v-if="props.compact"
-    v-model:open="renameDialog"
-  >
-    <DialogContent class="bg-panel sm:max-w-sm">
-      <DialogHeader>
-        <DialogTitle>Rename page</DialogTitle>
-        <DialogDescription class="text-text-muted">
-          The name shows on the page's tab. An architecture page's name also titles its diagram in the plan.
-        </DialogDescription>
-      </DialogHeader>
-      <form
-        class="grid gap-4"
-        @submit.prevent="saveCompactName"
-      >
-        <label class="grid gap-1.5 text-xs text-text">
-          Page name
-          <Input
-            v-model="compactName"
-            maxlength="80"
-            autocomplete="off"
-          />
-        </label>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            @click="renameDialog = false"
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            :disabled="!compactName.trim()"
-          >
-            Rename
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-  </Dialog>
 
   <div
     v-else
@@ -430,6 +388,13 @@ function saveCompactName(): void {
       </DropdownMenuContent>
     </DropdownMenu>
   </div>
+
+  <PageRenameDialog
+    v-if="props.compact && renameMounted"
+    v-model:open="renameDialog"
+    :name="activePage?.name ?? ''"
+    @rename="saveCompactName"
+  />
 </template>
 
 <style scoped>

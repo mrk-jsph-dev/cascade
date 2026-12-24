@@ -28,7 +28,7 @@ public sealed class ComponentChoicesTests
     {
         HashSet<string> capabilities = EnumNames<CapabilityGroup>();
         HashSet<string> kinds = DerivedTypeNames(typeof(Node));
-        string[] described = ["webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn"];
+        string[] described = ["webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "modelProvider", "modelGateway", "vectorIndex", "agent", "toolServer"];
 
         Assert.NotEmpty(CatalogSet.Embedded.Dependencies.ComponentChoices);
         foreach (ComponentChoiceGroup group in CatalogSet.Embedded.Dependencies.ComponentChoices)

@@ -21,6 +21,11 @@ namespace Cascade.Model;
 [JsonDerivedType(typeof(IdentityProviderNode), "identityProvider")]
 [JsonDerivedType(typeof(ObjectStorageNode), "objectStorage")]
 [JsonDerivedType(typeof(CdnNode), "cdn")]
+[JsonDerivedType(typeof(ModelProviderNode), "modelProvider")]
+[JsonDerivedType(typeof(ModelGatewayNode), "modelGateway")]
+[JsonDerivedType(typeof(VectorIndexNode), "vectorIndex")]
+[JsonDerivedType(typeof(AgentNode), "agent")]
+[JsonDerivedType(typeof(ToolServerNode), "toolServer")]
 [JsonDerivedType(typeof(CustomNode), "custom")]
 public abstract record Node
 {

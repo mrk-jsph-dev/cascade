@@ -354,6 +354,8 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             md.Line();
         }
 
+        WriteAiComponents(md);
+
         if (_design.Constraints.Count > 0)
         {
             md.Heading(2, "Constraints").Paragraph("Facts the design must respect.");

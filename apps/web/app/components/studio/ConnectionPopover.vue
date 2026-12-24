@@ -59,10 +59,11 @@ function restoreFocus(event: Event): void {
 }
 
 // The popover belongs to one selected connection: it closes when the selection moves on or the
-// connection is deleted (by undo, for example).
+// connection is deleted (by undo, for example). Checked at once too, because the selection can move
+// while this component's code is still loading.
 watch(studio.selection, (selection) => {
   if (editor.value && !(selection.edgeIds.length === 1 && selection.edgeIds[0] === editor.value.edgeId)) close(false)
-})
+}, { immediate: true })
 
 /** The kind a draft would become, or why it cannot be refined. */
 const refinement = computed(() => {

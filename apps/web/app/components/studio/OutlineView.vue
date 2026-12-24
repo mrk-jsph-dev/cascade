@@ -70,7 +70,7 @@ const isSelected = (id: string) => studio.selection.value.nodeIds.includes(id) |
             <span
               :id="`outline-${item.node.id}`"
               class="block text-xs text-text-muted"
-            >{{ item.info.label }} · {{ item.subtitle }}<template v-if="item.group"> · group {{ item.group }}</template></span>
+            >{{ item.info.label }} · {{ item.subtitle }}<template v-if="!item.info.simulated"> · not simulated</template><template v-if="item.group"> · group {{ item.group }}</template></span>
           </span>
           <StatusBadge
             v-if="item.issues?.errors"

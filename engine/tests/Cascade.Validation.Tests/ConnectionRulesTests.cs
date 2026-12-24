@@ -24,6 +24,11 @@ public sealed class ConnectionRulesTests
         yield return new IdentityProviderNode { Id = "idp", Name = "IdP", Slug = "idp", Spec = spec, Sim = sim };
         yield return new ObjectStorageNode { Id = "blob", Name = "Blob", Slug = "blob", Spec = spec, Sim = sim };
         yield return new CdnNode { Id = "cdn", Name = "CDN", Slug = "cdn", Spec = spec, Sim = sim };
+        yield return new ModelProviderNode { Id = "modelProvider", Name = "Model provider", Slug = "model-provider", Spec = spec, Sim = sim };
+        yield return new ModelGatewayNode { Id = "modelGateway", Name = "Model gateway", Slug = "model-gateway", Spec = spec, Sim = sim };
+        yield return new VectorIndexNode { Id = "vectorIndex", Name = "Vector index", Slug = "vector-index", Spec = spec, Sim = sim };
+        yield return new AgentNode { Id = "agent", Name = "AI agent", Slug = "ai-agent", Spec = spec, Sim = sim };
+        yield return new ToolServerNode { Id = "toolServer", Name = "Tool server", Slug = "tool-server", Spec = spec, Sim = sim };
         yield return new CustomNode { Id = "custom", Name = "Custom", Slug = "custom", Spec = new CustomSpec { Icon = CustomIcon.Box }, Sim = sim };
     }
 
@@ -36,7 +41,7 @@ public sealed class ConnectionRulesTests
             .ToHashSet();
         bool draftLinksAnyPair = fixture.RootElement.GetProperty("draftLinksAnyPair").GetBoolean();
         var described = fixture.RootElement.GetProperty("describedKinds").EnumerateArray().Select(e => e.GetString()!).ToHashSet(StringComparer.Ordinal);
-        Assert.Equal(15, NodesByKind.Count);
+        Assert.Equal(20, NodesByKind.Count);
 
         foreach (string kind in EdgeKinds)
         {
@@ -83,6 +88,11 @@ public sealed class ConnectionRulesTests
         IdentityProviderNode => "identityProvider",
         ObjectStorageNode => "objectStorage",
         CdnNode => "cdn",
+        ModelProviderNode => "modelProvider",
+        ModelGatewayNode => "modelGateway",
+        VectorIndexNode => "vectorIndex",
+        AgentNode => "agent",
+        ToolServerNode => "toolServer",
         CustomNode => "custom",
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };

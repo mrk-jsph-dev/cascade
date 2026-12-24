@@ -2,8 +2,8 @@
 // to glyphs. Kept apart from the pure document modules so they stay free of UI dependencies.
 import type { Node, NodeKind } from '@cascade/model'
 import {
-  Activity, AppWindow, Archive, Bell, Box, ChartBar, Cog, Cpu, Database, File, Globe, Inbox, KeyRound, Layers, Lock, Network, Search,
-  Smartphone, SquareFunction, User, Zap, type LucideIcon,
+  Activity, AppWindow, Archive, Bell, Bot, Box, ChartBar, Cog, Cpu, Database, File, Globe, Inbox, KeyRound, Layers, Lock, Network, Route, Search,
+  Smartphone, SquareFunction, User, Wrench, Zap, type LucideIcon,
 } from '@lucide/vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
 import { KIND_DEFINITIONS, type KindGroup, type KindIcon } from './kindCatalog'
@@ -23,6 +23,9 @@ export const KIND_ICON: Record<KindIcon, LucideIcon> = {
   keyRound: KeyRound,
   archive: Archive,
   network: Network,
+  route: Route,
+  bot: Bot,
+  wrench: Wrench,
   cpu: Cpu,
   file: File,
   lock: Lock,
@@ -49,7 +52,7 @@ export const NODE_KINDS: readonly NodeKindInfo[] = KIND_DEFINITIONS.map(k => ({
 
 export const NODE_KIND_INFO = Object.fromEntries(NODE_KINDS.map(k => [k.kind, k])) as Record<NodeKind, NodeKindInfo>
 
-export const PALETTE_GROUPS: readonly KindGroup[] = ['Compute', 'Messaging', 'Storage', 'Clients and edge', 'Other']
+export const PALETTE_GROUPS: readonly KindGroup[] = ['Compute', 'Messaging', 'Storage', 'Clients and edge', 'AI', 'Other']
 
 /** The glyph a component is drawn with: its kind's, or for a custom component the one it chose. */
 export function nodeIcon(node: Pick<Node, 'kind' | 'spec'>): LucideIcon {

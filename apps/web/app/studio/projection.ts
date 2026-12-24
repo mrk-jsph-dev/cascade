@@ -205,6 +205,11 @@ export function nodeSubtitle(node: ModelNode, doc: CascadeDocument, choiceLabels
     case 'identityProvider':
     case 'objectStorage':
     case 'cdn':
+    case 'modelProvider':
+    case 'modelGateway':
+    case 'vectorIndex':
+    case 'agent':
+    case 'toolServer':
       // The Outline lists components as text with no tooltip, so the marker stays in the line.
       return `${describedSubtitle(node, doc, choiceLabels)} · not simulated`
   }

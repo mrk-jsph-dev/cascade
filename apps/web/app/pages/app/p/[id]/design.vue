@@ -18,7 +18,6 @@ import { shortcutSheetOpen } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { addNode, deleteElements, groupNodes, nextFreePosition, updateDocumentInfo } from '~/studio/commands'
 import type { DrawTool } from '~/studio/pageCommands'
-import ConfirmDialog from '~/components/common/ConfirmDialog.vue'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
 import { findEdge, findNode, layoutOf, pagesShowing } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
@@ -422,6 +421,12 @@ const connectMounted = ref(false)
 watch(() => studio.connectFrom.value ?? studio.reconnectEnd.value, (request) => {
   if (request) connectMounted.value = true
 })
+// So do the connection popover and the confirmation for deleting from every page.
+const connectionEditorMounted = ref(false)
+watch(studio.connectionEditor, (request) => {
+  if (request) connectionEditorMounted.value = true
+})
+const deleteChoiceMounted = ref(false)
 let planOpener: HTMLElement | null = null
 function openPlanExport(event: MouseEvent): void {
   const target = event.currentTarget
@@ -713,7 +718,9 @@ function deleteSelection(): void {
   if (nodeIds.length + edgeIds.length + annotationIds.length === 0 || !doc.value) return
   const elsewhere = nodeIds.filter(id => pagesShowing(doc.value!, id).some(page => page.id !== studio.pageId.value))
   if (elsewhere.length > 0) {
+    deleteChoiceMounted.value = true
     deleteChoice.value = { nodeIds, edgeIds, annotationIds, elsewhere: elsewhere.length }
+    deleteChoiceOpen.value = true
     return
   }
   commitDelete({ nodeIds, edgeIds, annotationIds })
@@ -727,12 +734,8 @@ function commitDelete(selected: { nodeIds: readonly string[], edgeIds: readonly 
 }
 
 const deleteChoice = ref<{ nodeIds: readonly string[], edgeIds: readonly string[], annotationIds: readonly string[], elsewhere: number }>()
-const deleteChoiceOpen = computed({
-  get: () => !!deleteChoice.value,
-  set: (open) => {
-    if (!open) deleteChoice.value = undefined
-  },
-})
+// The dialog closes before it emits confirm, so what to delete is kept apart from the open state.
+const deleteChoiceOpen = ref(false)
 const deleteChoiceText = computed(() => {
   const choice = deleteChoice.value
   if (!choice) return ''
@@ -741,9 +744,7 @@ const deleteChoiceText = computed(() => {
 })
 
 function confirmDeleteFromProject(): void {
-  const choice = deleteChoice.value
-  deleteChoice.value = undefined
-  if (choice) commitDelete(choice)
+  if (deleteChoice.value) commitDelete(deleteChoice.value)
 }
 
 function groupSelection(): string | undefined {
@@ -1038,8 +1039,9 @@ async function duplicateProject(): Promise<void> {
 
 async function exportProject(): Promise<void> {
   const saved = await studio.flush()
-  if (doc.value && (!saved || studio.draft.value)) {
-    downloadText(exportFileName(doc.value), serializeDocument(doc.value))
+  const current = studio.exportDocument.value
+  if (current && (!saved || studio.draft.value)) {
+    downloadText(exportFileName(current), serializeDocument(current))
     exported = doc.value
     return
   }
@@ -1645,7 +1647,8 @@ async function exportProject(): Promise<void> {
         </DesignPanel>
       </main>
       <LazyConnectDialog v-if="connectMounted" />
-      <ConnectionPopover
+      <LazyConnectionPopover
+        v-if="connectionEditorMounted"
         :docked="docked"
         @configure="configureConnection"
       />
@@ -1711,12 +1714,14 @@ async function exportProject(): Promise<void> {
       @restore-focus="restoreDeliveryFocus"
     />
     <LazyPlanExportDialog
-      v-if="doc && planMounted"
+      v-if="studio.exportDocument.value && planMounted"
       v-model:open="planOpen"
-      :doc="doc"
+      :doc="studio.exportDocument.value"
+      :settle="studio.flush"
       @restore-focus="restorePlanFocus"
     />
-    <ConfirmDialog
+    <LazyConfirmDialog
+      v-if="deleteChoiceMounted"
       v-model:open="deleteChoiceOpen"
       title="Delete from the whole project?"
       :description="deleteChoiceText"
