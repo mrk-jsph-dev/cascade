@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { openLibrary } from './helpers'
 
 /** A blank design with two Services placed side by side, shown on the canvas with nothing selected. */

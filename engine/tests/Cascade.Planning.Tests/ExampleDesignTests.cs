@@ -48,15 +48,16 @@ public sealed partial class ExampleDesignTests
         PlanPackage package = PlanPackageBuilder.Build(document);
 
         string design = FileText(package, "technical-design.md");
-        Assert.DoesNotContain("Not recorded", design, StringComparison.Ordinal);
+        Assert.DoesNotContain("A dash means the design does not say", design, StringComparison.Ordinal);
         Assert.False(string.IsNullOrWhiteSpace(document.Design.System.Summary));
         Assert.All(document.Nodes, n => Assert.Contains(document.Design.Components, c => c.NodeId == n.Id && c.Responsibilities.Count > 0));
 
         // The examples confirm no targets, so none may appear as decided.
         Assert.All(document.Design.QualityRequirements, q => Assert.Null(q.Target));
         string requirements = FileText(package, "non-functional-requirements.md");
-        Assert.All(document.Design.QualityRequirements, q => Assert.Contains(q.Id, requirements, StringComparison.Ordinal));
-        Assert.All(document.Design.Patterns, p => Assert.Contains(p.Id, FileText(package, "engineering-patterns.md"), StringComparison.Ordinal));
+        Assert.All(document.Design.QualityRequirements, q => Assert.Contains(q.Requirement[..20], requirements, StringComparison.Ordinal));
+        Assert.Equal(document.Design.QualityRequirements.Count, Regex.Count(requirements, @"^## R\d+\. ", RegexOptions.Multiline));
+        Assert.Equal(document.Design.Patterns.Count, Regex.Count(FileText(package, "engineering-patterns.md"), @"^## P\d+\. ", RegexOptions.Multiline));
     }
 
     [Theory]
@@ -84,7 +85,7 @@ public sealed partial class ExampleDesignTests
         string chart = text[(text.IndexOf("```mermaid\n", StringComparison.Ordinal) + 11)..text.LastIndexOf("```", StringComparison.Ordinal)];
         string[] lines = chart.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.All(lines, l => Assert.Matches(ChartLine(), l));
-        Assert.Equal(document.Nodes.Count, lines.Count(l => l.StartsWith("  %% n", StringComparison.Ordinal)));
+        Assert.Equal(document.Nodes.Count, lines.Count(l => l.StartsWith("  C", StringComparison.Ordinal) && l.Contains('[', StringComparison.Ordinal)));
         // The editor never connects a component to itself, so every connection is drawn.
         Assert.Equal(document.Edges.Count, lines.Count(l => l.Contains("->", StringComparison.Ordinal)));
     }
@@ -92,6 +93,6 @@ public sealed partial class ExampleDesignTests
     [GeneratedRegex(@"(?<!\\)\]\(([^)\s]+)\)")]
     private static partial Regex MarkdownLink();
 
-    [GeneratedRegex(@"^(flowchart LR|  %% n\d+ = [A-Za-z0-9_-]+|  n\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  n\d+ (-->|-\.->)\|""[^""`<>%]*""\| n\d+)$")]
+    [GeneratedRegex(@"^(flowchart LR|  C\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+)$")]
     private static partial Regex ChartLine();
 }

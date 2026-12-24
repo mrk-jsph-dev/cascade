@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 // The docs pages were restyled without changing what they say. The fixture is a snapshot of each
 // prerendered page taken before the restyle: title, meta description, headings with their ids,

@@ -39,19 +39,12 @@ internal sealed partial class MarkdownText
 
     public MarkdownText Paragraph(string text) => Line(text).Line();
 
-    /// <summary>A bullet list of free-text items, or a placeholder line when there are none.</summary>
-    public MarkdownText Items(IEnumerable<string> items, string empty)
+    /// <summary>A bullet list of free-text items.</summary>
+    public MarkdownText Items(IEnumerable<string> items)
     {
-        bool any = false;
         foreach (string item in items)
         {
-            any = true;
-            Bullet(Text(item));
-        }
-
-        if (!any)
-        {
-            Bullet(empty);
+            Bullet(Block(item));
         }
 
         return Line();

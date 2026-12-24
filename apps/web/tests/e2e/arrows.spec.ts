@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { openSidebar } from './helpers'
 
 // Arrows attach to components and shapes: drawn onto them, pulled out of a shape's connection

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
+import { settled } from './helpers'
 
 test.describe('landing page', () => {
   // The page's content, drawers and example diagram are covered in landing.spec.ts.
@@ -20,6 +21,7 @@ test.describe('landing page', () => {
 
   test('the canvas and templates links open the canvas and gallery', async ({ page }) => {
     await page.goto('/')
+    await settled(page)
     await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
     await page.goto('/')
@@ -115,4 +117,17 @@ test.describe('studio shell', () => {
     const duration = await page.getByRole('button', { name: 'Primary' }).evaluate(el => getComputedStyle(el).transitionDuration)
     expect(duration).toBe('0s')
   })
+})
+
+// What WebKit does when a page is left while it starts: the old page's code deletes the new page's
+// configuration before the new page's app has read it.
+test('a page starts even when the page before it removed its configuration', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('readystatechange', () => {
+      if (document.readyState === 'interactive') delete (window as { __NUXT__?: unknown }).__NUXT__
+    })
+  })
+  await page.goto('/templates')
+  await expect(page.getByRole('article', { name: 'Support Assistant' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Open as copy' }).first()).toBeEnabled()
 })

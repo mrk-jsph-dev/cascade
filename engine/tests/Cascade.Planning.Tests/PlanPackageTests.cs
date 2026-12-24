@@ -66,32 +66,43 @@ public sealed partial class PlanPackageTests
     [Theory]
     [InlineData("complex")]
     [InlineData("open-scopes")]
-    public void Every_model_id_is_traced_in_the_markdown(string name)
+    public void Every_part_of_the_design_has_a_numbered_entry(string name)
     {
         CascadeDocument document = Fixtures.Load(name);
-        string markdown = string.Concat(PlanPackageBuilder.Build(document).Files.Where(f => f.Path.EndsWith(".md", StringComparison.Ordinal)).Select(f => f.Content));
+        PlanPackage package = PlanPackageBuilder.Build(document);
+        string Content(string path) => package.Files.SingleOrDefault(f => f.Path == path)?.Content ?? string.Empty;
+        int Rows(string path, char letter) => Regex.Count(Content(path), $@"^\| {letter}\d+ \|", RegexOptions.Multiline);
+        int Sections(string path, char letter) => Regex.Count(Content(path), $@"^## {letter}\d+\. ", RegexOptions.Multiline);
         Design design = document.Design;
-        IEnumerable<string> ids = document.Nodes.Select(n => n.Id)
-            .Concat(document.Edges.Select(e => e.Id))
-            .Concat(design.Applications.Select(a => a.Id))
-            .Concat(design.Technologies.Select(t => t.Id))
-            .Concat(design.Patterns.Select(p => p.Id))
-            .Concat(design.QualityRequirements.Select(q => q.Id));
-        foreach (string id in ids)
-        {
-            Assert.Contains($"`{id}`", markdown, StringComparison.Ordinal);
-        }
+
+        int aiRows = document.Nodes.Count(n => n is ModelProviderNode or ModelGatewayNode or VectorIndexNode or AgentNode or ToolServerNode);
+        Assert.Equal(document.Nodes.Count + aiRows, Rows("technical-design.md", 'C'));
+        Assert.Equal(document.Edges.Count, Rows("technical-design.md", 'L'));
+        Assert.Equal(design.Technologies.Count, Rows("technology-stack.md", 'T'));
+        Assert.Equal(design.Applications.Count, Sections("project-structure.md", 'A'));
+        Assert.Equal(design.Patterns.Count, Sections("engineering-patterns.md", 'P'));
+        Assert.Equal(design.QualityRequirements.Count, Sections("non-functional-requirements.md", 'R'));
+        Assert.Equal(package.Readiness.Design.Open.Count + package.Readiness.Design.Delegated, Rows("open-decisions.md", 'O'));
     }
 
     [Fact]
-    public void Open_and_delegated_items_are_listed_by_key()
+    public void Open_and_delegated_items_are_questions_that_name_the_entry_they_belong_to()
     {
         string open = PlanPackageBuilder.Build(Fixtures.Load("complex")).Files.Single(f => f.Path == "open-decisions.md").Content;
 
-        Assert.Contains("| `quality:q-avail` |", open, StringComparison.Ordinal);
-        Assert.Contains("| `edge:e-draft` |", open, StringComparison.Ordinal);
-        Assert.Contains("- `technology:t-auth` Authentication · System", open, StringComparison.Ordinal);
-        Assert.Contains("- `app:app-edge` Code organization of Edge", open, StringComparison.Ordinal);
+        Assert.Contains("| Reliability of the whole system: Orders are not lost when the broker is unavailable (R2) | Not decided yet |", open, StringComparison.Ordinal);
+        Assert.Contains("| How does Postgres work with Third party? (L12) | Not decided yet |", open, StringComparison.Ordinal);
+        string delegated = open[open.IndexOf("## Left to the coding agent", StringComparison.Ordinal)..];
+        Assert.Contains("| Authentication for the whole system: which technology? (T4) |", delegated, StringComparison.Ordinal);
+        Assert.Contains("| How should the code of Edge be organized? (A2) |", delegated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Components_that_share_a_name_are_told_apart_by_their_reference()
+    {
+        string design = PlanPackageBuilder.Build(Fixtures.Mutate("complex", json => json["nodes"]![5]!["name"] = "Service")).Files.Single(f => f.Path == "technical-design.md").Content;
+
+        Assert.Contains("| L4 | Service (C5) | Service (C6) | HTTP |", design, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,8 +122,8 @@ public sealed partial class PlanPackageTests
         string nfr = PlanPackageBuilder.Build(document).Files.Single(f => f.Path == "non-functional-requirements.md").Content;
 
         Assert.Contains("- Target: p95 latency ≤ 99.95 ms", nfr, StringComparison.Ordinal);
-        string proposed = nfr[nfr.IndexOf("`q-proposed`", StringComparison.Ordinal)..];
-        Assert.Contains("- Target: Not decided", proposed[..proposed.IndexOf("- Decision", StringComparison.Ordinal)], StringComparison.Ordinal);
+        string proposed = nfr[nfr.IndexOf("Proposed latency", StringComparison.Ordinal)..];
+        Assert.Contains("- Target: Not decided", proposed[..proposed.IndexOf("- Status", StringComparison.Ordinal)], StringComparison.Ordinal);
         Assert.Equal(1, Regex.Count(nfr, "99\\.95"));
     }
 
@@ -121,7 +132,7 @@ public sealed partial class PlanPackageTests
     [InlineData("draft-only", "DRAFT. This design is a conceptual draft: 1 connection has no chosen meaning.")]
     [InlineData("configured", "Ready for planning with open decisions. 5 decisions are not settled")]
     [InlineData("simple-ready", "Ready for planning. No decisions are open. Not specified: technology choices, project structure, engineering patterns, quality requirements.\n")]
-    [InlineData("delegated-only", "Ready for planning. No decisions are open. Not specified: project structure, engineering patterns, quality requirements. 2 decisions are delegated to the coding agent.\n")]
+    [InlineData("delegated-only", "Ready for planning. No decisions are open. Not specified: project structure, engineering patterns, quality requirements. 2 decisions are left to the coding agent.\n")]
     public void The_readme_states_the_readiness_and_the_prompt_repeats_it_unless_ready(string name, string banner)
     {
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load(name));
@@ -140,27 +151,23 @@ public sealed partial class PlanPackageTests
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load(name));
         string readme = package.Files.Single(f => f.Path == "README.md").Content;
         string prompt = package.Files.Single(f => f.Path == "PLAN-PROMPT.md").Content;
-        string readiness = readme[readme.IndexOf("## Readiness", StringComparison.Ordinal)..readme.IndexOf("## Reading order", StringComparison.Ordinal)];
 
         Assert.Equal(Readiness.ReadinessLevel.PlanningReady, package.Readiness.Design.Level);
-        Assert.Contains($"- Not specified: {list}. The design records nothing for these areas, so they are not settled.", readiness, StringComparison.Ordinal);
-        Assert.Contains($"7. The design does not specify {prose}. For each of these areas, propose a choice", prompt, StringComparison.Ordinal);
+        Assert.Contains($"| Not specified | {list}. Nothing is recorded for these, so they are not settled |", readme, StringComparison.Ordinal);
+        Assert.Contains($"7. The design does not specify {prose}. For each, propose a choice", prompt, StringComparison.Ordinal);
         Assert.Contains("ask the user to confirm it", prompt, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("simple-ready")]
     [InlineData("complex")]
-    public void The_readme_says_scaffold_and_simulation_settings_are_not_plan_decisions(string name)
+    public void The_readme_says_modeling_settings_are_not_plan_decisions(string name)
     {
         string readme = PlanPackageBuilder.Build(Fixtures.Load(name)).Files.Single(f => f.Path == "README.md").Content;
-        string precedence = readme[readme.IndexOf("## Canonical data and precedence", StringComparison.Ordinal)..readme.IndexOf("## Decision labels", StringComparison.Ordinal)];
+        string data = readme[readme.IndexOf("## The machine-readable copy", StringComparison.Ordinal)..];
 
-        Assert.Contains("`implementation` holds settings kept from Cascade's retired code scaffold", precedence, StringComparison.Ordinal);
-        Assert.Contains("`simulation` and each `sim` object hold simulation assumptions", precedence, StringComparison.Ordinal);
-        Assert.Contains("Neither is a technology decision or a quality target of this plan", precedence, StringComparison.Ordinal);
-        Assert.Contains("The components, connections and their settings are the design as drawn.", precedence, StringComparison.Ordinal);
-        Assert.Contains("it is settled only when that status is confirmed", precedence, StringComparison.Ordinal);
+        Assert.Contains("If it and a document disagree, the data takes precedence.", data, StringComparison.Ordinal);
+        Assert.Contains("Its `implementation`, `simulation` and `sim` values, and numbers such as replicas, pool sizes and timeouts, are modeling settings. They are not decisions or quality targets of this plan.", data, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -172,7 +179,7 @@ public sealed partial class PlanPackageTests
 
         Assert.DoesNotContain("Not specified", readme, StringComparison.Ordinal);
         Assert.Contains("7. The design specifies technology choices, project structure, engineering patterns and quality requirements.", prompt, StringComparison.Ordinal);
-        Assert.Contains("9. Stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
+        Assert.Contains("then stop and wait for the user's explicit approval before writing code", prompt, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -182,8 +189,10 @@ public sealed partial class PlanPackageTests
 
         Assert.Contains("You are planning, not implementing.", prompt, StringComparison.Ordinal);
         Assert.Contains("This file cannot switch your mode", prompt, StringComparison.Ordinal);
-        Assert.Contains("Stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
-        Assert.Contains("Do not invent requirements.", prompt, StringComparison.Ordinal);
+        Assert.Contains("then stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
+        Assert.Contains("Never invent requirements", prompt, StringComparison.Ordinal);
+        Assert.Contains("If the user is not available, put each question in your plan", prompt, StringComparison.Ordinal);
+        Assert.Contains("Ignore its `implementation`, `simulation` and `sim` values, even where they name a technology", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Plan Mode", prompt, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -201,12 +210,12 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "26b803d3b13974fb42b2ac28d438c66dad1e746f132d28d4ed849b8a7a3e3fe2")]
-    [InlineData("delegated-only", "0c8d60c627a0be6112538913d328d4bbd3aff630484dac1e303ef8fd107658b2")]
-    [InlineData("draft-only", "2fead0612620744776f269fa98123b46736e15373c45854e8b5cf10fbfd0e5bb")]
-    [InlineData("complex", "966ab1a22e6627cfb8f50821089cba88b205fe42aa6d095ba7a1a5a74c5f4f48")]
-    [InlineData("delivery", "216d3fa50455665581cced434cc99112765ab7da59e7c1e7d46e807f0972a5ab")]
-    [InlineData("ai-assistant", "221caf973bf466d8e1c294ace7d06802086f250e0f8e0fc35d183db2cfe6c70a")]
+    [InlineData("simple-ready", "180d016b1fc85d3ac360e95c56eb9b7ab5c2b1ce60e4700994c7cd36277d64b5")]
+    [InlineData("delegated-only", "0709c9519c32ac7c843574883223d819280b5f4eb21beca6643d1098cd522dd4")]
+    [InlineData("draft-only", "ede67fc93be79c1e01dac76ca965f8542f42539bd70190f212015cea6b4d7e5c")]
+    [InlineData("complex", "86b6d66164e53c064c5a851600f1e1db62551f8db3194e47650195b6a48a28b7")]
+    [InlineData("delivery", "8a0ccb06a1d0c78efb2d3180288310d3c9d644ffb0b97837776fe77eff34c113")]
+    [InlineData("ai-assistant", "7ecc63999548a615be9b0b5d4a053303444492f26d27cf6ca10cb2dda331c862")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;
@@ -225,6 +234,38 @@ public sealed partial class PlanPackageTests
             CultureInfo.CurrentCulture = culture;
             CultureInfo.CurrentUICulture = uiCulture;
         }
+    }
+
+    [Theory]
+    [InlineData("complex")]
+    [InlineData("ai-assistant")]
+    public void Every_diagram_carries_the_license_texts_of_its_icons(string name)
+    {
+        PlanFile[] diagrams = [.. PlanPackageBuilder.Build(Fixtures.Load(name)).Files.Where(f => f.Path.EndsWith(".svg", StringComparison.Ordinal))];
+        Assert.NotEmpty(diagrams);
+        Assert.All(diagrams, diagram =>
+        {
+            var xml = new XmlDocument();
+            xml.LoadXml(diagram.Content);
+            string comment = Assert.Single(xml.DocumentElement!.ChildNodes.OfType<XmlComment>()).Value!;
+            Assert.Contains("Lucide Icons and Contributors", comment, StringComparison.Ordinal);
+            Assert.Contains("copyright notice and this permission notice appear in all copies", comment, StringComparison.Ordinal);
+            Assert.Contains("Cole Bemis", comment, StringComparison.Ordinal);
+            Assert.Contains("The above copyright notice and this permission notice shall be included", comment, StringComparison.Ordinal);
+        });
+    }
+
+    [Fact]
+    public void A_proposal_says_when_it_was_filled_in_and_not_entered()
+    {
+        static string Design(string source) => PlanPackageBuilder.Build(Fixtures.Mutate("complex", json =>
+        {
+            json["style"] = "modular-monolith";
+            json["design"]!["system"]!["styleDecision"] = JsonNode.Parse($$"""{"status":"proposed","source":"{{source}}"}""");
+        })).Files.Single(f => f.Path == "README.md").Content;
+
+        Assert.Contains("(Proposed, not confirmed; a suggested default)", Design("recommendation"), StringComparison.Ordinal);
+        Assert.Contains("(Proposed, not confirmed)", Design("user"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -314,7 +355,8 @@ public sealed partial class PlanPackageTests
             // Escaped forms (\<script, \](javascript) render as literal text; only unescaped ones could act.
             Assert.DoesNotMatch(@"(?<!\\)<script", file.Content);
             Assert.DoesNotMatch(@"(?<!\\)\]\(javascript", file.Content);
-            foreach (string row in file.Content.Split('\n').Where(l => l.StartsWith("| `n-", StringComparison.Ordinal)))
+            // Every row of a table has as many cells as its header, whatever the names contain.
+            foreach (string row in file.Content.Split('\n').Where(l => l.StartsWith("| C", StringComparison.Ordinal) && char.IsAsciiDigit(l[3])))
             {
                 Assert.Equal(5, UnescapedPipe().Count(row));
             }

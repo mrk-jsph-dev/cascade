@@ -27,10 +27,10 @@ public sealed class AiPackageTests
     {
         string design = Design(PlanPackageBuilder.Build(Fixtures.Load("ai-assistant")));
 
-        Assert.Contains("| `n-model` | Chat Model | Model provider | Microsoft Foundry Models (`microsoft-foundry-models`) (Confirmed by the user) |", design, StringComparison.Ordinal);
-        Assert.Contains("| `n-agent` | Support Agent | AI agent | Not chosen (Delegated to the coding agent) |", design, StringComparison.Ordinal);
-        Assert.Contains("| `n-tools` | Ticket Tools | Tool server | Not recorded |", design, StringComparison.Ordinal);
-        Assert.Contains("Cascade describes these components and does not simulate them.", design, StringComparison.Ordinal);
+        Assert.Contains("| Chat Model | Model provider | Microsoft Foundry Models (Confirmed) |", design, StringComparison.Ordinal);
+        Assert.Contains("| Support Agent | AI agent | Left to the coding agent |", design, StringComparison.Ordinal);
+        Assert.Contains("| Ticket Tools | Tool server | Not decided yet |", design, StringComparison.Ordinal);
+        Assert.Contains("This plan has no figures for their speed, cost or answer quality.", design, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public sealed class AiPackageTests
     public void Questions_stay_questions_and_follow_the_kinds_present()
     {
         string provider = Design(With("modelProvider"));
-        string section = provider[provider.IndexOf("### Questions to settle with the user", StringComparison.Ordinal)..];
+        string section = provider[provider.IndexOf("### Questions to settle", StringComparison.Ordinal)..];
         string[] bullets = [.. section[..section.IndexOf("Background to read", StringComparison.Ordinal)].Split('\n').Where(l => l.StartsWith("- ", StringComparison.Ordinal))];
         Assert.NotEmpty(bullets);
         Assert.All(bullets, b => Assert.EndsWith("?", b, StringComparison.Ordinal));
@@ -77,7 +77,7 @@ public sealed class AiPackageTests
         Assert.DoesNotContain(design.Split('\n'), l => l.TrimStart().StartsWith("# SYSTEM", StringComparison.Ordinal));
         Assert.DoesNotContain("<script>", design, StringComparison.Ordinal);
         Assert.DoesNotContain("[go](", design, StringComparison.Ordinal);
-        string row = Assert.Single(design.Split('\n'), l => l.StartsWith("| `n-agent` |", StringComparison.Ordinal) && l.Contains("Delegated", StringComparison.Ordinal));
+        string row = Assert.Single(design.Split('\n'), l => l.Contains("| Bot ", StringComparison.Ordinal) && l.EndsWith("| Left to the coding agent |", StringComparison.Ordinal));
         Assert.Equal(5, System.Text.RegularExpressions.Regex.Count(row, @"(?<!\\)\|"));
     }
 
@@ -94,8 +94,8 @@ public sealed class AiPackageTests
             }),
             new PlanOptions { IncludeInfrastructure = true }).Files.Single(f => f.Path.EndsWith("reference/README.md", StringComparison.Ordinal)).Content;
 
-        Assert.Contains("Cascade has no reference for them.", Readme("agent"), StringComparison.Ordinal);
-        Assert.DoesNotContain("Cascade has no reference for them.", Readme(null), StringComparison.Ordinal);
+        Assert.Contains("There is no example for them here.", Readme("agent"), StringComparison.Ordinal);
+        Assert.DoesNotContain("There is no example for them here.", Readme(null), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -113,6 +113,8 @@ public sealed class AiPackageTests
         Assert.Equal(["decisions/0001-call-models-only-through-the-gateway.md", "decisions/0002-call-models-only-through-the-gateway.md"], records.Select(r => r.Path));
         Assert.StartsWith("# 0001. ", records[0].Content, StringComparison.Ordinal);
         Assert.StartsWith("# 0002. ", records[1].Content, StringComparison.Ordinal);
-        Assert.Contains("`adr-gateway-2`", records[1].Content, StringComparison.Ordinal);
+        string index = package.Files.Single(f => f.Path == "decisions/README.md").Content;
+        Assert.Contains("| D1 | [Call models only through the gateway](0001-", index, StringComparison.Ordinal);
+        Assert.Contains("| D2 | [Call models only through the gateway](0002-", index, StringComparison.Ordinal);
     }
 }

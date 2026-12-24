@@ -21,9 +21,9 @@ internal sealed partial class PlanDocuments
     {
         Cascade.Model.Delivery delivery = DeliveryDesign;
         var md = new M().Heading(1, "Deployment")
-            .Paragraph("Deployment intent to plan from. Cascade did not deploy anything. Resource names, sizes, network access and credentials are for the plan to settle with the user.")
+            .Paragraph("Where the system should run. Nothing has been deployed. Resource names, sizes, network access and credentials still need to be settled.")
             .Heading(2, "Target")
-            .Bullet($"Target: {(delivery.Target is { } target ? PlanLabels.Target(target) : "Not chosen")} ({DecisionText.Status(delivery.TargetDecision)})");
+            .Bullet($"Target: {(delivery.Target is { } target ? $"{PlanLabels.Target(target)} ({DecisionText.Status(delivery.TargetDecision)})" : DecisionText.Status(delivery.TargetDecision, chosen: false))}");
         if (DecisionText.Rationale(delivery.TargetDecision) is { } rationale)
         {
             md.Bullet(rationale);
@@ -39,7 +39,7 @@ internal sealed partial class PlanDocuments
             md.Line("| Environment | Purpose | Deployments |").Line("|---|---|---|");
             foreach (DeliveryEnvironment environment in delivery.Environments)
             {
-                md.Line($"| {M.Text(environment.Name)} ({M.Id(environment.Id)}) | {PlanLabels.Environment(environment.Kind)} | {PlanLabels.Approval(environment.Approval)} |");
+                md.Line($"| {M.Text(environment.Name)} | {PlanLabels.Environment(environment.Kind)} | {PlanLabels.Approval(environment.Approval)} |");
             }
 
             md.Line();
@@ -52,7 +52,7 @@ internal sealed partial class PlanDocuments
         }
         else
         {
-            md.Line("| Component | Hosting | Decision | Replicas | Ingress |").Line("|---|---|---|---|---|");
+            md.Line("| Component | Hosting | Status | Copies | Reachable from |").Line("|---|---|---|---|---|");
             foreach (HostingResource resource in delivery.Resources)
             {
                 string hosting = resource.MappingId is not { } mappingId
@@ -60,7 +60,7 @@ internal sealed partial class PlanDocuments
                     : delivery.Target is { } t && QualifiedHosting.Mapping(t, mappingId) is { } mapping ? mapping.Label : M.Id(mappingId);
                 string replicas = resource.Scaling is { } scaling ? Invariant($"{scaling.MinReplicas} to {scaling.MaxReplicas}") : "Not set";
                 string ingress = resource.Ingress is { } exposure ? PlanLabels.Ingress(exposure) : "Not set";
-                md.Line($"| {NodeName(resource.NodeId)} | {hosting} | {DecisionText.Status(resource.Decision)} | {replicas} | {ingress} |");
+                md.Line($"| {NodeName(resource.NodeId)} | {hosting} | {DecisionText.Status(resource.Decision, resource.MappingId is not null)} | {replicas} | {ingress} |");
             }
 
             md.Line();
@@ -71,7 +71,7 @@ internal sealed partial class PlanDocuments
         if (unmapped.Length > 0)
         {
             md.Heading(2, "Components without hosting")
-                .Paragraph($"The design records no hosting for {string.Join(", ", unmapped)}. Treat it as not decided and raise it with the user.");
+                .Paragraph($"The design does not say where these run: {string.Join(", ", unmapped)}. Treat it as not decided, and ask.");
         }
 
         return md.ToString();
@@ -82,9 +82,9 @@ internal sealed partial class PlanDocuments
         Cascade.Model.Delivery delivery = DeliveryDesign;
         PipelineDesign pipeline = delivery.Pipeline;
         var md = new M().Heading(1, "Pipeline")
-            .Paragraph("CI/CD intent to plan from. Cascade did not run it. Adapt stages, commands and paths to the repository.")
+            .Paragraph("How code should reach each environment. It has not been run. Adapt stages, commands and paths to the repository.")
             .Heading(2, "Platform")
-            .Bullet($"Platform: {(pipeline.Platform is { } platform ? PlanLabels.Platform(platform) : "Not chosen")} ({DecisionText.Status(pipeline.PlatformDecision)})");
+            .Bullet($"Platform: {(pipeline.Platform is { } platform ? $"{PlanLabels.Platform(platform)} ({DecisionText.Status(pipeline.PlatformDecision)})" : DecisionText.Status(pipeline.PlatformDecision, chosen: false))}");
         if (DecisionText.Rationale(pipeline.PlatformDecision) is { } rationale)
         {
             md.Bullet(rationale);
@@ -99,7 +99,7 @@ internal sealed partial class PlanDocuments
 
         foreach (PipelineStage stage in pipeline.Stages)
         {
-            md.Heading(3, $"{M.Text(stage.Name)} ({M.Id(stage.Id)})")
+            md.Heading(3, M.Text(stage.Name))
                 .Bullet($"Kind: {PlanLabels.StageKind(stage.Kind)}")
                 .Bullet($"Waits for: {(stage.DependsOn.Count == 0 ? "nothing" : string.Join(", ", stage.DependsOn.Select(StageName)))}");
             if (stage.EnvironmentId is { } environmentId)
@@ -118,7 +118,7 @@ internal sealed partial class PlanDocuments
                 {
                     PipelineStep step = stage.Steps[i];
                     string label = step.Name is { } name ? $"{M.Text(name)} ({PlanLabels.StepAction(step.Action)})" : PlanLabels.StepAction(step.Action);
-                    string command = step.Action == PipelineAction.Run && step.Command is { } c ? $": {M.Text(c)} (the user's command; not verified by Cascade)" : string.Empty;
+                    string command = step.Action == PipelineAction.Run && step.Command is { } c ? $": {M.Text(c)} (the designer's command; not verified)" : string.Empty;
                     md.Line(Invariant($"  {i + 1}. {label}{command}"));
                 }
             }
@@ -130,19 +130,12 @@ internal sealed partial class PlanDocuments
     }
 
     private string StageName(string id) =>
-        DeliveryDesign.Pipeline.Stages.FirstOrDefault(s => s.Id == id) is { } stage ? $"{M.Text(stage.Name)} ({M.Id(id)})" : M.Id(id);
+        DeliveryDesign.Pipeline.Stages.FirstOrDefault(s => s.Id == id) is { } stage ? M.Text(stage.Name) : "a stage that is no longer in the design";
 
     private string EnvironmentName(string id) =>
         DeliveryDesign.Environments.FirstOrDefault(e => e.Id == id) is { } environment
-            ? $"{M.Text(environment.Name)} ({PlanLabels.Environment(environment.Kind)}; {PlanLabels.Approval(environment.Approval)})"
-            : M.Id(id);
-
-    private static string ArtifactLine(ReferenceArtifact artifact) => artifact switch
-    {
-        { Included: true } => $"{artifact.Label}: included, see [{ReferenceArtifacts.ReadmePath}]({ReferenceArtifacts.ReadmePath}). Cascade has not deployed or run it.",
-        { Status: ArtifactStatus.NeedsExternalValidation } => $"{artifact.Label}: available for this design, not included in this export.",
-        _ => $"{artifact.Label}: not included. {artifact.Reason}",
-    };
+            ? $"{M.Text(environment.Name)} (deployments: {PlanLabels.Approval(environment.Approval).ToLowerInvariant()})"
+            : "an environment that is no longer in the design";
 
     // Same keys and order as the readiness open items for delivery.
     private IEnumerable<string> DelegatedDeliveryKeys()

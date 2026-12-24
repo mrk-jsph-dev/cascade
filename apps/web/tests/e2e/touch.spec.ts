@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // A phone and a small tablet, as a finger uses them: coarse pointer and touch events.
 const DEVICES = [

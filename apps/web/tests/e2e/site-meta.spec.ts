@@ -1,10 +1,12 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
+import { settled } from './helpers'
 
 // Link previews: public pages repeat their title and description as Open Graph text. The test
 // build has no CASCADE_SITE_URL, so canonical links and og:url are absent rather than guessed.
 test('public pages carry link-preview metadata and no guessed canonical URL', async ({ page }) => {
   for (const path of ['/', '/templates', '/docs', '/docs/glossary']) {
     await page.goto(path)
+    await settled(page)
     const title = await page.title()
     await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
     const description = await page.locator('meta[name="description"]').getAttribute('content')

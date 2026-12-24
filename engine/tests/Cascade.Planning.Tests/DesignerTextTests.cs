@@ -13,8 +13,8 @@ namespace Cascade.Planning.Tests;
 /// </summary>
 public sealed partial class DesignerTextTests
 {
-    // The component-name limit of the SVG cards, less the ellipsis that replaces the cut part.
-    private const int CardRunes = 25;
+    // Even the widest letters leave room for this many on a card.
+    private const int MinShownLetters = 12;
     private const string MarkdownCharacters = "\\`*_[]<>#|!&~";
 
     internal static readonly string[] Texts = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "designer-text.json")))!;
@@ -79,9 +79,13 @@ public sealed partial class DesignerTextTests
             json["nodes"]!.AsArray().Single(n => (string?)n!["id"] == "n-agent")!["name"] = text));
 
         string design = package.Files.Single(f => f.Path == "technical-design.md").Content;
-        string row = design.Split('\n').First(l => l.StartsWith("| `n-agent` |", StringComparison.Ordinal));
+        string row = design.Split('\n').First(l => l.Contains("| AI agent |", StringComparison.Ordinal));
         Assert.Equal(5, UnescapedPipe().Count(row));
         AssertNotRaw(text, Prose(design), "technical-design.md");
+        foreach (PlanFile file in package.Files.Where(f => f.Path.EndsWith(".md", StringComparison.Ordinal)))
+        {
+            AssertTablesKeepTheirColumns(file);
+        }
 
         // Mermaid reads "#35;" as the character with that code, so decoding the label gives the name back.
         string chart = package.Files.Single(f => f.Path == "architecture-diagrams.md").Content;
@@ -91,9 +95,10 @@ public sealed partial class DesignerTextTests
         Assert.Equal(text, MermaidCode().Replace(encoded, m => char.ConvertFromUtf32(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))));
 
         XDocument svg = XDocument.Parse(package.Files.First(f => f.Path.EndsWith(".svg", StringComparison.Ordinal)).Content);
-        string[] runes = [.. text.EnumerateRunes().Select(r => r.ToString())];
-        string shown = runes.Length <= CardRunes + 1 ? text : string.Concat(runes.Take(CardRunes)) + "…";
-        Assert.Contains(svg.Descendants().Where(e => e.Name.LocalName == "text"), e => e.Value == shown);
+        // A long name is cut to fit the card, never changed.
+        Assert.Contains(
+            svg.Descendants().Where(e => e.Name.LocalName == "text").Select(e => e.Value),
+            shown => shown == text || (shown.EndsWith('…') && shown.Length > MinShownLetters && text.StartsWith(shown[..^1], StringComparison.Ordinal)));
         Assert.DoesNotContain(svg.Descendants(), e => e.Name.LocalName is "script" or "b" or "a");
     }
 
@@ -105,6 +110,19 @@ public sealed partial class DesignerTextTests
         if (text.Any(MarkdownCharacters.Contains))
         {
             Assert.False(Regex.IsMatch(prose, @"(?<!\\)" + Regex.Escape(text)), $"{where} holds the raw text: {text}");
+        }
+    }
+
+    // A row with a different number of cells than its header would have been split by the text.
+    private static void AssertTablesKeepTheirColumns(PlanFile file)
+    {
+        int columns = 0;
+        foreach (string line in Prose(file.Content).Split('\n'))
+        {
+            bool row = line.StartsWith('|');
+            int pipes = row ? UnescapedPipe().Count(line) : 0;
+            Assert.True(!row || columns is 0 || pipes == columns, $"{file.Path} has a table row with other columns than its header: {line}");
+            columns = pipes;
         }
     }
 

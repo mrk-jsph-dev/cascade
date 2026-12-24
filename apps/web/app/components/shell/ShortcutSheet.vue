@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { type Component, ref, shallowRef, watch } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Kbd } from '~/components/ui/kbd'
 import { formatKeys, openShortcutSheet, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcut, useShortcutList } from '~/composables/useShortcuts'
@@ -21,6 +22,20 @@ function focusSheet(event: Event): void {
   event.preventDefault()
   document.getElementById('shortcut-sheet')?.focus()
 }
+
+// The whole catalog loads when "All pages" is first shown. Every page carries this sheet, so a failed
+// download is handled here in a few lines instead of with lazyDialog, whose message is larger.
+const reference = shallowRef<Component>()
+const referenceFailed = ref(false)
+async function loadReference(): Promise<void> {
+  try {
+    reference.value = (await import('./ShortcutReference.vue')).default
+  }
+  catch {
+    referenceFailed.value = true
+  }
+}
+watch(() => open.value && view.value === 'all', shown => shown && !reference.value && void loadReference())
 
 // A page with no shortcuts of its own (the landing page) opts out with `shortcutSheet: false`.
 const route = useRoute()
@@ -110,7 +125,24 @@ useShortcut({
         v-else
         class="max-h-[60dvh] overflow-y-auto"
       >
-        <LazyShortcutReference />
+        <component
+          :is="reference"
+          v-if="reference"
+        />
+        <p
+          v-else-if="referenceFailed"
+          role="alert"
+          class="text-sm text-text-muted"
+        >
+          The list did not load. Check your connection. If it keeps failing, reload the page.
+          <button
+            type="button"
+            class="font-medium text-mint underline"
+            @click="loadReference"
+          >
+            Try again
+          </button>
+        </p>
       </div>
     </DialogContent>
   </Dialog>

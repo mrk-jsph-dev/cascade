@@ -14,7 +14,7 @@ export const MIN_LABEL_RUN = 32
  * later run wins, so connections that leave one source along a shared first run (a broker fanning
  * out) get separate labels near their targets. A path whose horizontal runs are all shorter than
  * `MIN_LABEL_RUN` is essentially vertical, and the label goes on its longest vertical run. The
- * engine's diagram export (`ArchitectureSvg.LabelAnchor`) places arrow labels by the same rule.
+ * engine's diagram export (`ConnectionRoute.Anchor`) places labels by the same rule.
  */
 export function labelAnchor(points: readonly Point[]): Point {
   // Consecutive segments with the same direction form one run (a zero-length bend or a rounded
