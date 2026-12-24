@@ -4,8 +4,8 @@
 # The web job uploads the production static site as the "static-site" artifact,
 # which ci-cd deploys unchanged.
 #
-# browser-tests selects the slow web stages: browser installation, Playwright tests in three
-# engines and visual regression. Pull requests skip them (fast feedback: lint, types, unit
+# browser-tests selects the slow web stages: Playwright tests in three engines, each split over
+# two runners, and visual regression. They test the builds of the web job. Pull requests skip them (fast feedback: lint, types, unit
 # tests, builds); the ci-cd deploy run enables them, so nothing is deployed untested.
 name: ci-reusable
 
@@ -156,44 +156,84 @@ jobs:
           name: static-site
           path: apps/web/.output/public/
           retention-days: 7
-      - name: Install browsers
-        if: inputs.browser-tests
-        run: pnpm --filter @cascade/web exec playwright install --with-deps chromium firefox webkit
-      - name: Measure cold routes on the production build
-        if: inputs.browser-tests
-        run: pnpm --filter @cascade/web test:e2e
-        env:
-          CASCADE_PRODUCTION_BUDGETS: '1'
       - name: Generate static site with /dev benchmark pages
         if: inputs.browser-tests
         run: pnpm --filter @cascade/web generate
         env:
           CASCADE_DEV_PAGES: '1'
-      - name: Upload development build for visual regression
+      - name: Upload development build for the browser tests
         if: inputs.browser-tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dev-site
           path: apps/web/.output/public/
           retention-days: 3
-      - name: Browser tests (Chromium, Firefox, WebKit)
-        if: inputs.browser-tests
-        run: pnpm --filter @cascade/web test:e2e
+
+  # Runs in the Playwright image, which holds the browsers, so none are downloaded (the digest is the
+  # one of the visual job). Each browser's tests are split over two runners.
+  browser:
+    name: Browser tests (${{ matrix.browser }}, ${{ matrix.shard }} of 2)
+    needs: [changes, web]
+    if: inputs.browser-tests && needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: [1, 2]
+    container:
+      image: mcr.microsoft.com/playwright@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe # v1.66.0-noble
+      options: --ipc=host
+    env:
+      # Firefox does not start when another user owns the home folder, as in a job container.
+      HOME: /root
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: pnpm install --frozen-lockfile
+      # Tests compare browser output with the native host; built here so that parallel tests don't
+      # each start the first build.
+      - name: Build the native host
+        run: dotnet build engine/src/Cascade.Cli -c Release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.shard == 1
+        with:
+          name: static-site
+          path: apps/web/.output/public
+      - name: Measure cold routes on the production build
+        if: matrix.shard == 1
+        run: pnpm --filter @cascade/web test:e2e --project=${{ matrix.browser }}
+        env:
+          CASCADE_PRODUCTION_BUDGETS: '1'
+      - name: Remove the production build
+        run: rm -rf apps/web/.output/public
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dev-site
+          path: apps/web/.output/public
+      - name: Browser tests
+        run: pnpm --filter @cascade/web test:e2e --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
         env:
           CI: 'true'
       # Timing-sensitive journeys, repeated without retries so that a rare failure fails the run
       # instead of being absorbed by a retry.
-      - name: Repeat timing-sensitive journeys (Chromium, WebKit)
-        if: inputs.browser-tests
+      - name: Repeat timing-sensitive journeys
+        if: matrix.shard == 2 && matrix.browser != 'firefox'
         run: >-
-          pnpm --filter @cascade/web test:e2e --project=chromium --project=webkit --retries=0 --repeat-each=10
+          pnpm --filter @cascade/web test:e2e --project=${{ matrix.browser }} --retries=0 --repeat-each=10
           -g "a failed save explains blocked navigation|endpoint drops preserve the edge id"
         env:
           CI: 'true'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && inputs.browser-tests
+        if: failure()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 7
 
