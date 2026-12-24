@@ -52,6 +52,18 @@ async function importFile(page: Page, name: string, contents: string | Buffer): 
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(contents) })
 }
 
+test('a project opens while the browser still waits for an answer about persistent storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    StorageManager.prototype.persisted = () => Promise.resolve(false)
+    StorageManager.prototype.persist = () => {
+      document.documentElement.dataset.asked = 'true'
+      return new Promise(() => {})
+    }
+  })
+  await openTemplate(page, 'Digital Wallet')
+  await expect(page.locator('html')).toHaveAttribute('data-asked', 'true')
+})
+
 test('a template opened as a copy persists across reloads', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
   await openTemplate(page, 'E-commerce Platform')
