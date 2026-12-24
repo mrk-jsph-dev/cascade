@@ -155,8 +155,14 @@ for (const viewport of VIEWPORTS) {
       for (const kind of ['architecture', 'planning'] as const) {
         const addPage = page.getByRole('button', { name: 'Add page' })
         if (await addPage.count()) {
-          await addPage.click()
-          await page.getByRole('menuitem', { name: kind === 'architecture' ? 'Architecture page' : 'Planning page' }).click()
+          const item = page.getByRole('menuitem', { name: kind === 'architecture' ? 'Architecture page' : 'Planning page' })
+          // The button moves while the page added before is laid out, so a click right after it can
+          // press the button and release beside it, which opens nothing.
+          await expect(async () => {
+            await addPage.click()
+            await expect(item).toBeVisible({ timeout: 2_000 })
+          }).toPass()
+          await item.click()
         }
         else {
           await page.getByRole('button', { name: /^Page: .*\. Change page$/ }).click()
