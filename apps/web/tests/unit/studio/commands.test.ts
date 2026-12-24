@@ -291,8 +291,20 @@ describe('operations, contracts and channels', () => {
     expect(setTrafficTarget('n-shoppers', 'op-get-order').apply(doc).nodes[0]!.spec).toEqual({ operationId: 'op-get-order' })
   })
 
+  // The placement cases below are laid out on the example's simulated components: its described
+  // clients (web storefront, mobile app) are left out so the cells around Shoppers start free.
+  const simulatedPart = (doc: CascadeDocument): CascadeDocument => {
+    const described = new Set(['n-web-storefront', 'n-mobile-app'])
+    return {
+      ...doc,
+      nodes: doc.nodes.filter(n => !described.has(n.id)),
+      edges: doc.edges.filter(e => !described.has(e.source.nodeId) && !described.has(e.target.nodeId)),
+      pages: doc.pages.map(p => ({ ...p, layout: { ...p.layout, nodes: p.layout.nodes.filter(n => !described.has(n.nodeId)) } })),
+    }
+  }
+
   it('places palette additions without stacking them', () => {
-    const doc = example('ecommerce')
+    const doc = simulatedPart(example('ecommerce'))
     // Shoppers sits at (0, 240): the nearest free cell in the first ring around it is up and left,
     // one card plus the 48 px gap away on each axis.
     expect(nextFreePosition(doc, { x: 0, y: 240 })).toEqual({ x: -288, y: 120 })
@@ -302,7 +314,7 @@ describe('operations, contracts and channels', () => {
   })
 
   it('prefers free spots inside the visible area, and searches beyond it only when none fits', () => {
-    const doc = example('ecommerce')
+    const doc = simulatedPart(example('ecommerce'))
     // A column one card wide around Shoppers (0, 240): up and left is outside it, so the free spot above wins.
     const column = { x: -10, y: 0, width: 260, height: 500 }
     expect(nextFreePosition(doc, { x: 0, y: 240 }, column)).toEqual({ x: 0, y: 120 })

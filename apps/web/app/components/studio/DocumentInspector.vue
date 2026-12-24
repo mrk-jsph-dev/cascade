@@ -53,7 +53,7 @@ function commitDescription(): void {
     @close="emit('close')"
   >
     <Tabs :default-value="props.tab ?? 'overview'">
-      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
+      <TabsList class="inspector-tabs">
         <TabsTrigger value="overview">
           Overview
         </TabsTrigger>
@@ -161,17 +161,21 @@ function commitDescription(): void {
               :key="item.key"
               class="flex items-baseline justify-between gap-2 text-xs"
             >
+              <!--
+                The label wraps rather than truncating: a one-line label would set the panel's
+                minimum width, and a long decision would push every field past the panel's edge.
+              -->
               <button
                 v-if="item.target"
                 type="button"
-                class="truncate text-left text-text underline-offset-2 hover:underline focus-visible:underline"
+                class="min-w-0 text-left break-words text-text underline-offset-2 hover:underline focus-visible:underline"
                 @click="studio.focus(item.target)"
               >
                 {{ item.label }}
               </button>
               <span
                 v-else
-                class="truncate text-text"
+                class="min-w-0 break-words text-text"
               >{{ item.label }}</span>
               <span class="shrink-0 text-text-muted">{{ OPEN_STATE_LABEL[item.state] }}</span>
             </li>

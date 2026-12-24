@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { provideEdgeLabelLayout } from '~/composables/useEdgeLabelLayout'
 import type { CascadeDocument } from '@cascade/model'
 import { ConnectionMode, MarkerType, VueFlow, type VueFlowInstance } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
@@ -29,6 +30,7 @@ const emit = defineEmits<{ selectNode: [nodeId: string | null] }>()
 
 const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode) }
 const edgeTypes = { lab: markRaw(LabEdge) }
+provideEdgeLabelLayout()
 const BREAKER = ['none', 'closed', 'open', 'halfOpen'] as const
 const BREAKER_LABEL = { none: '', closed: '', open: ', circuit breaker open', halfOpen: ', circuit breaker half-open' } as const
 
@@ -197,8 +199,8 @@ function onViewportChange(viewport: { zoom: number }): void {
 }
 
 /*
- * The attribution leaves the bottom-right corner, where the help button floats, for the canvas's
- * top right: below the header controls from the sm breakpoint, where they overlay the canvas.
+ * The attribution sits in the bottom-right corner, above the help button that floats there, from
+ * the sm breakpoint; below it the bottom edge is busier, so it stays at the canvas's top right.
  */
 .lab-canvas :deep(.vue-flow__attribution) {
   top: 0;
@@ -207,7 +209,9 @@ function onViewportChange(viewport: { zoom: number }): void {
 
 @media (min-width: 640px) {
   .lab-canvas :deep(.vue-flow__attribution) {
-    top: 4.5rem;
+    top: auto;
+    bottom: 4.5rem;
+    right: 1rem;
   }
 }
 

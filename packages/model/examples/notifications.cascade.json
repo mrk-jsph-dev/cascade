@@ -3,7 +3,7 @@
   "schemaVersion": 4,
   "id": "example-notifications",
   "name": "Notification Hub",
-  "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
+  "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing. The identity provider is described for the plan and is not simulated.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -288,6 +288,14 @@
         },
         "errorProbability": 0.03
       }
+    },
+    {
+      "kind": "identityProvider",
+      "id": "n-identity",
+      "name": "Identity provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
     }
   ],
   "edges": [
@@ -419,6 +427,19 @@
           "minUs": 2000,
           "maxUs": 10000
         }
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-gateway-identity",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-identity"
+      },
+      "spec": {
+        "description": "Validates the tokens of calling applications."
       }
     }
   ],
@@ -580,6 +601,11 @@
             "nodeId": "n-sms",
             "x": 1300,
             "y": 260
+          },
+          {
+            "nodeId": "n-identity",
+            "x": 520,
+            "y": -20
           }
         ],
         "groups": [],
@@ -680,13 +706,219 @@
         "status": "proposed",
         "source": "default"
       },
-      "summary": ""
+      "summary": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue."
     },
-    "components": [],
+    "components": [
+      {
+        "nodeId": "n-apps",
+        "responsibilities": [
+          "Stand in for the calling applications in the simulation by sending notification requests."
+        ]
+      },
+      {
+        "nodeId": "n-gateway",
+        "responsibilities": [
+          "Checks callers' tokens with the identity provider and routes requests to Notification API.",
+          "Limits accepted requests per second."
+        ]
+      },
+      {
+        "nodeId": "n-api",
+        "responsibilities": [
+          "Validates and records notification requests and reports their status.",
+          "Publishes each accepted request through a transactional outbox."
+        ]
+      },
+      {
+        "nodeId": "n-api-db",
+        "responsibilities": [
+          "Stores notification requests, their status and the outbox."
+        ]
+      },
+      {
+        "nodeId": "n-broker",
+        "responsibilities": [
+          "Queues requested notifications for delivery and dead-letters repeated failures."
+        ]
+      },
+      {
+        "nodeId": "n-delivery",
+        "responsibilities": [
+          "Sends each notification through the email or SMS provider and records the result."
+        ]
+      },
+      {
+        "nodeId": "n-delivery-db",
+        "responsibilities": [
+          "Stores delivery attempts and the inbox of processed messages."
+        ]
+      },
+      {
+        "nodeId": "n-email",
+        "responsibilities": [
+          "Third-party email delivery API."
+        ]
+      },
+      {
+        "nodeId": "n-sms",
+        "responsibilities": [
+          "Third-party SMS delivery API."
+        ]
+      },
+      {
+        "nodeId": "n-identity",
+        "responsibilities": [
+          "Issues and validates the access tokens that calling applications present."
+        ]
+      }
+    ],
     "applications": [],
     "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [],
+    "patterns": [
+      {
+        "id": "p-api-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "purpose": "An accepted request must never be stored without being queued for delivery.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the write and the publish neither loses nor duplicates the message in a test."
+        ]
+      },
+      {
+        "id": "p-delivery-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "purpose": "A redelivered message must not send the same notification twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same message twice sends one notification."
+        ]
+      },
+      {
+        "id": "p-delivery-retry",
+        "pattern": "retry",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "purpose": "Recover from brief provider errors without losing the notification.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A transient provider error is retried with exponential backoff."
+        ]
+      },
+      {
+        "id": "p-delivery-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "purpose": "Stop calling a provider while it is failing.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "In the SMS provider trouble scenario the breaker opens for the failing provider."
+        ]
+      },
+      {
+        "id": "p-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-broker"
+        },
+        "purpose": "A notification that keeps failing ends in the dead-letter queue instead of retrying forever.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails eight deliveries appears in the dead-letter queue."
+        ]
+      },
+      {
+        "id": "p-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "purpose": "Protect the API from more requests than it can handle.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-accept-fast",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "requirement": "Notification requests are accepted while the email or SMS provider is failing.",
+        "mechanisms": [
+          "Delivery runs asynchronously through the broker",
+          "Retries, circuit breaker and dead-letter queue in delivery"
+        ],
+        "implementation": [
+          "Respond to the caller once the request is stored and queued, not after delivery."
+        ],
+        "verification": [
+          "Run the SMS provider trouble scenario and check that requests are still accepted."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-caller-auth",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "requirement": "Only authenticated applications can request notifications.",
+        "mechanisms": [
+          "Token validation at the gateway against the identity provider"
+        ],
+        "implementation": [
+          "Reject requests without a valid token before they reach Notification API."
+        ],
+        "verification": [
+          "Call the API without a token and with an expired token and check that both are refused."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
     "decisions": [],
     "constraints": [],
     "assumptions": [],

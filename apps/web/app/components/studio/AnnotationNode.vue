@@ -3,33 +3,80 @@ import { NodeResizer, type NodeProps, type OnResizeEnd } from '@xyflow/vue'
 import { computed, inject, nextTick, ref, useId, watch } from 'vue'
 import { useStudioContext } from '~/composables/useStudio'
 import { annotationColor, COLOR_CLASSES } from '~/studio/colors'
+import { fontStyle, STROKE_DASH, STROKE_PX } from '~/studio/styles'
 import { EDIT_ANNOTATION, MIN_ANNOTATION_SIZE, resizeAnnotation, setAnnotationText } from '~/studio/pageCommands'
 import type { AnnotationFlowNode } from '~/studio/projection'
+import { labelAnchor } from '~/utils/edgeLabel'
+import { roundedPath } from '~/utils/roundedPath'
 
 /**
  * A visual-only shape on a page: rectangle, ellipse, diamond, free text, sticky note or arrow.
  * None of them is part of the model: they are not validated, simulated or planned (an included
  * note is quoted in the plan as an unverified designer note). Double-click (or Enter while it is
  * focused) edits the text in place; a selected box shape shows resize handles. Arrows are drawn
- * from their points, relative to the node's box.
+ * like connections: their points (relative to the node's box) as a path with rounded bends, a thin
+ * line, the same closed arrowhead and their text as a pill label on the longest straight leg;
+ * double-click edits the label in place. The
+ * style (background, text color and size, weight, alignment, line pattern and weight, arrowheads)
+ * uses named palette colors and size steps only.
  */
 const props = defineProps<NodeProps<AnnotationFlowNode>>()
 const studio = useStudioContext()
 
 const annotation = computed(() => props.data.annotation)
 const color = computed(() => COLOR_CLASSES[annotationColor(annotation.value.shape, annotation.value.color)])
+const style = computed(() => annotation.value.style ?? {})
+/** Background classes: none, a palette fill, or the shape color's soft fill. */
+const fill = computed(() => {
+  const value = style.value.fill
+  if (value === 'none') return { div: 'bg-transparent', svg: 'fill-none' }
+  const classes = value ? COLOR_CLASSES[value] : color.value
+  return { div: classes.fill, svg: classes.softFill }
+})
+const textClass = computed(() => (style.value.textColor ? COLOR_CLASSES[style.value.textColor].text : undefined))
+/** Text size, typeface, weight, slant and alignment, as inline values (they are dynamic). */
+const textStyle = computed(() => ({
+  ...fontStyle(style.value, 1.3),
+  ...(style.value.bold ? { fontWeight: 600 } : {}),
+  ...(style.value.italic ? { fontStyle: 'italic' } : {}),
+  ...(style.value.align ? { textAlign: style.value.align, justifyItems: style.value.align === 'left' ? 'start' : style.value.align === 'right' ? 'end' : 'center' } : {}),
+}))
+/** Line weight in pixels and dash pattern, for borders and arrows. */
+const lineWidth = computed(() => (style.value.strokeWidth ? STROKE_PX[style.value.strokeWidth] : undefined))
+const lineDash = computed(() => (style.value.stroke ? STROKE_DASH[style.value.stroke] : undefined))
+const borderStyle = computed(() => ({
+  ...(lineWidth.value === undefined ? {} : { borderWidth: `${lineWidth.value}px` }),
+  ...(style.value.stroke && style.value.stroke !== 'solid' ? { borderStyle: style.value.stroke } : {}),
+}))
+const heads = computed(() => style.value.arrowheads ?? 'end')
+/** Where the arrow's label sits: the middle of its longest straight leg, as on connections. */
+const labelPoint = computed(() => {
+  const points = props.data.points ?? []
+  return points.length < 2 ? undefined : labelAnchor(points)
+})
+/**
+ * Stroke and arrowhead colors. An arrow with no color of its own uses the connections' line color,
+ * and a selected arrow turns mint as a selected connection does.
+ */
+const arrowStroke = computed(() => (props.selected ? 'stroke-mint' : annotation.value.color ? color.value.stroke : 'stroke-line-strong'))
+const arrowHead = computed(() => (props.selected ? 'text-mint' : annotation.value.color ? color.value.text : 'text-line-strong'))
+/** Line weight: the connections' 1.5 px (2 px selected) unless a weight is chosen. */
+const arrowWidth = computed(() => (lineWidth.value ?? 1.5) + (props.selected ? 0.5 : 0))
+
 const editing = ref(false)
 const draft = ref('')
 const field = ref<HTMLTextAreaElement>()
+const labelField = ref<HTMLInputElement>()
 const textId = useId()
 
 async function startEditing(): Promise<void> {
-  if (!studio.editable.value || annotation.value.shape === 'arrow') return
+  if (!studio.editable.value) return
   draft.value = annotation.value.text
   editing.value = true
   await nextTick()
-  field.value?.focus()
-  field.value?.select()
+  const target = annotation.value.shape === 'arrow' ? labelField.value : field.value
+  target?.focus()
+  target?.select()
 }
 
 // A shape just drawn opens its text at once, as a text box or note is drawn to be written in.
@@ -55,8 +102,8 @@ function onResizeEnd({ params }: OnResizeEnd): void {
   if (pageId) studio.execute(resizeAnnotation(pageId, annotation.value.id, params))
 }
 
-/** The arrow's points as an SVG polyline attribute. */
-const arrowPoints = computed(() => (props.data.points ?? []).map(p => `${p.x},${p.y}`).join(' '))
+/** The arrow's path, with rounded bends. */
+const arrowPath = computed(() => roundedPath(props.data.points ?? []))
 const markerId = `arrow-head-${useId()}`
 
 function openLink(): void {
@@ -86,41 +133,75 @@ function openLink(): void {
       aria-hidden="true"
     >
       <defs>
+        <!-- The canvas library's closed arrowhead, sized in line widths as on connections. -->
         <marker
           :id="markerId"
-          viewBox="0 0 10 10"
-          refX="8"
-          refY="5"
-          markerWidth="8"
-          markerHeight="8"
+          viewBox="-10 -10 20 20"
+          refX="0"
+          refY="0"
+          markerWidth="16"
+          markerHeight="16"
+          markerUnits="strokeWidth"
           orient="auto-start-reverse"
         >
-          <path
-            d="M0,0 L10,5 L0,10 z"
-            class="stroke-none"
-            :class="color.text"
+          <polyline
+            points="-5,-4 0,0 -5,4 -5,-4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1"
+            stroke="currentColor"
             fill="currentColor"
+            :class="arrowHead"
           />
         </marker>
       </defs>
-      <polyline
-        :points="arrowPoints"
+      <path
+        :d="arrowPath"
         fill="none"
-        stroke-width="2"
+        :stroke-width="arrowWidth"
+        :stroke-dasharray="lineDash"
         stroke-linecap="round"
         stroke-linejoin="round"
-        :class="[color.stroke, props.selected ? 'annotation-selected-stroke' : '']"
-        :marker-end="`url(#${markerId})`"
+        :class="arrowStroke"
+        :marker-end="heads === 'none' ? undefined : `url(#${markerId})`"
+        :marker-start="heads === 'both' ? `url(#${markerId})` : undefined"
       />
       <!-- A wide transparent stroke, so the thin arrow is easy to pick. -->
-      <polyline
-        :points="arrowPoints"
+      <path
+        :d="arrowPath"
         fill="none"
         stroke="transparent"
         stroke-width="16"
         class="pointer-events-stroke"
       />
     </svg>
+    <template v-if="annotation.shape === 'arrow' && labelPoint">
+      <label
+        v-if="editing"
+        :for="textId"
+        class="sr-only"
+      >Label</label>
+      <input
+        v-if="editing"
+        :id="textId"
+        ref="labelField"
+        v-model="draft"
+        maxlength="1000"
+        class="nodrag nowheel absolute w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border border-mint bg-panel px-2 py-0.5 text-center text-2xs text-text outline-none"
+        :style="{ left: `${labelPoint.x}px`, top: `${labelPoint.y}px` }"
+        @blur="finishEditing(true)"
+        @keydown.escape.stop.prevent="finishEditing(false)"
+        @keydown.enter.prevent="finishEditing(true)"
+      >
+      <p
+        v-else-if="annotation.text"
+        class="arrow-label pointer-events-none absolute max-w-60 -translate-x-1/2 -translate-y-1/2 truncate rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
+        :class="[textClass, props.selected ? 'border-mint' : 'border-control-border']"
+        :style="{ left: `${labelPoint.x}px`, top: `${labelPoint.y}px`, ...textStyle }"
+      >
+        {{ annotation.text }}
+      </p>
+    </template>
     <svg
       v-else-if="annotation.shape === 'ellipse' || annotation.shape === 'diamond'"
       class="pointer-events-none absolute inset-0 size-full"
@@ -134,28 +215,32 @@ function openLink(): void {
         cy="50"
         rx="49"
         ry="49"
-        stroke-width="2"
+        :stroke-width="lineWidth ?? 2"
+        :stroke-dasharray="lineDash"
         vector-effect="non-scaling-stroke"
-        :class="[color.stroke, color.softFill]"
+        :class="[color.stroke, fill.svg]"
       />
       <polygon
         v-else
         points="50,1 99,50 50,99 1,50"
-        stroke-width="2"
+        :stroke-width="lineWidth ?? 2"
+        :stroke-dasharray="lineDash"
         vector-effect="non-scaling-stroke"
-        :class="[color.stroke, color.softFill]"
+        :class="[color.stroke, fill.svg]"
       />
     </svg>
     <div
       v-else-if="annotation.shape === 'rectangle'"
       class="pointer-events-none absolute inset-0 rounded-md border-2"
-      :class="[color.border, color.fill]"
+      :class="[color.border, fill.div]"
+      :style="borderStyle"
       aria-hidden="true"
     />
     <div
       v-else-if="annotation.shape === 'note'"
       class="pointer-events-none absolute inset-0 rounded-sm border shadow-sm"
-      :class="[color.border, color.fill]"
+      :class="[color.border, fill.div]"
+      :style="borderStyle"
       aria-hidden="true"
     />
     <div
@@ -193,9 +278,10 @@ function openLink(): void {
         class="annotation-text pointer-events-none absolute inset-0 overflow-hidden p-2 text-sm whitespace-pre-wrap break-words"
         :class="[
           annotation.shape === 'note' || annotation.shape === 'text' ? 'text-left' : 'grid place-items-center text-center',
-          annotation.shape === 'text' ? color.text : 'text-text',
+          textClass ?? (annotation.shape === 'text' ? color.text : 'text-text'),
           annotation.shape === 'diamond' ? 'px-[22%]' : '',
         ]"
+        :style="textStyle"
       >
         {{ annotation.text }}
       </p>
@@ -219,10 +305,6 @@ function openLink(): void {
 </template>
 
 <style scoped>
-.annotation-selected-stroke {
-  stroke-width: 3;
-}
-
 .annotation :deep(.annotation-resize-handle) {
   width: 10px;
   height: 10px;

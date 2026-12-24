@@ -23,7 +23,7 @@ public sealed class StarterTemplateTests
         Assert.Equal(
             ["CAS-E101 Simulation"],
             report.Issues.Where(i => i.Severity == IssueSeverity.Error).Select(i => $"{i.Code} {i.Scope}").Order(StringComparer.Ordinal));
-        Assert.Equal(4, report.Counts.Warnings);
+        Assert.Equal(2, report.Counts.Warnings);
     }
 
     [Fact]

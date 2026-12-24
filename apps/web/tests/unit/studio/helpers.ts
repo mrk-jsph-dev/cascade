@@ -13,6 +13,15 @@ export function example(name: string): CascadeDocument {
   return JSON.parse(readModelFile(`examples/${name}.cascade.json`)) as CascadeDocument
 }
 
+/**
+ * An example without its recorded design (responsibilities, patterns, quality requirements), for
+ * tests that start from no design records and add their own.
+ */
+export function bareExample(name: string): CascadeDocument {
+  const doc = example(name)
+  return { ...doc, design: { ...doc.design, system: { ...doc.design.system, summary: '' }, components: [], patterns: [], qualityRequirements: [] } }
+}
+
 export function blank(): CascadeDocument {
   return createBlankDocument({ name: 'Test', style: 'event-driven', provenance: { app: '0.1.0', engine: '0.1.0' }, id: 'doc', now: new Date('2026-12-15T00:00:00Z') })
 }

@@ -30,7 +30,7 @@ test('connection kinds stay distinguishable without selection or color', async (
   await page.setViewportSize({ width: 1440, height: 900 })
   await openTemplate(page, 'Digital Wallet')
   const canvas = page.locator('.vue-flow')
-  await expect(canvas.locator('.vue-flow__edge')).toHaveCount(7)
+  await expect(canvas.locator('.vue-flow__edge')).toHaveCount(9)
   await expect(canvas.locator('.vue-flow__edge.selected')).toHaveCount(0)
   await expect(canvas.getByText('Publish', { exact: true })).toBeVisible()
   await expect(canvas.getByText('Consume', { exact: true })).toBeVisible()

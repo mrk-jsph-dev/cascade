@@ -54,8 +54,8 @@ async function importFile(page: Page, name: string, contents: string | Buffer): 
 test('a template opened as a copy persists across reloads', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
   await openTemplate(page, 'E-commerce Platform')
-  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(11)
-  await expect(page.locator('.vue-flow__edge')).toHaveCount(11)
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(13)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(13)
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'E-commerce Platform' })).toBeVisible()

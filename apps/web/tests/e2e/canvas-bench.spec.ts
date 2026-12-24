@@ -47,3 +47,27 @@ for (const scale of [2, 3]) {
     }
   })
 }
+
+// A mid-range device: the CPU slowed 4× (the throttling Lighthouse uses for a mid-tier phone) at a
+// tablet viewport, on the limits one page holds. Chromium only, since the throttling is a Chrome
+// DevTools Protocol command. 30 fps is the floor for a drag that still feels continuous; the
+// numbers are written next to the desktop ones.
+const MID_RANGE_MIN_FPS = 30
+
+test('mid-range device (CPU 4× slower): the limits stay at or above 30 fps', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium DevTools Protocol command')
+  test.setTimeout(120_000)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await page.goto('/dev/canvas-bench')
+  await page.waitForFunction(() => window.__canvasBench?.complete === true, null, { timeout: 110_000 })
+  const results = await page.evaluate(() => window.__canvasBench) as CanvasBenchmarkResults
+  mkdirSync('test-results/benchmarks', { recursive: true })
+  writeFileSync(`test-results/benchmarks/canvas-${browserName}-mid-range.json`, JSON.stringify(results, null, 2))
+  expect(results.error).toBeUndefined()
+  for (const phase of results.phases) {
+    test.info().annotations.push({ type: 'fps', description: `mid-range ${phase.phase}: ${phase.fps} fps (p95 ${phase.p95FrameMs} ms)` })
+    if (!process.env.CI) expect(phase.fps, phase.phase).toBeGreaterThanOrEqual(MID_RANGE_MIN_FPS)
+  }
+})

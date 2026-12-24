@@ -136,6 +136,10 @@ jobs:
       - name: Build engine (WebAssembly)
         run: pnpm --filter @cascade/web build:engine
       - name: Generate static site (production)
+        # The production origin for canonical links and the sitemap, from the repository variable
+        # CASCADE_SITE_URL (for example https://<app>.azurestaticapps.net). Unset, they are left out.
+        env:
+          CASCADE_SITE_URL: ${{ vars.CASCADE_SITE_URL }}
         run: pnpm --filter @cascade/web generate
       - name: Check production output
         run: |

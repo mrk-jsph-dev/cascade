@@ -10,8 +10,9 @@ import {
 } from '~/studio/designCommands'
 import { deriveOverlay } from '~/studio/overlays'
 import { assessReadiness } from '~/studio/readiness'
+import { patternApplies } from '~/studio/designLabels'
 import { capabilitiesFor, choiceLabel } from '~/studio/technologyOptions'
-import { createStore, example, expectLoadable } from './helpers'
+import { bareExample, createStore, example, expectLoadable } from './helpers'
 
 const catalog = { dependencies: catalogJson, providers: providersJson } as unknown as CatalogBundle
 const orders: DesignScope = { level: 'component', targetId: 'n-orders' }
@@ -85,7 +86,7 @@ describe('quality requirements', () => {
   it('keep a target only when the user confirms the requirement', () => {
     const target = { metric: 'p95 latency', comparator: 'at-most' as const, value: 200, unit: 'ms' }
     const { command } = addQualityRequirement(orders, 'performance-scaling', requirement({ target }), ids('q-1'))
-    const added = applyOnce(example('ecommerce'), command)
+    const added = applyOnce(bareExample('ecommerce'), command)
     expect(added.design.qualityRequirements[0]).toMatchObject({ id: 'q-1', target, decision: { status: 'confirmed', source: 'user' } })
 
     const open = applyOnce(added, updateQualityRequirement('q-1', requirement({ target, decision: 'unresolved' })))
@@ -105,7 +106,7 @@ describe('quality requirements', () => {
 describe('setPattern', () => {
   it('opts a scope in once, updates it and removes it', () => {
     const input = { purpose: 'Survive slow payments', verification: ['Fault test with delayed payments'], decision: 'confirmed' as const }
-    const used = applyOnce(example('ecommerce'), setPattern(orders, 'circuit-breaker', input, ids('p-1')))
+    const used = applyOnce(bareExample('ecommerce'), setPattern(orders, 'circuit-breaker', input, ids('p-1')))
     expect(used.design.patterns).toEqual([{ id: 'p-1', pattern: 'circuit-breaker', scope: orders, purpose: input.purpose, verification: input.verification, decision: { status: 'confirmed', source: 'user' } }])
     const updated = applyOnce(used, setPattern(orders, 'circuit-breaker', { ...input, decision: 'unresolved' }, ids('p-2')))
     expect(updated.design.patterns).toHaveLength(1)
@@ -129,6 +130,30 @@ describe('capabilitiesFor', () => {
     expect(choiceLabel(hosting, 'unknown-cloud')).toBe('unknown-cloud (not in the catalog)')
   })
 
+  it('offers a web app only front-end frameworks and web hosting, each option with an HTTPS source', () => {
+    const web = { kind: 'webApp', id: 'n-web', name: 'Web', slug: 'web', spec: {}, sim: {} } as unknown as Parameters<typeof capabilitiesFor>[0]
+    const choices = capabilitiesFor(web, catalog)
+    expect(choices.map(c => [c.capability, c.label])).toEqual([['language-framework', 'Framework'], ['hosting', 'Hosting']])
+    expect(choices[0]!.options.map(o => o.label)).toEqual(['React 19', 'Vue 3.5', 'Angular 22', 'Svelte 5', 'Blazor WebAssembly (.NET 10)'])
+    expect(choices[0]!.options.some(o => o.label.includes('API'))).toBe(false)
+    for (const group of catalog.dependencies.componentChoices) {
+      for (const option of group.options) expect(option.source, option.id).toMatch(/^https:\/\//)
+    }
+  })
+
+  it('shows service rows only for the connections that need them', () => {
+    const doc = example('ecommerce')
+    const payments = doc.nodes.find(n => n.id === 'n-payments')!
+    // Payment Service consumes, writes to its database and calls out, but serves no HTTP and uses no cache.
+    expect(capabilitiesFor(payments, catalog, doc).map(c => c.capability)).toEqual(['language-framework', 'data-access', 'observability', 'async-messaging', 'hosting'])
+    expect(capabilitiesFor(node('n-orders'), catalog, doc).map(c => c.capability)).toEqual(['language-framework', 'api-communication', 'data-access', 'validation', 'observability', 'async-messaging', 'cache', 'hosting'])
+  })
+
+  it('names an external API\'s hosting row for what it is: a local stand-in', () => {
+    const external = example('ecommerce').nodes.find(n => n.kind === 'external')!
+    expect(capabilitiesFor(external, catalog).map(c => c.label)).toEqual(['Local stand-in'])
+  })
+
   it('offers no code technologies for a database, only hosting', () => {
     const db = example('ecommerce').nodes.find(n => n.kind === 'database')!
     expect(capabilitiesFor(db, catalog).map(c => c.capability)).toEqual(['hosting'])
@@ -137,7 +162,7 @@ describe('capabilitiesFor', () => {
 
 describe('deriveOverlay', () => {
   it('places requirements and patterns on their targets and leaves the document alone', () => {
-    let doc = example('ecommerce')
+    let doc = bareExample('ecommerce')
     doc = addQualityRequirement(orders, 'reliability', requirement({ requirement: 'Recover from payment outages' }), ids('q-1')).command.apply(doc)
     doc = addQualityRequirement({ level: 'system' }, 'reliability', requirement({ requirement: 'Define an RTO', decision: 'unresolved', verification: ['Restore drill'] }), ids('q-2')).command.apply(doc)
     doc = setPattern(orders, 'retry', { purpose: '', verification: ['Restore drill', 'Inject transient faults'], decision: 'delegated' }, ids('p-1')).apply(doc)
@@ -223,5 +248,17 @@ describe('editor decision for existing items', () => {
     expect(editorDecision({ status: 'delegated' })).toEqual({ decision: 'delegated', wasProposed: false })
     expect(editorDecision({ status: 'unresolved' })).toEqual({ decision: 'unresolved', wasProposed: false })
     expect(editorDecision(undefined)).toEqual({ decision: 'confirmed', wasProposed: false })
+  })
+})
+
+describe('patternApplies', () => {
+  it('offers each kind only the patterns that describe it', () => {
+    expect(patternApplies('saga', 'database')).toBe(false)
+    expect(patternApplies('transactional-outbox', 'cdn')).toBe(false)
+    expect(patternApplies('dead-letter-queue', 'broker')).toBe(true)
+    expect(patternApplies('retry', 'webApp')).toBe(true)
+    expect(patternApplies('rate-limiting', 'gateway')).toBe(true)
+    expect(patternApplies('event-sourcing', undefined)).toBe(true)
+    expect(patternApplies('cqrs', 'custom')).toBe(true)
   })
 })

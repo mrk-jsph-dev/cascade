@@ -82,8 +82,9 @@ describe('inspector wiring', () => {
   it('labels the default of every value field that has a starting value', () => {
     // Names, the slug and the base URL variable are derived from what the user named the component
     // or channel (and do not follow a rename), and the traffic target is a choice among this
-    // design's operations, so none of them has a kind-wide default.
-    const exempt = new Set(['Name', 'Slug', 'Calls operation', 'Base URL variable', 'Channel name', 'What it is'])
+    // design's operations, so none of them has a kind-wide default. Kind is what the component is,
+    // not a setting with a default.
+    const exempt = new Set(['Name', 'Slug', 'Calls operation', 'Base URL variable', 'Channel name', 'What it is', 'Kind'])
     const fields = [...fieldsOf(read('NodeInspector.vue')), ...fieldsOf(read('ResilienceEditor.vue')), ...fieldsOf(read('ChannelsEditor.vue'))]
     expect(fields.length).toBeGreaterThan(20)
     for (const { component, label, attrs } of fields) {

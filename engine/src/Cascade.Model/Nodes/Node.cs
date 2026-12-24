@@ -43,4 +43,8 @@ public abstract record Node
     /// <summary>Named color, or null for the kind's default. Visual only.</summary>
     [JsonPropertyOrder(-1)]
     public ColorToken? Color { get; init; }
+
+    /// <summary>How the name is drawn, or null for the default. Visual only.</summary>
+    [JsonPropertyOrder(-1)]
+    public LabelStyle? Style { get; init; }
 }

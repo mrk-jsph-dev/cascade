@@ -27,7 +27,8 @@ function project(issues: readonly ValidationIssue[], validated: boolean) {
 describe('projectEdges', () => {
   it('labels every connection with its protocol, also in the compact canvas', () => {
     const edges = project([], true)
-    expect(edges.map(edge => edge.data?.label)).toEqual(['HTTP', 'HTTP', 'HTTP', 'SQL', 'Publish', 'Consume', 'SQL'])
+    // The wallet's mobile app relates to the gateway and the identity provider by "uses".
+    expect(edges.map(edge => edge.data?.label)).toEqual(['HTTP', 'HTTP', 'HTTP', 'SQL', 'Publish', 'Consume', 'SQL', 'Uses', 'Uses'])
     expect(edges.every(edge => !('labelOnDemand' in (edge.data ?? {})))).toBe(true)
   })
 

@@ -3,8 +3,10 @@
 // components themselves (and their connections, decisions and requirements) are shared by every
 // page. Each command is one undo step.
 import { createId, createPage, MAX_ANNOTATIONS_PER_PAGE, MAX_PAGES } from '@cascade/model'
-import type { Annotation, CascadeDocument, ColorToken, Page, PageKind } from '@cascade/model'
+import type { Annotation, ArrowEnd, CascadeDocument, ColorToken, Page, PageKind, ShapeStyle } from '@cascade/model'
 import type { InjectionKey, ShallowRef } from 'vue'
+import { withArrowEnds } from './arrowRouting'
+import { canonicalAnnotation, mergeShapeStyle } from './styles'
 import { CommandError, type Command, type IdSource } from './commands'
 import { clampCoordinate, layoutOf, pageOf, pruneDangling, refitGroups, replacePage, setPositions, uniqueName } from './documentEdits'
 
@@ -144,17 +146,13 @@ export function setGroupLink(groupId: string, linkPageId: string | undefined): C
 
 export type NewAnnotation
   = | { shape: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'note', x: number, y: number, width: number, height: number, text?: string, color?: ColorToken }
-    | { shape: 'arrow', points: ReadonlyArray<{ x: number, y: number }>, color?: ColorToken }
+    | { shape: 'arrow', points: ReadonlyArray<{ x: number, y: number }>, color?: ColorToken, start?: ArrowEnd, end?: ArrowEnd }
 
 /** Builds an annotation with its properties in schema order. */
 function buildAnnotation(id: string, input: NewAnnotation): Annotation {
   if (input.shape === 'arrow') {
-    return {
-      id, shape: 'arrow',
-      points: input.points.map(p => ({ x: clampCoordinate(p.x), y: clampCoordinate(p.y) })),
-      text: '',
-      ...(input.color ? { color: input.color } : {}),
-    }
+    const points = input.points.map(p => ({ x: clampCoordinate(p.x), y: clampCoordinate(p.y) }))
+    return withArrowEnds({ id, shape: 'arrow', text: '', ...(input.color ? { color: input.color } : {}) }, points, input.start, input.end)
   }
   return {
     id, shape: input.shape,
@@ -206,14 +204,30 @@ export function setAnnotationText(pageId: string, annotationId: string, text: st
 /** Sets or clears an annotation's color, keeping the schema's property order. */
 export function setAnnotationColor(pageId: string, annotationId: string, color: ColorToken | undefined): Command {
   return updateAnnotation(pageId, annotationId, 'Change color', (a) => {
-    const { color: _old, includeInPlan, linkPageId, ...rest } = a
-    return {
-      ...rest,
-      ...(color ? { color } : {}),
-      ...(includeInPlan === undefined ? {} : { includeInPlan }),
-      ...(linkPageId === undefined ? {} : { linkPageId }),
-    }
+    const { color: _old, ...rest } = a
+    return canonicalAnnotation(color ? { ...rest, color } : rest)
   })
+}
+
+/** Changes how these annotations are drawn, as one step. Arrowheads apply to arrows only. */
+export function setAnnotationStyle(pageId: string, annotationIds: readonly string[], change: { [K in keyof ShapeStyle]?: ShapeStyle[K] | null }): Command {
+  const ids = new Set(annotationIds)
+  return {
+    label: 'Change style',
+    apply(doc) {
+      expectPage(doc, pageId)
+      return replacePage(doc, pageId, page => ({
+        ...page,
+        annotations: page.annotations.map((a) => {
+          if (!ids.has(a.id)) return a
+          const own = a.shape === 'arrow' ? change : { ...change, arrowheads: undefined }
+          const { style: _old, ...rest } = a
+          const style = mergeShapeStyle(a.style, own)
+          return canonicalAnnotation(style ? { ...rest, style } : rest)
+        }),
+      }))
+    },
+  }
 }
 
 /** Marks a note for the plan's unverified designer notes, or takes it out. */
@@ -235,9 +249,14 @@ export function setNoteLink(pageId: string, annotationId: string, linkPageId: st
   })
 }
 
-/** Moves annotations by an offset; arrows move all their points. */
-export function moveAnnotations(pageId: string, moves: ReadonlyArray<{ id: string, dx: number, dy: number }>): Command {
+/**
+ * Moves annotations by an offset; arrows move all their points. A moved arrow lets go of an end
+ * whose target is not moving with it (in `moves`, or among `movedNodeIds` in the same drag): the
+ * user dragged the arrow away from it.
+ */
+export function moveAnnotations(pageId: string, moves: ReadonlyArray<{ id: string, dx: number, dy: number }>, movedNodeIds: ReadonlySet<string> = new Set()): Command {
   const byId = new Map(moves.map(m => [m.id, m]))
+  const movesWith = (end: ArrowEnd | undefined) => end && (end.kind === 'component' ? movedNodeIds.has(end.id) : byId.has(end.id)) ? end : undefined
   return {
     label: moves.length === 1 ? 'Move shape' : `Move ${moves.length} shapes`,
     apply(doc) {
@@ -247,10 +266,60 @@ export function moveAnnotations(pageId: string, moves: ReadonlyArray<{ id: strin
         annotations: page.annotations.map((a) => {
           const move = byId.get(a.id)
           if (!move || (move.dx === 0 && move.dy === 0)) return a
-          if (a.shape === 'arrow') return { ...a, points: (a.points ?? []).map(p => ({ x: clampCoordinate(p.x + move.dx), y: clampCoordinate(p.y + move.dy) })) }
+          if (a.shape === 'arrow') {
+            const points = (a.points ?? []).map(p => ({ x: clampCoordinate(p.x + move.dx), y: clampCoordinate(p.y + move.dy) }))
+            return withArrowEnds(a, points, movesWith(a.start), movesWith(a.end))
+          }
           return { ...a, x: clampCoordinate((a.x ?? 0) + move.dx), y: clampCoordinate((a.y ?? 0) + move.dy) }
         }),
       }))
+    },
+  }
+}
+
+export type ArrowSide = 'start' | 'end'
+
+/** The target an arrow end may attach to, or why not: it must be another box shape or a component on the page. */
+function checkAttach(page: Page, arrow: Annotation, side: ArrowSide, target: ArrowEnd): void {
+  const onPage = target.kind === 'component'
+    ? page.layout.nodes.some(p => p.nodeId === target.id)
+    : page.annotations.some(a => a.id === target.id && a.shape !== 'arrow')
+  if (!onPage) throw new CommandError('An arrow attaches to a component or a shape on its page.')
+  const other = side === 'start' ? arrow.end : arrow.start
+  if (other && other.kind === target.kind && other.id === target.id) throw new CommandError('An arrow cannot start and end on the same shape.')
+}
+
+/** Attaches one end of an arrow to a component or shape, or frees it (`target` undefined). */
+export function setArrowEnd(pageId: string, arrowId: string, side: ArrowSide, target: ArrowEnd | undefined): Command {
+  return {
+    label: target ? 'Attach arrow' : 'Detach arrow',
+    apply(doc) {
+      const page = expectPage(doc, pageId)
+      return replaceAnnotation(doc, pageId, arrowId, (a) => {
+        if (a.shape !== 'arrow') throw new CommandError('Only an arrow can be attached.')
+        if (target) checkAttach(page, a, side, target)
+        return withArrowEnds(a, a.points ?? [], side === 'start' ? target : a.start, side === 'end' ? target : a.end)
+      })
+    },
+  }
+}
+
+/**
+ * Moves one end of an arrow to `point` (dragging its handle). Dropped on a component or shape,
+ * the end attaches to it (`target`); dropped elsewhere, it is free.
+ */
+export function moveArrowEnd(pageId: string, arrowId: string, side: ArrowSide, point: { x: number, y: number }, target: ArrowEnd | undefined): Command {
+  return {
+    label: target ? 'Attach arrow' : 'Move arrow end',
+    apply(doc) {
+      const page = expectPage(doc, pageId)
+      return replaceAnnotation(doc, pageId, arrowId, (a) => {
+        if (a.shape !== 'arrow') throw new CommandError('Only an arrow has ends.')
+        if (target) checkAttach(page, a, side, target)
+        const points = [...(a.points ?? [])]
+        points[side === 'start' ? 0 : points.length - 1] = { x: clampCoordinate(point.x), y: clampCoordinate(point.y) }
+        return withArrowEnds(a, points, side === 'start' ? target : a.start, side === 'end' ? target : a.end)
+      })
     },
   }
 }

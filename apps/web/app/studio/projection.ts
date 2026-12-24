@@ -1,13 +1,14 @@
+import type { InjectionKey, ShallowRef } from 'vue'
 // Projects the document onto the canvas: one flow node per component, one background node per
 // group, one flow edge per connection. The canvas owns transient state (measured sizes, selection,
 // in-progress drags); everything else is derived from the document on each change.
-import type { Annotation, CascadeDocument, ColorToken, CustomIcon, Edge, Node as ModelNode, NodeKind } from '@cascade/model'
+import type { Annotation, CascadeDocument, ColorToken, CustomIcon, Edge, LabelStyle, Node as ModelNode, NodeKind, ShapeStyle } from '@cascade/model'
 import type { Edge as FlowEdgeBase, Node } from '@xyflow/vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import type { ValidationIssue } from '~/engine/protocol'
 import { EDGE_KIND_LABEL, type ConnectionKind } from './connectionRules'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
-import { KIND_DEFINITION, KIND_LABEL, TONE_COLOR } from './kindCatalog'
+import { isDescribedKind, KIND_DEFINITION, KIND_LABEL, TONE_COLOR } from './kindCatalog'
 import type { OverlayChip } from './overlays'
 
 export interface ArchNodeData extends Record<string, unknown> {
@@ -17,6 +18,8 @@ export interface ArchNodeData extends Record<string, unknown> {
   color: ColorToken
   /** A custom component's chosen icon. */
   icon?: CustomIcon
+  /** How the name is drawn (size, bold, italic), when it is not the default. */
+  labelStyle?: LabelStyle
   subtitle: string
   status: { kind: StatusKind, label: string } | null
   /** Overlay or review annotations shown under the card. */
@@ -25,6 +28,8 @@ export interface ArchNodeData extends Record<string, unknown> {
 
 export interface GroupNodeData extends Record<string, unknown> {
   name: string
+  /** How the frame and name are drawn, when not the default. */
+  style?: ShapeStyle
   /** Name of the page the group links to, if any. */
   linkPageName?: string
   linkPageId?: string
@@ -63,6 +68,14 @@ const CHIP_ROW = 28
 // Half the size of a connection label pill, with a little clearance.
 const LABEL_HALF_WIDTH = 40
 const LABEL_HALF_HEIGHT = 12
+
+/**
+ * Layer for group frames and box, note and text annotations. The canvas library adds 1000 to a
+ * selected node's z-index (SELECTED_NODE_Z in @xyflow/system), so a selected frame or shape
+ * reaches -1 and still sits under the cards at 0: pressing a card inside it grabs the card.
+ * Boundaries sit one below; arrows sit at 1, over the cards.
+ */
+const UNDER_CARDS_Z = -1001
 
 /** Where each annotated card's chips sit. */
 export function chipBlocks(doc: CascadeDocument, annotations: CanvasAnnotations | undefined, pageId?: string): ChipBlock[] {
@@ -108,6 +121,8 @@ export interface CanvasAnnotations {
 
 /** Group background nodes use this id prefix, so they never collide with component ids. */
 export const GROUP_NODE_PREFIX = 'group:'
+/** Set by the canvas to the id of the group whose name should open for editing. */
+export const RENAME_GROUP: InjectionKey<ShallowRef<string | null>> = Symbol('rename-group')
 /** Boundary nodes drawn by an overlay; like groups they are not components. */
 export const BOUNDARY_NODE_PREFIX = 'boundary:'
 /** Annotation nodes (shapes, text, notes, arrows); never components. */
@@ -145,8 +160,23 @@ function formatDuration(ms: number): string {
   return `${ms} ms`
 }
 
+/**
+ * The card subtitle of a component Cascade does not simulate: its chosen technology when one is
+ * recorded (the label from `choiceLabels`, choice id to label), else what it is. The card says
+ * "Not simulated" in its tooltip and accessible name, and Details says it in words, so the
+ * subtitle stays short enough not to truncate.
+ */
+export function describedSubtitle(node: ModelNode, doc: CascadeDocument, choiceLabels?: ReadonlyMap<string, string>): string {
+  const chosen = doc.design.technologies
+    .filter(t => t.scope.level === 'component' && t.scope.targetId === node.id && t.choice !== undefined)
+    .map(t => choiceLabels?.get(t.choice!))
+    .find(label => label !== undefined)
+  return chosen ?? kindName(node)
+}
+
 /** Second line of a node card: the settings that matter most for its kind. */
-export function nodeSubtitle(node: ModelNode, doc: CascadeDocument): string {
+
+export function nodeSubtitle(node: ModelNode, doc: CascadeDocument, choiceLabels?: ReadonlyMap<string, string>): string {
   switch (node.kind) {
     case 'trafficSource': {
       const active = doc.simulation.scenarios.find(s => s.id === doc.simulation.activeScenarioId)
@@ -169,14 +199,14 @@ export function nodeSubtitle(node: ModelNode, doc: CascadeDocument): string {
     case 'external':
       return node.spec.baseUrlEnvVar
     case 'custom':
-      return node.spec.label ? `${node.spec.label} · not simulated` : 'Custom · not simulated'
     case 'webApp':
     case 'mobileApp':
     case 'function':
     case 'identityProvider':
     case 'objectStorage':
     case 'cdn':
-      return `${KIND_LABEL[node.kind]} · not simulated`
+      // The Outline lists components as text with no tooltip, so the marker stays in the line.
+      return `${describedSubtitle(node, doc, choiceLabels)} · not simulated`
   }
 }
 
@@ -250,6 +280,8 @@ export interface ProjectionInput {
   validated: boolean
   editable: boolean
   compact?: boolean
+  /** Catalog labels of component technology choices (choice id to label), for described components' subtitles. */
+  choiceLabels?: ReadonlyMap<string, string>
   annotations?: CanvasAnnotations
   previousNodes: ReadonlyMap<string, CanvasState>
   previousEdges: ReadonlyMap<string, CanvasState>
@@ -283,12 +315,13 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       id,
       type: 'archGroup',
       position: { x: bounds.x, y: bounds.y },
-      data: { name: group.name, ...(linkPageName === undefined ? {} : { linkPageName, linkPageId: group.linkPageId }) },
+      data: { name: group.name, ...(group.style ? { style: group.style } : {}), ...(linkPageName === undefined ? {} : { linkPageName, linkPageId: group.linkPageId }) },
       width: bounds.width,
       height: bounds.height,
-      draggable: false,
+      // Dragging the frame moves the whole group: its members follow (see moveGroup).
+      draggable: editable,
       connectable: false,
-      zIndex: -1,
+      zIndex: UNDER_CARDS_Z,
       ariaLabel: `Group ${group.name}`,
     }, input.previousNodes.get(id)))
   }
@@ -314,7 +347,7 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       connectable: false,
       selectable: false,
       focusable: false,
-      zIndex: -2,
+      zIndex: UNDER_CARDS_Z - 1,
     })
   }
 
@@ -332,8 +365,9 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
         kind: node.kind,
         name: node.name,
         color: nodeColor(node),
+        ...(node.style ? { labelStyle: node.style } : {}),
         ...(node.kind === 'custom' ? { icon: node.spec.icon } : {}),
-        subtitle: input.compact ? kindName(node) : nodeSubtitle(node, doc),
+        subtitle: isDescribedKind(node.kind) ? describedSubtitle(node, doc, input.choiceLabels) : input.compact ? kindName(node) : nodeSubtitle(node, doc),
         status,
         chips: input.annotations?.nodes.get(node.id),
       },
@@ -343,7 +377,7 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
       height: NODE_HEIGHT,
       draggable: editable,
       connectable: editable,
-      ariaLabel: `${node.name}, ${kindName(node)}${status ? `, ${status.label}` : ''}${chipText(input.annotations?.nodes.get(node.id))}`,
+      ariaLabel: `${node.name}, ${kindName(node)}${isDescribedKind(node.kind) ? ', not simulated' : ''}${status ? `, ${status.label}` : ''}${chipText(input.annotations?.nodes.get(node.id))}`,
     }, input.previousNodes.get(node.id)))
   }
   return result
@@ -398,7 +432,7 @@ function projectAnnotation(annotation: Annotation, editable: boolean, pageNames:
     height: annotation.height ?? 60,
     draggable: editable,
     connectable: false,
-    zIndex: -1,
+    zIndex: UNDER_CARDS_Z,
     ariaLabel: `${annotationLabel(annotation)}${linkPageName ? `, links to page ${linkPageName}` : ''}`,
   }, previous.get(id))
 }

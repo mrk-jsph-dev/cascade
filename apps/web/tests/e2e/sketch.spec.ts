@@ -69,6 +69,11 @@ test('floating sketch tools remain available at tablet and phone widths', async 
   // Connect is in the selected component's panel.
   const connect = page.getByTestId('selection-panel').getByRole('button', { name: 'Connect', exact: true })
   await expect(add).toBeFocused()
+  // The focused Add tool shows its tooltip, which can cover the panel's Connect button. Moving the
+  // pointer onto a covered trigger closes it (reka-ui TooltipContentHoverable), as for a user;
+  // Playwright's hover and click both check the hit target before moving, so the pointer moves first.
+  const target = (await connect.boundingBox())!
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
   await connect.click()
   await expect(page.getByRole('dialog', { name: 'Connect Service to…' })).toBeVisible()
   await page.keyboard.press('Escape')

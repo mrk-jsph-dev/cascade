@@ -89,11 +89,77 @@ test.describe('selection panel', () => {
     await expect(inspector(page).getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  test('Technology is disabled with its reason on a traffic source', async ({ page }) => {
+  test('Technology and Requirements are disabled with their reasons on a traffic source, and its Details have neither tab', async ({ page }) => {
     await design(page, ['Traffic source'])
     const technology = panel(page).getByRole('button', { name: 'Technology' })
     await expect(technology).toBeDisabled()
     await expect(technology).toHaveAccessibleDescription('No technology options for a traffic source')
+    // Nothing is built or run for a traffic source, so it has no quality requirements either.
+    const requirements = panel(page).getByRole('button', { name: 'Requirements' })
+    await expect(requirements).toBeDisabled()
+    await expect(requirements).toHaveAccessibleDescription('A traffic source only generates simulated load, so it has no quality requirements')
+    await panel(page).getByRole('button', { name: 'All details' }).click()
+    const tabs = inspector(page).getByRole('tablist').first().getByRole('tab')
+    await expect(tabs.filter({ hasText: 'Requirements' })).toHaveCount(0)
+    await expect(tabs.filter({ hasText: 'Technology' })).toHaveCount(0)
+  })
+
+  test('selecting another component closes a pending kind change without moving focus into Details', async ({ page }) => {
+    await design(page, ['Service', 'Database'])
+    await card(page, 'Service').click()
+    await panel(page).getByRole('button', { name: 'All details' }).click()
+    await inspector(page).getByRole('combobox', { name: 'Kind' }).click()
+    await page.getByRole('option', { name: 'Web app', exact: true }).click()
+    const confirm = inspector(page).getByRole('group', { name: 'Confirm kind change' })
+    await expect(confirm).toBeFocused()
+    await card(page, 'Database').click()
+    await expect(confirm).toBeHidden()
+    await expect(inspector(page).getByRole('combobox', { name: 'Kind' })).toHaveText(/Database/)
+    await expect(inspector(page).getByRole('combobox', { name: 'Kind' })).not.toBeFocused()
+    await expect(card(page, 'Service').locator('.arch-node')).toHaveAttribute('data-kind', 'service')
+  })
+
+  test('Change kind turns a service into a web app in one undoable step, and the card says what it is', async ({ page }) => {
+    await design(page, ['Service', 'Database'])
+    await card(page, 'Service').click()
+    await panel(page).getByRole('button', { name: 'All details' }).click()
+    const kind = inspector(page).getByRole('combobox', { name: 'Kind' })
+    await kind.click()
+    await page.getByRole('option', { name: 'Web app', exact: true }).click()
+    const confirm = inspector(page).getByRole('group', { name: 'Confirm kind change' })
+    await expect(confirm).toContainText('Keeps its name, color, group and place on every page.')
+    // The confirmation takes focus; Escape closes it, changes nothing and returns focus to Kind.
+    await expect(confirm).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeHidden()
+    await expect(kind).toBeFocused()
+    await expect(kind).toHaveText(/Service/)
+    await expect(inspector(page)).toBeVisible()
+    await kind.click()
+    await page.getByRole('option', { name: 'Web app', exact: true }).click()
+    await confirm.getByRole('button', { name: 'Change to Web app' }).click()
+    await expect(confirm).toBeHidden()
+    await expect(kind).toHaveText(/Web app/)
+
+    // Solid outline like every card; the subtitle names the kind, and the tooltip says it is not simulated.
+    const web = card(page, 'Service')
+    await expect(web.locator('.arch-node')).toHaveAttribute('data-kind', 'webApp')
+    await expect(web.locator('.arch-node')).toHaveCSS('border-top-style', 'solid')
+    await expect(web).toContainText('Web app')
+    await expect(web).not.toContainText('not simulated')
+    await expect(web.locator('.arch-node')).toHaveAttribute('title', 'Not simulated: described in the plan only')
+    await expect(web).toHaveAccessibleName(/^Service, Web app, not simulated/)
+    // Its Technology tab offers front-end frameworks, not .NET runtimes or an API style.
+    await inspector(page).getByRole('tab', { name: 'Technology' }).click()
+    await expect(activePanel(page)).not.toContainText('API style')
+    await activePanel(page).getByRole('button', { name: /^Framework/ }).click()
+    const picker = page.getByRole('dialog', { name: /^Framework/ })
+    await expect(picker).toContainText('React 19')
+    await expect(picker).not.toContainText('.NET 11')
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(web.locator('.arch-node')).toHaveAttribute('data-kind', 'service')
   })
 
   test('Duplicate and Delete are each one undoable command', async ({ page }) => {
@@ -211,6 +277,46 @@ test.describe('selection panel', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(island.y)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   })
+
+  test('at 320 px a newly added card is never placed under the panel', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto('/app/sketch')
+    const palette = page.getByRole('dialog', { name: 'Components' })
+    await openLibrary(page)
+    for (let i = 0; i < 4; i++) await palette.getByRole('button', { name: /^Add Service / }).click()
+    await palette.getByRole('button', { name: 'Done', exact: true }).click()
+    await expect(panel(page)).toBeVisible()
+    const box = (await panel(page).boundingBox())!
+    const selected = (await page.locator('.vue-flow__node.selected').boundingBox())!
+    expect(selected.y + selected.height <= box.y || selected.y >= box.y + box.height).toBe(true)
+  })
+
+  test('at 320 px Style swaps the panel for the style bar until the selection changes', async ({ page }) => {
+    await design(page, ['Service', 'Database'], 320)
+    const bar = page.getByRole('toolbar', { name: 'Style' })
+    await card(page, 'Service').click()
+    await expect(panel(page)).toBeVisible()
+    await expect(bar).toHaveCount(0)
+    await panel(page).getByRole('button', { name: 'Style' }).click()
+    await expect(panel(page)).toBeHidden()
+    await expect(bar).toBeVisible()
+    await expect(bar.getByRole('button').first()).toBeFocused()
+    await card(page, 'Database').click()
+    await expect(panel(page)).toBeVisible()
+    await expect(bar).toHaveCount(0)
+  })
+
+  for (const width of [850, 1440]) {
+    test(`the style bar keeps clear of the panel at ${width} px`, async ({ page }) => {
+      await design(page, ['Service'], width)
+      await card(page, 'Service').click()
+      await expect(panel(page)).toBeVisible()
+      const box = (await panel(page).boundingBox())!
+      const bar = (await page.getByRole('toolbar', { name: 'Style' }).boundingBox())!
+      const apart = bar.x >= box.x + box.width || bar.y >= box.y + box.height || bar.y + bar.height <= box.y
+      expect(apart).toBe(true)
+    })
+  }
 
   test('is not shown in a tab where the project is open elsewhere', async ({ page }) => {
     await design(page, ['Service'])

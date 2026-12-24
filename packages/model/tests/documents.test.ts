@@ -19,6 +19,20 @@ describe('shipped documents', () => {
     expect(checkIntegrity(readDocument(path))).toEqual([])
   })
 
+  it('text sizes are whole pixels from 8 to 96, and typefaces are sans, serif or mono', async () => {
+    const withLabel = (style: unknown) => {
+      const doc = readDocument('fixtures/annotations.cascade.json') as unknown as { nodes: Array<{ style?: unknown }> }
+      doc.nodes[0]!.style = style
+      return doc as unknown as Parameters<typeof validateDocumentSchema>[0]
+    }
+    for (const style of [{ fontSize: 8 }, { fontSize: 96 }, { fontFamily: 'mono' }]) {
+      expect(await validateDocumentSchema(withLabel(style))).toMatchObject({ valid: true })
+    }
+    for (const style of [{ fontSize: 7 }, { fontSize: 97 }, { fontSize: 12.5 }, { fontSize: 'l' }, { fontFamily: 'cursive' }]) {
+      expect(await validateDocumentSchema(withLabel(style))).toMatchObject({ valid: false })
+    }
+  })
+
   it.each(CURRENT_DOCUMENTS)('%s is in canonical serialized form', (path) => {
     const text = readText(path)
     expect(serializeDocument(JSON.parse(text))).toBe(text)
@@ -26,10 +40,14 @@ describe('shipped documents', () => {
 
   it('the starter template is three illustrative components with one open choice of each kind', () => {
     const doc = readDocument('templates/starter.cascade.json')
-    expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual(['service Web app', 'service API', 'database Database'])
-    expect(doc.edges.map(e => `${e.kind} ${e.source.nodeId}>${e.target.nodeId}`)).toEqual(['http n-web>n-api', 'persistence n-api>n-db'])
+    expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual(['webApp Web app', 'service API', 'database Database'])
+    expect(doc.edges.map(e => `${e.kind} ${e.source.nodeId}>${e.target.nodeId}`)).toEqual(['uses n-web>n-api', 'persistence n-api>n-db'])
     expect(doc.style).toBeNull()
-    expect(doc.design.components.map(c => c.responsibilities)).toEqual(Array(3).fill(['Illustrative: modeled as a Service because Cascade has no client type.']))
+    expect(doc.design.components.map(c => c.responsibilities)).toEqual([
+      ['Illustrative: the browser front end people use.'],
+      ['Illustrative: answers the web app\'s requests and keeps its data in the database.'],
+      ['Illustrative: stores the API\'s data.'],
+    ])
     expect(doc.design.technologies).toEqual([expect.objectContaining({ capability: 'hosting', choice: 'local', scope: { level: 'component', targetId: 'n-api' }, decision: { status: 'proposed', source: 'default' } })])
     expect(doc.design.qualityRequirements).toEqual([expect.objectContaining({ attribute: 'reliability', decision: { status: 'unresolved', rationale: 'Illustrative example' } })])
     expect(doc.design.qualityRequirements[0]!.target).toBeUndefined()
@@ -98,7 +116,7 @@ describe('exportFileName', () => {
 describe('summarizeDocument', () => {
   it('counts nodes by kind', () => {
     const summary = summarizeDocument(readDocument('examples/ecommerce.cascade.json'))
-    expect(summary).toMatchObject({ nodes: 11, edges: 11, scenarios: 2 })
-    expect(summary.byKind).toMatchObject({ service: 3, database: 3, broker: 1, trafficSource: 1 })
+    expect(summary).toMatchObject({ nodes: 13, edges: 13, scenarios: 2 })
+    expect(summary.byKind).toMatchObject({ service: 3, database: 3, broker: 1, trafficSource: 1, webApp: 1, mobileApp: 1 })
   })
 })

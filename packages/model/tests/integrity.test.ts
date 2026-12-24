@@ -228,6 +228,33 @@ describe('page integrity', () => {
     ])
   })
 
+  it('accepts an arrow attached to a component and a shape on its page', async () => {
+    const doc = design()
+    const nodeId = doc.pages[0]!.layout.nodes[0]!.nodeId
+    doc.pages[0]!.annotations = [
+      { id: 'box', shape: 'rectangle', x: 400, y: 0, width: 80, height: 40, text: '' },
+      { id: 'a', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 400, y: 20 }], start: { kind: 'component', id: nodeId }, end: { kind: 'shape', id: 'box' }, text: '' },
+    ]
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('rejects attachments that are not arrows, are off the page or join a shape to itself', () => {
+    const issues = issuesAfter((doc) => {
+      doc.pages[0]!.annotations = [
+        { id: 'box', shape: 'rectangle', x: 0, y: 0, width: 80, height: 40, start: { kind: 'shape', id: 'box' }, text: '' },
+        { id: 'a', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], start: { kind: 'component', id: 'gone' }, end: { kind: 'shape', id: 'b' }, text: '' },
+        { id: 'b', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 1, y: 1 }], start: { kind: 'shape', id: 'box' }, end: { kind: 'shape', id: 'box' }, text: '' },
+      ]
+    })
+    expect(issues).toEqual([
+      '/pages/0/annotations/0/start: Only an arrow can be attached.',
+      '/pages/0/annotations/1/start: Component "gone" is not on this page.',
+      '/pages/0/annotations/1/end: Shape "b" is not a box shape on this page.',
+      '/pages/0/annotations/2/end: An arrow cannot start and end on the same shape.',
+    ])
+  })
+
   it('rejects a component placed twice on one page or a page past the limit', async () => {
     expect(issuesAfter((doc) => {
       const layout = doc.pages[0]!.layout
@@ -236,5 +263,12 @@ describe('page integrity', () => {
     const doc = design()
     doc.pages = Array.from({ length: 21 }, (_, i) => ({ ...planning, id: `p${i}` }))
     expect(await validateDocumentSchema(doc)).toMatchObject({ valid: false })
+  })
+
+  it('rejects arrowheads on anything but an arrow', () => {
+    const issues = issuesAfter((doc) => {
+      doc.pages[0]!.annotations.push({ id: 'box-heads', shape: 'rectangle', x: 0, y: 0, width: 100, height: 60, text: '', style: { arrowheads: 'both' } })
+    })
+    expect(issues.some(i => i.endsWith('Only an arrow has arrowheads.'))).toBe(true)
   })
 })

@@ -263,6 +263,24 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
         if (annotation.points === undefined || annotation.points.length < 2) issues.add(path, 'An arrow needs at least two points.')
         if (partialBox) issues.add(path, 'An arrow has points instead of a box.')
       }
+      if (annotation.shape !== 'arrow' && annotation.style?.arrowheads !== undefined) issues.add(`${path}/style/arrowheads`, 'Only an arrow has arrowheads.')
+      if (annotation.shape !== 'arrow') {
+        if (annotation.start !== undefined) issues.add(`${path}/start`, 'Only an arrow can be attached.')
+        if (annotation.end !== undefined) issues.add(`${path}/end`, 'Only an arrow can be attached.')
+      }
+      else {
+        for (const side of ['start', 'end'] as const) {
+          const end = annotation[side]
+          if (end === undefined) continue
+          const onPage = end.kind === 'component'
+            ? placed.has(end.id)
+            : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
+          if (!onPage) issues.add(`${path}/${side}`, end.kind === 'component' ? `Component "${end.id}" is not on this page.` : `Shape "${end.id}" is not a box shape on this page.`)
+        }
+        if (annotation.start && annotation.end && annotation.start.kind === annotation.end.kind && annotation.start.id === annotation.end.id) {
+          issues.add(`${path}/end`, 'An arrow cannot start and end on the same shape.')
+        }
+      }
       if (annotation.shape !== 'note') {
         if (annotation.includeInPlan !== undefined) issues.add(`${path}/includeInPlan`, 'Only a note can be included in the plan.')
         if (annotation.linkPageId !== undefined) issues.add(`${path}/linkPageId`, 'Only a note can link to a page.')
@@ -386,6 +404,7 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
   })
 
   doc.groups.forEach((group, g) => {
+    if (group.style?.arrowheads !== undefined) issues.add(`/groups/${g}/style/arrowheads`, 'Only an arrow has arrowheads.')
     if (group.linkPageId !== undefined && !doc.pages.some(page => page.id === group.linkPageId)) {
       issues.add(`/groups/${g}/linkPageId`, `Page "${group.linkPageId}" does not exist.`)
     }

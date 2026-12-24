@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { CANVAS_WIDE_QUERY } from '~/utils/canvasLayout'
 import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
-import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Play, Redo2, Scan, Settings, Settings2, Undo2 } from '@lucide/vue'
+import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Percent, Play, Redo2, Scan, Settings, Settings2, Undo2, ZoomIn, ZoomOut } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -15,7 +16,7 @@ import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStud
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { shortcutSheetOpen } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
-import { addNode, deleteElements, groupNodes, nextFreePosition } from '~/studio/commands'
+import { addNode, deleteElements, groupNodes, nextFreePosition, updateDocumentInfo } from '~/studio/commands'
 import type { DrawTool } from '~/studio/pageCommands'
 import ConfirmDialog from '~/components/common/ConfirmDialog.vue'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
@@ -83,8 +84,12 @@ const modes = useProjectModes(projectId)
 const simulateMode = modes.find(mode => mode.id === 'simulate')
 /** Wide enough for the labeled Generate plan and Simulate buttons and the full tool island. */
 const smUp = useMediaQuery('(min-width: 640px)')
+// Simulate keeps its label from 1024 px; narrower, it is an icon so the corners leave the style bar room.
+const lgUp = useMediaQuery('(min-width: 1024px)')
 /** From 768 px the page tabs fit beside the bottom groups; below, one page menu replaces them. */
 const mdUp = useMediaQuery('(min-width: 768px)')
+/** Tall and wide enough for the floating header and the vertical build rail (see canvasLayout). */
+const canvasWide = useMediaQuery(CANVAS_WIDE_QUERY)
 const fullscreen = useFullscreen()
 /** Why project actions that need a stored project are unavailable before the first save. */
 const DRAFT_REASON = 'Available once the project is saved, after its first change.'
@@ -98,6 +103,13 @@ function toggleView(): void {
   view.value = view.value === 'studio' ? 'outline' : 'studio'
 }
 const zoom = ref(1)
+const ZOOM_MIN = 0.1
+const ZOOM_MAX = 2
+const ZOOM_STEP = 0.1
+/** A zoom step from View options (phones), rounded like ZoomControl's so steps never drift. */
+function stepZoom(delta: number): void {
+  zoom.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoom.value + delta) * 100) / 100))
+}
 const panMode = ref(false)
 const connectMode = ref(false)
 /** The drawing tool chosen in the tool island; the canvas returns it to null after one drawing. */
@@ -121,6 +133,7 @@ const canvas = useTemplateRef<{
   placeArmed: () => Promise<void>
   openSearch: () => void
   startRename: (nodeId: string) => boolean
+  renameGroup: (groupId: string) => void
   cancelPending: () => boolean
   fitView: () => void
 }>('canvas')
@@ -458,15 +471,16 @@ const annotations = computed<CanvasAnnotations | undefined>(() => {
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /**
- * One line at the canvas's top centre, shown only while it helps: with a tool active (Pan, a drawing
- * tool), on a planning page, or with open decisions while the review is open. Other advice is in
- * the tooltips (each tool's key), the welcome card on an empty canvas and the shortcut sheet.
+ * A short line at the canvas's top centre (it wraps, centred, rather than being cut off), shown
+ * only while it helps: with a tool active (Pan, a drawing tool), on a planning page, or with open
+ * decisions while the review is open. Other advice is in the tooltips (each tool's key), the
+ * welcome card on an empty canvas and the shortcut sheet.
  */
 const canvasHint = computed(() => {
   if (!doc.value || !editable.value) return ''
   // The welcome card's note shares this place on an empty canvas and steps aside in pan mode.
   if (panMode.value) return 'Drag to move around the canvas. Press V to select again.'
-  if (drawTool.value === 'frame') return 'Drag a frame around components to group them. Escape cancels.'
+  if (drawTool.value === 'frame') return 'Drag around components to group them. Escape cancels.'
   if (drawTool.value) return 'Drag on the canvas to draw. Escape cancels.'
   if (planningPage.value) return 'Planning page: pick a shape or a note on the left, then draw.'
   if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}: choose one in the sidebar.`
@@ -479,7 +493,7 @@ const railProps = computed(() => ({
   connectMode: connectMode.value,
   armed: canvas.value?.armed ?? null,
   editReason: disabledEdit.value,
-  compact: !smUp.value,
+  compact: !canvasWide.value,
   canvasReason: view.value === 'outline' ? 'Available on the canvas.' : undefined,
   drawTool: drawTool.value,
   componentReason: planningPage.value ? PLANNING_REASON : undefined,
@@ -507,6 +521,35 @@ async function openDetails(event?: MouseEvent): Promise<void> {
  * there: during Pan, Connect mode or a placement.
  */
 const selectionPanelShown = computed(() => !panMode.value && !connectMode.value && !canvas.value?.armed && !drawTool.value)
+/** On a phone, Style in the panel swaps it for the style bar until the selection changes. */
+const styleOnPhone = ref(false)
+watch(selection, () => {
+  styleOnPhone.value = false
+})
+/**
+ * The panel's Style button disappears with the panel, so focus moves to the bar that replaces it.
+ * The bar's code loads on demand, so the first time it may mount a little later: focus then waits
+ * for it (the template ref is set once the loaded component has mounted).
+ */
+const styleBar = useTemplateRef<unknown>('styleBar')
+let focusStyleBarOnMount = false
+function focusStyleBar(): boolean {
+  const button = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Style"] button')
+  button?.focus()
+  return !!button
+}
+async function showStyleOnPhone(): Promise<void> {
+  styleOnPhone.value = true
+  await nextTick()
+  focusStyleBarOnMount = !focusStyleBar()
+}
+watch(styleBar, async (bar) => {
+  if (!bar || !focusStyleBarOnMount) return
+  await nextTick()
+  focusStyleBarOnMount = !focusStyleBar()
+})
+const selectionPanelOpen = computed(() => view.value === 'studio' && !!selectedNode.value && editable.value && !componentsOpen.value
+  && selectionPanelShown.value && (canvasWide.value || !styleOnPhone.value))
 
 /** A drawing tool from the island or its key; choosing the chosen one again goes back to Select. */
 function chooseDrawTool(tool: DrawTool): void {
@@ -716,6 +759,11 @@ function groupSelection(): string | undefined {
  * large enough, otherwise in the inspector's Name field.
  */
 async function editSelectedName(): Promise<void> {
+  const groupId = studio.selection.value.groupId
+  if (groupId && editable.value && view.value === 'studio' && canvas.value) {
+    canvas.value.renameGroup(groupId)
+    return
+  }
   if (!selectedNode.value || !editable.value) return
   if (view.value === 'studio' && canvas.value?.startRename(selectedNode.value.id)) return
   const trigger = globalThis.document.activeElement
@@ -769,6 +817,9 @@ async function showContracts(): Promise<void> {
   openPanel('inspector')
   await focusPanel('inspector')
 }
+
+// The style bar's code loads with the first selection it could style (it shows nothing otherwise).
+const styleTarget = computed(() => selection.value.nodeIds.length > 0 || !!selection.value.groupId || (selection.value.annotationIds?.length ?? 0) > 0)
 
 const clipboard = ref<ComponentClipboard>()
 const selectedIds = computed(() => selection.value.groupId
@@ -858,13 +909,6 @@ useShortcutSheetNote(CanvasPointerNote)
 useShortcut({ ...shortcut('studio.toggle-outline'), when: letterKeyAllowed, handler: toggleView })
 
 // Traffic source has no key: it exists only to drive a simulation.
-useShortcut({ ...shortcut('studio.place-service'), when: letterKeyAllowed, handler: () => placeKind('service') })
-useShortcut({ ...shortcut('studio.place-gateway'), when: letterKeyAllowed, handler: () => placeKind('gateway') })
-useShortcut({ ...shortcut('studio.place-worker'), when: letterKeyAllowed, handler: () => placeKind('worker') })
-useShortcut({ ...shortcut('studio.place-broker'), when: letterKeyAllowed, handler: () => placeKind('broker') })
-useShortcut({ ...shortcut('studio.place-database'), when: letterKeyAllowed, handler: () => placeKind('database') })
-useShortcut({ ...shortcut('studio.place-cache'), when: letterKeyAllowed, handler: () => placeKind('cache') })
-useShortcut({ ...shortcut('studio.place-external'), when: letterKeyAllowed, handler: () => placeKind('external') })
 useShortcut({ ...shortcut('studio.place-gateway-num'), when: letterKeyAllowed, handler: () => placeKind('gateway') })
 useShortcut({ ...shortcut('studio.place-service-num'), when: letterKeyAllowed, handler: () => placeKind('service') })
 useShortcut({ ...shortcut('studio.place-worker-num'), when: letterKeyAllowed, handler: () => placeKind('worker') })
@@ -891,16 +935,9 @@ useShortcut({
   },
 })
 useShortcut({ ...shortcut('studio.tool-frame'), when: letterKeyAllowed, handler: () => chooseDrawTool('frame') })
-// R picks the rectangle, and pressed again while a shape is chosen moves on to the next shape.
-const SHAPE_CYCLE: readonly DrawTool[] = ['rectangle', 'ellipse', 'diamond']
-useShortcut({
-  ...shortcut('studio.tool-rectangle'),
-  when: letterKeyAllowed,
-  handler: () => {
-    const index = drawTool.value ? SHAPE_CYCLE.indexOf(drawTool.value) : -1
-    chooseDrawTool(index < 0 ? 'rectangle' : SHAPE_CYCLE[(index + 1) % SHAPE_CYCLE.length]!)
-  },
-})
+useShortcut({ ...shortcut('studio.tool-rectangle'), when: letterKeyAllowed, handler: () => chooseDrawTool('rectangle') })
+useShortcut({ ...shortcut('studio.tool-ellipse'), when: letterKeyAllowed, handler: () => chooseDrawTool('ellipse') })
+useShortcut({ ...shortcut('studio.tool-diamond'), when: letterKeyAllowed, handler: () => chooseDrawTool('diamond') })
 useShortcut({ ...shortcut('studio.tool-arrow'), when: letterKeyAllowed, handler: () => chooseDrawTool('arrow') })
 useShortcut({ ...shortcut('studio.tool-text'), when: letterKeyAllowed, handler: () => chooseDrawTool('text') })
 useShortcut({ ...shortcut('studio.tool-note'), when: letterKeyAllowed, handler: () => chooseDrawTool('note') })
@@ -946,8 +983,9 @@ useShortcut({
   allowInInputs: true,
   when: (event) => {
     const target = event.target
-    // Popovers and dialogs handle their own Escape, closing only themselves.
-    if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"]'))) return false
+    // Popovers, dialogs and inline confirmations (`data-own-escape`) handle their own Escape,
+    // closing only themselves.
+    if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"], [data-own-escape]'))) return false
     return focusedDockPanel(target) !== undefined
       || !(target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))
   },
@@ -976,16 +1014,13 @@ useShortcut({
   },
 })
 
-/** Rename from the project menu: the project's Name field in the inspector. */
-async function renameProject(): Promise<void> {
-  if (!editable.value) return
-  studio.select(EMPTY_SELECTION)
-  openPanel('inspector')
-  await nextTick()
-  const container = globalThis.document.getElementById(panelId('inspector'))
-  const input = container && await whenPresent<HTMLInputElement>(container, '[data-project-name] input')
-  input?.focus()
-  input?.select()
+/**
+ * An in-place rename from the header. Each one is a separate step to undo: the Name field's
+ * coalescing (typing commits merge within a short window) would otherwise fold two quick header
+ * renames into one step.
+ */
+function renameProject(name: string): void {
+  studio.execute({ ...updateDocumentInfo({ name }), coalesceKey: undefined })
 }
 
 /** Saves pending edits, copies the stored project, and offers to open the copy. */
@@ -1018,19 +1053,25 @@ async function exportProject(): Promise<void> {
     <!-- The canvas is the page: the project and the page-level actions float over its top corners
          instead of a header row. Below 640 px they keep a plain bar above the canvas. -->
     <header
-      class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
-      :class="ready && doc ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
+      class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 canvas-wide:pointer-events-none canvas-wide:absolute canvas-wide:inset-x-0 canvas-wide:top-0 canvas-wide:p-4"
+      :class="ready && doc ? 'canvas-phone:border-b canvas-phone:border-line canvas-phone:bg-panel' : 'border-b border-line bg-panel'"
     >
-      <div class="island sm:rounded-xl sm:float-surface sm:p-1 pointer-events-auto flex min-w-0 items-center gap-1 sm:pr-3">
+      <!-- Both corner islands are one 40 px row (32 px controls in a 4 px frame), matching the style
+           bar. The project name is capped so the island stays compact; the full name is its tooltip. -->
+      <div class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex min-w-0 items-center gap-0.5 canvas-wide:pr-2">
         <NuxtLink
           to="/"
           aria-label="Cascade home"
-          class="flex shrink-0 items-center rounded-md p-1.5 hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none"
+          class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none [&_svg]:size-6"
         >
           <CascadeLogo :with-wordmark="false" />
         </NuxtLink>
+        <span
+          class="mx-1 h-5 w-px shrink-0 bg-line"
+          aria-hidden="true"
+        />
         <ProjectMenu
-          class="min-w-0 shrink"
+          class="min-w-0 shrink canvas-wide:max-w-60"
           :name="doc?.name ?? 'Project'"
           :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
           :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
@@ -1056,6 +1097,7 @@ async function exportProject(): Promise<void> {
           class="shrink-0 max-sm:sr-only"
           :state="saveState"
           :saved-at="savedAt"
+          compact
         />
         <Button
           v-if="saveState === 'error'"
@@ -1068,14 +1110,14 @@ async function exportProject(): Promise<void> {
       </div>
       <div
         v-if="ready && doc"
-        class="island sm:rounded-xl sm:float-surface sm:p-1 pointer-events-auto flex shrink-0 items-center gap-1"
+        class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex shrink-0 items-center gap-1"
       >
         <nav
           v-if="simulateMode && !studio.draft.value"
           aria-label="Mode"
         >
           <Button
-            v-if="smUp"
+            v-if="lgUp"
             variant="ghost"
             size="sm"
             as-child
@@ -1091,10 +1133,15 @@ async function exportProject(): Promise<void> {
             :to="simulateMode.to"
           />
         </nav>
+        <!--
+          The main action is a soft mint tint without an outline: it stands out from the quiet ghost
+          buttons beside it without a heavy block of dark color over the light canvas.
+        -->
         <Button
           v-if="smUp"
           variant="soft"
           size="sm"
+          class="h-8 px-3"
           data-testid="generate-plan"
           @click="openPlanExport($event)"
         >
@@ -1112,6 +1159,10 @@ async function exportProject(): Promise<void> {
             @click="openPlanExport($event)"
           />
         </div>
+        <span
+          class="mx-0.5 h-5 w-px shrink-0 bg-line"
+          aria-hidden="true"
+        />
         <IconButton
           ref="sidebarButton"
           label="Sidebar"
@@ -1127,7 +1178,7 @@ async function exportProject(): Promise<void> {
       <p
         v-if="studio.lockedElsewhere.value"
         role="status"
-        class="z-10 border-b border-messaging/50 bg-messaging/10 px-4 py-2 text-sm text-text sm:absolute sm:inset-x-0 sm:top-[76px] sm:mx-auto sm:w-fit sm:rounded-lg sm:border"
+        class="z-10 border-b border-messaging/50 bg-messaging/10 px-4 py-2 text-sm text-text canvas-wide:absolute canvas-wide:inset-x-0 canvas-wide:top-[76px] canvas-wide:mx-auto canvas-wide:w-fit canvas-wide:rounded-lg canvas-wide:border"
       >
         This project is open in another tab. Changes can only be made there; close it to edit here.
       </p>
@@ -1177,18 +1228,18 @@ async function exportProject(): Promise<void> {
             @details="openDetails()"
             @group="groupSelection"
           />
-          <SelectionPanel
-            v-if="view === 'studio' && selectedNode && editable && !componentsOpen && selectionPanelShown"
+          <LazySelectionPanel
+            v-if="canvasWide && selectionPanelOpen && selectedNode"
             :node="selectedNode"
-            class="absolute left-2 z-5 max-sm:bottom-[124px] sm:top-[80px] sm:left-[88px]"
+            class="absolute top-[80px] left-[88px] z-5"
             @action="onCanvasAction"
             @details="openDetails($event)"
           />
           <template v-if="view === 'outline'">
-            <OutlineView class="max-sm:pb-[120px] sm:pt-[80px] sm:pl-[84px]" />
+            <LazyOutlineView class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pl-[84px]" />
             <div
               v-if="selectedNode && editable"
-              class="pointer-events-none absolute top-2 right-2 z-5 sm:top-[80px] sm:right-4"
+              class="pointer-events-none absolute top-2 right-2 z-5 canvas-wide:top-[80px] canvas-wide:right-4"
             >
               <Button
                 variant="ghost"
@@ -1204,7 +1255,7 @@ async function exportProject(): Promise<void> {
           <!-- The build rail: at the canvas's left edge, centred in its height; on a phone a row
                above the bottom bar, where the thumb is (in the column below). -->
           <div
-            v-if="smUp"
+            v-if="canvasWide"
             class="canvas-chrome pointer-events-none absolute top-1/2 left-4 z-5 -translate-y-1/2"
           >
             <CanvasToolIsland
@@ -1219,9 +1270,19 @@ async function exportProject(): Promise<void> {
 
           <!-- Top centre: the hint for what to do next and the overlay chip; on a phone, the rail's
                row and the overlay chip above the bottom bar. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 max-sm:bottom-[66px] sm:top-[76px]">
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 canvas-phone:bottom-[66px] canvas-wide:top-[76px]">
+            <!-- On a phone the panel stacks above the tool island and the style bar, whatever their heights. -->
+            <LazySelectionPanel
+              v-if="!canvasWide && selectionPanelOpen && selectedNode"
+              :node="selectedNode"
+              class="pointer-events-auto -mb-2 self-start"
+              style-button
+              @action="onCanvasAction"
+              @details="openDetails($event)"
+              @style="showStyleOnPhone"
+            />
             <CanvasToolIsland
-              v-if="!smUp"
+              v-if="!canvasWide"
               class="pointer-events-auto"
               v-bind="railProps"
               @tool="chooseTool"
@@ -1229,9 +1290,16 @@ async function exportProject(): Promise<void> {
               @place="placeKind"
               @more="openMore"
             />
+            <!-- From 640 px the selection panel takes the top-left column (88 + 256 px); the bar's box
+                 starts with that width as margin, so the centred bar never lands on the panel. -->
+            <LazyStyleBar
+              v-if="view === 'studio' && styleTarget && (canvasWide || !selectionPanelOpen)"
+              ref="styleBar"
+              :class="canvasWide && selectionPanelOpen ? 'ml-[344px]' : undefined"
+            />
             <p
               v-if="view === 'studio' && canvasHint && !(canvas?.armed) && !connectMode"
-              class="max-w-md truncate px-2 text-sm text-text-muted max-sm:hidden"
+              class="max-w-xl px-2 text-center text-sm text-balance text-text-muted canvas-phone:hidden"
               data-testid="canvas-hint"
             >
               {{ canvasHint }}
@@ -1253,18 +1321,19 @@ async function exportProject(): Promise<void> {
           </div>
 
           <!-- Bottom left: history and the view; bottom right: the review state and help. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-1.5 sm:inset-x-4 sm:bottom-4 sm:gap-2">
-            <div class="flex items-center gap-2 sm:gap-3">
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-1.5 canvas-wide:inset-x-4 canvas-wide:bottom-4 canvas-wide:gap-2">
+            <div class="flex items-center gap-2 canvas-wide:gap-3">
               <div
                 role="group"
                 aria-label="Canvas zoom"
                 class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
               >
+                <!-- Phones zoom by pinching; their zoom steps sit in View options, so the bar fits
+                     320 px with the page switcher and an issue count beside it. -->
                 <ZoomControl
-                  v-if="view === 'studio'"
+                  v-if="view === 'studio' && smUp"
                   v-model="zoom"
                   bare
-                  :steps="smUp"
                   :min="0.1"
                   :max="2"
                 />
@@ -1280,6 +1349,26 @@ async function exportProject(): Promise<void> {
                     side="top"
                     class="w-60"
                   >
+                    <template v-if="view === 'studio' && !smUp">
+                      <DropdownMenuLabel class="font-mono text-xs font-normal text-text-muted tabular-nums">
+                        Zoom {{ Math.round(zoom * 100) }}%
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        :disabled="zoom >= ZOOM_MAX"
+                        @select.prevent="stepZoom(ZOOM_STEP)"
+                      >
+                        <ZoomIn aria-hidden="true" /> Zoom in
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        :disabled="zoom <= ZOOM_MIN"
+                        @select.prevent="stepZoom(-ZOOM_STEP)"
+                      >
+                        <ZoomOut aria-hidden="true" /> Zoom out
+                      </DropdownMenuItem>
+                      <DropdownMenuItem @select="zoom = 1">
+                        <Percent aria-hidden="true" /> Zoom to 100%
+                      </DropdownMenuItem>
+                    </template>
                     <DropdownMenuItem
                       v-if="view === 'studio'"
                       @select="canvas?.fitView()"
@@ -1418,7 +1507,7 @@ async function exportProject(): Promise<void> {
             <div
               role="tablist"
               aria-label="Sidebar"
-              class="flex shrink-0 gap-1 border-b border-line p-2"
+              class="flex shrink-0 border-b border-line px-3"
               @keydown="onSidebarTabKey"
             >
               <button
@@ -1430,7 +1519,7 @@ async function exportProject(): Promise<void> {
                 :aria-selected="currentRight === tab.id"
                 :aria-controls="`sidebar-panel-${tab.id}`"
                 :tabindex="currentRight === tab.id ? 0 : -1"
-                class="h-9 flex-1 rounded-md px-2 text-sm font-medium text-text-muted hover:bg-elevated hover:text-text aria-selected:bg-mint-soft aria-selected:text-mint"
+                class="-mb-px h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-text-muted transition-colors hover:text-text aria-selected:border-mint aria-selected:text-text"
                 @click="openPanel(tab.id)"
               >
                 {{ tab.label }}
