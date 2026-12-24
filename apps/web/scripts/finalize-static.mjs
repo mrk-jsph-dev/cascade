@@ -41,7 +41,7 @@ function fail(message) {
 const hashes = new Set()
 for (const file of htmlFiles(outDir)) {
   const html = readFileSync(file, 'utf8')
-  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (/\bsrc\s*=/.test(attrs) || body.length === 0) continue
     const type = (/\btype\s*=\s*"([^"]*)"/.exec(attrs)?.[1] ?? '').toLowerCase()
     if (DATA_TYPES.has(type)) continue
