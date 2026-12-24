@@ -1,0 +1,704 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-23",
+  "name": "Generated 23 Ledger",
+  "description": "Payments API",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "custom",
+      "id": "g23-5",
+      "name": "Component",
+      "slug": "component",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "worker",
+      "id": "g23-10",
+      "name": "Worker",
+      "slug": "worker",
+      "groupId": "g23-49",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "webApp",
+      "id": "g23-14",
+      "name": "Auth",
+      "slug": "auth",
+      "groupId": "g23-49",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "g23-17",
+      "name": "Web App 2",
+      "slug": "web-app-2",
+      "groupId": "g23-51",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "g23-21",
+      "name": "Function",
+      "slug": "function",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g23-26",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "groupId": "g23-51",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "g23-30",
+      "name": "Function 2",
+      "slug": "function-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "g23-37",
+      "name": "Function 3",
+      "slug": "function-3",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "g23-54",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 500,
+          "p99Us": 3000
+        }
+      }
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g23-57",
+      "name": "Object Storage",
+      "slug": "object-storage",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g23-60",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "webApp",
+      "id": "g23-63",
+      "name": "Auth",
+      "slug": "auth-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g23-70",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "g23-73",
+      "name": "Worker 2",
+      "slug": "worker-2",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g23-76",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g23-77",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g23-24",
+      "source": {
+        "nodeId": "g23-14"
+      },
+      "target": {
+        "nodeId": "g23-5"
+      },
+      "spec": {
+        "description": "Reporting"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g23-40",
+      "source": {
+        "nodeId": "g23-14"
+      },
+      "target": {
+        "nodeId": "g23-21"
+      },
+      "spec": {
+        "description": "&lt;b&gt; entity"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g23-52",
+      "source": {
+        "nodeId": "g23-21"
+      },
+      "target": {
+        "nodeId": "g23-37"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g23-68",
+      "source": {
+        "nodeId": "g23-17"
+      },
+      "target": {
+        "nodeId": "g23-5"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g23-79",
+      "source": {
+        "nodeId": "g23-5"
+      },
+      "target": {
+        "nodeId": "g23-73"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g23-82",
+      "source": {
+        "nodeId": "g23-21"
+      },
+      "target": {
+        "nodeId": "g23-10"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g23-83",
+      "source": {
+        "nodeId": "g23-57"
+      },
+      "target": {
+        "nodeId": "g23-54"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g23-49",
+      "name": "Group"
+    },
+    {
+      "id": "g23-51",
+      "name": "Group 2"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g23-14",
+            "x": 1499,
+            "y": 625
+          },
+          {
+            "nodeId": "g23-57",
+            "x": 1247,
+            "y": 846
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g23-49",
+            "x": 1475,
+            "y": 573,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g23-4",
+      "name": "Ledger",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g23-5",
+            "x": 340,
+            "y": 761
+          },
+          {
+            "nodeId": "g23-10",
+            "x": 1088,
+            "y": 806
+          },
+          {
+            "nodeId": "g23-17",
+            "x": 491,
+            "y": 62
+          },
+          {
+            "nodeId": "g23-21",
+            "x": 663,
+            "y": 216
+          },
+          {
+            "nodeId": "g23-30",
+            "x": 936,
+            "y": 820
+          },
+          {
+            "nodeId": "g23-54",
+            "x": 627,
+            "y": 282
+          },
+          {
+            "nodeId": "g23-63",
+            "x": 159,
+            "y": 444
+          },
+          {
+            "nodeId": "g23-70",
+            "x": 764,
+            "y": 221
+          },
+          {
+            "nodeId": "g23-76",
+            "x": 1410,
+            "y": 289
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g23-49",
+            "x": 1064,
+            "y": 754,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g23-51",
+            "x": 467,
+            "y": 10,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g23-20",
+      "name": "Orders",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g23-26",
+            "x": 940,
+            "y": 631
+          },
+          {
+            "nodeId": "g23-37",
+            "x": 1261,
+            "y": 485
+          },
+          {
+            "nodeId": "g23-60",
+            "x": 776,
+            "y": 789
+          },
+          {
+            "nodeId": "g23-73",
+            "x": 824,
+            "y": 724
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g23-51",
+            "x": 916,
+            "y": 579,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g23-13",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-10"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g23-45",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-21"
+        },
+        "choice": "azure-functions-flex-consumption",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g23-66",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-30"
+        },
+        "choice": "azure-functions-dotnet-isolated",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g23-67",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-60"
+        },
+        "choice": "azure",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g23-69",
+        "capability": "storage",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-57"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g23-36",
+        "pattern": "timeout",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-17"
+        },
+        "purpose": "- [link](https://example.test)",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": [
+          "Emoji 🚀 queue"
+        ]
+      },
+      {
+        "id": "g23-50",
+        "pattern": "bulkhead",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-5"
+        },
+        "purpose": "A\"] --> B[\"x",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": [
+          "Notifications"
+        ]
+      },
+      {
+        "id": "g23-53",
+        "pattern": "bulkhead",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-10"
+        },
+        "purpose": "&lt;b&gt; entity",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Paiements à la carte"
+        ]
+      },
+      {
+        "id": "g23-80",
+        "pattern": "cache-aside",
+        "scope": {
+          "level": "component",
+          "targetId": "g23-37"
+        },
+        "purpose": "<script>alert(1)</script>",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

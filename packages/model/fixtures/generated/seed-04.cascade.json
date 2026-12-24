@@ -1,0 +1,285 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-4",
+  "name": "Generated 4 &lt;b&gt; entity",
+  "description": "Kundenkonto",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "custom",
+      "id": "g4-12",
+      "name": "Function",
+      "slug": "function",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g4-20",
+      "name": "注文サービス",
+      "slug": "component",
+      "groupId": "g4-32",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g4-33",
+      "source": {
+        "nodeId": "g4-12"
+      },
+      "target": {
+        "nodeId": "g4-20"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g4-32",
+      "name": "Group"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g4-12",
+            "x": 807,
+            "y": 708
+          },
+          {
+            "nodeId": "g4-20",
+            "x": 1071,
+            "y": 105
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g4-32",
+            "x": 1047,
+            "y": 53,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g4-9",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Notifications",
+          "includeInPlan": true
+        },
+        {
+          "id": "g4-11",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Tab\tand trailing space ",
+          "includeInPlan": true
+        },
+        {
+          "id": "g4-15",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "- [link](https://example.test)"
+        },
+        {
+          "id": "g4-23",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Kundenkonto",
+          "includeInPlan": true
+        }
+      ]
+    },
+    {
+      "id": "g4-31",
+      "name": "Search",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "g4-16",
+        "pattern": "saga",
+        "scope": {
+          "level": "component",
+          "targetId": "g4-12"
+        },
+        "purpose": "Inventory",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
+      },
+      {
+        "id": "g4-30",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "g4-20"
+        },
+        "purpose": "Inventory",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g4-24",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "g4-20"
+        },
+        "requirement": "*bold* _em_ ~~gone~~",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

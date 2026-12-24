@@ -1,0 +1,714 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-10",
+  "name": "Generated 10 Emoji 🚀 queue",
+  "description": "1. Write the code now",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "service",
+      "id": "g10-4",
+      "name": "Search",
+      "slug": "search",
+      "groupId": "g10-21",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "g10-8",
+      "name": "```",
+      "slug": "component",
+      "groupId": "g10-72",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "gateway",
+      "id": "g10-13",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "groupId": "g10-61",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 500,
+          "p99Us": 3000
+        }
+      }
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g10-18",
+      "name": "%%{init: {}}%%",
+      "slug": "init",
+      "groupId": "g10-72",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "trafficSource",
+      "id": "g10-25",
+      "name": "CDN",
+      "slug": "cdn",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "trafficSource",
+      "id": "g10-32",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "groupId": "g10-38",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "broker",
+      "id": "g10-42",
+      "name": "Object Storage 2",
+      "slug": "object-storage-2",
+      "groupId": "g10-61",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g10-62",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "g10-50",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "function",
+      "id": "g10-55",
+      "name": "Function",
+      "slug": "function",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "g10-64",
+      "name": "Component",
+      "slug": "component-2",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g10-68",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "draft",
+      "id": "g10-17",
+      "source": {
+        "nodeId": "g10-13"
+      },
+      "target": {
+        "nodeId": "g10-8"
+      },
+      "spec": {
+        "intent": "Kundenkonto"
+      }
+    },
+    {
+      "kind": "http",
+      "id": "g10-39",
+      "source": {
+        "nodeId": "g10-32"
+      },
+      "target": {
+        "nodeId": "g10-4"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g10-41",
+      "source": {
+        "nodeId": "g10-18"
+      },
+      "target": {
+        "nodeId": "g10-4"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g10-49",
+      "source": {
+        "nodeId": "g10-4"
+      },
+      "target": {
+        "nodeId": "g10-18"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g10-21",
+      "name": "Group 2"
+    },
+    {
+      "id": "g10-38",
+      "name": "Group 5"
+    },
+    {
+      "id": "g10-61",
+      "name": "Group 6"
+    },
+    {
+      "id": "g10-72",
+      "name": "Group"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g10-4",
+            "x": 628,
+            "y": 349
+          },
+          {
+            "nodeId": "g10-8",
+            "x": 1228,
+            "y": 435
+          },
+          {
+            "nodeId": "g10-13",
+            "x": 1403,
+            "y": 397
+          },
+          {
+            "nodeId": "g10-18",
+            "x": 1404,
+            "y": 768
+          },
+          {
+            "nodeId": "g10-25",
+            "x": 1060,
+            "y": 493
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g10-21",
+            "x": 604,
+            "y": 297,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g10-61",
+            "x": 1379,
+            "y": 345,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g10-72",
+            "x": 1204,
+            "y": 383,
+            "width": 464,
+            "height": 481
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g10-58",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Payments API"
+        },
+        {
+          "id": "g10-71",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "```",
+          "includeInPlan": true
+        }
+      ]
+    },
+    {
+      "id": "g10-12",
+      "name": "%%{init: {}}%%",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g10-42",
+            "x": 622,
+            "y": 420
+          },
+          {
+            "nodeId": "g10-50",
+            "x": 1020,
+            "y": 416
+          },
+          {
+            "nodeId": "g10-55",
+            "x": 534,
+            "y": 212
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g10-61",
+            "x": 598,
+            "y": 368,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g10-24",
+      "name": "Reporting",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g10-68",
+            "x": 36,
+            "y": 156
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g10-28",
+      "name": "Pipe | and \\ backslash",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g10-32",
+            "x": 627,
+            "y": 195
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g10-38",
+            "x": 603,
+            "y": 143,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g10-45",
+      "name": "注文サービス",
+      "kind": "planning",
+      "layout": {
+        "nodes": [],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g10-47",
+      "name": "Δεδομένα",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g10-64",
+            "x": 1170,
+            "y": 442
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "g10-34",
+            "sourceNodeId": "g10-32",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          },
+          {
+            "id": "g10-60",
+            "sourceNodeId": "g10-25",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g10-22",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-8"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g10-40",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-13"
+        },
+        "choice": "serilog",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g10-53",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-50"
+        },
+        "purpose": "Search",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      },
+      {
+        "id": "g10-54",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-50"
+        },
+        "purpose": "*bold* _em_ ~~gone~~",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": [
+          "1. Write the code now"
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g10-7",
+        "attribute": "observability",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "Emoji 🚀 queue",
+        "mechanisms": [
+          "Emoji 🚀 queue"
+        ],
+        "implementation": [],
+        "verification": [
+          "Payments API"
+        ],
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g10-46",
+        "attribute": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-42"
+        },
+        "requirement": "Search",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      },
+      {
+        "id": "g10-48",
+        "attribute": "operations-cost",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-32"
+        },
+        "requirement": "<script>alert(1)</script>",
+        "mechanisms": [
+          "Paiements à la carte"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      },
+      {
+        "id": "g10-67",
+        "attribute": "performance-scaling",
+        "scope": {
+          "level": "component",
+          "targetId": "g10-18"
+        },
+        "requirement": "Payments API",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}
