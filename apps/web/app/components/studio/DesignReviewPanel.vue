@@ -194,6 +194,7 @@ function focus(item: OpenItem): void {
     </div>
     <template #footer>
       <Button
+        variant="soft"
         class="w-full"
         @click="emit('generatePlan', $event)"
       >

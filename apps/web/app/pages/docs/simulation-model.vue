@@ -156,6 +156,11 @@ const REASONS = Object.values(FAILURE_REASONS)
 
     <h2>What the model leaves out</h2>
     <ul>
+      <li>
+        Web and mobile apps, functions, identity providers, object storage, CDNs and custom
+        components are described in the plan but not simulated, and neither are their connections.
+        Traffic sources stand in for the clients that send requests.
+      </li>
       <li>CPU, memory, garbage collection and network bandwidth are not modelled.</li>
       <li>Replicas do not scale automatically during a run.</li>
       <li>Message ordering keys do not affect delivery order in the simulation.</li>

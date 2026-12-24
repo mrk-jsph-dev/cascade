@@ -13,42 +13,12 @@
   },
   "nodes": [
     {
-      "kind": "service",
+      "kind": "webApp",
       "id": "n-web",
       "name": "Web app",
       "slug": "web-app",
-      "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
-      }
+      "spec": {},
+      "sim": {}
     },
     {
       "kind": "service",
@@ -113,7 +83,7 @@
   ],
   "edges": [
     {
-      "kind": "http",
+      "kind": "uses",
       "id": "e-web-api",
       "source": {
         "nodeId": "n-web"
@@ -121,13 +91,8 @@
       "target": {
         "nodeId": "n-api"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
+      "spec": {
+        "description": "Calls the API over HTTPS."
       }
     },
     {
@@ -226,19 +191,19 @@
       {
         "nodeId": "n-web",
         "responsibilities": [
-          "Illustrative: modeled as a Service because Cascade has no client type."
+          "Illustrative: the browser front end people use."
         ]
       },
       {
         "nodeId": "n-api",
         "responsibilities": [
-          "Illustrative: modeled as a Service because Cascade has no client type."
+          "Illustrative: answers the web app's requests and keeps its data in the database."
         ]
       },
       {
         "nodeId": "n-db",
         "responsibilities": [
-          "Illustrative: modeled as a Service because Cascade has no client type."
+          "Illustrative: stores the API's data."
         ]
       }
     ],

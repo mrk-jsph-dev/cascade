@@ -78,7 +78,7 @@ function remove(): void {
       :key="props.edge.id"
       default-value="connection"
     >
-      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
+      <TabsList class="inspector-tabs">
         <TabsTrigger value="connection">
           Connection
         </TabsTrigger>

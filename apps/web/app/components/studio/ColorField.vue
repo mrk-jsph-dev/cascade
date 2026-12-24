@@ -8,7 +8,8 @@ import { COLOR_CLASSES, COLOR_OPTIONS } from '~/studio/colors'
  * A color picker over the named palette, as a radio group: one tab stop, arrow keys move and
  * choose, and each swatch reads out its name. Default (no color of its own) is the first choice,
  * and its swatch shows `fallback`, the color used then. A chosen swatch also shows a check, so the
- * choice never rests on color alone.
+ * choice never rests on color alone. The swatches are the style bar's rounded squares, seven to a
+ * row, so the palette reads the same in both places.
  */
 const props = defineProps<{ label: string, value: ColorToken | undefined, fallback: ColorToken, disabled?: boolean, help?: string }>()
 const emit = defineEmits<{ commit: [value: ColorToken | undefined] }>()
@@ -49,7 +50,7 @@ function onKeydown(event: KeyboardEvent, index: number): void {
       :aria-labelledby="labelId"
       :aria-describedby="props.help ? helpId : undefined"
       :aria-disabled="props.disabled || undefined"
-      class="flex flex-wrap gap-1.5"
+      class="grid w-fit grid-cols-7 gap-1.5"
     >
       <button
         v-for="(choice, index) in choices"
@@ -62,19 +63,19 @@ function onKeydown(event: KeyboardEvent, index: number): void {
         :title="choice.label"
         :tabindex="current === choice.value ? 0 : -1"
         :disabled="props.disabled"
-        class="relative grid size-8 place-items-center rounded-full border-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
-        :class="current === choice.value ? 'border-text' : 'border-transparent'"
+        class="relative grid size-8 place-items-center overflow-hidden rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50"
+        :class="current === choice.value ? 'ring-2 ring-text ring-offset-2 ring-offset-panel' : undefined"
         @click="choose(choice.value)"
         @keydown="onKeydown($event, index)"
       >
         <span
-          class="size-5 rounded-full"
+          class="absolute inset-0"
           :class="[choice.swatch, choice.value === 'default' ? 'opacity-50' : '']"
           aria-hidden="true"
         />
         <Check
           v-if="current === choice.value"
-          class="absolute size-3.5 text-panel"
+          class="relative size-4 text-panel"
           stroke-width="3"
           aria-hidden="true"
         />

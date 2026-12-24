@@ -1,0 +1,269 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "release-crud",
+  "name": "Task Tracker",
+  "description": "A web app that creates, reads, updates and deletes tasks through one API backed by a database.",
+  "style": null,
+  "createdAt": "2026-12-22T00:00:00.000Z",
+  "updatedAt": "2026-12-22T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-users",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {
+        "operationId": "op-1"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "n-web",
+      "name": "Web App",
+      "slug": "web-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "n-api",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-1",
+            "name": "Operation",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/operation"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-3",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-1",
+      "source": {
+        "nodeId": "n-users"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-2",
+      "source": {
+        "nodeId": "n-web"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-3",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-users",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "nodeId": "n-web",
+            "x": 0,
+            "y": 150
+          },
+          {
+            "nodeId": "n-api",
+            "x": 300,
+            "y": 75
+          },
+          {
+            "nodeId": "n-db",
+            "x": 600,
+            "y": 75
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "n-users",
+            "sourceNodeId": "n-users",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

@@ -336,6 +336,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/TrafficSourceSpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -367,6 +368,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/GatewaySpec" },
         "sim": { "$ref": "#/$defs/LatencySim" }
       }
@@ -411,6 +413,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/ServiceSpec" },
         "sim": { "$ref": "#/$defs/ProcessingSim" }
       }
@@ -451,6 +454,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/WorkerSpec" },
         "sim": { "$ref": "#/$defs/ProcessingSim" }
       }
@@ -480,6 +484,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/BrokerSpec" },
         "sim": { "$ref": "#/$defs/BrokerSim" }
       }
@@ -531,6 +536,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/DatabaseSpec" },
         "sim": { "$ref": "#/$defs/DatabaseSim" }
       }
@@ -567,6 +573,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/CacheSpec" },
         "sim": { "$ref": "#/$defs/CacheSim" }
       }
@@ -604,6 +611,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/ExternalSpec" },
         "sim": { "$ref": "#/$defs/ExternalSim" }
       }
@@ -641,6 +649,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -658,6 +667,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -675,6 +685,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -692,6 +703,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -709,6 +721,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -726,6 +739,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/EmptySpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -743,6 +757,7 @@
         "slug": { "$ref": "#/$defs/Slug" },
         "groupId": { "$ref": "#/$defs/Id" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "spec": { "$ref": "#/$defs/CustomSpec" },
         "sim": { "$ref": "#/$defs/EmptySim" }
       }
@@ -767,7 +782,7 @@
       "title": "ColorToken",
       "description": "One of Cascade's named colors. Absent on a component means its kind's default color. Color is never the only signal: the kind icon and label stay.",
       "type": "string",
-      "enum": ["slate", "green", "blue", "amber", "red", "violet"]
+      "enum": ["slate", "green", "blue", "amber", "red", "violet", "orange", "lime", "teal", "cyan", "indigo", "pink"]
     },
 
     "Edge": {
@@ -972,7 +987,8 @@
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
         "name": { "$ref": "#/$defs/DisplayName" },
-        "linkPageId": { "description": "A page the group links to.", "$ref": "#/$defs/Id" }
+        "linkPageId": { "description": "A page the group links to.", "$ref": "#/$defs/Id" },
+        "style": { "$ref": "#/$defs/ShapeStyle" }
       }
     },
 
@@ -1041,7 +1057,7 @@
     },
     "Annotation": {
       "title": "Annotation",
-      "description": "A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.",
+      "description": "A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "shape", "text"],
@@ -1053,11 +1069,68 @@
         "width": { "type": "integer", "minimum": 8, "maximum": 10000 },
         "height": { "type": "integer", "minimum": 8, "maximum": 10000 },
         "points": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Point" } },
+        "start": { "$ref": "#/$defs/ArrowEnd" },
+        "end": { "$ref": "#/$defs/ArrowEnd" },
         "text": { "$ref": "#/$defs/AnnotationText" },
         "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/ShapeStyle" },
         "includeInPlan": { "type": "boolean" },
         "linkPageId": { "$ref": "#/$defs/Id" }
       }
+    },
+    "ArrowEnd": {
+      "title": "ArrowEnd",
+      "description": "What one end of an arrow is attached to: a component shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["component", "shape"] },
+        "id": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "LabelStyle": {
+      "title": "LabelStyle",
+      "description": "How a component's name is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fontSize": { "$ref": "#/$defs/FontSize" },
+        "fontFamily": { "$ref": "#/$defs/FontFamily" },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" }
+      }
+    },
+    "ShapeStyle": {
+      "title": "ShapeStyle",
+      "description": "How a group, shape, note, text or arrow is drawn. Visual only; absent properties keep the default look. fill is the background (none for transparent); textColor and the shape's color come from the named palette. arrowheads applies to arrows only.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fill": { "type": "string", "enum": ["none", "slate", "green", "blue", "amber", "red", "violet", "orange", "lime", "teal", "cyan", "indigo", "pink"] },
+        "textColor": { "$ref": "#/$defs/ColorToken" },
+        "fontSize": { "$ref": "#/$defs/FontSize" },
+        "fontFamily": { "$ref": "#/$defs/FontFamily" },
+        "bold": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "align": { "type": "string", "enum": ["left", "center", "right"] },
+        "stroke": { "type": "string", "enum": ["solid", "dashed", "dotted"] },
+        "strokeWidth": { "type": "string", "enum": ["thin", "medium", "thick"] },
+        "arrowheads": { "type": "string", "enum": ["none", "end", "both"] }
+      }
+    },
+    "FontSize": {
+      "title": "FontSize",
+      "description": "Text size in canvas pixels.",
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 96
+    },
+    "FontFamily": {
+      "title": "FontFamily",
+      "description": "Typeface: sans (the app's sans-serif), serif or mono. Exported images use the generic sans-serif, serif or monospace family.",
+      "type": "string",
+      "enum": ["sans", "serif", "mono"]
     },
     "AnnotationText": {
       "title": "AnnotationText",

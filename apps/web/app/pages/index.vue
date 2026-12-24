@@ -19,7 +19,7 @@ import {
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
 
-useSeoMeta({
+usePageSeo({
   title: 'Cascade: map your software architecture and generate a technical plan',
   description: 'Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.',
 })
@@ -29,7 +29,7 @@ definePageMeta({ shortcutSheet: false })
 // The shipped flow in order. Plain-language title first; the technical term stays visible as a
 // secondary label. Every sentence here has an entry in the local copy ledger.
 const steps = [
-  { id: 'how-place', title: 'Place and connect components', term: 'Architecture model', text: `Place gateways, services, workers, message brokers, databases, caches and external APIs on a canvas and connect them. ${CONNECTION_RULE_SENTENCE}` },
+  { id: 'how-place', title: 'Place and connect components', term: 'Architecture model', text: `Place gateways, services, workers, message brokers, databases, caches, external APIs and traffic sources on a canvas and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs and custom components can be placed too; the plan describes them, and the simulation does not model them. ${CONNECTION_RULE_SENTENCE}` },
   { id: 'how-detail', title: 'Add detail where you know it', term: 'Technologies, patterns and quality requirements', text: 'Optionally choose technologies, engineering patterns and quality requirements per component or for the whole system. Anything you leave open stays marked as open.' },
   { id: 'how-review', title: 'Review open decisions', term: 'Design review', text: 'Design review lists errors, warnings and the decisions that are still open, many with a one-step fix.' },
   { id: 'how-plan', title: 'Generate plan', term: 'Technical plan package', text: PLAN_PACKAGE_SENTENCE },
@@ -187,7 +187,7 @@ function toggle(name: DrawerName) {
       </main>
 
       <footer class="flex h-10 shrink-0 items-center gap-x-3 overflow-hidden border-t border-line px-3 text-xs whitespace-nowrap text-text-muted sm:gap-x-5 sm:px-8">
-        <span class="max-sm:hidden">Cascade · free to use</span>
+        <span class="max-sm:hidden">Cascade · free, MIT licensed</span>
         <a
           href="#how"
           class="hover:text-text sm:hidden"

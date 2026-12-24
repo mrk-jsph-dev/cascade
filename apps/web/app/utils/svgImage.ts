@@ -1,6 +1,19 @@
 // Turns an SVG drawing into a PNG in the browser: the SVG is loaded as an image from a blob URL
 // (the CSP allows blob: images) and painted onto a canvas at twice its size, for sharp output on
-// high-density screens. The SVG has no external references, so nothing is fetched.
+// high-density screens, or smaller when that canvas would exceed the area cap. The SVG has no external references, so nothing is fetched.
+
+/**
+ * The largest canvas painted, in pixels: 16.7 million (4096 × 4096). Browsers refuse larger canvases
+ * on some devices (iOS Safari caps a canvas at 16,777,216 pixels) and return a blank image, so a
+ * large drawing is painted at a smaller scale instead.
+ */
+export const MAX_CANVAS_AREA = 4096 * 4096
+
+/** The scale that keeps a drawing of this size within the canvas area cap, never above `scale`. */
+export function pngScale(width: number, height: number, scale: number): number {
+  const area = width * height * scale * scale
+  return area <= MAX_CANVAS_AREA ? scale : Math.sqrt(MAX_CANVAS_AREA / (width * height))
+}
 
 /** The drawing's displayed size from its width and height attributes, in CSS pixels. */
 export function svgSize(svg: string): { width: number, height: number } {
@@ -19,8 +32,9 @@ export async function svgToPng(svg: string, scale = 2): Promise<Blob> {
     image.src = url
     await image.decode()
     const canvas = document.createElement('canvas')
-    canvas.width = Math.round(width * scale)
-    canvas.height = Math.round(height * scale)
+    const fitted = pngScale(width, height, scale)
+    canvas.width = Math.max(1, Math.floor(width * fitted))
+    canvas.height = Math.max(1, Math.floor(height * fitted))
     const context = canvas.getContext('2d')
     if (!context) throw new Error('This browser cannot draw the image.')
     context.drawImage(image, 0, 0, canvas.width, canvas.height)

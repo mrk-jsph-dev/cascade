@@ -1,0 +1,469 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-15",
+  "name": "Generated 15 Auth",
+  "description": "注文サービス",
+  "style": "event-driven",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "function",
+      "id": "g15-16",
+      "name": "Database",
+      "slug": "database",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "g15-20",
+      "name": "Component",
+      "slug": "component",
+      "groupId": "g15-49",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g15-25",
+      "name": "Kundenkonto",
+      "slug": "kundenkonto",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "custom",
+      "id": "g15-28",
+      "name": "Component 2",
+      "slug": "component-2",
+      "groupId": "g15-51",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "g15-36",
+      "name": "Component 3",
+      "slug": "component-3",
+      "groupId": "g15-51",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g15-39",
+      "name": "Identity Provider 2",
+      "slug": "identity-provider-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g15-44",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g15-50",
+      "source": {
+        "nodeId": "g15-16"
+      },
+      "target": {
+        "nodeId": "g15-25"
+      },
+      "spec": {
+        "description": "Pipe | and \\ backslash"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g15-52",
+      "source": {
+        "nodeId": "g15-20"
+      },
+      "target": {
+        "nodeId": "g15-28"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g15-49",
+      "name": "Group"
+    },
+    {
+      "id": "g15-51",
+      "name": "Group 2"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g15-16",
+            "x": 415,
+            "y": 532
+          },
+          {
+            "nodeId": "g15-20",
+            "x": 887,
+            "y": 179
+          },
+          {
+            "nodeId": "g15-28",
+            "x": 802,
+            "y": 208
+          },
+          {
+            "nodeId": "g15-39",
+            "x": 893,
+            "y": 106
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g15-49",
+            "x": 863,
+            "y": 127,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g15-51",
+            "x": 778,
+            "y": 156,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g15-19",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "1. Write the code now",
+          "includeInPlan": true
+        }
+      ]
+    },
+    {
+      "id": "g15-24",
+      "name": "A\"] --> B[\"x",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g15-25",
+            "x": 607,
+            "y": 467
+          },
+          {
+            "nodeId": "g15-36",
+            "x": 1334,
+            "y": 803
+          },
+          {
+            "nodeId": "g15-44",
+            "x": 1042,
+            "y": 325
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g15-51",
+            "x": 1310,
+            "y": 751,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g15-48",
+      "name": "Ledger",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "g15-34",
+        "pattern": "cache-aside",
+        "scope": {
+          "level": "component",
+          "targetId": "g15-28"
+        },
+        "purpose": "Auth",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      },
+      {
+        "id": "g15-43",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "g15-25"
+        },
+        "purpose": "Emoji 🚀 queue",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Pipe | and \\ backslash"
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g15-12",
+        "attribute": "operations-cost",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "%%{init: {}}%%",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g15-47",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g15-16"
+        },
+        "requirement": "Reporting",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      },
+      {
+        "id": "g15-53",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g15-44"
+        },
+        "requirement": "Emoji 🚀 queue",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 704,
+          "unit": "ms"
+        },
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [
+          "Ledger"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g15-54",
+        "attribute": "maintainability-testability",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "Inventory",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 433,
+          "unit": "ms"
+        },
+        "mechanisms": [
+          "```"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g15-55",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "g15-25"
+        },
+        "requirement": "*bold* _em_ ~~gone~~",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [
+          "Search"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

@@ -23,16 +23,28 @@ export const COLOR_CLASSES: Record<ColorToken, ColorClasses> = {
   amber: { border: 'border-tint-amber', text: 'text-tint-amber', fill: 'bg-tint-amber-soft', swatch: 'bg-tint-amber', stroke: 'stroke-tint-amber', softFill: 'fill-tint-amber-soft' },
   red: { border: 'border-tint-red', text: 'text-tint-red', fill: 'bg-tint-red-soft', swatch: 'bg-tint-red', stroke: 'stroke-tint-red', softFill: 'fill-tint-red-soft' },
   violet: { border: 'border-tint-violet', text: 'text-tint-violet', fill: 'bg-tint-violet-soft', swatch: 'bg-tint-violet', stroke: 'stroke-tint-violet', softFill: 'fill-tint-violet-soft' },
+  orange: { border: 'border-tint-orange', text: 'text-tint-orange', fill: 'bg-tint-orange-soft', swatch: 'bg-tint-orange', stroke: 'stroke-tint-orange', softFill: 'fill-tint-orange-soft' },
+  lime: { border: 'border-tint-lime', text: 'text-tint-lime', fill: 'bg-tint-lime-soft', swatch: 'bg-tint-lime', stroke: 'stroke-tint-lime', softFill: 'fill-tint-lime-soft' },
+  teal: { border: 'border-tint-teal', text: 'text-tint-teal', fill: 'bg-tint-teal-soft', swatch: 'bg-tint-teal', stroke: 'stroke-tint-teal', softFill: 'fill-tint-teal-soft' },
+  cyan: { border: 'border-tint-cyan', text: 'text-tint-cyan', fill: 'bg-tint-cyan-soft', swatch: 'bg-tint-cyan', stroke: 'stroke-tint-cyan', softFill: 'fill-tint-cyan-soft' },
+  indigo: { border: 'border-tint-indigo', text: 'text-tint-indigo', fill: 'bg-tint-indigo-soft', swatch: 'bg-tint-indigo', stroke: 'stroke-tint-indigo', softFill: 'fill-tint-indigo-soft' },
+  pink: { border: 'border-tint-pink', text: 'text-tint-pink', fill: 'bg-tint-pink-soft', swatch: 'bg-tint-pink', stroke: 'stroke-tint-pink', softFill: 'fill-tint-pink-soft' },
 }
 
-/** In the order the color pickers show them, with the names they read out. */
+/** In the order the color pickers show them (around the color wheel), with the names they read out. */
 export const COLOR_OPTIONS: ReadonlyArray<{ value: ColorToken, label: string }> = [
   { value: 'slate', label: 'Slate' },
-  { value: 'green', label: 'Green' },
-  { value: 'blue', label: 'Blue' },
-  { value: 'amber', label: 'Amber' },
   { value: 'red', label: 'Red' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'amber', label: 'Amber' },
+  { value: 'lime', label: 'Lime' },
+  { value: 'green', label: 'Green' },
+  { value: 'teal', label: 'Teal' },
+  { value: 'cyan', label: 'Cyan' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'indigo', label: 'Indigo' },
   { value: 'violet', label: 'Violet' },
+  { value: 'pink', label: 'Pink' },
 ]
 
 /** The color an annotation is drawn in when it has none of its own. */

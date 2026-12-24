@@ -1,0 +1,15 @@
+using System.Text.Json.Serialization;
+
+namespace Cascade.Model;
+
+/// <summary>What an arrow end can be attached to.</summary>
+public enum ArrowTargetKind
+{
+    /// <summary>A component shown on the arrow's page.</summary>
+    [JsonStringEnumMemberName("component")]
+    Component,
+
+    /// <summary>A box shape (rectangle, ellipse, diamond, text or note) on the arrow's page.</summary>
+    [JsonStringEnumMemberName("shape")]
+    Shape,
+}

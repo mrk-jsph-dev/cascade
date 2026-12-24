@@ -25,12 +25,13 @@ const helpId = useId()
 
 <template>
   <!--
-    A narrow container (the inspector card, a drawer) stacks the label above a full-width control,
-    so the label, its help and its Default tag are never squeezed by the control.
+    A side panel or drawer (narrower than 420 px) stacks the label above a full-width control, so
+    every field in it lines up the same way, and the label, its help and its Default tag are never
+    squeezed by the control. Only a wide container sets the label beside the control.
   -->
   <div class="@container">
-    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] items-center gap-x-2 @max-[340px]:grid-cols-[minmax(0,1fr)_auto] @max-[340px]:gap-y-1.5">
-      <div class="flex min-w-0 items-center gap-1.5 @max-[340px]:col-span-2">
+    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] items-center gap-x-2 @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-1.5">
+      <div class="flex min-w-0 items-center gap-1.5 @max-[420px]:col-span-2">
         <Label
           :for="id"
           class="text-sm leading-snug font-normal text-text"
@@ -61,7 +62,7 @@ const helpId = useId()
       </div>
       <div
         class="min-w-0"
-        :class="props.unit ? undefined : '@max-[340px]:col-span-2'"
+        :class="props.unit ? undefined : '@max-[420px]:col-span-2'"
       >
         <slot
           :id="id"
@@ -70,7 +71,7 @@ const helpId = useId()
       </div>
       <span
         class="w-6 text-xs text-text-muted"
-        :class="props.unit ? undefined : '@max-[340px]:hidden'"
+        :class="props.unit ? undefined : '@max-[420px]:hidden'"
         :aria-hidden="!props.unit"
       >{{ props.unit }}</span>
     </div>

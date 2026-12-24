@@ -67,7 +67,22 @@ export type Slug = string
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ColorToken".
  */
-export type ColorToken = 'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet'
+export type ColorToken =
+  'slate' | 'green' | 'blue' | 'amber' | 'red' | 'violet' | 'orange' | 'lime' | 'teal' | 'cyan' | 'indigo' | 'pink'
+/**
+ * Text size in canvas pixels.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "FontSize".
+ */
+export type FontSize = number
+/**
+ * Typeface: sans (the app's sans-serif), serif or mono. Exported images use the generic sans-serif, serif or monospace family.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "FontFamily".
+ */
+export type FontFamily = 'sans' | 'serif' | 'mono'
 /**
  * Latency distribution sampled by the simulation.
  *
@@ -316,8 +331,21 @@ export interface TrafficSourceNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: TrafficSourceSpec
   sim: EmptySim
+}
+/**
+ * How a component's name is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "LabelStyle".
+ */
+export interface LabelStyle {
+  fontSize?: FontSize
+  fontFamily?: FontFamily
+  bold?: boolean
+  italic?: boolean
 }
 /**
  * operationId names the operation invoked on the node at the other end of this source's http edge.
@@ -344,6 +372,7 @@ export interface GatewayNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: GatewaySpec
   sim: LatencySim
 }
@@ -410,6 +439,7 @@ export interface ServiceNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: ServiceSpec
   sim: ProcessingSim
 }
@@ -572,6 +602,7 @@ export interface WorkerNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: WorkerSpec
   sim: ProcessingSim
 }
@@ -604,6 +635,7 @@ export interface BrokerNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: BrokerSpec
   sim: BrokerSim
 }
@@ -654,6 +686,7 @@ export interface DatabaseNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: DatabaseSpec
   sim: DatabaseSim
 }
@@ -687,6 +720,7 @@ export interface CacheNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: CacheSpec
   sim: CacheSim
 }
@@ -719,6 +753,7 @@ export interface ExternalNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: ExternalSpec
   sim: ExternalSim
 }
@@ -753,6 +788,7 @@ export interface WebAppNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -774,6 +810,7 @@ export interface MobileAppNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -790,6 +827,7 @@ export interface FunctionNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -806,6 +844,7 @@ export interface IdentityProviderNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -822,6 +861,7 @@ export interface ObjectStorageNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -838,6 +878,7 @@ export interface CdnNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: EmptySpec
   sim: EmptySim
 }
@@ -854,6 +895,7 @@ export interface CustomNode {
   slug: Slug
   groupId?: Id
   color?: ColorToken
+  style?: LabelStyle
   spec: CustomSpec
   sim: EmptySim
 }
@@ -1024,6 +1066,38 @@ export interface Group {
   id: Id
   name: DisplayName
   linkPageId?: Id1
+  style?: ShapeStyle
+}
+/**
+ * How a group, shape, note, text or arrow is drawn. Visual only; absent properties keep the default look. fill is the background (none for transparent); textColor and the shape's color come from the named palette. arrowheads applies to arrows only.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ShapeStyle".
+ */
+export interface ShapeStyle {
+  fill?:
+    | 'none'
+    | 'slate'
+    | 'green'
+    | 'blue'
+    | 'amber'
+    | 'red'
+    | 'violet'
+    | 'orange'
+    | 'lime'
+    | 'teal'
+    | 'cyan'
+    | 'indigo'
+    | 'pink'
+  textColor?: ColorToken
+  fontSize?: FontSize
+  fontFamily?: FontFamily
+  bold?: boolean
+  italic?: boolean
+  align?: 'left' | 'center' | 'right'
+  stroke?: 'solid' | 'dashed' | 'dotted'
+  strokeWidth?: 'thin' | 'medium' | 'thick'
+  arrowheads?: 'none' | 'end' | 'both'
 }
 /**
  * Data shape exchanged between components. Serialized as camelCase JSON; carries no business rules.
@@ -1117,7 +1191,7 @@ export interface Viewport {
   zoom: number
 }
 /**
- * A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.
+ * A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Annotation".
@@ -1133,8 +1207,11 @@ export interface Annotation {
    * @maxItems 32
    */
   points?: Point[]
+  start?: ArrowEnd
+  end?: ArrowEnd
   text: AnnotationText
   color?: ColorToken
+  style?: ShapeStyle
   includeInPlan?: boolean
   linkPageId?: Id
 }
@@ -1145,6 +1222,16 @@ export interface Annotation {
 export interface Point {
   x: Coordinate
   y: Coordinate
+}
+/**
+ * What one end of an arrow is attached to: a component shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ArrowEnd".
+ */
+export interface ArrowEnd {
+  kind: 'component' | 'shape'
+  id: Id
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema

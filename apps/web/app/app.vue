@@ -7,6 +7,7 @@ import 'vue-sonner/style.css'
 // A single TooltipProvider shares the open/close delays across the app: after one tooltip
 // opens, moving to a neighbour shows it immediately instead of waiting the full delay again.
 useMotionAttribute()
+useSiteLinkMeta()
 </script>
 
 <template>

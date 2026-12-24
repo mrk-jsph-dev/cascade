@@ -29,7 +29,7 @@ async function openWallet(page: Page, width = 1440): Promise<void> {
   await page.goto('/templates')
   await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
-  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(8)
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(10)
 }
 
 const node = (page: Page, name: string) => page.locator('.vue-flow__node-arch', { hasText: name })
@@ -241,7 +241,8 @@ test('quality requirements keep targets only when decided and appear on overlays
   await page.getByRole('menuitemradio', { name: 'Reliability' }).click()
   await expect(page.getByText('Reliability overlay', { exact: true })).toBeVisible()
   const walletChips = node(page, 'Wallet Service').locator('[data-tone]')
-  await expect(walletChips).toHaveText(['Recovery time ≤ 15 min', 'Retry ledger writes · undecided'])
+  // The example's own patterns on Wallet Service follow the requirements this test adds.
+  await expect(walletChips).toHaveText(['Recovery time ≤ 15 min', 'Retry ledger writes · undecided', 'Transactional outbox', 'Timeout', 'Circuit breaker'])
   await expect(walletChips.nth(1)).toHaveAttribute('data-tone', 'open')
   const overlayPanel = page.getByRole('region', { name: 'Reliability' })
   await expect(overlayPanel).toContainText('Restore drill with the ledger offline')

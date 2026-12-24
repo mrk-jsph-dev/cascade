@@ -26,6 +26,9 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
     public const string OpenDecisions = "open-decisions.md";
     public const string ArchitectureJson = "architecture.json";
     public const string ArchitectureDiagram = "architecture.svg";
+    public const string ArchitectureText = "architecture-diagrams.md";
+    public const string DecisionIndex = "decisions/README.md";
+    public const string AgentsSnippet = "AGENTS-SNIPPET.md";
 
     private static readonly QualityDimension[] AttributeOrder =
     [
@@ -34,7 +37,7 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
     ];
 
     private readonly Design _design = document.Design;
-    private readonly IReadOnlyList<(string Path, Page Page)> _diagrams = Diagrams(document);
+    private readonly List<(string Path, Page Page)> _diagrams = Diagrams(document);
     private readonly ReadinessAssessment _assessment = readiness.Design;
 
     /// <summary>The files with content for this design, in reading order.</summary>
@@ -84,8 +87,18 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             bodies.Add((OpenDecisions, WriteOpenDecisions));
         }
 
+        List<(string Path, DesignDecision Decision)> records = DecisionRecords();
+        if (records.Count > 0)
+        {
+            bodies.Add((DecisionIndex, () => WriteDecisionIndex(records)));
+        }
+
         var data = new List<string> { ArchitectureJson };
         data.AddRange(_diagrams.Select(d => d.Path));
+        if (_diagrams.Count > 0)
+        {
+            data.Add(ArchitectureText);
+        }
 
         string[] documents = [.. bodies.Select(b => b.Path)];
         var files = new List<PlanFile>
@@ -94,8 +107,15 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             new() { Path = Prompt, Content = WritePrompt() },
         };
         files.AddRange(bodies.Select(b => new PlanFile { Path = b.Path, Content = b.Render() }));
+        files.AddRange(records.Select(r => new PlanFile { Path = r.Path, Content = WriteDecisionRecord(r.Decision) }));
         files.Add(new PlanFile { Path = ArchitectureJson, Content = CanonicalJson() });
         files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, d.Path == ArchitectureDiagram) }));
+        if (_diagrams.Count > 0)
+        {
+            files.Add(new PlanFile { Path = ArchitectureText, Content = WriteArchitectureText() });
+        }
+
+        files.Add(new PlanFile { Path = AgentsSnippet, Content = WriteAgentsSnippet() });
 
         files.AddRange(references);
         return files;
@@ -218,6 +238,8 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
         {
             md.Line(Invariant($"{step}. [{References.ReferenceArtifacts.ReadmePath}]({References.ReferenceArtifacts.ReadmePath}): optional reference artifacts, subordinate to the documents above, and what they need before use."));
         }
+
+        AppendToolNotes(md);
 
         md.Line().Heading(2, "Canonical data and precedence")
             .Bullet($"[{ArchitectureJson}]({ArchitectureJson}) is the canonical Cascade document (format {M.Id(document.Format)}, schema version {Invariant($"{document.SchemaVersion}")}). If a Markdown file and it disagree, it takes precedence.")
@@ -356,24 +378,15 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
 
         if (_design.Decisions.Count > 0)
         {
-            md.Heading(2, "Recorded architecture decisions");
-            foreach (DesignDecision decision in _design.Decisions)
+            md.Heading(2, "Recorded architecture decisions")
+                .Paragraph($"Each decision has its own record in [decisions/](decisions/README.md).")
+                .Line("| ID | Title | Status | Record |").Line("|---|---|---|---|");
+            foreach ((string path, DesignDecision decision) in DecisionRecords())
             {
-                md.Heading(3, $"{M.Id(decision.Id)} {M.Text(decision.Title)}")
-                    .Bullet($"Status: {decision.Status.ToString().ToLowerInvariant()}")
-                    .Bullet($"Decision: {M.Text(decision.Statement)}");
-                if (!string.IsNullOrWhiteSpace(decision.Rationale))
-                {
-                    md.Bullet($"Rationale: {M.Text(decision.Rationale)}");
-                }
-
-                if (decision.RelatedIds.Count > 0)
-                {
-                    md.Bullet($"Related: {string.Join(", ", decision.RelatedIds.Select(M.Id))}");
-                }
-
-                md.Line();
+                md.Line($"| {M.Id(decision.Id)} | {M.Text(decision.Title)} | {StatusLabel(decision.Status)} | [{path}]({path}) |");
             }
+
+            md.Line();
         }
 
         // Only notes the designer marked for the plan, never other annotations. Each is quoted, so
@@ -405,8 +418,12 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
         {
             md.Heading(2, $"{PlanLabels.Capability(item.Capability)} · {ScopeName(item.Scope)}")
                 .Bullet($"ID: {M.Id(item.Id)}")
-                .Bullet($"Choice: {(string.IsNullOrWhiteSpace(item.Choice) ? "Not chosen" : M.Text(item.Choice))}")
+                .Bullet($"Choice: {ChoiceText(item)}")
                 .Bullet($"Decision: {DecisionText.Status(item.Decision)}");
+            if (!string.IsNullOrWhiteSpace(item.Choice) && TechnologyChoiceText.Find(item.Capability, item.Choice) is { Source: { } source, VerifiedOn: { } checkedOn })
+            {
+                md.Bullet($"Reference: {M.Text(source)} (Cascade's catalog, checked {checkedOn})");
+            }
             if (DecisionText.Rationale(item.Decision) is { } rationale)
             {
                 md.Bullet(rationale);
@@ -416,6 +433,18 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
         }
 
         return md.ToString();
+    }
+
+    private static string ChoiceText(TechnologySelection item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Choice))
+        {
+            return "Not chosen";
+        }
+
+        return TechnologyChoiceText.Find(item.Capability, item.Choice) is { } entry
+            ? $"{M.Text(entry.Label)} ({M.Id(item.Choice)})"
+            : M.Text(item.Choice);
     }
 
     private string WriteProjectStructure()
@@ -631,6 +660,8 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             VerificationCriteria => "How each requirement and pattern should be verified.",
             OpenDecisions => "Unresolved, unconfirmed, draft and delegated decisions.",
             ArchitectureJson => "The canonical Cascade document.",
+            ArchitectureText => "The components and connections of each diagram as Mermaid text.",
+            DecisionIndex => "Recorded architecture decisions, one record each.",
             _ when _diagrams.FirstOrDefault(d => d.Path == key) is { Path: not null } diagram =>
                 $"Diagram of the page {M.Quoted(diagram.Page.Name)}: its components, connections and annotations.",
             _ => M.Text(key),

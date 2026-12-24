@@ -31,4 +31,28 @@ public enum ColorToken
     /// <summary>Violet.</summary>
     [JsonStringEnumMemberName("violet")]
     Violet,
+
+    /// <summary>Orange.</summary>
+    [JsonStringEnumMemberName("orange")]
+    Orange,
+
+    /// <summary>Lime.</summary>
+    [JsonStringEnumMemberName("lime")]
+    Lime,
+
+    /// <summary>Teal.</summary>
+    [JsonStringEnumMemberName("teal")]
+    Teal,
+
+    /// <summary>Cyan.</summary>
+    [JsonStringEnumMemberName("cyan")]
+    Cyan,
+
+    /// <summary>Indigo.</summary>
+    [JsonStringEnumMemberName("indigo")]
+    Indigo,
+
+    /// <summary>Pink.</summary>
+    [JsonStringEnumMemberName("pink")]
+    Pink,
 }

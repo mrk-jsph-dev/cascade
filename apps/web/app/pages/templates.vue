@@ -4,7 +4,7 @@
 import type { ArchitectureTemplate } from '~/utils/templates'
 import { TEMPLATES } from '~/utils/templates'
 
-useSeoMeta({
+usePageSeo({
   title: 'Templates · Cascade',
   description: 'A minimal starter, and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.',
 })
