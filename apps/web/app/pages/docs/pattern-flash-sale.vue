@@ -6,6 +6,8 @@
       then sends accepted reservations to a queue for fulfilment. It illustrates the tradeoff
       between giving the caller an immediate stock decision and keeping downstream work off the
       request path.
+      The web storefront and the CDN that serves its pages are described in the design but not
+      simulated; in the Simulation Lab the buyers traffic source stands in for the storefront.
     </p>
 
     <h2>Follow a checkout</h2>

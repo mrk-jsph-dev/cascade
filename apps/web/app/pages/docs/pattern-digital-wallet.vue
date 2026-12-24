@@ -5,6 +5,9 @@
       ledger entry and publishes a transfer-completed event through a transactional outbox.
       Statement generation consumes that event asynchronously, keeping statement work off the
       transfer request path.
+      The mobile app that customers use, and the identity provider that signs them in, are described
+      in the design but not simulated; in the Simulation Lab the customers traffic source stands in
+      for the app.
     </p>
 
     <h2>Follow a transfer</h2>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useChoiceLabels } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { EDGE_KIND_LABEL } from '~/studio/connectionRules'
 import { NODE_KIND_INFO } from '~/studio/nodeKinds'
@@ -11,13 +12,14 @@ import { currentIssues, nodeSubtitle, summarizeIssues } from '~/studio/projectio
  */
 const studio = useStudioContext()
 const doc = useStudioDocument()
+const choiceLabels = useChoiceLabels()
 
 const issues = computed(() => summarizeIssues(currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value)))
 
 const items = computed(() => doc.value.nodes.map(node => ({
   node,
   info: NODE_KIND_INFO[node.kind],
-  subtitle: nodeSubtitle(node, doc.value),
+  subtitle: nodeSubtitle(node, doc.value, choiceLabels.value),
   group: doc.value.groups.find(g => g.id === node.groupId)?.name,
   issues: issues.value.nodes.get(node.id),
   edges: doc.value.edges.filter(e => e.source.nodeId === node.id).map(edge => ({

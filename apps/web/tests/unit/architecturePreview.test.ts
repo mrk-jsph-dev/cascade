@@ -28,7 +28,8 @@ describe('previewGeometry', () => {
 
   it('frames all nodes in the view box with padding', () => {
     const [x, y, width, height] = previewGeometry(example).viewBox.split(' ').map(Number)
-    expect(x).toBe(-40)
+    // The leftmost cards (traffic source, web storefront, mobile app) share the column at x = 0.
+    expect(x).toBe(0 - 40)
     expect(y).toBe(-40)
     expect(x! + width!).toBe(1340 + PREVIEW_NODE_WIDTH + 40)
     expect(y! + height!).toBe(420 + PREVIEW_NODE_HEIGHT + 40)

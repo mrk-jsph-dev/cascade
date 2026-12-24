@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
+using Cascade.Model.Serialization;
 using Cascade.Planning.Package;
 
 namespace Cascade.Planning.Tests;
@@ -48,6 +49,48 @@ public sealed class PagesPackageTests
         pages.Add(Page("ideas", "Ideas", "planning", new JsonArray(), new JsonArray(Note("p-note", "Planning-page note", include: true))));
     });
 
+    private static JsonObject Arrow(string id, string text, params (int X, int Y)[] points) => new()
+    {
+        ["id"] = id,
+        ["shape"] = "arrow",
+        ["points"] = new JsonArray(points.Select(p => (JsonNode)new JsonObject { ["x"] = p.X, ["y"] = p.Y }).ToArray()),
+        ["text"] = text,
+    };
+
+    [Fact]
+    public void Arrows_touch_the_drawn_cards_and_their_labels_sit_where_the_canvas_puts_them()
+    {
+        // n-orders at (0, 0) and n-orders-db at (300, 0): the canvas routes an attached arrow from
+        // the first card's right side (240, 36) to the second's left side (300, 36).
+        CascadeDocument document = Fixtures.Mutate("simple-ready", json =>
+        {
+            JsonArray pages = json["pages"]!.AsArray();
+            JsonObject attached = Arrow("a-attached", string.Empty, (240, 36), (300, 36));
+            attached["start"] = new JsonObject { ["kind"] = "component", ["id"] = "n-orders" };
+            attached["end"] = new JsonObject { ["kind"] = "component", ["id"] = "n-orders-db" };
+            pages.Add(Page("orders", "Orders detail", "architecture", new JsonArray(
+                new JsonObject { ["nodeId"] = "n-orders", ["x"] = 0, ["y"] = 0 },
+                new JsonObject { ["nodeId"] = "n-orders-db", ["x"] = 300, ["y"] = 0 }), new JsonArray(
+                attached,
+                // Vertical 150, horizontal 40, vertical 150: the 40 px horizontal run carries the label.
+                Arrow("a-z", "via queue", (0, 200), (0, 350), (40, 350), (40, 500)),
+                // Free and diagonal: the middle of its longest segment.
+                Arrow("a-diagonal", "loose", (500, 500), (510, 510), (610, 610)))));
+        });
+        XElement svg = XElement.Parse(PageImages.Svg(document, "orders"));
+
+        XElement card = svg.Descendants(Svg + "rect").First(r => (string?)r.Attribute("x") == "0" && (string?)r.Attribute("y") == "0");
+        Assert.Equal("240", (string?)card.Attribute("width"));
+        Assert.Equal("72", (string?)card.Attribute("height"));
+        XElement arrow = svg.Descendants(Svg + "path").First(p => ((string?)p.Attribute("d"))?.StartsWith("M240,36", StringComparison.Ordinal) == true);
+        Assert.EndsWith("L300,36", (string?)arrow.Attribute("d"), StringComparison.Ordinal);
+
+        XElement z = svg.Descendants(Svg + "text").Single(t => t.Value == "via queue");
+        Assert.Equal(("20", "344"), ((string?)z.Attribute("x"), (string?)z.Attribute("y")));
+        XElement diagonal = svg.Descendants(Svg + "text").Single(t => t.Value == "loose");
+        Assert.Equal(("560", "554"), ((string?)diagonal.Attribute("x"), (string?)diagonal.Attribute("y")));
+    }
+
     [Fact]
     public void Each_architecture_page_gets_a_diagram_listed_in_the_readme_and_planning_pages_get_none()
     {
@@ -65,6 +108,15 @@ public sealed class PagesPackageTests
         Assert.Equal(2, detail.Descendants(Svg + "rect").Count(r => (string?)r.Attribute("rx") == "10"));
         Assert.Single(detail.Descendants(Svg + "line"));
         Assert.Equal("E-commerce Platform: Orders detail", detail.Root!.Element(Svg + "title")!.Value);
+
+        // The text diagrams have one Mermaid chart per diagram page, with the same content.
+        string text = FileText(package, "architecture-diagrams.md");
+        Assert.Contains("## “Overview” ([architecture.svg](architecture.svg))", text, StringComparison.Ordinal);
+        Assert.Contains("## “Orders detail” ([architecture-2.svg](architecture-2.svg))", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ideas", text, StringComparison.Ordinal);
+        string detailChart = text[text.IndexOf("## “Orders detail”", StringComparison.Ordinal)..];
+        Assert.Equal(2, detailChart.Split('\n').Count(l => l.StartsWith("  %% n", StringComparison.Ordinal)));
+        Assert.Single(detailChart.Split('\n'), l => l.Contains("-->", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -72,7 +124,8 @@ public sealed class PagesPackageTests
     {
         PlanPackage package = PlanPackageBuilder.Build(MultiPage());
         XDocument overview = XDocument.Parse(FileText(package, "architecture.svg"));
-        Assert.Single(overview.Descendants(Svg + "polyline"));
+        // The arrow is a path with rounded bends and the connections' arrowhead, as on the canvas.
+        Assert.Single(overview.Descendants(Svg + "path"), p => (string?)p.Attribute("marker-end") == "url(#arrow)" && (string?)p.Attribute("fill") == "none");
         Assert.Contains(overview.Descendants(Svg + "text"), t => t.Value == "Edge zone");
         Assert.Contains(overview.Descendants(Svg + "rect"), r => (string?)r.Attribute("stroke") == "#215a78");
 
@@ -160,6 +213,11 @@ public sealed class PagesPackageTests
         XDocument svg = XDocument.Parse(FileText(package, "architecture.svg"));
         Assert.Contains(svg.Descendants(Svg + "text"), t => t.Value == "Storefront");
         Assert.Contains(svg.Descendants(Svg + "rect"), r => (string?)r.Attribute("stroke") == "#654894");
+
+        // In the text diagram the "uses" relationship is dotted, like its dashed SVG line.
+        string text = FileText(package, "architecture-diagrams.md");
+        Assert.Contains("[\"Storefront<br/>Web app\"]", text, StringComparison.Ordinal);
+        Assert.Matches(@"\n  n\d+ -\.->\|""Uses""\| n\d+\n", text);
     }
 
     [Fact]
@@ -185,5 +243,47 @@ public sealed class PagesPackageTests
         Assert.Equal(
             ["e-commerce-platform-pages/01-overview.svg", "e-commerce-platform-pages/02-orders-detail.svg", "e-commerce-platform-pages/03-ideas.svg"],
             zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Styles_and_group_frames_are_drawn_in_the_page_image()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "fixtures", "annotations.cascade.json");
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllText(root));
+        XElement svg = XElement.Parse(PageImages.Svg(document, document.Pages[0].Id));
+
+        // The styled rectangle: transparent, thick dashed border, 18 px bold indigo monospaced
+        // left-aligned text.
+        XElement box = svg.Descendants(Svg + "rect").Single(r => (string?)r.Attribute("fill") == "none" && (string?)r.Attribute("stroke-width") == "4");
+        Assert.Equal("8 6", (string?)box.Attribute("stroke-dasharray"));
+        XElement boxText = svg.Descendants(Svg + "text").First(t => (string?)t.Attribute("font-size") == "18" && (string?)t.Attribute("font-weight") == "700");
+        Assert.Equal("#3e4c9c", (string?)boxText.Attribute("fill"));
+        Assert.Equal("monospace", (string?)boxText.Attribute("font-family"));
+        Assert.Null(boxText.Attribute("text-anchor"));
+
+        // The attached arrow: thin, dotted, with heads at both ends.
+        XElement arrow = svg.Descendants(Svg + "path").Single(l => l.Attribute("marker-start") is not null);
+        Assert.Equal("1", (string?)arrow.Attribute("stroke-width"));
+        Assert.Equal("2 4", (string?)arrow.Attribute("stroke-dasharray"));
+
+        // The styled component name (22 px serif italic) and each group frame with its name.
+        Assert.Contains(svg.Descendants(Svg + "text"), t => (string?)t.Attribute("font-size") == "22" && (string?)t.Attribute("font-style") == "italic" && (string?)t.Attribute("font-family") == "serif");
+        foreach (Group group in document.Groups.Where(g => document.Pages[0].Layout.Groups.Any(b => b.GroupId == g.Id)))
+        {
+            Assert.Contains(svg.Descendants(Svg + "text"), t => t.Value == group.Name || group.Name.StartsWith(t.Value.TrimEnd('…'), StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void A_text_size_outside_the_schema_range_is_drawn_clamped()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "fixtures", "annotations.cascade.json");
+        JsonNode json = JsonNode.Parse(File.ReadAllText(root))!;
+        json["nodes"]![0]!["style"]!["fontSize"] = 4000;
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(json.ToJsonString());
+        XElement svg = XElement.Parse(PageImages.Svg(document, document.Pages[0].Id));
+
+        Assert.Contains(svg.Descendants(Svg + "text"), t => (string?)t.Attribute("font-size") == "96" && (string?)t.Attribute("font-family") == "serif");
+        Assert.DoesNotContain(svg.Descendants(Svg + "text"), t => (string?)t.Attribute("font-size") == "4000");
     }
 }

@@ -1,6 +1,7 @@
 // Pure, immutable helpers for changing a document. Each returns a new document and shares every
 // part it did not change, so undo snapshots stay cheap and unchanged nodes keep their identity
 // (the canvas re-renders only what changed).
+import { canonicalNode } from './styles'
 import { reachableOperationIds } from '@cascade/model'
 import type {
   CascadeDocument, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page,
@@ -119,13 +120,7 @@ export function replaceOperation(doc: CascadeDocument, nodeId: string, operation
  * follows groupId).
  */
 export function withGroupId(node: Node, groupId: string | undefined): Node {
-  const { kind, id, name, slug, color, spec, sim } = node
-  return {
-    kind, id, name, slug,
-    ...(groupId === undefined ? {} : { groupId }),
-    ...(color === undefined ? {} : { color }),
-    spec, sim,
-  } as Node
+  return canonicalNode(node, { groupId: groupId ?? null })
 }
 
 /** Replaces one page, sharing the others. */

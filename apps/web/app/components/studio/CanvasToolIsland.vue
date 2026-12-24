@@ -45,8 +45,8 @@ interface DrawEntry { tool: DrawTool, label: string, icon: Component, key?: stri
 const DRAW_TOOLS: readonly DrawEntry[] = [
   { tool: 'frame', label: 'Frame: group components', icon: Frame, key: 'f' },
   { tool: 'rectangle', label: 'Rectangle', icon: RectangleHorizontal, key: 'r' },
-  { tool: 'ellipse', label: 'Ellipse', icon: Circle },
-  { tool: 'diamond', label: 'Diamond', icon: Diamond },
+  { tool: 'ellipse', label: 'Ellipse', icon: Circle, key: 'o' },
+  { tool: 'diamond', label: 'Diamond', icon: Diamond, key: 'd' },
   { tool: 'arrow', label: 'Arrow', icon: MoveUpRight, key: 'a' },
   { tool: 'text', label: 'Text', icon: Type, key: 't' },
   { tool: 'note', label: 'Sticky note', icon: StickyNote, key: 'n' },

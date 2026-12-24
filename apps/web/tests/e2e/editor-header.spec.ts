@@ -15,7 +15,7 @@ async function blank(page: Page, width = 1440): Promise<void> {
 /** Makes the first change, which saves the sketch as a project. */
 async function firstSave(page: Page): Promise<void> {
   await page.locator('#main').focus()
-  await page.keyboard.press('s')
+  await page.keyboard.press('2')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/app\/p\/[^/]+\/design$/)
   await expect(header(page).getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
@@ -55,17 +55,36 @@ test.describe('editor frame', () => {
     expect((await download).suggestedFilename()).toMatch(/\.cascade\.json$/)
   })
 
-  test('after the first save, Rename edits the project name and Local projects leaves for the list', async ({ page }) => {
+  test('after the first save, Rename edits the project name in place and Local projects leaves for the list', async ({ page }) => {
     await blank(page)
     await firstSave(page)
     await expect(header(page).getByRole('navigation', { name: 'Mode' }).getByRole('link', { name: 'Simulate' })).toBeVisible()
     await projectMenu(page).click()
     await page.getByRole('menuitem', { name: 'Rename' }).click()
-    const name = page.getByRole('complementary', { name: 'Details' }).getByRole('textbox', { name: 'Name', exact: true })
+    const name = header(page).getByRole('textbox', { name: 'Project name' })
     await expect(name).toBeFocused()
+    await expect(name).toHaveValue('Untitled')
     await name.fill('Payments')
     await name.press('Enter')
-    await expect(page.getByRole('heading', { name: 'Payments', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Payments', exact: true })).toBeVisible()
+    await expect(header(page).getByTestId('project-name')).toBeFocused()
+
+    // Clicking the name edits it in place too; Escape keeps the saved name, and one undo reverts a rename.
+    await header(page).getByTestId('project-name').click()
+    await name.fill('Discarded')
+    await name.press('Escape')
+    await expect(page.getByRole('heading', { level: 1, name: 'Payments', exact: true })).toBeVisible()
+    await header(page).getByTestId('project-name').click()
+    await name.fill('Orders')
+    await page.locator('.vue-flow__pane').click({ position: { x: 600, y: 300 } })
+    await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible()
+    await header(page).getByTestId('project-name').click()
+    await name.fill('x'.repeat(81))
+    await name.press('Enter')
+    await expect(header(page).getByRole('alert')).toHaveText('Use at most 80 characters.')
+    await name.press('Escape')
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(page.getByRole('heading', { level: 1, name: 'Payments', exact: true })).toBeVisible()
 
     await projectMenu(page).click()
     await page.getByRole('menuitem', { name: 'Duplicate' }).click()
@@ -93,7 +112,7 @@ test.describe('editor frame', () => {
   test('O and View options switch between the canvas and the outline', async ({ page }) => {
     await blank(page)
     await page.locator('#main').focus()
-    await page.keyboard.press('o')
+    await page.keyboard.press('Shift+O')
     await expect(page.locator('.vue-flow')).toHaveCount(0)
     // The tool island stays: its canvas tools say why they are unavailable; the component picker works.
     await expect(tools(page).getByRole('button', { name: 'Pan' })).toBeDisabled()
@@ -158,4 +177,66 @@ test.describe('editor frame', () => {
       expect(clear).toBe(true)
     })
   }
+
+  test('the corner islands stay compact: a quiet saved check, a capped name and one tinted main action', async ({ page }) => {
+    await blank(page)
+    await firstSave(page)
+    const status = header(page).getByTestId('save-status')
+    // Saved settles to its check alone; the words stay for screen readers and as the tooltip.
+    await expect(status).toHaveAttribute('title', /^Saved/)
+    await expect(status.locator('span')).toHaveClass(/sr-only/)
+
+    await header(page).getByTestId('project-name').click()
+    const name = header(page).getByRole('textbox', { name: 'Project name' })
+    await name.fill('A very long project name that would otherwise stretch the corner island across the canvas')
+    await name.press('Enter')
+    const island = header(page).locator('.island').first()
+    expect((await island.boundingBox())!.width).toBeLessThan(420)
+    // Generate plan is the one tinted button; Simulate is a quiet text button.
+    await expect(header(page).getByTestId('generate-plan')).toHaveClass(/(^|\s)bg-mint-soft(\s|$)/)
+
+    // The library credit sits in the bottom-right corner, above the review group.
+    const credit = (await page.locator('.vue-flow__attribution').boundingBox())!
+    const review = (await page.getByRole('button', { name: /^Design review/ }).boundingBox())!
+    expect(credit.y + credit.height).toBeLessThanOrEqual(review.y)
+    expect(credit.y).toBeGreaterThan(900 / 2)
+  })
 })
+
+test('the sidebar fits its panel: no field or line reaches past its edge, with long decisions', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/templates')
+  await page.getByRole('article').filter({ hasText: 'Starter' }).first().getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page.locator('.vue-flow__node-arch').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Sidebar' }).click()
+  const panel = page.locator('#design-details')
+  for (const tab of ['Details', 'Review', 'Quality']) {
+    await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
+    await expect(panel.getByRole('tabpanel').filter({ visible: true }).first()).toBeVisible()
+    const box = (await panel.boundingBox())!
+    const past = await panel.evaluate((root, right) => [...root.querySelectorAll('*')]
+      .filter((e) => {
+        const rect = e.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.right > right + 1
+      })
+      .map(e => `${e.tagName}.${String(e.className).slice(0, 60)}`), box.x + box.width)
+    expect(past, tab).toEqual([])
+  }
+})
+
+for (const width of [1440, 850]) {
+  test(`at ${width} px the drawing tools' hints show in full, never cut off`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/templates')
+    await page.getByRole('article', { name: 'E-commerce Platform' }).getByRole('button', { name: 'Open as copy' }).click()
+    await expect(page.locator('.vue-flow__node-arch')).toHaveCount(13)
+    await page.locator('#main').focus()
+    const hint = page.getByTestId('canvas-hint')
+    for (const [key, text] of [['f', 'Drag around components to group them. Escape cancels.'], ['r', 'Drag on the canvas to draw. Escape cancels.']] as const) {
+      await page.keyboard.press(key)
+      await expect(hint).toHaveText(text)
+      expect(await hint.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1)).toBe(true)
+      await page.keyboard.press('Escape')
+    }
+  })
+}

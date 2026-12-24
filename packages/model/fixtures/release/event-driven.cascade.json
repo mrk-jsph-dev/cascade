@@ -1,0 +1,375 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "release-event-driven",
+  "name": "Order Events",
+  "description": "Orders are accepted by an API and processed asynchronously by workers through a message broker.",
+  "style": "event-driven",
+  "createdAt": "2026-12-22T00:00:00.000Z",
+  "updatedAt": "2026-12-22T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-users",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {
+        "operationId": "op-1"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "n-api",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-1",
+            "name": "Operation",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/operation"
+            },
+            "steps": [
+              {
+                "type": "publish",
+                "edgeId": "e-2",
+                "contractId": "op-2",
+                "delivery": "direct"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-broker",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "n-broker",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "n-worker",
+      "name": "Worker",
+      "slug": "worker",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [
+          {
+            "id": "op-3",
+            "name": "HandleEvents",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-3",
+              "contractId": "op-2"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-4",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-1",
+      "source": {
+        "nodeId": "n-users"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "publish",
+      "id": "e-2",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "n-broker"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-3",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "n-broker"
+      },
+      "target": {
+        "nodeId": "n-worker"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-4",
+      "source": {
+        "nodeId": "n-worker"
+      },
+      "target": {
+        "nodeId": "n-db"
+      },
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [
+    {
+      "id": "op-2",
+      "name": "Events",
+      "kind": "message",
+      "version": 1,
+      "fields": []
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-users",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "nodeId": "n-api",
+            "x": 300,
+            "y": 0
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 600,
+            "y": 0
+          },
+          {
+            "nodeId": "n-worker",
+            "x": 900,
+            "y": 0
+          },
+          {
+            "nodeId": "n-db",
+            "x": 1200,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "n-users",
+            "sourceNodeId": "n-users",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

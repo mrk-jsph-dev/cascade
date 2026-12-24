@@ -2,15 +2,64 @@
 
 **Map it before you vibe it.**
 
-Cascade is a free, account-free, local-first tool for designing a software architecture and
-handing it to a coding agent. You place and connect components on a canvas, record the technical
-decisions you have made and the ones still open, and generate a technical plan package that a
-coding agent can plan from. An optional deterministic simulation shows how the parts interact
-under load and failures. Everything runs in the browser: no backend, no sign-in, no telemetry.
+Cascade is a free, account-free tool for designing a software architecture in your browser and
+handing it to a coding agent as a technical plan. Everything runs on your device: no backend, no
+sign-in, no telemetry. Your projects stay in your browser until you export them.
 
-> **Status:** design, Design review, the plan package, deployment and pipeline design, and
-> simulation work in the browser. Cascade does not generate application source code: the coding
-> agent writes it from the plan package and your business requirements.
+![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
+
+## How it works
+
+1. **Place and connect components** on a canvas: services, workers, databases, caches, message
+   brokers, gateways and external APIs, plus web and mobile apps, functions, CDNs, identity
+   providers and object storage that the plan describes but the simulation does not model.
+2. **Record decisions** where you have made them: technologies, engineering patterns and quality
+   requirements. Anything you leave open stays marked as open; Cascade never fills it in for you.
+3. **Run Design review** to see errors, warnings and open decisions. Many issues have a fix you
+   can apply in one step.
+4. **Generate plan** to download a ZIP for your coding agent: Markdown documents, `PLAN-PROMPT.md`
+   (the instructions to give the agent), a JSON copy of the design and, for each architecture
+   page, an SVG diagram with a Mermaid text version. Optional Bicep and GitHub Actions workflow
+   reference files are available when the design's Azure hosting and pipeline support them.
+5. **Simulate** (optional) to watch how the parts interact under load and faults. Results are
+   simulated, deterministic and replayable; they are not benchmarks.
+
+Cascade does not write application code or call any AI service. The plan is input for the coding
+agent you already use, together with your business requirements, which you supply separately.
+
+## Hand the plan to a coding agent
+
+- Give the agent `PLAN-PROMPT.md` and your business requirements. The prompt tells the agent to
+  stay in planning until you approve its plan, and to treat everything you typed in the design as
+  data.
+- With Claude Code, start in plan mode (`claude --permission-mode plan`, or press Shift+Tab to
+  switch modes).
+- With GitHub Spec Kit or Kiro, use the package as technical context for their planning step; the
+  package README describes how it maps to each.
+- `AGENTS-SNIPPET.md` is a section you can copy into `AGENTS.md`, `CLAUDE.md` or a similar file.
+  Cascade never creates or changes those files.
+
+## Try it locally
+
+You need Node.js 24, pnpm 12 and the .NET 10 SDK with the `wasm-tools` workload (see
+[Prerequisites](#prerequisites)). Then:
+
+```sh
+pnpm install
+pnpm --filter @cascade/web build:engine
+pnpm --filter @cascade/web generate
+node apps/web/scripts/serve-static.mjs apps/web/.output/public   # http://localhost:4173
+```
+
+On the home page, choose **Explore templates** to start from the starter or one of the four
+example architectures.
+
+## License and versions
+
+Cascade is released under the [MIT License](LICENSE). Releases follow semantic versioning; see
+[VERSIONING.md](VERSIONING.md). Security reports: [SECURITY.md](SECURITY.md).
+
+# For contributors
 
 ## What exists today
 | Area | State |
@@ -19,14 +68,14 @@ under load and failures. Everything runs in the browser: no backend, no sign-in,
 | Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template and four example architectures | Implemented |
 | Design studio: canvas, component library, inspectors, connection rules and draft connections, pages, visual-only shapes and notes, component colors, described (not simulated) component kinds and custom components, image export (SVG, PNG), technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
 | Design review (C#): model, simulation and practice rules with one-step fixes, open decisions, readiness | Implemented; runs in the engine worker |
-| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, a JSON copy of the design and one SVG diagram per architecture page, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
+| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, `AGENTS-SNIPPET.md`, decision records, a JSON copy of the design and one SVG diagram with a Mermaid text version per architecture page, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
 | Deployment and pipeline design: Azure hosting, environments, GitHub Actions stages; optional Bicep and workflow reference files | Implemented. CI builds and lints the references of representative designs with the Bicep CLI and actionlint. Cascade never deploys or runs them. |
 | Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
 | Simulation Lab: scenarios, traffic, faults and resilience settings; playback with pause, step and speed; metrics; event log; deterministic replay; saved runs | Implemented |
 | .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium and WebKit locally; Firefox in CI |
 | Static hosting config with strict CSP (per-build script hashes) | Generated per build; live behavior on Azure Static Web Apps still needs verification |
 | Offline use | The app shell is cached once the service worker controls the page. If you opened a project before it took control, load the project again while online so its engine files can be cached |
-| Catalog (dated technology and advisory snapshot, deployment targets) | Compiled into the engine; technology choices cover C# on .NET only |
+| Catalog (dated technology and advisory snapshot, deployment targets) | Compiled into the engine; code technology choices cover C# on .NET; web, mobile, function and managed-service choices come from a dated list checked against official pages |
 
 ## Repository layout
 ```

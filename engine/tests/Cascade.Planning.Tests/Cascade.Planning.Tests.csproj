@@ -17,6 +17,8 @@
   <!-- Readiness fixtures shared with the web app's readiness.ts tests, and the gallery's starter template; copied next to the test assembly. -->
   <ItemGroup>
     <None Include="../../../packages/model/fixtures/readiness/*.json" LinkBase="fixtures/readiness" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/annotations.cascade.json" Link="fixtures/annotations.cascade.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/release/*.json" LinkBase="fixtures/release" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/templates/*.json" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../apps/web/tests/fixtures/landing-example.cascade.json" LinkBase="landing" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -5,6 +5,8 @@
       order and publishes an event through a transactional outbox. Payment and inventory consume
       the event independently, so either path can make progress without holding the checkout
       request open.
+      The web storefront and mobile app that shoppers use are described in the design but not
+      simulated; in the Simulation Lab the Shoppers traffic source stands in for them.
     </p>
 
     <h2>Follow an order</h2>

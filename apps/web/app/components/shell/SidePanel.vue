@@ -50,7 +50,7 @@ defineEmits<{ close: [] }>()
       <slot name="toolbar" />
     </div>
     <ScrollArea class="min-h-0 flex-1">
-      <div class="px-5 pb-5">
+      <div class="side-panel-body px-5 pb-5">
         <slot />
       </div>
     </ScrollArea>
@@ -62,3 +62,16 @@ defineEmits<{ close: [] }>()
     </div>
   </section>
 </template>
+
+<style scoped>
+/*
+ * A grid cell is at least as wide as its widest unbreakable content by default, so one long
+ * truncated line (a file path, an identifier) would widen its column past the panel and clip every
+ * field beside it. Letting every cell shrink keeps the panel's width the limit: truncated text then
+ * truncates, and wrapping text wraps. `:where` adds no specificity, so a cell's own min-width wins.
+ * Flex rows are left alone: their icons would shrink too.
+ */
+.side-panel-body :deep(:where(.grid) > *) {
+  min-width: 0;
+}
+</style>

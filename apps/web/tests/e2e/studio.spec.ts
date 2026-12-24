@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { fromMore, openLibrary, openSidebar, showView, viewOption } from './helpers'
+import { openLibrary, openSidebar, showView, viewOption } from './helpers'
 
 // Design studio flows against the static build, with the real engine validating in its worker.
 // Components are selected through the Outline view, which lists every component as a button
@@ -163,8 +163,15 @@ test('the e-commerce architecture can be built from a blank project and validate
   await tab.getByRole('button', { name: 'Add message handler' }).click()
   await addStep(page, 'HandleOrdersPlaced', 'Write to Inventory DB')
 
-  // A blank canvas starts with no style; it is chosen in the project's Details, which Rename opens.
-  await fromMore(page, 'Rename')
+  // A blank canvas starts with no style; it is chosen in the project's Details, which the
+  // sidebar's Details tab shows while nothing is selected. Back on the canvas, each Escape closes
+  // a docked panel first; the one after the last panel clears the selection.
+  await showView(page, 'Canvas')
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.vue-flow__node.selected')).toHaveCount(0, { timeout: 500 })
+  }).toPass({ timeout: 10_000 })
+  await openSidebar(page, 'Details')
   await inspector(page).getByRole('combobox', { name: 'Style' }).click()
   await page.getByRole('option', { name: 'Event-driven', exact: true }).click()
   await expect(inspector(page).getByTestId('style-provenance')).toHaveText('Chosen by you')
@@ -199,7 +206,7 @@ test('a reversed connection drawn on the canvas is flipped with a message, and d
 
   await drawFromDatabase()
   await expect(page.getByText('Connected Inventory Service → Orders DB (SQL), in the allowed direction.').first()).toBeVisible()
-  await expect(page.locator('.vue-flow__edge')).toHaveCount(12)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(14)
   await expect(page.locator('.vue-flow__edge[aria-label="SQL connection from Inventory Service to Orders DB"]')).toHaveCount(1)
 
   // The new connection is selected, and a selected connection's end can be dragged to move it;
@@ -207,7 +214,7 @@ test('a reversed connection drawn on the canvas is flipped with a message, and d
   await page.keyboard.press('Escape')
   await drawFromDatabase()
   await expect(page.getByText('Already connected: Inventory Service → Orders DB (SQL).').first()).toBeVisible()
-  await expect(page.locator('.vue-flow__edge')).toHaveCount(12)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(14)
 })
 
 test('components can be connected with the keyboard alone, and invalid targets say why', async ({ page }) => {

@@ -3,7 +3,7 @@
 import { ArrowRight, BookOpen } from '@lucide/vue'
 import { DOCS_PAGES, DOCS_SECTIONS } from '~/docs/pages'
 
-useSeoMeta({
+usePageSeo({
   title: 'Documentation · Cascade',
   description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and deployment and pipeline design.',
 })

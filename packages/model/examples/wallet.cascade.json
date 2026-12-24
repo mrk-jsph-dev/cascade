@@ -3,7 +3,7 @@
   "schemaVersion": 4,
   "id": "example-wallet",
   "name": "Digital Wallet",
-  "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
+  "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously. The mobile app and identity provider are described for the plan; in the simulation the customers traffic source stands in for the app.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -302,6 +302,22 @@
           "p99Us": 25000
         }
       }
+    },
+    {
+      "kind": "mobileApp",
+      "id": "n-mobile-app",
+      "name": "Mobile app",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "n-identity",
+      "name": "Identity provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
     }
   ],
   "edges": [
@@ -414,6 +430,32 @@
       },
       "spec": {},
       "sim": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-mobile-gateway",
+      "source": {
+        "nodeId": "n-mobile-app"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {
+        "description": "Sends customers’ transfers and balance requests through the gateway."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-mobile-identity",
+      "source": {
+        "nodeId": "n-mobile-app"
+      },
+      "target": {
+        "nodeId": "n-identity"
+      },
+      "spec": {
+        "description": "Signs customers in and gets their access tokens."
+      }
     }
   ],
   "groups": [],
@@ -627,6 +669,16 @@
             "nodeId": "n-statements-db",
             "x": 1300,
             "y": 240
+          },
+          {
+            "nodeId": "n-mobile-app",
+            "x": 0,
+            "y": -20
+          },
+          {
+            "nodeId": "n-identity",
+            "x": 520,
+            "y": -20
           }
         ],
         "groups": [],
@@ -727,13 +779,220 @@
         "status": "proposed",
         "source": "default"
       },
-      "summary": ""
+      "summary": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously."
     },
-    "components": [],
+    "components": [
+      {
+        "nodeId": "n-customers",
+        "responsibilities": [
+          "Stand in for the mobile app in the simulation by sending transfer and balance requests."
+        ]
+      },
+      {
+        "nodeId": "n-gateway",
+        "responsibilities": [
+          "Routes customer requests to Wallet Service.",
+          "Limits accepted requests per second."
+        ]
+      },
+      {
+        "nodeId": "n-wallet",
+        "responsibilities": [
+          "Creates transfers after a fraud-screening decision and returns balances.",
+          "Writes the ledger entry and its outgoing event in one transaction."
+        ]
+      },
+      {
+        "nodeId": "n-ledger",
+        "responsibilities": [
+          "Stores ledger entries and the outbox of events waiting to be published."
+        ]
+      },
+      {
+        "nodeId": "n-fraud",
+        "responsibilities": [
+          "Screens each transfer and returns an allow or deny decision."
+        ]
+      },
+      {
+        "nodeId": "n-broker",
+        "responsibilities": [
+          "Delivers TransferCompleted events to the statement worker and dead-letters repeated failures."
+        ]
+      },
+      {
+        "nodeId": "n-statements",
+        "responsibilities": [
+          "Records a statement line for each completed transfer."
+        ]
+      },
+      {
+        "nodeId": "n-statements-db",
+        "responsibilities": [
+          "Stores statement lines and the inbox of processed events."
+        ]
+      },
+      {
+        "nodeId": "n-mobile-app",
+        "responsibilities": [
+          "Lets customers sign in, send money and view balances and statements."
+        ]
+      },
+      {
+        "nodeId": "n-identity",
+        "responsibilities": [
+          "Signs customers in and issues the tokens the mobile app presents."
+        ]
+      }
+    ],
     "applications": [],
     "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [],
+    "patterns": [
+      {
+        "id": "p-wallet-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet"
+        },
+        "purpose": "A ledger entry must never be committed without its TransferCompleted event.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the ledger write and the publish neither loses nor duplicates the event in a test."
+        ]
+      },
+      {
+        "id": "p-statements-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-statements"
+        },
+        "purpose": "A redelivered event must not add a statement line twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same event twice adds one statement line."
+        ]
+      },
+      {
+        "id": "p-wallet-timeout",
+        "pattern": "timeout",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet"
+        },
+        "purpose": "A slow fraud check must not hold transfers open indefinitely.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A screening call slower than the timeout fails the attempt."
+        ]
+      },
+      {
+        "id": "p-wallet-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet"
+        },
+        "purpose": "Stop calling Fraud Screening while it is down.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "In the Fraud screening crash scenario the breaker opens and transfers fail fast."
+        ]
+      },
+      {
+        "id": "p-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-broker"
+        },
+        "purpose": "An event that keeps failing must not block statement processing.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails five deliveries appears in the dead-letter queue."
+        ]
+      },
+      {
+        "id": "p-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "purpose": "Protect the wallet from more requests than it can handle.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-ledger-integrity",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet"
+        },
+        "requirement": "Every committed transfer appears exactly once in the ledger and once in the customer's statement.",
+        "mechanisms": [
+          "Transactional outbox in Wallet Service",
+          "Idempotent consumer (inbox) in Statement Worker"
+        ],
+        "implementation": [
+          "Write the ledger entry and the outgoing event in one database transaction."
+        ],
+        "verification": [
+          "Replay duplicate deliveries in a test and reconcile ledger entries with statement lines."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-no-unscreened",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet"
+        },
+        "requirement": "No transfer completes without a fraud-screening decision.",
+        "mechanisms": [
+          "Synchronous fraud screening before the ledger write",
+          "Fail closed when screening times out or the breaker is open"
+        ],
+        "implementation": [
+          "Treat a screening timeout or error as a denied transfer."
+        ],
+        "verification": [
+          "Run the Fraud screening crash scenario and check that no transfer completes while screening is down."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
     "decisions": [],
     "constraints": [],
     "assumptions": [],

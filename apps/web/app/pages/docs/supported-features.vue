@@ -23,17 +23,29 @@
     <h3>Design and validation</h3>
     <ul>
       <li>
-        Eight component kinds: gateway, service, worker, message broker, database (PostgreSQL or
-        SQL Server), cache (Redis-compatible), traffic source and external API.
+        Eight simulated component kinds: gateway, service, worker, message broker, database
+        (PostgreSQL or SQL Server), cache (Redis-compatible), traffic source and external API.
+        Seven described kinds that the plan lists but the simulation does not model: web app,
+        mobile app, function, identity provider, object storage, CDN and custom component.
       </li>
       <li>
         Five connection kinds: HTTP call, publish, consume, persistence and cache. Typed connections
-        follow allowed combinations; any other pair can be recorded as a draft.
+        follow allowed combinations; any other pair can be recorded as a draft. A connection to or
+        from a described component records what it is for, in your words.
       </li>
       <li>Operations, contracts, broker queues and topics, and resilience policies per component.</li>
       <li>
         Optional technologies from Cascade's catalog, engineering patterns and quality requirements,
         per component or for the whole system, each either decided or left open.
+      </li>
+      <li>
+        Technology choices for web and mobile apps, functions, identity providers, object storage
+        and CDNs, from a list checked against each project's official pages. They are recorded in
+        the plan; Cascade does not check them against your repository.
+      </li>
+      <li>
+        Changing a component's kind, for example from service to web app, in one undoable step.
+        A summary first lists what is kept, converted or cleared.
       </li>
       <li>
         Design review with one-step fixes, the list of open decisions, a practice score, and an
@@ -44,12 +56,14 @@
     <h3>Plan package</h3>
     <ul>
       <li>
-        Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and an SVG
-        diagram for each architecture page that is not empty. The set of documents depends on what
+        Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, for
+        each architecture page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
         you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
       </li>
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
+      <li>The package includes <code>AGENTS-SNIPPET.md</code>, a section to copy into an agent instructions file such as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Cascade never creates or changes that file.</li>
+      <li>Architecture decisions recorded in an imported design file become one Markdown record each in a <code>decisions/</code> folder. The editor does not edit decisions yet.</li>
     </ul>
 
     <h3>Deployment and pipeline</h3>
@@ -99,11 +113,14 @@
         </tr>
         <tr>
           <td>Technologies for Java, Node.js, Python and Go services</td>
-          <td>Not in the catalog. Technology choices cover C# on .NET only.</td>
+          <td>Not in the catalog. Technology choices for services, workers and gateways cover C# on .NET only.</td>
         </tr>
         <tr>
           <td>Serverless hosting (for example Azure Functions)</td>
-          <td>Not supported. Deployment and pipeline maps services and workers to Container Apps only.</td>
+          <td>
+            Not supported in Deployment and pipeline, which maps services and workers to Container Apps
+            only. A function can record Azure Functions as its hosting choice in the plan.
+          </td>
         </tr>
         <tr>
           <td>Deployment designs for AWS and Google Cloud, and pipelines on other platforms</td>

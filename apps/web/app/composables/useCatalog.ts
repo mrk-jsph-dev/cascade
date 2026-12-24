@@ -1,4 +1,4 @@
-import { markRaw, shallowRef } from 'vue'
+import { computed, markRaw, shallowRef, type ComputedRef } from 'vue'
 import { useEngineClient } from '~/engine/engineClient'
 import type { CatalogBundle } from '~/engine/catalog'
 
@@ -21,4 +21,10 @@ export function useCatalog() {
       .finally(() => { loading = null })
   }
   return { catalog, failed }
+}
+
+/** Catalog labels of component technology choices, by choice id (empty until the catalog arrives). */
+export function useChoiceLabels(): ComputedRef<ReadonlyMap<string, string>> {
+  const { catalog } = useCatalog()
+  return computed(() => new Map((catalog.value?.dependencies.componentChoices ?? []).flatMap(group => group.options.map(o => [o.id, o.label] as const))))
 }

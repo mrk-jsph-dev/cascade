@@ -3,7 +3,7 @@
   "schemaVersion": 4,
   "id": "example-ecommerce",
   "name": "E-commerce Platform",
-  "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
+  "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox. The web storefront and mobile app are described for the plan; in the simulation the Shoppers traffic source stands in for them.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -389,6 +389,22 @@
           "p99Us": 25000
         }
       }
+    },
+    {
+      "kind": "webApp",
+      "id": "n-web-storefront",
+      "name": "Web storefront",
+      "slug": "web-storefront",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "mobileApp",
+      "id": "n-mobile-app",
+      "name": "Mobile app",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
     }
   ],
   "edges": [
@@ -553,6 +569,32 @@
       },
       "spec": {},
       "sim": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-storefront-gateway",
+      "source": {
+        "nodeId": "n-web-storefront"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {
+        "description": "Sends shoppers’ requests to the platform through the gateway."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-mobile-gateway",
+      "source": {
+        "nodeId": "n-mobile-app"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {
+        "description": "Sends shoppers’ requests to the platform through the gateway."
+      }
     }
   ],
   "groups": [
@@ -788,6 +830,16 @@
             "nodeId": "n-inventory-db",
             "x": 1340,
             "y": 380
+          },
+          {
+            "nodeId": "n-web-storefront",
+            "x": 0,
+            "y": 80
+          },
+          {
+            "nodeId": "n-mobile-app",
+            "x": 0,
+            "y": 400
           }
         ],
         "groups": [
@@ -888,13 +940,290 @@
         "status": "proposed",
         "source": "default"
       },
-      "summary": ""
+      "summary": "Event-driven order processing: Order Service accepts orders and publishes OrderPlaced through a transactional outbox; Payment and Inventory consume it independently, so a slow or failing payment provider does not hold the checkout request open."
     },
-    "components": [],
+    "components": [
+      {
+        "nodeId": "n-shoppers",
+        "responsibilities": [
+          "Stands in for the web storefront and mobile app in the simulation by sending order requests."
+        ]
+      },
+      {
+        "nodeId": "n-gateway",
+        "responsibilities": [
+          "Receives client requests and routes them to Order Service.",
+          "Limits accepted requests per second."
+        ]
+      },
+      {
+        "nodeId": "n-orders",
+        "responsibilities": [
+          "Accepts and validates orders and returns their status.",
+          "Stores each order and its OrderPlaced event in one transaction.",
+          "Serves order reads from the cache before the database."
+        ]
+      },
+      {
+        "nodeId": "n-orders-db",
+        "responsibilities": [
+          "Stores orders and the outbox of events waiting to be published."
+        ]
+      },
+      {
+        "nodeId": "n-orders-cache",
+        "responsibilities": [
+          "Holds recently read orders to keep order reads off the database."
+        ]
+      },
+      {
+        "nodeId": "n-broker",
+        "responsibilities": [
+          "Delivers OrderPlaced to Payment Service and Inventory Service.",
+          "Receives PaymentCompleted; no consumer for it is designed yet.",
+          "Moves messages that keep failing to a dead-letter queue."
+        ]
+      },
+      {
+        "nodeId": "n-payments",
+        "responsibilities": [
+          "Charges the order total through the payment provider.",
+          "Records the payment and publishes PaymentCompleted."
+        ]
+      },
+      {
+        "nodeId": "n-payments-db",
+        "responsibilities": [
+          "Stores payments, the inbox of processed events and the outbox."
+        ]
+      },
+      {
+        "nodeId": "n-provider",
+        "responsibilities": [
+          "Third-party payment API that authorizes and captures charges."
+        ]
+      },
+      {
+        "nodeId": "n-inventory",
+        "responsibilities": [
+          "Reserves stock for each placed order."
+        ]
+      },
+      {
+        "nodeId": "n-inventory-db",
+        "responsibilities": [
+          "Stores stock levels, reservations and the inbox of processed events."
+        ]
+      },
+      {
+        "nodeId": "n-web-storefront",
+        "responsibilities": [
+          "Lets shoppers browse products and place orders in a browser."
+        ]
+      },
+      {
+        "nodeId": "n-mobile-app",
+        "responsibilities": [
+          "Lets shoppers place and track orders on their phones."
+        ]
+      }
+    ],
     "applications": [],
     "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [],
+    "patterns": [
+      {
+        "id": "p-orders-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-orders"
+        },
+        "purpose": "An order must never be saved without its OrderPlaced event, or the other way round.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the database write and the publish neither loses nor duplicates the event in a test."
+        ]
+      },
+      {
+        "id": "p-payments-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-payments"
+        },
+        "purpose": "A payment must never be recorded without its PaymentCompleted event.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash after recording a payment still publishes PaymentCompleted once the service restarts."
+        ]
+      },
+      {
+        "id": "p-payments-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-payments"
+        },
+        "purpose": "The broker delivers at least once, so a redelivered OrderPlaced must not charge twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same OrderPlaced twice creates one payment."
+        ]
+      },
+      {
+        "id": "p-inventory-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-inventory"
+        },
+        "purpose": "A redelivered OrderPlaced must not reserve stock twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same OrderPlaced twice creates one reservation."
+        ]
+      },
+      {
+        "id": "p-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-broker"
+        },
+        "purpose": "A message that keeps failing must not block its queue or be retried forever.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails five deliveries appears in the dead-letter queue."
+        ]
+      },
+      {
+        "id": "p-payments-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-payments"
+        },
+        "purpose": "Stop calling the payment provider while it is failing, instead of piling up waiting calls.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "In the Payment provider outage scenario the breaker opens and calls fail fast."
+        ]
+      },
+      {
+        "id": "p-payments-retry",
+        "pattern": "retry",
+        "scope": {
+          "level": "component",
+          "targetId": "n-payments"
+        },
+        "purpose": "Recover from brief payment provider errors without failing the payment.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A single transient provider error is retried with exponential backoff and succeeds."
+        ]
+      },
+      {
+        "id": "p-orders-cache",
+        "pattern": "cache-aside",
+        "scope": {
+          "level": "component",
+          "targetId": "n-orders"
+        },
+        "purpose": "Keep frequent order reads off the orders database.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A repeated read of the same order is served from the cache."
+        ]
+      },
+      {
+        "id": "p-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "purpose": "Protect the services from more requests than they can handle.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-order-integrity",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "An accepted order always leads to exactly one payment attempt and one stock reservation.",
+        "mechanisms": [
+          "Transactional outbox in Order Service",
+          "Idempotent consumers (inbox) in Payment Service and Inventory Service"
+        ],
+        "implementation": [
+          "Write the order and its outgoing event in one database transaction.",
+          "Record each processed message id before acknowledging it."
+        ],
+        "verification": [
+          "Inject duplicate and lost deliveries in an integration test and compare orders, payments and reservations."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-checkout-provider",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-orders"
+        },
+        "requirement": "Order acceptance continues while the payment provider is unavailable.",
+        "mechanisms": [
+          "Payments run asynchronously through the broker",
+          "Circuit breaker and retries on the provider call"
+        ],
+        "implementation": [
+          "Accept the order before charging, and report the payment status separately."
+        ],
+        "verification": [
+          "Run the Payment provider outage scenario and check that orders are still accepted."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
     "decisions": [],
     "constraints": [],
     "assumptions": [],

@@ -19,7 +19,7 @@ const page = computed(() => {
 const previous = computed(() => DOCS_PAGES[index.value - 1])
 const next = computed(() => DOCS_PAGES[index.value + 1])
 
-useSeoMeta({
+usePageSeo({
   title: () => `${page.value.title} · Cascade docs`,
   description: () => page.value.summary,
 })
