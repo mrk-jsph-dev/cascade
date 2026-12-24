@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner'
 import { AutosaveController, type AutosaveStatus } from '~/persistence/autosave'
 import type { ProjectRecord } from '~/persistence/db'
 import type { Command } from '~/studio/commands'
-import { DocumentStore } from '~/studio/documentStore'
+import { DocumentStore, sameContent } from '~/studio/documentStore'
 import { pageOf } from '~/studio/documentEdits'
 import { registerSession, releaseSession, retainSession, type StudioSession } from '~/studio/sessions'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
@@ -40,7 +40,17 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   const open = useOpenProject(projectId)
   const tier = useLayoutTier()
   const store = shallowRef<DocumentStore | null>(null)
-  const document = computed<CascadeDocument | undefined>(() => store.value?.document.value)
+  /** The open document exactly as it is saved and exported, including the time of its last save. */
+  const exportDocument = computed<CascadeDocument | undefined>(() => store.value?.document.value)
+  /**
+   * The open document for everything that shows or checks the design. A save changes only the
+   * document's `updatedAt`; this keeps its identity then, so saving never redraws the canvas under
+   * a pressed pointer, repeats a validation or makes current findings look outdated.
+   */
+  const document = computed<CascadeDocument | undefined>((previous) => {
+    const current = exportDocument.value
+    return previous && current && sameContent(previous, current) ? previous : current
+  })
   const session = shallowRef<StudioSession | null>(null)
   const localStatus = shallowRef<AutosaveStatus>({ state: 'saved', savedAt: null, error: null })
   const saveStatus = computed(() => session.value?.saveStatus.value ?? localStatus.value)
@@ -105,11 +115,13 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
         const current = { ...doc, updatedAt: timestamp(new Date()) }
         if (project) {
           await storage.repository.save(current)
+          created.markSaved(doc, current.updatedAt)
           return
         }
 
         const saved = await storage.repository.create(current)
         project = saved
+        created.markSaved(doc, current.updatedAt)
         void storage.ensurePersistence().catch(() => {})
         if (disposed) return
         await open.adopt(saved, current)
@@ -239,6 +251,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     store,
     draft,
     document,
+    exportDocument,
     saveStatus,
     selection,
     reveal,

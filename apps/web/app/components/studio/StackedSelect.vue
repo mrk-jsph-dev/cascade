@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 import type { SelectOption } from './SelectField.vue'
 
 /** A select with its label above it, for forms in dialogs and drill-in panels. */
-const props = defineProps<{ label: string, options: readonly SelectOption[], disabled?: boolean, help?: string }>()
+const props = defineProps<{ label: string, options: readonly SelectOption[], disabled?: boolean, help?: string, placeholder?: string }>()
 const model = defineModel<string>({ required: true })
 const id = useId()
 const helpId = useId()
@@ -23,7 +23,7 @@ const helpId = useId()
         class="w-full"
         :aria-describedby="props.help ? helpId : undefined"
       >
-        <SelectValue />
+        <SelectValue :placeholder="props.placeholder" />
       </SelectTrigger>
       <SelectContent>
         <SelectItem

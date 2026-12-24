@@ -479,6 +479,192 @@
           "status": "supported"
         }
       ]
+    },
+    {
+      "id": "model-service",
+      "capability": "ai-model",
+      "appliesTo": [
+        "modelProvider"
+      ],
+      "label": "Model service",
+      "description": "The service or server that runs the models.",
+      "verifiedOn": "2026-12-24",
+      "options": [
+        {
+          "id": "microsoft-foundry-models",
+          "label": "Microsoft Foundry Models",
+          "description": "Models offered through Microsoft Foundry on Azure, including Azure OpenAI.",
+          "source": "https://learn.microsoft.com/azure/foundry/foundry-models/concepts/models-sold-directly-by-azure",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-bedrock",
+          "label": "Amazon Bedrock",
+          "description": "A fully managed AWS service that gives access to foundation models.",
+          "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html",
+          "status": "supported"
+        },
+        {
+          "id": "google-gemini-platform",
+          "label": "Gemini platform (Google Cloud)",
+          "description": "Generative AI on Google Cloud; formerly Vertex AI.",
+          "source": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/vertex-ai-name-changes",
+          "status": "supported"
+        },
+        {
+          "id": "openai-api",
+          "label": "OpenAI API",
+          "description": "OpenAI's hosted API for its models.",
+          "source": "https://developers.openai.com/api/docs",
+          "status": "supported"
+        },
+        {
+          "id": "claude-api",
+          "label": "Claude API",
+          "description": "Anthropic's hosted REST API for Claude models.",
+          "source": "https://platform.claude.com/docs/en/api/overview",
+          "status": "supported"
+        },
+        {
+          "id": "ollama",
+          "label": "Ollama",
+          "description": "Runs open models that you host yourself.",
+          "source": "https://docs.ollama.com/",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "model-gateway-service",
+      "capability": "hosting",
+      "appliesTo": [
+        "modelGateway"
+      ],
+      "label": "Gateway",
+      "description": "The product that routes and controls requests to models.",
+      "verifiedOn": "2026-12-24",
+      "options": [
+        {
+          "id": "azure-api-management-ai-gateway",
+          "label": "Azure API Management (AI gateway)",
+          "description": "The set of capabilities in Azure API Management for managing AI backends; not a separate product.",
+          "source": "https://learn.microsoft.com/azure/api-management/genai-gateway-capabilities",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-bedrock-agentcore-gateway",
+          "label": "Amazon Bedrock AgentCore Gateway",
+          "description": "A fully managed AWS gateway for agents, tools and models, with routing across model providers.",
+          "source": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html",
+          "status": "supported"
+        },
+        {
+          "id": "litellm-proxy",
+          "label": "LiteLLM Proxy Server",
+          "description": "A self-hosted, OpenAI-compatible gateway to model providers.",
+          "source": "https://docs.litellm.ai/docs/",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "vector-index-service",
+      "capability": "search",
+      "appliesTo": [
+        "vectorIndex"
+      ],
+      "label": "Vector search",
+      "description": "The product that stores embeddings and searches them.",
+      "verifiedOn": "2026-12-24",
+      "options": [
+        {
+          "id": "azure-ai-search",
+          "label": "Foundry IQ (Azure AI Search)",
+          "description": "A fully managed Microsoft search service with vector search.",
+          "source": "https://learn.microsoft.com/azure/search/vector-search-overview",
+          "status": "supported"
+        },
+        {
+          "id": "postgresql-pgvector",
+          "label": "PostgreSQL with pgvector",
+          "description": "Open-source vector similarity search inside a PostgreSQL database.",
+          "source": "https://github.com/pgvector/pgvector",
+          "status": "supported"
+        },
+        {
+          "id": "qdrant",
+          "label": "Qdrant",
+          "description": "A vector search server, available as open source or as Qdrant Cloud.",
+          "source": "https://qdrant.tech/documentation/overview/",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-opensearch-service",
+          "label": "Amazon OpenSearch Service",
+          "description": "The managed OpenSearch service on AWS, with k-nearest neighbor search.",
+          "source": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/knn.html",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "agent-framework",
+      "capability": "language-framework",
+      "appliesTo": [
+        "agent"
+      ],
+      "label": "Framework",
+      "description": "The framework the agent is built with.",
+      "verifiedOn": "2026-12-24",
+      "options": [
+        {
+          "id": "microsoft-agent-framework",
+          "label": "Microsoft Agent Framework",
+          "description": "Builds agents and multi-agent workflows in .NET and Python (Go is in public preview). It succeeds Semantic Kernel and AutoGen.",
+          "source": "https://learn.microsoft.com/agent-framework/overview/",
+          "status": "supported"
+        },
+        {
+          "id": "langgraph",
+          "label": "LangGraph",
+          "description": "A low-level orchestration framework and runtime for long-running, stateful agents.",
+          "source": "https://docs.langchain.com/oss/python/langgraph/overview",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "tool-server-sdk",
+      "capability": "language-framework",
+      "appliesTo": [
+        "toolServer"
+      ],
+      "label": "SDK",
+      "description": "The official Model Context Protocol (MCP) SDK the server is built with.",
+      "verifiedOn": "2026-12-24",
+      "options": [
+        {
+          "id": "mcp-csharp-sdk",
+          "label": "MCP C# SDK",
+          "description": "The official MCP SDK for C#, listed as Tier 1.",
+          "source": "https://modelcontextprotocol.io/docs/sdk",
+          "status": "supported"
+        },
+        {
+          "id": "mcp-typescript-sdk",
+          "label": "MCP TypeScript SDK",
+          "description": "The official MCP SDK for TypeScript, listed as Tier 1.",
+          "source": "https://modelcontextprotocol.io/docs/sdk",
+          "status": "supported"
+        },
+        {
+          "id": "mcp-python-sdk",
+          "label": "MCP Python SDK",
+          "description": "The official MCP SDK for Python, listed as Tier 1.",
+          "source": "https://modelcontextprotocol.io/docs/sdk",
+          "status": "supported"
+        }
+      ]
     }
   ],
   "profiles": [

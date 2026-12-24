@@ -3,12 +3,18 @@ using Cascade.Packaging;
 namespace Cascade.Planning.Package;
 
 /// <summary>Builds Markdown from document text. All free text is escaped so it cannot form links, HTML or structure.</summary>
-internal sealed class MarkdownText
+internal sealed partial class MarkdownText
 {
     private readonly System.Text.StringBuilder _text = new();
 
     /// <summary>Inline free text: characters with Markdown meaning are escaped; line breaks become spaces.</summary>
     public static string Text(string value) => Escape.Markdown(value);
+
+    /// <summary>
+    /// Free text that is a paragraph of its own. Besides the inline escapes, a list marker at the
+    /// start ("1.", "2)", "-" or "+") is escaped: those characters have a meaning only there.
+    /// </summary>
+    public static string Block(string value) => ListMarker().Replace(Escape.Markdown(value.TrimStart()), @"$1\$2");
 
     /// <summary>
     /// Designer text as a quoted inline string: escaped like <see cref="Text"/> and wrapped in curly
@@ -50,6 +56,9 @@ internal sealed class MarkdownText
 
         return Line();
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\d*)([.)+-])")]
+    private static partial System.Text.RegularExpressions.Regex ListMarker();
 
     public override string ToString() => _text.ToString().TrimEnd('\n') + "\n";
 }

@@ -10,7 +10,8 @@ import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import {
   addQualityRequirement, editorDecision, removeQualityRequirement, setPattern, updateQualityRequirement, type UserDecision,
 } from '~/studio/designCommands'
-import { COMPARATOR_LABEL, formatTarget, patternApplies, PATTERNS, QUALITY_ATTRIBUTE_LABEL, QUALITY_ATTRIBUTES, sameScope } from '~/studio/designLabels'
+import { COMPARATOR_LABEL, formatTarget, PATTERNS, QUALITY_ATTRIBUTE_LABEL, QUALITY_ATTRIBUTES, sameScope } from '~/studio/designLabels'
+import { patternOffered } from '~/studio/designOptions'
 import { statement } from '~/studio/fieldRules'
 import { describeDecision } from '~/studio/readiness'
 
@@ -28,7 +29,7 @@ const disabled = computed(() => !studio.editable.value)
 /** The scoped component's kind; undefined for the system or a group. */
 const scopeKind = computed(() => (props.scope.level === 'component' ? doc.value.nodes.find(n => n.id === props.scope.targetId)?.kind : undefined))
 /** Patterns offered for an attribute: those that fit the component, plus any already recorded on it. */
-const patternsFor = (attribute: QualityAttribute) => PATTERNS.filter(p => p.attribute === attribute && (patternApplies(p.value, scopeKind.value) || !!usedPattern(p.value)))
+const patternsFor = (attribute: QualityAttribute) => PATTERNS.filter(p => p.attribute === attribute && (patternOffered(p.value, scopeKind.value, doc.value) || !!usedPattern(p.value)))
 const headingId = useId()
 const fid = useId()
 

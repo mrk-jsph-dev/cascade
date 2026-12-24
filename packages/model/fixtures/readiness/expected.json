@@ -236,5 +236,20 @@
         "state": "unresolved"
       }
     ]
+  },
+  "ai-assistant": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 1,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "quality:qr-eval",
+        "state": "unresolved",
+        "target": {
+          "nodeId": "n-agent"
+        }
+      }
+    ]
   }
 }

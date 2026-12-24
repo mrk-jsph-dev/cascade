@@ -36,6 +36,26 @@ const types = await compile(schema, 'CascadeDocument', {
   style: { semi: false, singleQuote: true },
 })
 
+/**
+ * The schema without its titles and descriptions. Ajv embeds the schema objects it reads into the
+ * standalone module, and these two keywords only document the schema, so leaving them out makes the
+ * module the browser downloads smaller without changing what it accepts or reports. Names under
+ * `properties` and `$defs` are the document's own (a property can be called "description"), and
+ * `const`, `enum` and `required` hold plain values, so none of those are treated as keywords.
+ */
+function withoutProse(node) {
+  if (Array.isArray(node)) return node.map(withoutProse)
+  if (node === null || typeof node !== 'object') return node
+  return Object.fromEntries(Object.entries(node)
+    .filter(([key]) => key !== 'title' && key !== 'description')
+    .map(([key, value]) => {
+      if (key === 'properties' || key === '$defs') {
+        return [key, Object.fromEntries(Object.entries(value).map(([name, child]) => [name, withoutProse(child)]))]
+      }
+      return [key, key === 'const' || key === 'enum' || key === 'required' ? value : withoutProse(value)]
+    }))
+}
+
 // allErrors stays off: an untrusted document could otherwise produce one error object per invalid
 // element, and the first error is what the import dialog reports anyway.
 const ajv = new Ajv2020({
@@ -47,7 +67,22 @@ const ajv = new Ajv2020({
   allErrors: false,
   strict: true,
 })
-const standalone = standaloneCode(ajv, ajv.compile(schema))
+// Ajv2020 always tracks which properties and items were evaluated, for `unevaluatedProperties` and
+// `unevaluatedItems`, and passes dynamic anchors between functions, for `$dynamicRef`. The schema uses
+// none of these, so the tracking would only add size; a schema that starts to must not lose it.
+if (/"(?:unevaluated(?:Properties|Items)|\$dynamic(?:Ref|Anchor))":/.test(JSON.stringify(schema))) {
+  throw new Error('The schema uses a keyword that needs evaluation tracking or dynamic references.')
+}
+ajv.opts.unevaluated = false
+ajv.opts.dynamicRef = false
+
+// Each error names its place in the schema as well as in the document. describeSchemaError reports
+// only the document's, so the schema's is left out of the module.
+const compiled = standaloneCode(ajv, ajv.compile(withoutProse(schema)))
+const standalone = compiled.replace(/,schemaPath:"[^"]*"/g, '')
+if (standalone === compiled || standalone.includes('schemaPath')) {
+  throw new Error('Ajv wrote its error objects in a form this script does not know.')
+}
 
 const bundled = await build({
   stdin: { contents: standalone, resolveDir: root, sourcefile: 'validateDocument.standalone.js' },
@@ -65,7 +100,7 @@ const declaration = `${BANNER}import type { ErrorObject } from 'ajv'
 
 export interface DocumentValidator {
   (data: unknown): boolean
-  errors?: ErrorObject[] | null
+  errors?: Omit<ErrorObject, 'schemaPath'>[] | null
 }
 
 declare const validate: DocumentValidator

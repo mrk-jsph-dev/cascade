@@ -14,7 +14,8 @@
     "resilience": "Resilience",
     "observability": "Logging and telemetry",
     "testing": "Testing",
-    "api-documentation": "API documentation"
+    "api-documentation": "API documentation",
+    "ai-model": "AI model"
   },
   "pattern": {
     "timeout": "Timeout",
@@ -28,7 +29,14 @@
     "rate-limiting": "Rate limiting",
     "cache-aside": "Cache-aside",
     "cqrs": "CQRS",
-    "event-sourcing": "Event sourcing"
+    "event-sourcing": "Event sourcing",
+    "guardrails": "Guardrails",
+    "human-approval": "Human approval",
+    "least-privilege-tools": "Least-privilege tools",
+    "model-fallback": "Model fallback",
+    "token-budget": "Token budget",
+    "evaluation-suite": "Evaluation suite",
+    "retrieval-augmented-generation": "Retrieval-augmented generation"
   },
   "quality": {
     "performance-scaling": "Scalability",
@@ -66,6 +74,11 @@
     "mobileApp": "Mobile app",
     "cdn": "CDN",
     "identityProvider": "Identity provider",
+    "modelProvider": "Model provider",
+    "modelGateway": "Model gateway",
+    "vectorIndex": "Vector index",
+    "agent": "AI agent",
+    "toolServer": "Tool server",
     "custom": "Custom component"
   },
   "edgeKind": {

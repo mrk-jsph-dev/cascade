@@ -2,7 +2,7 @@
   "format": "cascade.architecture",
   "schemaVersion": 4,
   "id": "generated-40",
-  "name": "Generated 40 - [link](https://example.test)",
+  "name": "Generated 40 ![image](https://example.test/x.png)",
   "description": "Pipe | and \\ backslash",
   "style": null,
   "createdAt": "2026-12-24T00:00:00.000Z",
@@ -13,57 +13,18 @@
   },
   "nodes": [
     {
-      "kind": "identityProvider",
+      "kind": "modelProvider",
       "id": "g40-1",
-      "name": "Identity Provider",
-      "slug": "identity-provider",
+      "name": "Δεδομένα",
+      "slug": "component",
       "spec": {},
       "sim": {}
     },
     {
       "kind": "external",
-      "id": "g40-4",
+      "id": "g40-5",
       "name": "Orders",
       "slug": "orders",
-      "spec": {
-        "baseUrlEnvVar": "ORDERS_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
-      }
-    },
-    {
-      "kind": "database",
-      "id": "g40-7",
-      "name": "Database 2",
-      "slug": "database-2",
-      "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
-      }
-    },
-    {
-      "kind": "external",
-      "id": "g40-11",
-      "name": "External API",
-      "slug": "external-api",
       "spec": {
         "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
       },
@@ -77,24 +38,54 @@
       }
     },
     {
-      "kind": "objectStorage",
+      "kind": "trafficSource",
       "id": "g40-15",
-      "name": "Object Storage",
-      "slug": "object-storage",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
       "spec": {},
       "sim": {}
     },
     {
-      "kind": "mobileApp",
-      "id": "g40-21",
-      "name": "Mobile App",
-      "slug": "mobile-app",
-      "spec": {},
-      "sim": {}
+      "kind": "service",
+      "id": "g40-20",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
     },
     {
       "kind": "cache",
-      "id": "g40-25",
+      "id": "g40-23",
       "name": "Cache",
       "slug": "cache",
       "spec": {
@@ -111,30 +102,7 @@
       }
     }
   ],
-  "edges": [
-    {
-      "kind": "uses",
-      "id": "g40-19",
-      "source": {
-        "nodeId": "g40-1"
-      },
-      "target": {
-        "nodeId": "g40-15"
-      },
-      "spec": {}
-    },
-    {
-      "kind": "uses",
-      "id": "g40-20",
-      "source": {
-        "nodeId": "g40-1"
-      },
-      "target": {
-        "nodeId": "g40-4"
-      },
-      "spec": {}
-    }
-  ],
+  "edges": [],
   "groups": [],
   "contracts": [],
   "pages": [
@@ -146,38 +114,44 @@
         "nodes": [
           {
             "nodeId": "g40-1",
-            "x": 1027,
-            "y": 150
+            "x": 266,
+            "y": 83
           },
           {
-            "nodeId": "g40-4",
-            "x": 343,
-            "y": 167
-          },
-          {
-            "nodeId": "g40-7",
-            "x": 1544,
-            "y": 640
-          },
-          {
-            "nodeId": "g40-11",
-            "x": 1492,
-            "y": 248
+            "nodeId": "g40-5",
+            "x": 1138,
+            "y": 526
           },
           {
             "nodeId": "g40-15",
-            "x": 1432,
-            "y": 677
+            "x": 1036,
+            "y": 237
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g40-4",
+      "name": "Notifications",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g40-20",
+            "x": 1153,
+            "y": 398
           },
           {
-            "nodeId": "g40-21",
-            "x": 421,
-            "y": 815
-          },
-          {
-            "nodeId": "g40-25",
-            "x": 1474,
-            "y": 111
+            "nodeId": "g40-23",
+            "x": 315,
+            "y": 865
           }
         ],
         "groups": [],
@@ -189,13 +163,13 @@
       },
       "annotations": [
         {
-          "id": "g40-10",
+          "id": "g40-18",
           "shape": "note",
           "x": 0,
           "y": -200,
           "width": 160,
           "height": 80,
-          "text": "- [link](https://example.test)"
+          "text": "![image](https://example.test/x.png)"
         }
       ]
     }
@@ -207,7 +181,16 @@
         "name": "Baseline",
         "seed": 42,
         "durationMs": 60000,
-        "traffic": [],
+        "traffic": [
+          {
+            "id": "g40-17",
+            "sourceNodeId": "g40-15",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
         "faults": []
       }
     ],
@@ -248,51 +231,81 @@
     "applications": [],
     "technologies": [
       {
-        "id": "g40-14",
-        "capability": "authentication",
+        "id": "g40-10",
+        "capability": "ai-model",
         "scope": {
           "level": "component",
           "targetId": "g40-1"
         },
-        "choice": "keycloak",
+        "choice": "openai-api",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g40-9",
+        "pattern": "guardrails",
+        "scope": {
+          "level": "component",
+          "targetId": "g40-1"
+        },
+        "purpose": "Δεδομένα",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g40-8",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "g40-5"
+        },
+        "requirement": "Payments API",
+        "mechanisms": [
+          "A\"] --> B[\"x"
+        ],
+        "implementation": [],
+        "verification": [],
         "decision": {
           "status": "confirmed",
           "source": "user"
         }
       },
       {
-        "id": "g40-24",
-        "capability": "hosting",
+        "id": "g40-26",
+        "attribute": "security",
         "scope": {
-          "level": "component",
-          "targetId": "g40-11"
+          "level": "system"
         },
-        "choice": "local",
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      }
-    ],
-    "patterns": [],
-    "qualityRequirements": [
-      {
-        "id": "g40-18",
-        "attribute": "data-integrity",
-        "scope": {
-          "level": "component",
-          "targetId": "g40-7"
-        },
-        "requirement": "&lt;b&gt; entity",
+        "requirement": "A\"] --> B[\"x",
         "mechanisms": [],
         "implementation": [],
-        "verification": [],
+        "verification": [
+          "A\"] --> B[\"x"
+        ],
         "decision": {
           "status": "unresolved"
         }
       }
     ],
-    "decisions": [],
+    "decisions": [
+      {
+        "id": "g40-19",
+        "title": "Search",
+        "statement": "%%{init: {}}%%",
+        "rationale": "Tab\tand trailing space",
+        "status": "superseded",
+        "relatedIds": []
+      }
+    ],
     "constraints": [],
     "assumptions": [],
     "delivery": {

@@ -59,6 +59,18 @@ export class CommandHistory {
     return entry
   }
 
+  /**
+   * Puts `next` in place of the current state `current`, for a change that is not an edit. The
+   * entries on both sides of the current state must keep naming it: record() merges only commands
+   * that continue from the newest entry's `after`.
+   */
+  replaceState(current: CascadeDocument, next: CascadeDocument): void {
+    const last = this.past.at(-1)
+    if (last?.after === current) last.after = next
+    const following = this.future.at(-1)
+    if (following?.before === current) following.before = next
+  }
+
   /** Ends coalescing, so the next command starts a new undo step even with the same key. */
   seal(): void {
     const last = this.past.at(-1)

@@ -25,6 +25,7 @@ public static class PlanLabels
         CapabilityGroup.Observability => "Logging and telemetry",
         CapabilityGroup.Testing => "Testing",
         CapabilityGroup.ApiDocumentation => "API documentation",
+        CapabilityGroup.AiModel => "AI model",
         _ => throw new ArgumentOutOfRangeException(nameof(capability)),
     };
 
@@ -43,6 +44,13 @@ public static class PlanLabels
         EngineeringPattern.CacheAside => "Cache-aside",
         EngineeringPattern.Cqrs => "CQRS",
         EngineeringPattern.EventSourcing => "Event sourcing",
+        EngineeringPattern.Guardrails => "Guardrails",
+        EngineeringPattern.HumanApproval => "Human approval",
+        EngineeringPattern.LeastPrivilegeTools => "Least-privilege tools",
+        EngineeringPattern.ModelFallback => "Model fallback",
+        EngineeringPattern.TokenBudget => "Token budget",
+        EngineeringPattern.EvaluationSuite => "Evaluation suite",
+        EngineeringPattern.RetrievalAugmentedGeneration => "Retrieval-augmented generation",
         _ => throw new ArgumentOutOfRangeException(nameof(pattern)),
     };
 
@@ -96,6 +104,11 @@ public static class PlanLabels
         IdentityProviderNode => "Identity provider",
         ObjectStorageNode => "Object storage",
         CdnNode => "CDN",
+        ModelProviderNode => "Model provider",
+        ModelGatewayNode => "Model gateway",
+        VectorIndexNode => "Vector index",
+        AgentNode => "AI agent",
+        ToolServerNode => "Tool server",
         CustomNode => "Custom component",
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };

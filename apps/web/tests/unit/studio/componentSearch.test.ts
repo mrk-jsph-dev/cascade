@@ -37,6 +37,13 @@ describe('searchComponents', () => {
     ['bucket', 'objectStorage'],
     ['blob', 'objectStorage'],
     ['edge', 'cdn'],
+    ['LLM', 'modelProvider'],
+    ['llm', 'modelGateway'],
+    ['rag', 'vectorIndex'],
+    ['embeddings', 'vectorIndex'],
+    ['vector store', 'vectorIndex'],
+    ['MCP', 'toolServer'],
+    ['chatbot', 'agent'],
   ] as const)('maps "%s" to %s', (query, kind) => {
     expect(kinds(query)).toContain(kind)
   })

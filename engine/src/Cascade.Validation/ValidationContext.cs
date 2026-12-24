@@ -156,6 +156,11 @@ internal sealed class ValidationContext
         IdentityProviderNode => "identity provider",
         ObjectStorageNode => "object storage",
         CdnNode => "CDN",
+        ModelProviderNode => "model provider",
+        ModelGatewayNode => "model gateway",
+        VectorIndexNode => "vector index",
+        AgentNode => "AI agent",
+        ToolServerNode => "tool server",
         CustomNode => "custom component",
         _ => throw new ArgumentOutOfRangeException(nameof(node), node.GetType().Name, "Unknown node type."),
     };

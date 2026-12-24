@@ -25,6 +25,16 @@ export interface HistoryState {
   redo?: string
 }
 
+/**
+ * Whether two states of a document differ at most in their save time. Documents are immutable and
+ * edits share every part they did not change, so comparing the parts by identity is exact.
+ */
+export function sameContent(a: CascadeDocument, b: CascadeDocument): boolean {
+  if (a === b) return true
+  const keys = Object.keys(a) as Array<keyof CascadeDocument>
+  return keys.length === Object.keys(b).length && keys.every(key => key === 'updatedAt' || a[key] === b[key])
+}
+
 export class DocumentStore {
   readonly document: ShallowRef<CascadeDocument>
   /** Labels of the commands undo and redo would apply; undefined when there is none. */
@@ -76,6 +86,18 @@ export class DocumentStore {
     if (!entry) return false
     this.commit(entry.after)
     return { pageId: entry.pageId }
+  }
+
+  /**
+   * Records when `saved` was written, so the open document equals the stored copy. It is not an
+   * edit: there is no undo step and onChange is not called, which would save again. Does nothing
+   * when the document changed while it was being saved; the save that follows records its own time.
+   */
+  markSaved(saved: CascadeDocument, updatedAt: string): void {
+    if (this.document.value !== saved || saved.updatedAt === updatedAt) return
+    const stamped = { ...saved, updatedAt }
+    this.history.replaceState(saved, stamped)
+    this.document.value = stamped
   }
 
   /** Ends the current coalescing run, e.g. when an inspector field loses focus. */

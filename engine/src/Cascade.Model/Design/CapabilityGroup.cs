@@ -64,4 +64,8 @@ public enum CapabilityGroup
     /// <summary>API description and documentation.</summary>
     [JsonStringEnumMemberName("api-documentation")]
     ApiDocumentation,
+
+    /// <summary>AI model service.</summary>
+    [JsonStringEnumMemberName("ai-model")]
+    AiModel,
 }

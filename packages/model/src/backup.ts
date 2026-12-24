@@ -7,19 +7,13 @@
 import type { CascadeDocument } from './generated/types'
 import { timestamp, type Provenance } from './documents'
 import { importDocument, jsonDepth, utf8Length, type ImportResult } from './importDocument'
-import { MAX_JSON_DEPTH } from './limits'
+import { MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, MAX_JSON_DEPTH } from './limits'
 
 /** Value of the `format` field that identifies a Cascade backup. */
 export const BACKUP_FORMAT = 'cascade.backup'
 
 /** Current backup envelope version. */
 export const BACKUP_FORMAT_VERSION = 1
-
-/** Largest accepted backup file, in bytes of UTF-8 text. */
-export const MAX_BACKUP_BYTES = 64 * 1024 * 1024
-
-/** Most documents one backup may hold. */
-export const MAX_BACKUP_DOCUMENTS = 500
 
 /** The envelope nests each document two levels deeper: root object, then the documents array. */
 const BACKUP_DEPTH_OVERHEAD = 2

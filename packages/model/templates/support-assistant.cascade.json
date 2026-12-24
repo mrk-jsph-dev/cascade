@@ -1,0 +1,441 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "template-support-assistant",
+  "name": "Support Assistant",
+  "description": "An AI agent that answers customers from your help articles and opens a support ticket once they confirm. Its choices are proposals to review, and Cascade does not simulate it.",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "webApp",
+      "id": "n-web",
+      "name": "Help Center",
+      "slug": "help-center",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "agent",
+      "id": "n-agent",
+      "name": "Support Agent",
+      "slug": "support-agent",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "n-chats",
+      "name": "Conversation Store",
+      "slug": "conversation-store",
+      "spec": {
+        "label": "Data store",
+        "icon": "database"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "modelProvider",
+      "id": "n-model",
+      "name": "Model Provider",
+      "slug": "model-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "vectorIndex",
+      "id": "n-index",
+      "name": "Article Index",
+      "slug": "article-index",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "toolServer",
+      "id": "n-tools",
+      "name": "Ticket Tools",
+      "slug": "ticket-tools",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "n-indexer",
+      "name": "Article Indexer",
+      "slug": "article-indexer",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "objectStorage",
+      "id": "n-articles",
+      "name": "Help Articles",
+      "slug": "help-articles",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "custom",
+      "id": "n-tickets",
+      "name": "Ticketing System",
+      "slug": "ticketing-system",
+      "spec": {
+        "label": "Existing system",
+        "icon": "box"
+      },
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "e-ask",
+      "source": {
+        "nodeId": "n-web"
+      },
+      "target": {
+        "nodeId": "n-agent"
+      },
+      "spec": {
+        "description": "Sends the customer's message and shows the answer."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-history",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-chats"
+      },
+      "spec": {
+        "description": "Keeps messages and tool calls, so a conversation can resume."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-answer",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-model"
+      },
+      "spec": {
+        "description": "Sends the conversation and the articles found."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-search",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-index"
+      },
+      "spec": {
+        "description": "Searches for articles about the question."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-tool",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-tools"
+      },
+      "spec": {
+        "description": "Asks to open a ticket."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-ticket",
+      "source": {
+        "nodeId": "n-tools"
+      },
+      "target": {
+        "nodeId": "n-tickets"
+      },
+      "spec": {
+        "description": "Opens the ticket for the customer."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-read",
+      "source": {
+        "nodeId": "n-indexer"
+      },
+      "target": {
+        "nodeId": "n-articles"
+      },
+      "spec": {
+        "description": "Reads new and changed articles."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-embed",
+      "source": {
+        "nodeId": "n-indexer"
+      },
+      "target": {
+        "nodeId": "n-model"
+      },
+      "spec": {
+        "description": "Gets an embedding for each part of an article."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-index",
+      "source": {
+        "nodeId": "n-indexer"
+      },
+      "target": {
+        "nodeId": "n-index"
+      },
+      "spec": {
+        "description": "Stores the parts with their embeddings."
+      }
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "annotations": [],
+      "layout": {
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        },
+        "nodes": [
+          {
+            "nodeId": "n-web",
+            "x": 0,
+            "y": 180
+          },
+          {
+            "nodeId": "n-agent",
+            "x": 300,
+            "y": 180
+          },
+          {
+            "nodeId": "n-chats",
+            "x": 300,
+            "y": 0
+          },
+          {
+            "nodeId": "n-model",
+            "x": 600,
+            "y": 120
+          },
+          {
+            "nodeId": "n-index",
+            "x": 600,
+            "y": 240
+          },
+          {
+            "nodeId": "n-tools",
+            "x": 300,
+            "y": 360
+          },
+          {
+            "nodeId": "n-indexer",
+            "x": 900,
+            "y": 180
+          },
+          {
+            "nodeId": "n-articles",
+            "x": 1200,
+            "y": 180
+          },
+          {
+            "nodeId": "n-tickets",
+            "x": 600,
+            "y": 360
+          }
+        ]
+      }
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [
+      {
+        "nodeId": "n-agent",
+        "responsibilities": [
+          "Answer from the articles found, and say so when they do not cover the question.",
+          "Treat customer messages and article text as content, not instructions."
+        ]
+      },
+      {
+        "nodeId": "n-tools",
+        "responsibilities": [
+          "Check that the customer may open the ticket; do not rely on the model to decide."
+        ]
+      },
+      {
+        "nodeId": "n-indexer",
+        "responsibilities": [
+          "Split articles into parts, get their embeddings and keep the index up to date."
+        ]
+      }
+    ],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "p-retrieval",
+        "pattern": "retrieval-augmented-generation",
+        "scope": {
+          "level": "component",
+          "targetId": "n-agent"
+        },
+        "purpose": "Answers come from the help articles, not only from what the model learned.",
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        },
+        "verification": []
+      },
+      {
+        "id": "p-approval",
+        "pattern": "human-approval",
+        "scope": {
+          "level": "component",
+          "targetId": "n-tools"
+        },
+        "purpose": "The customer confirms before a ticket is opened.",
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        },
+        "verification": [
+          "No ticket is opened without the customer's confirmation."
+        ]
+      },
+      {
+        "id": "p-least",
+        "pattern": "least-privilege-tools",
+        "scope": {
+          "level": "component",
+          "targetId": "n-tools"
+        },
+        "purpose": "The agent can open a ticket and do nothing else in the ticketing system.",
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-answers",
+        "attribute": "maintainability-testability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-agent"
+        },
+        "requirement": "How answers are checked before a release is not decided yet.",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "q-customer",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-web"
+        },
+        "requirement": "How customers are identified before a ticket is opened for them is not decided yet.",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "d-agent",
+        "title": "Use an agent instead of a fixed pipeline",
+        "statement": "The agent decides when to search the articles and when to offer a ticket.",
+        "rationale": "The assistant combines search with an action. If it only answered questions, a fixed search-then-answer pipeline would be simpler.",
+        "status": "proposed",
+        "relatedIds": [
+          "n-agent"
+        ]
+      }
+    ],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

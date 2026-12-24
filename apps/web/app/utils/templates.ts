@@ -1,16 +1,19 @@
-// Templates offered in the gallery: a minimal starter, then curated example architectures. Each
+// Templates offered in the gallery: a minimal starter, two AI designs, then curated example architectures. Each
 // document is validated (schema, references, outbox usage in the examples) by the @cascade/model
-// test suite; the engine's StarterTemplateTests record what the starter reports and leaves open.
+// test suite; the engine's StarterTemplateTests and AiTemplateTests record what the first three
+// report and leave open.
 import type { CascadeDocument } from '@cascade/model'
+import documentExtraction from '@cascade/model/templates/document-extraction.cascade.json'
 import ecommerce from '@cascade/model/examples/ecommerce.cascade.json'
 import flashSale from '@cascade/model/examples/flash-sale.cascade.json'
 import notifications from '@cascade/model/examples/notifications.cascade.json'
 import wallet from '@cascade/model/examples/wallet.cascade.json'
 import starter from '@cascade/model/templates/starter.cascade.json'
+import supportAssistant from '@cascade/model/templates/support-assistant.cascade.json'
 
 export interface ArchitectureTemplate {
   id: string
-  /** A docs page that walks through the template; the starter has none. */
+  /** A docs page that walks through the template; the starter and the AI designs have none. */
   guidePath?: string
   tags: string[]
   document: CascadeDocument
@@ -22,6 +25,8 @@ const asDocument = (value: unknown) => value as CascadeDocument
 
 export const TEMPLATES: readonly ArchitectureTemplate[] = [
   { id: 'starter', tags: ['Starter', 'Open decisions'], document: asDocument(starter) },
+  { id: 'support-assistant', tags: ['AI agent', 'Not simulated', 'Open decisions'], document: asDocument(supportAssistant) },
+  { id: 'document-extraction', tags: ['AI model', 'Not simulated', 'Open decisions'], document: asDocument(documentExtraction) },
   { id: 'ecommerce', guidePath: '/docs/pattern-ecommerce', tags: ['Messaging', 'Simulation', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
   { id: 'flash-sale', guidePath: '/docs/pattern-flash-sale', tags: ['Messaging', 'Simulation', 'Burst traffic', 'Rate limiting'], document: asDocument(flashSale) },
   { id: 'wallet', guidePath: '/docs/pattern-digital-wallet', tags: ['Messaging', 'Simulation', 'Ledger', 'Outbox'], document: asDocument(wallet) },
