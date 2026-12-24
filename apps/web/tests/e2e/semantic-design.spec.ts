@@ -34,6 +34,8 @@ async function openWallet(page: Page, width = 1440): Promise<void> {
 
 const node = (page: Page, name: string) => page.locator('.vue-flow__node-arch', { hasText: name })
 const publishEdge = (page: Page) => page.locator('.vue-flow__edge[aria-label^="Publish connection"]')
+// Clicks the line itself: Firefox reports a larger box for the edge group, whose middle is empty canvas.
+const selectPublishEdge = (page: Page) => publishEdge(page).locator('.vue-flow__edge-interaction').click({ force: true })
 const inspector = (page: Page, surface: 'complementary' | 'dialog' = 'complementary') => page.getByRole(surface, { name: 'Details' })
 const transform = (page: Page) => page.locator('.vue-flow__viewport').evaluate(el => getComputedStyle(el).transform)
 
@@ -57,7 +59,7 @@ test('one sidebar holds Details, Review and Quality; the review badge sits in th
 
 test('the connection popover edits meaning in place, closes with Escape and returns focus', async ({ page }) => {
   await openWallet(page)
-  await publishEdge(page).click({ force: true })
+  await selectPublishEdge(page)
   const edit = page.getByRole('button', { name: 'Edit connection Publish' })
   await edit.click()
   const popover = page.getByRole('dialog', { name: 'Connection' })
@@ -304,7 +306,7 @@ test('the design review lists open decisions that focus their target and keeps p
 for (const width of [850, 320]) {
   test(`at ${width} px the popovers become dialogs or in-drawer views, one at a time`, async ({ page }) => {
     await openWallet(page, width)
-    await publishEdge(page).click({ force: true })
+    await selectPublishEdge(page)
     const edit = page.getByRole('button', { name: 'Edit connection Publish' })
     await edit.click()
     const dialog = page.getByRole('dialog', { name: 'Connection' })
