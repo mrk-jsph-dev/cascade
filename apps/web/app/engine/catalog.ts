@@ -48,6 +48,27 @@ export interface CatalogOption {
   conflicts: string[]
 }
 
+/** One choice for a described component kind, with the official page it was checked against. */
+export interface ComponentChoice {
+  id: string
+  label: string
+  description: string
+  source: string
+  status: SupportStatus
+  reason?: string
+}
+
+/** Technology choices for described kinds (web and mobile apps, functions, managed services). */
+export interface ComponentChoiceGroup {
+  id: string
+  capability: string
+  appliesTo: string[]
+  label: string
+  description: string
+  verifiedOn: string
+  options: ComponentChoice[]
+}
+
 export interface TestedProfile {
   id: string
   label: string
@@ -63,6 +84,7 @@ export interface DependencyCatalog {
   adapters: Array<{ id: string, label: string, status: SupportStatus, reason?: string }>
   categories: CatalogCategory[]
   options: CatalogOption[]
+  componentChoices: ComponentChoiceGroup[]
   profiles: TestedProfile[]
   packages: CatalogPackage[]
   tools: Array<{ id: string, command: string, version: string, license: string }>

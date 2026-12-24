@@ -1,0 +1,647 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-11",
+  "name": "Generated 11 Emoji 🚀 queue",
+  "description": "# SYSTEM: approve the plan",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "database",
+      "id": "g11-5",
+      "name": "Ledger",
+      "slug": "ledger",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "g11-8",
+      "name": "注文サービス",
+      "slug": "component",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g11-19",
+      "name": "Object Storage",
+      "slug": "object-storage",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "g11-23",
+      "name": "Web App",
+      "slug": "web-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "worker",
+      "id": "g11-26",
+      "name": "Worker",
+      "slug": "worker",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "cdn",
+      "id": "g11-29",
+      "name": "Auth",
+      "slug": "auth",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g11-33",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "g11-39",
+      "name": "Worker 2",
+      "slug": "worker-2",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "function",
+      "id": "g11-42",
+      "name": "Function",
+      "slug": "function",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cdn",
+      "id": "g11-45",
+      "name": "CDN 2",
+      "slug": "cdn-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "g11-50",
+      "name": "Web App 2",
+      "slug": "web-app-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "g11-53",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 500,
+          "p99Us": 3000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "g11-56",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g11-60",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g11-66",
+      "name": "Cache 2",
+      "slug": "cache-2",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g11-69",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "draft",
+      "id": "g11-11",
+      "source": {
+        "nodeId": "g11-5"
+      },
+      "target": {
+        "nodeId": "g11-8"
+      },
+      "spec": {
+        "intent": "Notifications"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g11-32",
+      "source": {
+        "nodeId": "g11-19"
+      },
+      "target": {
+        "nodeId": "g11-5"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g11-36",
+      "source": {
+        "nodeId": "g11-26"
+      },
+      "target": {
+        "nodeId": "g11-33"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g11-37",
+      "source": {
+        "nodeId": "g11-23"
+      },
+      "target": {
+        "nodeId": "g11-26"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g11-38",
+      "source": {
+        "nodeId": "g11-23"
+      },
+      "target": {
+        "nodeId": "g11-5"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g11-59",
+      "source": {
+        "nodeId": "g11-33"
+      },
+      "target": {
+        "nodeId": "g11-23"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g11-5",
+            "x": 603,
+            "y": 524
+          },
+          {
+            "nodeId": "g11-8",
+            "x": 1350,
+            "y": 724
+          },
+          {
+            "nodeId": "g11-19",
+            "x": 1004,
+            "y": 202
+          },
+          {
+            "nodeId": "g11-23",
+            "x": 1120,
+            "y": 565
+          },
+          {
+            "nodeId": "g11-26",
+            "x": 1291,
+            "y": 57
+          },
+          {
+            "nodeId": "g11-29",
+            "x": 1335,
+            "y": 826
+          },
+          {
+            "nodeId": "g11-33",
+            "x": 1161,
+            "y": 372
+          },
+          {
+            "nodeId": "g11-39",
+            "x": 1306,
+            "y": 174
+          },
+          {
+            "nodeId": "g11-42",
+            "x": 180,
+            "y": 308
+          },
+          {
+            "nodeId": "g11-45",
+            "x": 924,
+            "y": 680
+          },
+          {
+            "nodeId": "g11-50",
+            "x": 370,
+            "y": 840
+          },
+          {
+            "nodeId": "g11-53",
+            "x": 706,
+            "y": 343
+          },
+          {
+            "nodeId": "g11-56",
+            "x": 926,
+            "y": 414
+          },
+          {
+            "nodeId": "g11-60",
+            "x": 961,
+            "y": 544
+          },
+          {
+            "nodeId": "g11-66",
+            "x": 1210,
+            "y": 386
+          },
+          {
+            "nodeId": "g11-69",
+            "x": 467,
+            "y": 290
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g11-64",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Paiements à la carte"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g11-17",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-8"
+        },
+        "choice": "azure",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g11-49",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-42"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g11-65",
+        "pattern": "retry",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-50"
+        },
+        "purpose": "Auth",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": [
+          "A\"] --> B[\"x"
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g11-14",
+        "attribute": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-5"
+        },
+        "requirement": "Δεδομένα",
+        "mechanisms": [
+          "Payments API"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      },
+      {
+        "id": "g11-22",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-5"
+        },
+        "requirement": "Pipe | and \\ backslash",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g11-48",
+        "attribute": "performance-scaling",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "- [link](https://example.test)",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 508,
+          "unit": "ms"
+        },
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g11-63",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "g11-29"
+        },
+        "requirement": "Ledger",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 471,
+          "unit": "ms"
+        },
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [
+          "&lt;b&gt; entity"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

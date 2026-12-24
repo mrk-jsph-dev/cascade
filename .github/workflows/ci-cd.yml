@@ -3,6 +3,12 @@
 # AZURE_STATIC_WEB_APPS_API_TOKEN is an environment secret, so it is readable only after the
 # owner approves. It deploys the "static-site" artifact that CI built and tested, unchanged;
 # Static Web Apps only uploads files and never builds or runs server code.
+#
+# Releases: the version comes from apps/web/package.json (semantic versioning, MAJOR.MINOR.PATCH).
+# Before the deploy, "release-version" refuses a version that is not higher than the latest v*
+# tag; a redeploy of an already released commit deploys without a new release. After a
+# successful deploy, "release" tags the commit v<version> and creates a GitHub release with
+# notes generated from the merged pull requests.
 name: ci-cd
 
 on:
@@ -24,9 +30,32 @@ jobs:
       contents: read
       security-events: write
 
+  release-version:
+    name: Check the release version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      action: ${{ steps.version.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: version
+        run: node apps/web/scripts/release-version.mjs
+
   deploy:
     name: Deploy to Azure Static Web Apps
-    needs: ci
+    needs: [ci, release-version]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -51,3 +80,19 @@ jobs:
           output_location: ""
           skip_app_build: true
           skip_api_build: true
+
+  release:
+    name: Create the GitHub release
+    needs: [release-version, deploy]
+    if: needs.release-version.outputs.action == 'create'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the deployed commit and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-version.outputs.tag }}
+          VERSION: ${{ needs.release-version.outputs.version }}
+        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Cascade $VERSION" --generate-notes

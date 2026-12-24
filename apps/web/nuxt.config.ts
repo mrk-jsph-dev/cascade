@@ -10,6 +10,18 @@ const includeDevPages = process.env.CASCADE_DEV_PAGES === '1'
 // Versions recorded in each new document's createdWith. Read at build time so the values in the
 // bundle always match the sources it was built from.
 const appVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
+/**
+ * The production origin, for canonical links, Open Graph URLs and the sitemap. It comes from the
+ * build environment because the deployment's host name is not part of the source; without it
+ * those absolute URLs are left out rather than guessed.
+ */
+const siteUrl = (() => {
+  const value = process.env.CASCADE_SITE_URL?.trim()
+  if (!value) return ''
+  const url = new URL(value)
+  if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) throw new Error(`CASCADE_SITE_URL must be an https origin, got ${value}`)
+  return url.origin
+})()
 const engineVersion = /<Version>([^<]+)<\/Version>/.exec(readFileSync(new URL('../../engine/Directory.Build.props', import.meta.url), 'utf8'))?.[1]
 if (!engineVersion) throw new Error('engine/Directory.Build.props must declare <Version>.')
 
@@ -37,7 +49,7 @@ export default defineNuxtConfig({
     },
   },
   css: ['~/assets/css/main.css'],
-  runtimeConfig: { public: { appVersion, engineVersion } },
+  runtimeConfig: { public: { appVersion, engineVersion, siteUrl } },
   routeRules: {
     '/app/**': { ssr: false },
     '/dev/**': { ssr: false },

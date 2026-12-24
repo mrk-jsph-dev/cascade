@@ -40,7 +40,7 @@ export interface KindDefinition {
 }
 
 const SIMULATED_SECTIONS: readonly InspectorSection[] = ['technology', 'requirements', 'general', 'capacity', 'structure', 'channels', 'simulation', 'resilience', 'operations', 'pages', 'identity', 'danger']
-const DESCRIBED_SECTIONS: readonly InspectorSection[] = ['requirements', 'general', 'pages', 'identity', 'danger']
+const DESCRIBED_SECTIONS: readonly InspectorSection[] = ['technology', 'requirements', 'general', 'pages', 'identity', 'danger']
 
 /** In palette order. */
 export const KIND_DEFINITIONS: readonly KindDefinition[] = [
@@ -56,7 +56,7 @@ export const KIND_DEFINITIONS: readonly KindDefinition[] = [
   { kind: 'mobileApp', label: 'Mobile app', phrase: 'a mobile app', description: 'An app people install on a phone or tablet (not simulated)', defaultName: 'Mobile App', tone: 'neutral', group: 'Clients and edge', icon: 'smartphone', simulated: false, inspector: DESCRIBED_SECTIONS },
   { kind: 'cdn', label: 'CDN', phrase: 'a CDN', description: 'Serves cached content from locations near users (not simulated)', defaultName: 'CDN', tone: 'neutral', group: 'Clients and edge', icon: 'network', simulated: false, inspector: DESCRIBED_SECTIONS },
   { kind: 'identityProvider', label: 'Identity provider', phrase: 'an identity provider', description: 'Signs users in and issues tokens (not simulated)', defaultName: 'Identity Provider', tone: 'neutral', group: 'Clients and edge', icon: 'keyRound', simulated: false, inspector: DESCRIBED_SECTIONS },
-  { kind: 'trafficSource', label: 'Traffic source', phrase: 'a traffic source', description: 'Sends simulated requests; used only in simulation', defaultName: 'Traffic Source', tone: 'neutral', group: 'Other', icon: 'activity', simulated: true, inspector: SIMULATED_SECTIONS.filter(s => s !== 'technology') },
+  { kind: 'trafficSource', label: 'Traffic source', phrase: 'a traffic source', description: 'Sends simulated requests; used only in simulation', defaultName: 'Traffic Source', tone: 'neutral', group: 'Other', icon: 'activity', simulated: true, inspector: SIMULATED_SECTIONS.filter(s => s !== 'technology' && s !== 'requirements') },
   { kind: 'external', label: 'External API', phrase: 'an external dependency', description: 'A service someone else runs, such as a payment provider', defaultName: 'External API', tone: 'neutral', group: 'Other', icon: 'globe', simulated: true, inspector: SIMULATED_SECTIONS },
   { kind: 'custom', label: 'Custom component', phrase: 'a custom component', description: 'Anything else: name it and pick an icon. Exported as custom (not simulated)', defaultName: 'Component', tone: 'neutral', group: 'Other', icon: 'box', simulated: false, inspector: ['requirements', 'general', 'custom', 'pages', 'identity', 'danger'] },
 ]

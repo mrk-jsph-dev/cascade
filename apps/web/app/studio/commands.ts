@@ -3,7 +3,7 @@
 // command and hand it to the DocumentStore, which records it for undo/redo.
 import { createId } from '@cascade/model'
 import type {
-  ArchitectureStyle, CascadeDocument, Channel, ColorToken, Contract, Decision, Edge, HttpTrigger, Node, NodeKind, Operation, OperationStep, Scenario,
+  ArchitectureStyle, CascadeDocument, Channel, ColorToken, Contract, Decision, Edge, HttpTrigger, LabelStyle, Node, NodeKind, Operation, OperationStep, Scenario, ShapeStyle,
 } from '@cascade/model'
 import { checkConnection, checkDraftConnection, edgeChannelId } from './connectionRules'
 import {
@@ -11,6 +11,7 @@ import {
   replaceOperation, setPositions, slugify, toIdentifier, uniqueName, uniqueSlug, withGroupId,
 } from './documentEdits'
 import { createDraftEdge, createEdge, createNode, DEFAULT_NODE_NAME, defaultChannel } from './nodeDefaults'
+import { canonicalGroup, canonicalNode, mergeLabelStyle, mergeShapeStyle } from './styles'
 
 export interface Command {
   /** Shown in the undo/redo tooltips, e.g. "Add Service". */
@@ -57,7 +58,7 @@ export function addNode(kind: NodeKind, position: { x: number, y: number }, newI
 }
 
 // A traffic source exists to generate load, so it starts with a profile in the active scenario.
-function withDefaultTraffic(doc: CascadeDocument, sourceNodeId: string, trafficId: string): CascadeDocument {
+export function withDefaultTraffic(doc: CascadeDocument, sourceNodeId: string, trafficId: string): CascadeDocument {
   const activeId = doc.simulation.activeScenarioId
   const scenarios = doc.simulation.scenarios.map(scenario => scenario.id === activeId && scenario.traffic.length < 16
     ? { ...scenario, traffic: [...scenario.traffic, { id: trafficId, sourceNodeId, pattern: { type: 'constant' as const, rps: DEFAULT_TRAFFIC_RPS } }] }
@@ -307,10 +308,27 @@ export function deleteElements(selection: Selection & { annotationIds?: readonly
 
 /** Sets or clears a component's color, keeping the schema's property order (color follows groupId). */
 export function setNodeColor(nodeId: string, color: ColorToken | undefined): Command {
-  return updateNode(nodeId, color ? 'Change color' : 'Use default color', (node) => {
-    const { kind, id, name, slug, groupId, spec, sim } = node
-    return { kind, id, name, slug, ...(groupId === undefined ? {} : { groupId }), ...(color ? { color } : {}), spec, sim } as Node
-  })
+  return updateNode(nodeId, color ? 'Change color' : 'Use default color', node => canonicalNode(node, { color: color ?? null }))
+}
+
+/** Changes how the names of these components are drawn (size, bold, italic), as one step. */
+export function setNodeLabelStyle(nodeIds: readonly string[], change: { [K in keyof LabelStyle]?: LabelStyle[K] | null }): Command {
+  const ids = new Set(nodeIds)
+  return {
+    label: 'Change text style',
+    apply: doc => ({ ...doc, nodes: doc.nodes.map(n => (ids.has(n.id) ? canonicalNode(n, { style: mergeLabelStyle(n.style, change) ?? null }) : n)) }),
+  }
+}
+
+/** Changes how a group's frame and name are drawn, as one step. Arrowheads do not apply to a group. */
+export function setGroupStyle(groupId: string, change: { [K in keyof ShapeStyle]?: ShapeStyle[K] | null }): Command {
+  return {
+    label: 'Change group style',
+    apply(doc) {
+      if (!doc.groups.some(g => g.id === groupId)) throw new CommandError('That group no longer exists.')
+      return { ...doc, groups: doc.groups.map(g => (g.id === groupId ? canonicalGroup(g, mergeShapeStyle(g.style, { ...change, arrowheads: undefined })) : g)) }
+    },
+  }
 }
 
 export function groupNodes(nodeIds: readonly string[], newId: IdSource = createId): { command: Command, groupId: string } {
@@ -342,11 +360,28 @@ export function ungroup(groupId: string): Command {
   }
 }
 
+/**
+ * Moves a group as one: every member shown on the page moves by the offset (the frame refits to
+ * them), in one undo step. Membership does not change.
+ */
+export function moveGroup(groupId: string, dx: number, dy: number, pageId?: string): Command {
+  return {
+    label: 'Move group',
+    apply(doc) {
+      if (!doc.groups.some(g => g.id === groupId)) throw new CommandError('That group no longer exists.')
+      if (dx === 0 && dy === 0) return doc
+      const members = new Set(doc.nodes.filter(n => n.groupId === groupId).map(n => n.id))
+      const positions = layoutOf(doc, pageId).nodes.filter(p => members.has(p.nodeId)).map(p => ({ nodeId: p.nodeId, x: p.x + dx, y: p.y + dy }))
+      return setPositions(doc, positions, pageId)
+    },
+  }
+}
+
 export function renameGroup(groupId: string, name: string): Command {
   return {
     label: 'Rename group',
     coalesceKey: `group:${groupId}:name`,
-    apply: doc => ({ ...doc, groups: doc.groups.map(g => (g.id === groupId ? { ...g, name } : g)) }),
+    apply: doc => ({ ...doc, groups: doc.groups.map(g => (g.id === groupId ? canonicalGroup({ ...g, name }, g.style) : g)) }),
   }
 }
 

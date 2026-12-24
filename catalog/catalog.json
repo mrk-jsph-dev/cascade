@@ -208,6 +208,279 @@
       "conflicts": []
     }
   ],
+  "componentChoices": [
+    {
+      "id": "web-framework",
+      "capability": "language-framework",
+      "appliesTo": [
+        "webApp"
+      ],
+      "label": "Framework",
+      "description": "The framework the web app is built with. Labels name the current major line; check the linked page for the latest release.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "react",
+          "label": "React 19",
+          "description": "A library for building user interfaces from components, usually written in TypeScript. React publishes no end-of-support dates for its versions.",
+          "source": "https://react.dev/versions",
+          "status": "supported"
+        },
+        {
+          "id": "vue",
+          "label": "Vue 3.5",
+          "description": "A progressive framework with single-file components. Vue 2 reached end of life on 31 December 2023.",
+          "source": "https://vuejs.org/about/releases",
+          "status": "supported"
+        },
+        {
+          "id": "angular",
+          "label": "Angular 22",
+          "description": "A full framework written in TypeScript, with its own CLI, router and forms. The support window of each major version is published on its releases page.",
+          "source": "https://angular.dev/reference/releases",
+          "status": "supported"
+        },
+        {
+          "id": "svelte",
+          "label": "Svelte 5",
+          "description": "A compiler-based framework; SvelteKit adds routing and server rendering.",
+          "source": "https://github.com/sveltejs/svelte/releases",
+          "status": "supported"
+        },
+        {
+          "id": "blazor-webassembly",
+          "label": "Blazor WebAssembly (.NET 10)",
+          "description": "C# components that run in the browser on WebAssembly. .NET 10 is a long-term support release, supported until 14 November 2028.",
+          "source": "https://dotnet.microsoft.com/platform/support/policy/dotnet-core",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "web-hosting",
+      "capability": "hosting",
+      "appliesTo": [
+        "webApp"
+      ],
+      "label": "Hosting",
+      "description": "Where the web app's files are served from.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "azure-static-web-apps",
+          "label": "Azure Static Web Apps",
+          "description": "Hosting for static front ends, with global distribution and built-in GitHub Actions deployment.",
+          "source": "https://learn.microsoft.com/azure/static-web-apps/overview",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "mobile-framework",
+      "capability": "language-framework",
+      "appliesTo": [
+        "mobileApp"
+      ],
+      "label": "Framework",
+      "description": "How the mobile app is built.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "swiftui",
+          "label": "SwiftUI (Swift 6, iOS)",
+          "description": "Apple's declarative UI framework for iOS and iPadOS apps, built with Xcode.",
+          "source": "https://developer.apple.com/xcode/swiftui/",
+          "status": "supported"
+        },
+        {
+          "id": "jetpack-compose",
+          "label": "Jetpack Compose (Kotlin, Android)",
+          "description": "Android's recommended toolkit for building native UI, written in Kotlin.",
+          "source": "https://developer.android.com/compose",
+          "status": "supported"
+        },
+        {
+          "id": "flutter",
+          "label": "Flutter 3",
+          "description": "A cross-platform UI toolkit: one Dart codebase for iOS and Android.",
+          "source": "https://docs.flutter.dev/release/release-notes",
+          "status": "supported"
+        },
+        {
+          "id": "react-native",
+          "label": "React Native",
+          "description": "Native iOS and Android apps written with React in TypeScript or JavaScript. Only the latest releases are supported; see the versions page.",
+          "source": "https://reactnative.dev/versions",
+          "status": "supported"
+        },
+        {
+          "id": "dotnet-maui",
+          "label": ".NET MAUI (.NET 10)",
+          "description": "Cross-platform native apps in C# and XAML for iOS, Android, Windows and macOS.",
+          "source": "https://dotnet.microsoft.com/platform/support/policy/maui",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "function-runtime",
+      "capability": "language-framework",
+      "appliesTo": [
+        "function"
+      ],
+      "label": "Language and runtime",
+      "description": "What the function's code is written in.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "azure-functions-dotnet-isolated",
+          "label": "C# · .NET 10 (isolated worker)",
+          "description": "Azure Functions runs .NET 10 only in the isolated worker model; the in-process model does not support .NET 10.",
+          "source": "https://learn.microsoft.com/azure/azure-functions/dotnet-isolated-process-guide",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "function-hosting",
+      "capability": "hosting",
+      "appliesTo": [
+        "function"
+      ],
+      "label": "Hosting",
+      "description": "Where the function runs.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "azure-functions-flex-consumption",
+          "label": "Azure Functions (Flex Consumption)",
+          "description": "Event-driven serverless hosting that scales with demand.",
+          "source": "https://learn.microsoft.com/azure/azure-functions/flex-consumption-plan",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "identity-service",
+      "capability": "authentication",
+      "appliesTo": [
+        "identityProvider"
+      ],
+      "label": "Identity service",
+      "description": "The product that signs users in and issues tokens.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "microsoft-entra-id",
+          "label": "Microsoft Entra ID",
+          "description": "Sign-in for an organization's employees and partners; formerly Azure Active Directory.",
+          "source": "https://learn.microsoft.com/entra/fundamentals/whatis",
+          "status": "supported"
+        },
+        {
+          "id": "microsoft-entra-external-id",
+          "label": "Microsoft Entra External ID",
+          "description": "Sign-in for customers and partners. It succeeds Azure AD B2C, which is no longer sold to new customers (since 1 May 2025).",
+          "source": "https://learn.microsoft.com/entra/external-id/external-identities-overview",
+          "status": "supported"
+        },
+        {
+          "id": "auth0",
+          "label": "Auth0",
+          "description": "A hosted sign-in service from Okta for customer-facing apps.",
+          "source": "https://auth0.com/docs",
+          "status": "supported"
+        },
+        {
+          "id": "keycloak",
+          "label": "Keycloak",
+          "description": "An open-source identity and access management server you run yourself (OpenID Connect and SAML).",
+          "source": "https://www.keycloak.org/documentation",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-cognito",
+          "label": "Amazon Cognito",
+          "description": "Sign-in and user directories for apps on AWS.",
+          "source": "https://docs.aws.amazon.com/cognito/",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "object-storage-service",
+      "capability": "storage",
+      "appliesTo": [
+        "objectStorage"
+      ],
+      "label": "Storage service",
+      "description": "The product that stores the files.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "azure-blob-storage",
+          "label": "Azure Blob Storage",
+          "description": "Microsoft's object storage for unstructured data such as files, images and backups.",
+          "source": "https://learn.microsoft.com/azure/storage/blobs/storage-blobs-introduction",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-s3",
+          "label": "Amazon S3",
+          "description": "Object storage on AWS.",
+          "source": "https://docs.aws.amazon.com/s3/",
+          "status": "supported"
+        },
+        {
+          "id": "google-cloud-storage",
+          "label": "Google Cloud Storage",
+          "description": "Object storage on Google Cloud.",
+          "source": "https://cloud.google.com/storage/docs",
+          "status": "supported"
+        }
+      ]
+    },
+    {
+      "id": "cdn-service",
+      "capability": "hosting",
+      "appliesTo": [
+        "cdn"
+      ],
+      "label": "CDN service",
+      "description": "The product that serves cached content near users.",
+      "verifiedOn": "2026-12-23",
+      "options": [
+        {
+          "id": "azure-front-door",
+          "label": "Azure Front Door",
+          "description": "Microsoft's global content delivery and application acceleration service, with an optional web application firewall.",
+          "source": "https://learn.microsoft.com/azure/frontdoor/front-door-overview",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-cloudfront",
+          "label": "Amazon CloudFront",
+          "description": "The content delivery network on AWS.",
+          "source": "https://docs.aws.amazon.com/cloudfront/",
+          "status": "supported"
+        },
+        {
+          "id": "cloudflare-cdn",
+          "label": "Cloudflare CDN",
+          "description": "Cloudflare's global content delivery and caching.",
+          "source": "https://developers.cloudflare.com/cache/",
+          "status": "supported"
+        },
+        {
+          "id": "google-cloud-cdn",
+          "label": "Google Cloud CDN",
+          "description": "Content delivery on Google Cloud.",
+          "source": "https://cloud.google.com/cdn/docs",
+          "status": "supported"
+        }
+      ]
+    }
+  ],
   "profiles": [
     {
       "id": "recommended",

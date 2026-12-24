@@ -18,7 +18,10 @@
     <ol>
       <li>
         <strong>Place and connect components.</strong> Place components (gateways, services,
-        workers, message brokers, databases, caches and external APIs) on a canvas and connect them.
+        workers, message brokers, databases, caches, external APIs and traffic sources) on a canvas
+        and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs
+        and custom components can be placed too: the plan describes them, and the simulation does
+        not model them. A component's kind can be changed later, after a summary of what changes.
         Each typed connection has a kind, such as an HTTP call or publishing to a queue.
         Typed connections follow allowed combinations; any other pair can be recorded as a draft.
       </li>
@@ -34,11 +37,14 @@
       </li>
       <li>
         <strong>Generate plan.</strong> Generate plan downloads a ZIP with Markdown documents, a
-        JSON copy of the design and an SVG diagram for each architecture page that is not empty.
+        JSON copy of the design and, for each architecture page that is not empty, an SVG diagram
+        with a Mermaid text version.
         The set of documents depends on what you have specified, and a design with blocking errors
         cannot be exported as a plan. Business requirements are not included; supply them separately.
         The package includes <code>PLAN-PROMPT.md</code>, written for whichever coding agent you
-        use, and states its own readiness: a draft is marked as a draft. When every hosted component
+        use, and <code>AGENTS-SNIPPET.md</code>, a section you can copy into your agent's
+        instructions file (Cascade never changes that file). It states its own readiness: a draft
+        is marked as a draft. When every hosted component
         is mapped to Azure Container Apps, Azure Service Bus or Azure Database for PostgreSQL, you
         can also include a Bicep reference template, and with a GitHub Actions pipeline a workflow
         reference. They are examples to adapt, not tested deployments.

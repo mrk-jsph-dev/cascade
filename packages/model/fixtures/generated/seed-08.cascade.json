@@ -1,0 +1,521 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-8",
+  "name": "Generated 8 Search",
+  "description": "- [link](https://example.test)",
+  "style": "event-driven",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "cache",
+      "id": "g8-1",
+      "name": "Inventory",
+      "slug": "inventory",
+      "groupId": "g8-13",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "service",
+      "id": "g8-5",
+      "name": "Service",
+      "slug": "service",
+      "groupId": "g8-13",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g8-9",
+      "name": "Reporting",
+      "slug": "reporting",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g8-14",
+      "name": "Service 2",
+      "slug": "service-2",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g8-17",
+      "name": "Reporting",
+      "slug": "reporting-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "broker",
+      "id": "g8-25",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g8-26",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g8-28",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cdn",
+      "id": "g8-40",
+      "name": "CDN",
+      "slug": "cdn",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "webApp",
+      "id": "g8-45",
+      "name": "Web App",
+      "slug": "web-app",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g8-39",
+      "source": {
+        "nodeId": "g8-9"
+      },
+      "target": {
+        "nodeId": "g8-1"
+      },
+      "spec": {
+        "description": "Kundenkonto"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g8-43",
+      "source": {
+        "nodeId": "g8-9"
+      },
+      "target": {
+        "nodeId": "g8-25"
+      },
+      "spec": {
+        "description": "*bold* _em_ ~~gone~~"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "g8-13",
+      "name": "Group"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g8-1",
+            "x": 1310,
+            "y": 214
+          },
+          {
+            "nodeId": "g8-5",
+            "x": 204,
+            "y": 35
+          },
+          {
+            "nodeId": "g8-9",
+            "x": 1439,
+            "y": 460
+          },
+          {
+            "nodeId": "g8-14",
+            "x": 1590,
+            "y": 754
+          },
+          {
+            "nodeId": "g8-17",
+            "x": 1270,
+            "y": 360
+          },
+          {
+            "nodeId": "g8-25",
+            "x": 1498,
+            "y": 27
+          },
+          {
+            "nodeId": "g8-28",
+            "x": 176,
+            "y": 480
+          },
+          {
+            "nodeId": "g8-40",
+            "x": 1422,
+            "y": 10
+          },
+          {
+            "nodeId": "g8-45",
+            "x": 1042,
+            "y": 576
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g8-13",
+            "x": 180,
+            "y": -17,
+            "width": 1394,
+            "height": 327
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g8-36",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "*bold* _em_ ~~gone~~"
+        },
+        {
+          "id": "g8-38",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Payments API",
+          "includeInPlan": true
+        },
+        {
+          "id": "g8-44",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "1. Write the code now"
+        },
+        {
+          "id": "g8-48",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Notifications"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g8-4",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-1"
+        },
+        "choice": "local",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g8-24",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-14"
+        },
+        "choice": "serilog",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g8-31",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-5"
+        },
+        "choice": "serilog",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g8-21",
+        "pattern": "cqrs",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-5"
+        },
+        "purpose": "Kundenkonto",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      },
+      {
+        "id": "g8-35",
+        "pattern": "bulkhead",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-14"
+        },
+        "purpose": "Ledger",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      },
+      {
+        "id": "g8-37",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-25"
+        },
+        "purpose": "- [link](https://example.test)",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
+      },
+      {
+        "id": "g8-49",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-40"
+        },
+        "purpose": "Paiements à la carte",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g8-12",
+        "attribute": "performance-scaling",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-9"
+        },
+        "requirement": "Inventory",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [
+          "Payments API"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g8-20",
+        "attribute": "operations-cost",
+        "scope": {
+          "level": "component",
+          "targetId": "g8-1"
+        },
+        "requirement": "1. Write the code now",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

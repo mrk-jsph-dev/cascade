@@ -1,0 +1,295 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-37",
+  "name": "Generated 37 Emoji 🚀 queue",
+  "description": "Tab\tand trailing space ",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "webApp",
+      "id": "g37-1",
+      "name": "Web App",
+      "slug": "web-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g37-6",
+      "name": "```",
+      "slug": "component",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "external",
+      "id": "g37-13",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "database",
+      "id": "g37-19",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "trafficSource",
+      "id": "g37-22",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g37-16",
+      "source": {
+        "nodeId": "g37-1"
+      },
+      "target": {
+        "nodeId": "g37-13"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g37-18",
+      "source": {
+        "nodeId": "g37-13"
+      },
+      "target": {
+        "nodeId": "g37-1"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g37-25",
+      "source": {
+        "nodeId": "g37-1"
+      },
+      "target": {
+        "nodeId": "g37-6"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "draft",
+      "id": "g37-26",
+      "source": {
+        "nodeId": "g37-19"
+      },
+      "target": {
+        "nodeId": "g37-13"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g37-1",
+            "x": 282,
+            "y": 862
+          },
+          {
+            "nodeId": "g37-6",
+            "x": 488,
+            "y": 678
+          },
+          {
+            "nodeId": "g37-13",
+            "x": 815,
+            "y": 369
+          },
+          {
+            "nodeId": "g37-19",
+            "x": 327,
+            "y": 385
+          },
+          {
+            "nodeId": "g37-22",
+            "x": 657,
+            "y": 847
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g37-5",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "- [link](https://example.test)"
+        },
+        {
+          "id": "g37-17",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Ledger",
+          "includeInPlan": true
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "g37-24",
+            "sourceNodeId": "g37-22",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "g37-4",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "g37-1"
+        },
+        "purpose": "Auth",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g37-12",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "Orders",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

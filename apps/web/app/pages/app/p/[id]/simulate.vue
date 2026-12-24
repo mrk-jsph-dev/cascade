@@ -194,15 +194,23 @@ async function exportSummary(): Promise<void> {
       class="canvas-chrome z-20 flex shrink-0 items-start justify-between gap-2 p-2 sm:pointer-events-none sm:absolute sm:inset-x-0 sm:top-0 sm:p-4"
       :class="ready ? 'max-sm:border-b max-sm:border-line max-sm:bg-panel' : 'border-b border-line bg-panel'"
     >
-      <div class="island pointer-events-auto flex min-w-0 items-center gap-1 sm:rounded-xl sm:float-surface sm:p-1 sm:pr-3">
+      <!-- The same compact corner island as Design: logo, divider, capped title, quiet save state. -->
+      <div class="island pointer-events-auto flex min-w-0 items-center gap-0.5 sm:rounded-xl sm:float-surface sm:p-1 sm:pr-2">
         <NuxtLink
           to="/"
           aria-label="Cascade home"
-          class="flex shrink-0 items-center rounded-md p-1.5 hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none"
+          class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none [&_svg]:size-6"
         >
           <CascadeLogo :with-wordmark="false" />
         </NuxtLink>
-        <h1 class="min-w-0 truncate px-1 text-sm font-semibold text-text">
+        <span
+          class="mx-1 h-5 w-px shrink-0 bg-line"
+          aria-hidden="true"
+        />
+        <h1
+          class="min-w-0 truncate px-1 text-sm font-semibold text-text sm:max-w-72"
+          :title="ready ? `${ready.document.name} · Simulation` : undefined"
+        >
           {{ ready ? `${ready.document.name} · Simulation` : 'Simulation' }}
         </h1>
         <SaveStatus
@@ -210,6 +218,7 @@ async function exportSummary(): Promise<void> {
           class="shrink-0 max-sm:sr-only"
           :state="saveState"
           :saved-at="savedAt"
+          compact
         />
       </div>
       <div

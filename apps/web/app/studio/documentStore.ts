@@ -5,6 +5,7 @@
 import { checkIntegrity } from '@cascade/model'
 import type { CascadeDocument, DocumentSchemaValidator } from '@cascade/model'
 import { shallowRef, type ShallowRef } from 'vue'
+import { routeArrows } from './arrowRouting'
 import { CommandError, type Command } from './commands'
 import { PlanningPageError } from './documentEdits'
 import { CommandHistory } from './history'
@@ -37,14 +38,15 @@ export class DocumentStore {
 
   /**
    * Applies a command. Rejected commands leave the document and history unchanged. `pageId` is the
-   * page the edit was made on; undo and redo return it so the view can follow.
+   * page the edit was made on; undo and redo return it so the view can follow. Attached arrows are
+   * routed to their targets after every command, so they follow in the same undo step.
    */
   execute(command: Command, context: { pageId?: string } = {}): ExecuteResult {
     if (this.readOnly.value) return { ok: false, reason: 'This project is read-only here.' }
     const before = this.document.value
     let after: CascadeDocument
     try {
-      after = command.apply(before)
+      after = routeArrows(command.apply(before))
     }
     catch (error) {
       if (error instanceof CommandError || error instanceof PlanningPageError) return { ok: false, reason: error.message }

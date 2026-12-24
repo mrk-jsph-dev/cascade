@@ -7,6 +7,12 @@
    example below and beside it keeps a readable scale. */
 @custom-variant short-screen (@media (min-width: 640px) and (max-height: 760px));
 
+/* The Design canvas's phone layout: narrow, or too short for the vertical build rail (a phone in
+   landscape). Both variants must stay in step with CANVAS_PHONE_QUERY in app/utils/canvasLayout.ts.
+   The phone query is the wide one negated: Tailwind keeps only the first query of a comma list. */
+@custom-variant canvas-phone (@media not all and (min-width: 640px) and (min-height: 500px));
+@custom-variant canvas-wide (@media (min-width: 640px) and (min-height: 500px));
+
 /*
  * Design tokens.
  *
@@ -67,6 +73,18 @@
   --cascade-tint-red-soft: #fbeeee;
   --cascade-tint-violet: #654894;
   --cascade-tint-violet-soft: #f3effa;
+  --cascade-tint-orange: #9a4510;
+  --cascade-tint-orange-soft: #fdf0e7;
+  --cascade-tint-lime: #4a6014;
+  --cascade-tint-lime-soft: #f3f7e5;
+  --cascade-tint-teal: #145f58;
+  --cascade-tint-teal-soft: #e9f5f3;
+  --cascade-tint-cyan: #0f5d70;
+  --cascade-tint-cyan-soft: #e8f4f7;
+  --cascade-tint-indigo: #3e4c9c;
+  --cascade-tint-indigo-soft: #eff1fb;
+  --cascade-tint-pink: #9a2d62;
+  --cascade-tint-pink-soft: #fbeef4;
 
   /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
   --cascade-duration-fast: 120ms;
@@ -140,6 +158,8 @@
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+  /* Serif text on the canvas uses the system's serif face; no serif font is bundled. */
+  --font-serif: ui-serif, Georgia, "Times New Roman", serif;
 
   /* Dense IDE type scale (px): 12 / 13 / 14 / 16 / 20 / 24. */
   --text-2xs: 0.75rem;
@@ -188,6 +208,18 @@
   --color-tint-red-soft: var(--cascade-tint-red-soft);
   --color-tint-violet: var(--cascade-tint-violet);
   --color-tint-violet-soft: var(--cascade-tint-violet-soft);
+  --color-tint-orange: var(--cascade-tint-orange);
+  --color-tint-orange-soft: var(--cascade-tint-orange-soft);
+  --color-tint-lime: var(--cascade-tint-lime);
+  --color-tint-lime-soft: var(--cascade-tint-lime-soft);
+  --color-tint-teal: var(--cascade-tint-teal);
+  --color-tint-teal-soft: var(--cascade-tint-teal-soft);
+  --color-tint-cyan: var(--cascade-tint-cyan);
+  --color-tint-cyan-soft: var(--cascade-tint-cyan-soft);
+  --color-tint-indigo: var(--cascade-tint-indigo);
+  --color-tint-indigo-soft: var(--cascade-tint-indigo-soft);
+  --color-tint-pink: var(--cascade-tint-pink);
+  --color-tint-pink-soft: var(--cascade-tint-pink-soft);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -274,6 +306,28 @@
     width: 1.25rem;
     height: 1.25rem;
   }
+
+  /*
+   * Tabs inside a side panel: a segmented tray of equal cells, three per row, so six tabs form two
+   * even rows instead of a ragged wrap, and nothing scrolls sideways. Two or four tabs use two
+   * columns. A long label wraps inside its cell rather than widening the row.
+   */
+  .inspector-tabs {
+    @apply grid h-auto grid-cols-3 gap-1 rounded-lg border-0 bg-elevated p-1;
+  }
+
+  .inspector-tabs:not(:has(> :nth-child(3))),
+  .inspector-tabs:has(> :nth-child(4):last-child) {
+    @apply grid-cols-2;
+  }
+
+  .inspector-tabs > [role="tab"] {
+    @apply mb-0 min-h-8 min-w-0 justify-center rounded-md border-0 px-1.5 text-center text-[0.8125rem] leading-tight whitespace-normal;
+  }
+
+  .inspector-tabs > [role="tab"][data-state="active"] {
+    @apply bg-panel text-text shadow-xs;
+  }
 }
 
 /*
@@ -330,4 +384,16 @@
     0 0 0 1px color-mix(in srgb, var(--color-text) 7%, transparent),
     0 1px 3px color-mix(in srgb, var(--color-text) 6%, transparent),
     0 8px 24px -6px color-mix(in srgb, var(--color-text) 12%, transparent);
+}
+
+/*
+ * Touch targets: with a coarse pointer (a finger), every button on the canvas's floating controls is
+ * at least 44 × 44 CSS px, the size a fingertip can hit without a near miss.
+ */
+@media (pointer: coarse) {
+  .canvas-chrome button,
+  .canvas-chrome [role="tab"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

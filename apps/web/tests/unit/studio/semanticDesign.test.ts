@@ -5,7 +5,7 @@ import {
   addNode, CommandError, connect, connectAsDraft, deleteElements, reconnect, refineDraft, setDraftIntent, setStyle, type Command,
 } from '~/studio/commands'
 import { assessReadiness, describeDecision } from '~/studio/readiness'
-import { blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
+import { bareExample, blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
 
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
 
@@ -138,7 +138,7 @@ describe('design records on deletion', () => {
   })
 
   it('leave the design untouched when nothing it refers to is removed', () => {
-    const doc = example('ecommerce')
+    const doc = bareExample('ecommerce')
     expect(deleteElements({ nodeIds: ['n-inventory'], edgeIds: [] }).apply(doc).design).toBe(doc.design)
   })
 })

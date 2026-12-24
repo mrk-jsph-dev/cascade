@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import type { NodeKind } from '@cascade/model'
+import { provideEdgeLabelLayout } from '~/composables/useEdgeLabelLayout'
+import { CANVAS_PHONE_QUERY } from '~/utils/canvasLayout'
+import type { ArrowEnd, NodeKind } from '@cascade/model'
 import {
   ConnectionMode, MarkerType, MiniMap, VueFlow,
   type Connection, type ConnectEndEvent, type EdgeReconnectEndEvent, type EdgeReconnectEvent, type NodeMouseEvent, type NodeDragEvent, type SelectionChangeEvent, type VueFlowInstance,
 } from '@xyflow/vue'
 import '@xyflow/vue/style.css'
 import { useElementSize, useEventListener, useMediaQuery } from '@vueuse/core'
+import { useMotionPreference } from '~/composables/useMotionPreference'
 import { computed, defineAsyncComponent, markRaw, nextTick, provide, shallowRef, useTemplateRef, watch } from 'vue'
 import { Cable, Copy, Cpu, Group, ListChecks, PanelRight, Pencil, Trash2 } from '@lucide/vue'
 import type { Command } from '~/studio/commands'
@@ -15,15 +18,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { shortcut } from '~/shell/shortcutCatalog'
 import { formatKeys, isApplePlatform } from '~/composables/useShortcuts'
 import { EMPTY_SELECTION, useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addNode, connect, connectAsDraft, dragNodes, frameGroup, moveNodes, nextFreePosition, reconnect, renameNode } from '~/studio/commands'
-import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, showOnPage, type DrawTool } from '~/studio/pageCommands'
+import { addNode, connect, connectAsDraft, dragNodes, frameGroup, moveGroup, moveNodes, nextFreePosition, reconnect, renameNode } from '~/studio/commands'
+import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, moveArrowEnd, showOnPage, type ArrowSide, type DrawTool } from '~/studio/pageCommands'
 import { CONNECT_STATE, connectedMessage, connectPreview, DRAFT_CREATED_MESSAGE, resolveNewConnection, type ConnectPreview, type NewConnectionOutcome } from '~/studio/connectionIntent'
 import { technologyUnavailableReason, type SelectionAction } from '~/studio/actionBar'
 import { checkConnection } from '~/studio/connectionRules'
 import { findNode, layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
 import { NODE_KIND_INFO, PALETTE_DRAG_TYPE } from '~/studio/nodeKinds'
 import { revealOffset, type PaneInsets } from '~/studio/reveal'
-import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, isComponentNodeId, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
+import { routePoints, targetBox, type TargetBox } from '~/studio/arrowRouting'
+import { useChoiceLabels } from '~/composables/useCatalog'
+import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, RENAME_GROUP, isComponentNodeId, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
 import ArchEdge from './ArchEdge.vue'
 import ArchNode from './ArchNode.vue'
 import BoundaryNode from './BoundaryNode.vue'
@@ -70,6 +75,13 @@ const planning = computed(() => studio.page.value?.kind === 'planning')
 const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
 const editAnnotation = shallowRef<string | null>(null)
 provide(EDIT_ANNOTATION, editAnnotation)
+provideEdgeLabelLayout()
+const renameGroupId = shallowRef<string | null>(null)
+provide(RENAME_GROUP, renameGroupId)
+/** Opens a group's name for editing on its frame. */
+function requestGroupRename(groupId: string): void {
+  renameGroupId.value = groupId
+}
 const edgeTypes = { arch: markRaw(ArchEdge) }
 
 const flowNodes = shallowRef<FlowNode[]>([])
@@ -95,6 +107,9 @@ let reconnecting = false
 
 const canvasState = <T extends CanvasState & { id: string }>(items: readonly T[]) => new Map(items.map(i => [i.id, i as CanvasState]))
 
+// Described components show their chosen technology on the card, by its catalog label.
+const choiceLabels = useChoiceLabels()
+
 function rebuild(): void {
   const input = {
     doc: doc.value,
@@ -102,6 +117,7 @@ function rebuild(): void {
     issues: props.showIssues ? studio.validation.report.value?.issues ?? [] : [],
     validated: props.showIssues && studio.validation.validated.value === doc.value,
     compact: true,
+    choiceLabels: choiceLabels.value,
     annotations: props.annotations,
     editable: studio.editable.value,
     previousNodes: canvasState(flowNodes.value),
@@ -129,7 +145,18 @@ function applySelection(): void {
   }
 }
 
-watch([doc, pageId, studio.validation.report, studio.editable, () => props.showIssues, () => props.annotations], rebuild, { immediate: true })
+watch([doc, pageId, studio.editable, () => props.showIssues, () => props.annotations, choiceLabels], rebuild, { immediate: true })
+
+// A rebuild replaces every node object, and a press already in progress on a replaced node is lost:
+// its click never selects. Validation results arrive from the worker at any moment after an edit,
+// so one that lands while a pointer is down on the canvas is drawn once the pointer is released
+// (see the press listeners below).
+let pointerPressed = false
+let rebuildOnRelease = false
+watch(studio.validation.report, () => {
+  if (pointerPressed) rebuildOnRelease = true
+  else rebuild()
+})
 watch(studio.selection, applySelection)
 
 function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
@@ -200,7 +227,96 @@ function onNodeDoubleClick({ node }: NodeMouseEvent): void {
   emit('rename')
 }
 
+/**
+ * While components or shapes are dragged, the arrows attached to them follow live: each is routed
+ * against a copy of the page with the dragged items at their current positions, and only its flow
+ * node changes. The document itself changes once, when the drag ends (and routes the same way).
+ */
+function followAttachedArrows(nodes: readonly FlowNode[]): void {
+  const page = studio.page.value
+  if (!flow || !page) return
+  const moving = new Map(nodes.map(n => [n.id, n.position]))
+  const livePage = {
+    ...page,
+    layout: { ...page.layout, nodes: page.layout.nodes.map(p => (moving.has(p.nodeId) ? { ...p, ...moving.get(p.nodeId)! } : p)) },
+    annotations: page.annotations.map((a) => {
+      const at = moving.get(`${ANNOTATION_NODE_PREFIX}${a.id}`)
+      return at && a.shape !== 'arrow' ? { ...a, x: Math.round(at.x), y: Math.round(at.y) } : a
+    }),
+  }
+  const isMoving = (end: ArrowEnd | undefined) => !!end && moving.has(end.kind === 'component' ? end.id : `${ANNOTATION_NODE_PREFIX}${end.id}`)
+  for (const arrow of page.annotations) {
+    if (arrow.shape !== 'arrow' || moving.has(`${ANNOTATION_NODE_PREFIX}${arrow.id}`)) continue
+    if (!isMoving(arrow.start) && !isMoving(arrow.end)) continue
+    const points = routePoints(arrow.points ?? [], arrow.start && targetBox(livePage, arrow.start), arrow.end && targetBox(livePage, arrow.end))
+    const box = arrowBox(points)
+    const id = `${ANNOTATION_NODE_PREFIX}${arrow.id}`
+    const current = flow.getNode(id)
+    if (!current) continue
+    flow.updateNode(id, { position: { x: box.x, y: box.y }, data: { ...current.data, points: points.map(p => ({ x: p.x - box.x, y: p.y - box.y })) } })
+  }
+}
+
+/**
+ * A dragged group frame carries its members: their flow nodes move by the frame's offset while
+ * dragging, and moveGroup commits the same offset on release. Returns the members' live nodes.
+ */
+function followGroupMembers(nodes: readonly FlowNode[]): FlowNode[] {
+  const page = studio.page.value
+  if (!flow || !page) return []
+  const carried: FlowNode[] = []
+  for (const frame of nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX))) {
+    const groupId = frame.id.slice(GROUP_NODE_PREFIX.length)
+    const bounds = page.layout.groups.find(g => g.groupId === groupId)
+    if (!bounds) continue
+    const dx = frame.position.x - bounds.x
+    const dy = frame.position.y - bounds.y
+    const members = new Set(doc.value.nodes.filter(n => n.groupId === groupId).map(n => n.id))
+    for (const placed of page.layout.nodes.filter(p => members.has(p.nodeId))) {
+      const position = { x: placed.x + dx, y: placed.y + dy }
+      flow.updateNode(placed.nodeId, { position })
+      const node = flow.getNode(placed.nodeId)
+      if (node) carried.push({ ...node, position } as FlowNode)
+    }
+  }
+  return carried
+}
+
+/**
+ * Groups whose frame is not being dragged but whose every member on this page is (a select-all or
+ * a box selection holds the members, not the frame), with the members' offset from their place in
+ * the document. Such a group moves as a whole, frame included, instead of its members leaving it.
+ * A group with one member on the page is carried only when the drag also holds something outside
+ * it: dragging that member alone is how it is pulled out of its frame or into another.
+ */
+function carriedGroups(nodes: readonly FlowNode[]): Array<{ groupId: string, dx: number, dy: number }> {
+  const page = studio.page.value
+  if (!page) return []
+  const dragged = new Map(nodes.map(n => [n.id, n]))
+  const result: Array<{ groupId: string, dx: number, dy: number }> = []
+  for (const bounds of page.layout.groups) {
+    if (dragged.has(`${GROUP_NODE_PREFIX}${bounds.groupId}`)) continue
+    const members = new Set(doc.value.nodes.filter(n => n.groupId === bounds.groupId).map(n => n.id))
+    const placed = page.layout.nodes.filter(p => members.has(p.nodeId))
+    if (placed.length === 0 || !placed.every(p => dragged.has(p.nodeId))) continue
+    if (placed.length === 1 && dragged.size === 1) continue
+    const first = placed[0]!
+    const node = dragged.get(first.nodeId)!
+    result.push({ groupId: bounds.groupId, dx: Math.round(node.position.x - first.x), dy: Math.round(node.position.y - first.y) })
+  }
+  return result
+}
+
 function onNodeDrag({ node, nodes }: NodeDragEvent): void {
+  const page = studio.page.value
+  if (flow && page) {
+    for (const { groupId, dx, dy } of carriedGroups(nodes as FlowNode[])) {
+      const bounds = page.layout.groups.find(g => g.groupId === groupId)!
+      flow.updateNode(`${GROUP_NODE_PREFIX}${groupId}`, { position: { x: bounds.x + dx, y: bounds.y + dy } })
+    }
+  }
+  const carried = followGroupMembers(nodes as FlowNode[])
+  followAttachedArrows([...(nodes as FlowNode[]), ...carried])
   if (freeDrag.value || !flow) return
   const moving = new Set(nodes.map(item => item.id))
   const viewport = flow.getViewport()
@@ -237,7 +353,14 @@ function annotationOrigin(id: string): { x: number, y: number } | undefined {
 function onDragStop({ nodes }: NodeDragEvent): void {
   draggingNode.value = false
   guides.value = {}
-  const moved = nodes.filter(n => isComponentNodeId(n.id)).map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
+  // Members of a dragged group move with it (moveGroup), not on their own as well; so do the
+  // members of a group that moved whole without its frame being dragged.
+  const draggedGroups = new Set(nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX)).map(n => n.id.slice(GROUP_NODE_PREFIX.length)))
+  const wholeGroups = carriedGroups(nodes as FlowNode[])
+  for (const { groupId } of wholeGroups) draggedGroups.add(groupId)
+  const moved = nodes
+    .filter(n => isComponentNodeId(n.id) && !draggedGroups.has(findNode(doc.value, n.id)?.groupId ?? ''))
+    .map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
   const shifted = nodes.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).flatMap((n) => {
     const id = n.id.slice(ANNOTATION_NODE_PREFIX.length)
     const origin = annotationOrigin(id)
@@ -245,8 +368,19 @@ function onDragStop({ nodes }: NodeDragEvent): void {
   })
   const page = pageId.value
   const commands: Command[] = []
+  for (const frame of nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX))) {
+    const groupId = frame.id.slice(GROUP_NODE_PREFIX.length)
+    const bounds = studio.page.value?.layout.groups.find(g => g.groupId === groupId)
+    if (bounds) commands.push(moveGroup(groupId, Math.round(frame.position.x - bounds.x), Math.round(frame.position.y - bounds.y), page))
+  }
+  for (const { groupId, dx, dy } of wholeGroups) commands.push(moveGroup(groupId, dx, dy, page))
   if (moved.length > 0) commands.push(dragNodes(moved, page))
-  if (shifted.length > 0 && page) commands.push(moveAnnotations(page, shifted))
+  // Arrows attached to anything that moved travel with it rather than being offset a second time.
+  const movedNodeIds = new Set([
+    ...moved.map(m => m.nodeId),
+    ...doc.value.nodes.filter(n => n.groupId !== undefined && draggedGroups.has(n.groupId)).map(n => n.id),
+  ])
+  if (shifted.length > 0 && page) commands.push(moveAnnotations(page, shifted, movedNodeIds))
   if (commands.length === 1) studio.execute(commands[0]!)
   else if (commands.length > 1) {
     studio.execute({ label: `Move ${nodes.length} items`, apply: d => commands.reduce((acc, command) => command.apply(acc), d) })
@@ -384,9 +518,13 @@ function cancelPending(): boolean {
     emit('announce', 'Placement cancelled.')
     return true
   }
-  if (drawing.value || boxSelect.value) {
+  if (drawing.value || boxSelect.value || endDrag.value) {
     drawing.value = null
     boxSelect.value = null
+    if (endDrag.value) {
+      endDrag.value = null
+      rebuild()
+    }
     return true
   }
   if (drawTool.value) {
@@ -663,7 +801,9 @@ function add(kind: NodeKind, at?: { x: number, y: number }): boolean {
   return true
 }
 
-const phone = useMediaQuery('(max-width: 639px)')
+const phone = useMediaQuery(CANVAS_PHONE_QUERY)
+// Viewport animations run in script, out of reach of the CSS motion tokens.
+const motion = useMotionPreference()
 /**
  * Pointer gestures on empty canvas. A plain left drag draws a selection box; the middle and right
  * buttons pan (the library then suppresses the pane's context menu), as do Space + drag (the
@@ -681,14 +821,17 @@ const MULTI_SELECT_KEYS = ['Shift', isApplePlatform() ? 'Meta' : 'Control']
  * groups take about 76 px along the bottom. On a phone the header is a bar above the canvas, and
  * the rail is a row just above the bottom groups, so the bottom band is the taller one.
  *
- * `forPlacement` also keeps clear of the left column, where the selection panel (288 px wide,
- * beside the rail at 88 px) shows the card just added, or the library card stays open for the
- * next one: a card placed there automatically would be hidden at once. Only the automatic spot
- * search uses it; a card dropped or double-clicked into that column stays where the user put it,
- * and a fit leaves the column alone, because nothing is selected after it.
+ * `forPlacement` also keeps clear of where the selection panel shows the card just added: on a
+ * wide canvas the left column (the 256 px panel beside the rail at 88 px, with a margin), on a
+ * phone the band above the tool row (the panel is about 160 px tall there), where the library
+ * card also stays open for the next one. A card placed there automatically would be hidden at
+ * once. On a phone it also keeps clear of the top band where Connect mode's hint appears (about
+ * 80 px), so a card just added can still be tapped as a connection target. Only the automatic
+ * spot search uses it; a card dropped or double-clicked there stays where
+ * the user put it, and a fit leaves the area alone, because nothing is selected after it.
  */
 const chromeInsets = (forPlacement = false): PaneInsets => phone.value
-  ? { top: 12, right: 12, bottom: 130, left: 12 }
+  ? { top: forPlacement ? 96 : 12, right: 12, bottom: forPlacement ? 312 : 130, left: 12 }
   : { top: 104, right: 20, bottom: 80, left: forPlacement ? 392 : 96 }
 
 /**
@@ -755,7 +898,22 @@ const root = useTemplateRef<HTMLElement>('root')
 
 useEventListener(root, 'pointerdown', () => {
   swallowClick = false
+  pointerPressed = true
 }, { capture: true })
+
+// The release's click follows pointerup in the same task, so a held-back rebuild waits one task
+// and the click lands on the nodes it was pressed on.
+function releasePointer(): void {
+  pointerPressed = false
+  if (!rebuildOnRelease) return
+  rebuildOnRelease = false
+  setTimeout(rebuild)
+}
+useEventListener(globalThis.window, 'pointerup', releasePointer, { capture: true })
+useEventListener(globalThis.window, 'pointercancel', releasePointer, { capture: true })
+// A press can end without either event reaching the page, when the window loses focus mid-press
+// (a system menu or an app switch); release then too, so validation results are not held back.
+useEventListener(globalThis.window, 'blur', releasePointer)
 useEventListener(root, 'click', (event) => {
   if (!swallowClick) return
   swallowClick = false
@@ -806,7 +964,7 @@ watch(armed, (kind) => {
  * text box or note at its default size. The frame tool groups the components fully inside the
  * rectangle drawn. Like placement, the pointer is taken in the capture phase, before the flow.
  */
-const drawing = shallowRef<{ tool: DrawTool, start: { x: number, y: number }, end: { x: number, y: number } } | null>(null)
+const drawing = shallowRef<{ tool: DrawTool, start: { x: number, y: number }, end: { x: number, y: number }, from?: ArrowEnd } | null>(null)
 const DEFAULT_BOX: Record<Exclude<DrawTool, 'arrow' | 'frame'>, { width: number, height: number }> = {
   rectangle: { width: 160, height: 100 },
   ellipse: { width: 160, height: 100 },
@@ -823,21 +981,29 @@ function panePoint(event: PointerEvent): { x: number, y: number } {
 
 useEventListener(root, 'pointerdown', (event: PointerEvent) => {
   const tool = drawTool.value
-  if (!tool || !studio.editable.value || event.button !== 0 || (event.target instanceof Element && event.target.closest('button, [role="group"], input, textarea'))) return
+  if (!tool || !studio.editable.value || event.button !== 0) return
+  // The floating controls (buttons, toolbars, fields) keep their clicks. Components and shapes on
+  // the canvas are drawn over, so an arrow can start on one (a shape is itself a labelled group).
+  const control = event.target instanceof Element ? event.target.closest('button, [role="group"], input, textarea') : null
+  if (control && !control.closest('.vue-flow__node')) return
   event.preventDefault()
   event.stopPropagation()
   swallowClick = true
   const point = panePoint(event)
-  drawing.value = { tool, start: point, end: point }
+  const from = tool === 'arrow' && flow ? targetAt(toFlow(point))?.end : undefined
+  drawing.value = { tool, start: point, end: point, ...(from ? { from } : {}) }
 }, { capture: true })
 
 useEventListener(globalThis.window, 'pointermove', (event: PointerEvent) => {
   if (drawing.value && root.value) drawing.value = { ...drawing.value, end: panePoint(event) }
+  if (endDrag.value && root.value) moveEndDrag(panePoint(event))
+  hoverPoint.value = drawTool.value === 'arrow' && root.value ? panePoint(event) : null
   if (boxSelect.value && root.value) boxSelect.value = { ...boxSelect.value, end: panePoint(event) }
 })
 
 useEventListener(globalThis.window, 'pointerup', () => {
   if (drawing.value) finishDrawing()
+  if (endDrag.value) finishEndDrag()
   if (boxSelect.value) finishBoxSelect()
 })
 
@@ -868,7 +1034,11 @@ function finishDrawing(): void {
   }
   if (tool === 'arrow') {
     if (!dragged) return
-    create(page, { shape: 'arrow', points: [start, end] }, tool)
+    const from = current.from
+    const hit = targetAt(end)?.end
+    const to = hit && !(from && sameEnd(hit, from)) ? hit : undefined
+    create(page, { shape: 'arrow', points: [start, end], ...(from ? { start: from } : {}), ...(to ? { end: to } : {}) }, tool)
+    if (from || to) emit('announce', from && to ? 'Arrow attached at both ends.' : 'Arrow attached at one end.')
     return
   }
   const size = DEFAULT_BOX[tool]
@@ -884,6 +1054,166 @@ function create(page: string, input: Parameters<typeof addAnnotation>[1], tool: 
   studio.select({ nodeIds: [], edgeIds: [], annotationIds: [annotationId] })
   emit('announce', `Added ${SHAPE_WORD[tool]}.`)
   if (tool === 'text' || tool === 'note' || tool === 'rectangle' || tool === 'ellipse' || tool === 'diamond') editAnnotation.value = annotationId
+}
+
+// --- Attaching arrows ------------------------------------------------------------------------
+// An arrow attaches to a component or a box shape where it starts or ends: drawn from or onto
+// one with the Arrow tool, pulled out of a selected shape's connection points, or by dragging a
+// selected arrow's end handle onto one. The target under the pointer is outlined, with its
+// connection points, so the user sees what the end will attach to before letting go.
+
+/** How far outside a target (in screen pixels) an end still attaches to it. */
+const ATTACH_SLOP = 8
+
+const sameEnd = (a: ArrowEnd, b: ArrowEnd) => a.kind === b.kind && a.id === b.id
+
+/** The topmost component or box shape at a flow point (components draw above shapes). */
+function targetAt(point: { x: number, y: number }, exclude?: ArrowEnd): { end: ArrowEnd, box: TargetBox } | undefined {
+  const page = studio.page.value
+  if (!page || !flow) return undefined
+  const slop = ATTACH_SLOP / flow.getViewport().zoom
+  const hits = (b: TargetBox) => point.x >= b.x - slop && point.x <= b.x + b.width + slop && point.y >= b.y - slop && point.y <= b.y + b.height + slop
+  const candidates: ArrowEnd[] = [
+    ...[...page.layout.nodes].reverse().map(p => ({ kind: 'component' as const, id: p.nodeId })),
+    ...[...page.annotations].reverse().filter(a => a.shape !== 'arrow').map(a => ({ kind: 'shape' as const, id: a.id })),
+  ]
+  for (const end of candidates) {
+    if (exclude && sameEnd(end, exclude)) continue
+    const box = targetBox(page, end)
+    if (box && hits(box)) return { end, box }
+  }
+  return undefined
+}
+
+/** The pointer over the pane while the Arrow tool is chosen, for the hover outline. */
+const hoverPoint = shallowRef<{ x: number, y: number } | null>(null)
+
+/** A selected arrow's end being dragged: which end, and the pointer in pane pixels. */
+const endDrag = shallowRef<{ arrowId: string, side: ArrowSide, point: { x: number, y: number } } | null>(null)
+
+const selectedArrow = computed(() => {
+  const ids = studio.selection.value.annotationIds ?? []
+  if (ids.length !== 1 || studio.selection.value.nodeIds.length > 0 || !studio.editable.value) return undefined
+  const annotation = studio.page.value?.annotations.find(a => a.id === ids[0])
+  return annotation?.shape === 'arrow' && (annotation.points?.length ?? 0) >= 2 ? annotation : undefined
+})
+
+const selectedShape = computed(() => {
+  const ids = studio.selection.value.annotationIds ?? []
+  if (ids.length !== 1 || studio.selection.value.nodeIds.length > 0 || !studio.editable.value || drawTool.value || props.panMode) return undefined
+  const annotation = studio.page.value?.annotations.find(a => a.id === ids[0])
+  return annotation && annotation.shape !== 'arrow' ? annotation : undefined
+})
+
+const toPane = (p: { x: number, y: number }) => ({ x: p.x * viewport.value.zoom + viewport.value.x, y: p.y * viewport.value.zoom + viewport.value.y })
+
+/** The four side midpoints of a box, in pane pixels: where its connection points show. */
+function connectionPoints(box: TargetBox): Array<{ side: string, x: number, y: number }> {
+  const a = toPane({ x: box.x, y: box.y })
+  const b = toPane({ x: box.x + box.width, y: box.y + box.height })
+  const cx = (a.x + b.x) / 2
+  const cy = (a.y + b.y) / 2
+  return [{ side: 'top', x: cx, y: a.y }, { side: 'right', x: b.x, y: cy }, { side: 'bottom', x: cx, y: b.y }, { side: 'left', x: a.x, y: cy }]
+}
+
+/** The target outlined under the pointer: while drawing an arrow, dragging an end, or hovering with the Arrow tool. */
+const attachTarget = computed(() => {
+  // The reactive inputs are read before the flow check: a computed that returns before reading
+  // any of them (the flow is set up after mount) would never re-run.
+  const d = drawing.value
+  const drag = endDrag.value
+  const hover = hoverPoint.value
+  void viewport.value
+  if (!flow) return undefined
+  if (d?.tool === 'arrow') return targetAt(toFlow(d.end), d.from)
+  if (drag && selectedArrow.value) {
+    const other = drag.side === 'start' ? selectedArrow.value.end : selectedArrow.value.start
+    return targetAt(toFlow(drag.point), other)
+  }
+  if (drawTool.value === 'arrow' && hover && !d) return targetAt(toFlow(hover))
+  return undefined
+})
+
+const attachOutline = computed(() => {
+  const target = attachTarget.value
+  if (!target) return undefined
+  const a = toPane({ x: target.box.x, y: target.box.y })
+  const b = toPane({ x: target.box.x + target.box.width, y: target.box.y + target.box.height })
+  return {
+    style: { left: `${a.x - 4}px`, top: `${a.y - 4}px`, width: `${b.x - a.x + 8}px`, height: `${b.y - a.y + 8}px` },
+    round: target.box.outline === 'ellipse',
+    points: connectionPoints(target.box),
+  }
+})
+
+/** The selected shape's connection points; pulling one out draws an arrow attached to the shape. */
+const shapeConnectors = computed(() => {
+  const shape = selectedShape.value
+  const page = studio.page.value
+  if (!shape || !page) return []
+  void viewport.value
+  const box = targetBox(page, { kind: 'shape', id: shape.id })
+  return box ? connectionPoints(box) : []
+})
+
+/** The selected arrow's end handles, in pane pixels. */
+const arrowHandles = computed(() => {
+  const arrow = selectedArrow.value
+  if (!arrow || endDrag.value) return []
+  void viewport.value
+  const points = arrow.points!
+  return (['start', 'end'] as const).map((side) => {
+    const p = toPane(side === 'start' ? points[0]! : points[points.length - 1]!)
+    return { side, x: p.x, y: p.y, attached: !!arrow[side] }
+  })
+})
+
+useEventListener(root, 'pointerdown', (event: PointerEvent) => {
+  if (event.button !== 0 || !(event.target instanceof Element) || !studio.editable.value) return
+  const connector = event.target.closest<HTMLElement>('[data-arrow-from]')
+  const handle = event.target.closest<HTMLElement>('[data-arrow-end]')
+  if (!connector && !handle) return
+  event.preventDefault()
+  event.stopPropagation()
+  swallowClick = true
+  ;(event.target as Element).releasePointerCapture?.(event.pointerId)
+  const point = panePoint(event)
+  if (connector) {
+    drawing.value = { tool: 'arrow', start: point, end: point, from: { kind: 'shape', id: connector.dataset.arrowFrom! } }
+    return
+  }
+  if (selectedArrow.value) endDrag.value = { arrowId: selectedArrow.value.id, side: handle!.dataset.arrowEnd as ArrowSide, point }
+}, { capture: true })
+
+/** Shows the dragged end where the pointer is (the other end still routed to its target). */
+function moveEndDrag(point: { x: number, y: number }): void {
+  const drag = endDrag.value
+  const arrow = selectedArrow.value
+  const page = studio.page.value
+  if (!drag || !arrow || !page || !flow) return
+  endDrag.value = { ...drag, point }
+  const points = [...arrow.points!]
+  points[drag.side === 'start' ? 0 : points.length - 1] = toFlow(point)
+  const other = drag.side === 'start' ? arrow.end : arrow.start
+  const routed = routePoints(points, drag.side === 'end' && other ? targetBox(page, other) : undefined, drag.side === 'start' && other ? targetBox(page, other) : undefined)
+  const box = arrowBox(routed)
+  const id = `${ANNOTATION_NODE_PREFIX}${arrow.id}`
+  const current = flow.getNode(id)
+  if (current) flow.updateNode(id, { position: { x: box.x, y: box.y }, data: { ...current.data, points: routed.map(p => ({ x: p.x - box.x, y: p.y - box.y })) } })
+}
+
+function finishEndDrag(): void {
+  const drag = endDrag.value
+  endDrag.value = null
+  const page = pageId.value
+  if (!drag || !page || !flow) return
+  const arrow = studio.page.value?.annotations.find(a => a.id === drag.arrowId)
+  const other = arrow && (drag.side === 'start' ? arrow.end : arrow.start)
+  const hit = targetAt(toFlow(drag.point), other)?.end
+  if (studio.execute(moveArrowEnd(page, drag.arrowId, drag.side, toFlow(drag.point), hit))) {
+    emit('announce', hit ? 'Arrow attached.' : (arrow?.[drag.side] ? 'Arrow detached.' : 'Arrow end moved.'))
+  }
+  else rebuild()
 }
 
 /** The shape or frame being drawn, in pane pixels. */
@@ -909,6 +1239,71 @@ useEventListener(root, 'pointerdown', (event: PointerEvent) => {
   const point = panePoint(event)
   boxSelect.value = { start: point, end: point }
 }, { capture: true })
+
+/**
+ * Touch long-press: holding a finger still on a component or shape for half a second adds it to
+ * the selection, or takes it out, as Shift-click does with a mouse. A one-finger drag still moves
+ * the item or pans, and a second finger (a pinch zoom) cancels the press.
+ */
+const LONG_PRESS_MS = 500
+const LONG_PRESS_SLOP = 10
+let press: { pointerId: number, x: number, y: number, timer: ReturnType<typeof setTimeout> } | null = null
+const activeTouches = new Set<number>()
+
+function cancelPress(): void {
+  if (press) clearTimeout(press.timer)
+  press = null
+}
+
+useEventListener(root, 'pointerdown', (event: PointerEvent) => {
+  if (event.pointerType === 'mouse') return
+  activeTouches.add(event.pointerId)
+  cancelPress()
+  if (activeTouches.size > 1 || props.panMode || connectMode.value || drawTool.value || armed.value) return
+  const element = event.target instanceof Element ? event.target.closest<HTMLElement>('.vue-flow__node') : null
+  const flowId = element?.dataset.id
+  if (!flowId || !(isComponentNodeId(flowId) || flowId.startsWith(ANNOTATION_NODE_PREFIX))) return
+  press = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timer: setTimeout(() => togglePressed(flowId), LONG_PRESS_MS) }
+}, { capture: true })
+
+useEventListener(globalThis.window, 'pointermove', (event: PointerEvent) => {
+  if (press && event.pointerId === press.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > LONG_PRESS_SLOP) cancelPress()
+})
+
+function endTouch(event: PointerEvent): void {
+  activeTouches.delete(event.pointerId)
+  if (press?.pointerId === event.pointerId) cancelPress()
+}
+useEventListener(globalThis.window, 'pointerup', endTouch)
+useEventListener(globalThis.window, 'pointercancel', endTouch)
+
+function togglePressed(flowId: string): void {
+  press = null
+  // The finger's release would otherwise click the item and select it alone.
+  swallowClick = true
+  const current = studio.selection.value
+  const isNode = isComponentNodeId(flowId)
+  const id = isNode ? flowId : flowId.slice(ANNOTATION_NODE_PREFIX.length)
+  const list = isNode ? current.nodeIds : current.annotationIds ?? []
+  const had = list.includes(id)
+  const next = had ? list.filter(x => x !== id) : [...list, id]
+  const nodeIds = isNode ? next : current.nodeIds
+  const annotationIds = isNode ? current.annotationIds ?? [] : next
+  studio.select(nodeIds.length || annotationIds.length ? { nodeIds, edgeIds: [], ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
+  const count = nodeIds.length + annotationIds.length
+  emit('announce', `${had ? 'Removed from' : 'Added to'} the selection. ${count} selected.`)
+  showGroupHint()
+}
+
+// A touch the browser takes over (a scroll or system gesture) ends whatever it was drawing.
+useEventListener(globalThis.window, 'pointercancel', () => {
+  if (drawing.value) drawing.value = null
+  if (endDrag.value) {
+    endDrag.value = null
+    rebuild()
+  }
+  boxSelect.value = null
+})
 
 function finishBoxSelect(): void {
   const box = boxSelect.value
@@ -1036,7 +1431,7 @@ let zoomingTo: number | null = null
 watch(zoom, (value) => {
   if (!flow || Math.abs(flow.getViewport().zoom - value) <= 0.001) return
   zoomingTo = value
-  void flow.zoomTo(value, { duration: 120 }).finally(() => {
+  void flow.zoomTo(value, { duration: motion.reduced.value ? 0 : 120 }).finally(() => {
     if (zoomingTo === value) zoomingTo = null
   })
 })
@@ -1052,7 +1447,7 @@ watch(studio.reveal, (request) => {
   if (!request || !flow) return
   const nodeId = request.nodeId ?? (request.edgeId ? doc.value.edges.find(e => e.id === request.edgeId)?.source.nodeId : undefined)
   const position = layoutOf(doc.value, pageId.value).nodes.find(p => p.nodeId === nodeId)
-  if (position) void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, { zoom: Math.max(flow.getViewport().zoom, 0.8), duration: 200 })
+  if (position) void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, { zoom: Math.max(flow.getViewport().zoom, 0.8), duration: motion.reduced.value ? 0 : 200 })
 })
 
 const empty = computed(() => doc.value.nodes.length === 0)
@@ -1104,7 +1499,7 @@ function onMenuCloseAutoFocus(event: Event): void {
 }
 const connectSourceName = computed(() => (connectSource.value ? findNode(doc.value, connectSource.value)?.name : undefined))
 
-defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPending, fitView: () => fitClear() })
+defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup: requestGroupRename, cancelPending, fitView: () => fitClear() })
 </script>
 
 <template>
@@ -1138,7 +1533,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
       :snap-to-grid="!freeDrag"
       :snap-grid="[10, 10]"
       color-mode="light"
-      attribution-position="top-right"
+      attribution-position="bottom-right"
       aria-label="Architecture canvas"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"
@@ -1174,13 +1569,13 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
     <div
       v-if="guides.x !== undefined"
       aria-hidden="true"
-      class="pointer-events-none absolute inset-y-0 z-1 border-l border-dashed border-mint"
+      class="snap-guide pointer-events-none absolute inset-y-0 z-1 border-l border-dashed border-mint"
       :style="{ left: `${guides.x}px` }"
     />
     <div
       v-if="guides.y !== undefined"
       aria-hidden="true"
-      class="pointer-events-none absolute inset-x-0 z-1 border-t border-dashed border-mint"
+      class="snap-guide pointer-events-none absolute inset-x-0 z-1 border-t border-dashed border-mint"
       :style="{ top: `${guides.y}px` }"
     />
     <div
@@ -1206,6 +1601,48 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
         stroke-dasharray="6 4"
       />
     </svg>
+    <!-- What an arrow end will attach to: the target outlined, with its connection points. -->
+    <div
+      v-if="attachOutline"
+      aria-hidden="true"
+      class="attach-outline pointer-events-none absolute z-5 border-2 border-mint"
+      :class="attachOutline.round ? 'rounded-[50%]' : 'rounded-lg'"
+      :style="attachOutline.style"
+      data-testid="attach-target"
+    />
+    <template v-if="attachOutline">
+      <span
+        v-for="point in attachOutline.points"
+        :key="point.side"
+        aria-hidden="true"
+        class="connection-point pointer-events-none absolute z-5"
+        :style="{ left: `${point.x}px`, top: `${point.y}px` }"
+      />
+    </template>
+    <!-- A selected shape's connection points: pull one out to draw an arrow attached to the shape.
+         Keyboard users connect shapes from the shape's inspector. -->
+    <span
+      v-for="point in shapeConnectors"
+      :key="point.side"
+      aria-hidden="true"
+      class="connection-point connection-point-live absolute z-6"
+      :style="{ left: `${point.x}px`, top: `${point.y}px` }"
+      :data-arrow-from="selectedShape?.id"
+      :data-testid="`connector-${point.side}`"
+      title="Drag to draw an arrow from this shape"
+    />
+    <!-- A selected arrow's ends: drag one onto a component or shape to attach it, or off to free it. -->
+    <span
+      v-for="handle in arrowHandles"
+      :key="handle.side"
+      aria-hidden="true"
+      class="arrow-end-handle absolute z-6"
+      :class="{ attached: handle.attached }"
+      :style="{ left: `${handle.x}px`, top: `${handle.y}px` }"
+      :data-arrow-end="handle.side"
+      :data-testid="`arrow-${handle.side}`"
+      :title="handle.attached ? 'Drag to move or detach this end' : 'Drag onto a component or shape to attach'"
+    />
     <div
       v-if="selectBoxStyle"
       aria-hidden="true"
@@ -1345,9 +1782,10 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
         </Button>
       </div>
     </div>
-    <!-- The welcome steps aside while a component is being chosen or placed. -->
+    <!-- The welcome shows only on an empty page (no components and no shapes), and steps aside
+         while a component is being chosen or placed, or a shape drawn. -->
     <CanvasWelcome
-      v-if="empty && !planning && studio.editable.value && !search && !armed && !drawTool"
+      v-if="empty && pageEmpty && !planning && studio.editable.value && !search && !armed && !drawTool"
       :compact="phone"
       :note="!props.panMode"
     />
@@ -1366,6 +1804,99 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
 <style scoped>
 .studio-canvas :deep(.vue-flow) {
   background: transparent;
+  /* A held finger selects (long-press) rather than opening the browser's callout or text selection. */
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+/*
+ * Drag motion: the card being moved lifts (slightly larger, deeper shadow) and settles back with an
+ * eased drop. The node itself follows the pointer with no transition, so only its content animates.
+ * The duration tokens are 0 with reduced motion, so the lift then applies and clears at once.
+ */
+.studio-canvas :deep(.vue-flow__node > *) {
+  transition:
+    transform var(--cascade-duration-base) var(--cascade-ease-out),
+    box-shadow var(--cascade-duration-base) var(--cascade-ease-out);
+}
+.studio-canvas :deep(.vue-flow__node.dragging > .arch-node),
+.studio-canvas :deep(.vue-flow__node.dragging > .annotation:not([data-shape='arrow'])) {
+  transform: scale(1.02);
+  box-shadow: 0 12px 28px -8px rgb(20 38 28 / 0.28);
+}
+.studio-canvas :deep(.vue-flow__node.dragging) {
+  z-index: 1000 !important;
+}
+
+/* Alignment guides fade in as a drag snaps to a neighbour's edge or centre. */
+.snap-guide {
+  animation: snap-in var(--cascade-duration-fast) var(--cascade-ease-out);
+}
+@keyframes snap-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Connection points and arrow end handles: small round targets centred on their point. The
+ * visible dot stays small; the ::before ring widens the pointer target to 24 px, and to 44 px
+ * on touch screens.
+ */
+.connection-point,
+.arrow-end-handle {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-mint);
+  background: var(--color-panel);
+}
+
+.connection-point-live,
+.arrow-end-handle {
+  cursor: crosshair;
+  touch-action: none;
+  transition: transform var(--cascade-duration-fast) var(--cascade-ease-out);
+}
+
+.connection-point-live::before,
+.arrow-end-handle::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 9999px;
+}
+
+/*
+ * On touch screens a group frame takes no touches except on its name (and the rename field and
+ * page link), so a finger dragging inside the frame pans the canvas; dragging the name moves the
+ * group, because the touch bubbles to the frame's drag listener. The library sets the node's
+ * pointer-events inline, hence !important.
+ */
+@media (pointer: coarse) {
+  .studio-canvas :deep(.vue-flow__node-archGroup) {
+    pointer-events: none !important;
+  }
+  .studio-canvas :deep(.vue-flow__node-archGroup :is(.group-drag-handle, input, button)) {
+    pointer-events: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .connection-point-live::before,
+  .arrow-end-handle::before {
+    inset: -17px;
+  }
+}
+
+.connection-point-live:hover,
+.arrow-end-handle:hover {
+  transform: scale(1.3);
+}
+
+.arrow-end-handle.attached {
+  background: var(--color-mint);
 }
 
 /* Boundaries are a backdrop: pointer input reaches the pane (and drops resolve to components). */
@@ -1462,17 +1993,20 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, cancelPendi
 }
 
 /*
- * The bottom edge holds the zoom, history, page and review groups, so the attribution sits at the
- * canvas's top right: below the header controls from the sm breakpoint, where they overlay the canvas.
+ * The attribution sits in the bottom-right corner, just above the review group there (16 px inset
+ * plus its 50 px height) in the wide canvas layout. On a phone the bottom edge holds the tool row
+ * and the bottom bar, so it stays at the canvas's top right, under the plain header bar.
  */
 .studio-canvas :deep(.vue-flow__attribution) {
   top: 0;
   bottom: auto;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 640px) and (min-height: 500px) {
   .studio-canvas :deep(.vue-flow__attribution) {
-    top: 4.5rem;
+    top: auto;
+    bottom: 4.5rem;
+    right: 1rem;
   }
 }
 

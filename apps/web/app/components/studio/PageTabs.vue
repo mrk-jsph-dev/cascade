@@ -29,14 +29,20 @@ const addReason = computed(() => editReason.value ?? (pages.value.length >= MAX_
 
 const tabs = ref<HTMLElement[]>([])
 
+/**
+ * Tabs shrink to an ellipsis (each keeps at least 56 px) before the strip scrolls, so a name is
+ * shortened, never cut mid-word at the strip's edge; the full name stays in the tab's text (its
+ * accessible name) and its tooltip. Past that minimum the strip scrolls, and the shown tab is
+ * scrolled into view.
+ */
 async function show(id: string, focus = false): Promise<void> {
   studio.showPage(id)
   const page = pages.value.find(p => p.id === id)
   if (page) emit('announce', `Showing page ${page.name}.`)
-  if (focus) {
-    await nextTick()
-    tabs.value.find(tab => tab.dataset.pageId === id)?.focus()
-  }
+  await nextTick()
+  const tab = tabs.value.find(tab => tab.dataset.pageId === id)
+  tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  if (focus) tab?.focus()
 }
 
 function onKeydown(event: KeyboardEvent, index: number): void {
@@ -330,7 +336,8 @@ function saveCompactName(): void {
           :aria-controls="props.controls"
           :tabindex="page.id === activeId ? 0 : -1"
           :draggable="!editReason"
-          class="page-tab flex h-8 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-sm"
+          :title="page.name"
+          class="page-tab flex h-8 max-w-44 min-w-14 shrink items-center gap-1.5 rounded-md px-2.5 text-sm"
           :class="page.id === activeId ? 'bg-elevated font-semibold text-text' : 'text-text-muted hover:bg-elevated/60 hover:text-text'"
           @click="show(page.id)"
           @dblclick="startRename(page.id)"

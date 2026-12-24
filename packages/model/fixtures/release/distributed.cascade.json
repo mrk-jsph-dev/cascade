@@ -1,0 +1,625 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "release-distributed",
+  "name": "Marketplace Services",
+  "description": "A gateway in front of independently deployed catalog, order and payment services, each with its own database, sharing events through a broker.",
+  "style": "microservices",
+  "createdAt": "2026-12-22T00:00:00.000Z",
+  "updatedAt": "2026-12-22T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-users",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {
+        "operationId": "op-1"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gateway",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 500,
+          "p99Us": 3000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-catalog",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-orders",
+      "name": "Service 2",
+      "slug": "service-2",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-1",
+            "name": "Operation",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/operation"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-6",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-8",
+                "contractId": "op-3",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-payments",
+      "name": "Service 3",
+      "slug": "service-3",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-4",
+            "name": "HandleEvents",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-9",
+              "contractId": "op-3"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-7",
+                "mode": "write"
+              },
+              {
+                "type": "call",
+                "edgeId": "e-10"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-catalog-db",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-orders-db",
+      "name": "Database 2",
+      "slug": "database-2",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-payments-db",
+      "name": "Database 3",
+      "slug": "database-3",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-events",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "n-events",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "n-psp",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-1",
+      "source": {
+        "nodeId": "n-users"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-2",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-catalog"
+      },
+      "spec": {
+        "timeoutMs": 3000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-3",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-orders"
+      },
+      "spec": {
+        "timeoutMs": 3000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-4",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-payments"
+      },
+      "spec": {
+        "timeoutMs": 3000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-5",
+      "source": {
+        "nodeId": "n-catalog"
+      },
+      "target": {
+        "nodeId": "n-catalog-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-6",
+      "source": {
+        "nodeId": "n-orders"
+      },
+      "target": {
+        "nodeId": "n-orders-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-7",
+      "source": {
+        "nodeId": "n-payments"
+      },
+      "target": {
+        "nodeId": "n-payments-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-8",
+      "source": {
+        "nodeId": "n-orders"
+      },
+      "target": {
+        "nodeId": "n-events",
+        "channelId": "n-events"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-9",
+      "source": {
+        "nodeId": "n-events",
+        "channelId": "n-events"
+      },
+      "target": {
+        "nodeId": "n-payments"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-10",
+      "source": {
+        "nodeId": "n-payments"
+      },
+      "target": {
+        "nodeId": "n-psp"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "contracts": [
+    {
+      "id": "op-3",
+      "name": "Events",
+      "kind": "message",
+      "version": 1,
+      "fields": []
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-users",
+            "x": 0,
+            "y": 150
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 300,
+            "y": 150
+          },
+          {
+            "nodeId": "n-catalog",
+            "x": 600,
+            "y": 0
+          },
+          {
+            "nodeId": "n-orders",
+            "x": 600,
+            "y": 150
+          },
+          {
+            "nodeId": "n-payments",
+            "x": 600,
+            "y": 300
+          },
+          {
+            "nodeId": "n-catalog-db",
+            "x": 900,
+            "y": 0
+          },
+          {
+            "nodeId": "n-orders-db",
+            "x": 900,
+            "y": 150
+          },
+          {
+            "nodeId": "n-payments-db",
+            "x": 900,
+            "y": 300
+          },
+          {
+            "nodeId": "n-events",
+            "x": 1200,
+            "y": 225
+          },
+          {
+            "nodeId": "n-psp",
+            "x": 300,
+            "y": 375
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "n-users",
+            "sourceNodeId": "n-users",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

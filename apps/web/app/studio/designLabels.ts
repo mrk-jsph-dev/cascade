@@ -1,6 +1,6 @@
 // Display names and short explanations for the semantic design vocabulary (schema v2 `design`).
 import type {
-  ApplicationOrganization, CapabilityGroup, CascadeDocument, DesignScope, EngineeringPattern, QualityAttribute, QualityTarget,
+  ApplicationOrganization, CapabilityGroup, CascadeDocument, DesignScope, EngineeringPattern, Node, QualityAttribute, QualityTarget,
 } from '@cascade/model'
 
 export const QUALITY_ATTRIBUTES: ReadonlyArray<{ value: QualityAttribute, label: string, hint: string }> = [
@@ -47,6 +47,37 @@ export const PATTERNS: ReadonlyArray<{ value: EngineeringPattern, label: string,
   { value: 'cqrs', label: 'CQRS', attribute: 'performance-scaling' },
   { value: 'event-sourcing', label: 'Event sourcing', attribute: 'data-integrity' },
 ]
+
+type Kind = Node['kind']
+const CALLERS: readonly Kind[] = ['gateway', 'service', 'worker', 'function', 'webApp', 'mobileApp']
+const CODE: readonly Kind[] = ['service', 'worker', 'function']
+
+/**
+ * The component kinds each pattern describes, so a component's Requirements list offers only
+ * patterns that make sense for it. Resilience patterns belong to components that call others;
+ * consumer and data patterns to code that handles messages or owns data; rate limiting to what
+ * receives traffic; a dead-letter queue to brokers and their consumers. Custom components may be
+ * anything, and the system scope covers the whole design, so both offer every pattern.
+ */
+const PATTERN_KINDS: Record<EngineeringPattern, readonly Kind[]> = {
+  'timeout': CALLERS,
+  'retry': CALLERS,
+  'circuit-breaker': CALLERS,
+  'bulkhead': ['gateway', 'service', 'worker', 'function'],
+  'dead-letter-queue': ['broker', ...CODE],
+  'idempotent-consumer': CODE,
+  'transactional-outbox': CODE,
+  'saga': CODE,
+  'rate-limiting': ['gateway', 'service', 'function', 'cdn'],
+  'cache-aside': CODE,
+  'cqrs': ['service', 'worker'],
+  'event-sourcing': ['service', 'worker'],
+}
+
+/** Whether a pattern applies to a component kind; undefined (the system scope) and custom components take every pattern. */
+export function patternApplies(pattern: EngineeringPattern, kind: Kind | undefined): boolean {
+  return kind === undefined || kind === 'custom' || PATTERN_KINDS[pattern].includes(kind)
+}
 
 export const PATTERN_LABEL = Object.fromEntries(PATTERNS.map(p => [p.value, p.label])) as Record<EngineeringPattern, string>
 export const PATTERN_ATTRIBUTE = Object.fromEntries(PATTERNS.map(p => [p.value, p.attribute])) as Record<EngineeringPattern, QualityAttribute>

@@ -5,6 +5,8 @@
       outbox. A delivery worker consumes the event, calls the configured email and SMS providers,
       and records delivery work. The broker separates fast request acceptance from slower provider
       calls. The configured channel route can dead-letter a message after eight deliveries.
+      The identity provider that the gateway uses to validate calling applications' tokens is
+      described in the design but not simulated.
     </p>
 
     <h2>Follow a notification</h2>

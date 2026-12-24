@@ -22,6 +22,21 @@ internal static class CatalogIntegrity
         Unique(set.Providers.Targets.Select(t => t.Id), "deployment target");
         Unique(set.Practices.Practices.Select(p => p.Id), "practice");
 
+        Unique(catalog.ComponentChoices.Select(g => g.Id), "component choice group");
+        Unique(catalog.ComponentChoices.SelectMany(g => g.Options).Select(o => o.Id), "component choice");
+        foreach (ComponentChoiceGroup group in catalog.ComponentChoices)
+        {
+            Require(group.AppliesTo.Count > 0, $"Component choice group {group.Id} applies to no component kind.");
+            Require(group.Options.Count > 0, $"Component choice group {group.Id} has no options.");
+            Require(DateOnly.TryParseExact(group.VerifiedOn, "yyyy-MM-dd", out _), $"Component choice group {group.Id} has an invalid verifiedOn date.");
+            foreach (ComponentChoice choice in group.Options)
+            {
+                // A choice id is stored in the design, so it must not also name a dependency option.
+                Require(catalog.FindOption(choice.Id) is null, $"Component choice {choice.Id} reuses a dependency option id.");
+                Require(Uri.TryCreate(choice.Source, UriKind.Absolute, out Uri? source) && source.Scheme == Uri.UriSchemeHttps, $"Component choice {choice.Id} needs an HTTPS source.");
+            }
+        }
+
         foreach (CatalogOption option in catalog.Options)
         {
             Require(catalog.FindCategory(option.Category) is not null, $"Option {option.Id} names unknown category {option.Category}.");

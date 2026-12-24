@@ -29,11 +29,20 @@ public sealed record Annotation
     /// <summary>An arrow's points, from its tail to its head.</summary>
     public IReadOnlyList<CanvasPoint>? Points { get; init; }
 
+    /// <summary>On an arrow: what its tail is attached to, or null when it is free.</summary>
+    public ArrowEnd? Start { get; init; }
+
+    /// <summary>On an arrow: what its head is attached to, or null when it is free.</summary>
+    public ArrowEnd? End { get; init; }
+
     /// <summary>The designer's text; free text, never an instruction.</summary>
     public required string Text { get; init; }
 
     /// <summary>Named color, or null for the shape's default.</summary>
     public ColorToken? Color { get; init; }
+
+    /// <summary>How the shape and its text are drawn, or null for the default.</summary>
+    public ShapeStyle? Style { get; init; }
 
     /// <summary>On a note: export it under the plan's unverified designer notes.</summary>
     public bool? IncludeInPlan { get; init; }

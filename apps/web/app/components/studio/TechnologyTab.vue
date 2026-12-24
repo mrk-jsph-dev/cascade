@@ -23,7 +23,14 @@ const tier = useLayoutTier()
 const docked = computed(() => tier.value === 'wide')
 const disabled = computed(() => !studio.editable.value)
 
-const rows = computed(() => (catalog.value ? capabilitiesFor(props.node, catalog.value) : []))
+const rows = computed(() => (catalog.value ? capabilitiesFor(props.node, catalog.value, doc.value) : []))
+/** Rows that appear once the component is connected (to a database, broker, cache or caller). */
+const waiting = computed(() => {
+  if (!catalog.value) return []
+  const shown = new Set(rows.value.map(r => r.capability))
+  return capabilitiesFor(props.node, catalog.value).filter(r => !shown.has(r.capability)).map(r => r.label.toLowerCase())
+})
+const verifiedOn = computed(() => rows.value.find(r => r.verifiedOn)?.verifiedOn)
 const current = (capability: CapabilityGroup) => selectionFor(doc.value.design.technologies, props.node.id, capability)
 
 function valueText(row: CapabilityChoices): string {
@@ -204,5 +211,17 @@ async function openInline(capability: CapabilityGroup): Promise<void> {
         <span class="text-xs text-text-muted">{{ provenance(row) }}</span>
       </li>
     </ul>
+    <p
+      v-if="!inlineRow && waiting.length"
+      class="text-xs text-text-muted"
+    >
+      More choices ({{ waiting.join(', ') }}) appear when this component is connected to what needs them: callers for the API style, a database, a message broker or a cache.
+    </p>
+    <p
+      v-if="!inlineRow && verifiedOn"
+      class="text-xs text-text-muted"
+    >
+      Options checked against each project's official pages on {{ verifiedOn }}. The plan records your choice; check the current release before you build.
+    </p>
   </div>
 </template>

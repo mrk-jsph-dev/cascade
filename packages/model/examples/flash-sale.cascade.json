@@ -3,7 +3,7 @@
   "schemaVersion": 4,
   "id": "example-flash-sale",
   "name": "Flash Sale",
-  "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue.",
+  "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue. The web storefront and CDN are described for the plan; in the simulation the buyers traffic source stands in for the storefront.",
   "style": "microservices",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -339,6 +339,22 @@
           "p99Us": 25000
         }
       }
+    },
+    {
+      "kind": "webApp",
+      "id": "n-web-storefront",
+      "name": "Web storefront",
+      "slug": "web-storefront",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cdn",
+      "id": "n-cdn",
+      "name": "CDN",
+      "slug": "cdn",
+      "spec": {},
+      "sim": {}
     }
   ],
   "edges": [
@@ -475,6 +491,32 @@
       },
       "spec": {},
       "sim": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-storefront-gateway",
+      "source": {
+        "nodeId": "n-web-storefront"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {
+        "description": "Sends checkout requests through the gateway."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-storefront-cdn",
+      "source": {
+        "nodeId": "n-web-storefront"
+      },
+      "target": {
+        "nodeId": "n-cdn"
+      },
+      "spec": {
+        "description": "Serves its pages and static files from the CDN, so the burst reaches only the checkout API."
+      }
     }
   ],
   "groups": [],
@@ -654,6 +696,16 @@
             "nodeId": "n-fulfillment-db",
             "x": 1320,
             "y": 320
+          },
+          {
+            "nodeId": "n-web-storefront",
+            "x": 0,
+            "y": 20
+          },
+          {
+            "nodeId": "n-cdn",
+            "x": 520,
+            "y": 20
           }
         ],
         "groups": [],
@@ -749,13 +801,245 @@
         "status": "proposed",
         "source": "default"
       },
-      "summary": ""
+      "summary": "A checkout path for short bursts: a rate-limited gateway, a synchronous stock reservation with a tight timeout and circuit breaker, and fulfilment decoupled through a queue."
     },
-    "components": [],
+    "components": [
+      {
+        "nodeId": "n-buyers",
+        "responsibilities": [
+          "Stands in for the web storefront in the simulation by sending checkout requests."
+        ]
+      },
+      {
+        "nodeId": "n-gateway",
+        "responsibilities": [
+          "Admits checkout requests up to a token-bucket limit and refuses the rest."
+        ]
+      },
+      {
+        "nodeId": "n-checkout",
+        "responsibilities": [
+          "Accepts a checkout, asks Inventory Service to reserve stock, and records the order.",
+          "Publishes the reservation event through a transactional outbox."
+        ]
+      },
+      {
+        "nodeId": "n-checkout-db",
+        "responsibilities": [
+          "Stores orders and the outbox of events waiting to be published."
+        ]
+      },
+      {
+        "nodeId": "n-inventory",
+        "responsibilities": [
+          "Reserves stock, checking the stock cache first."
+        ]
+      },
+      {
+        "nodeId": "n-stock-cache",
+        "responsibilities": [
+          "Holds stock levels for fast reads during the sale."
+        ]
+      },
+      {
+        "nodeId": "n-inventory-db",
+        "responsibilities": [
+          "Stores stock levels and reservations."
+        ]
+      },
+      {
+        "nodeId": "n-broker",
+        "responsibilities": [
+          "Queues reservation events for fulfilment and dead-letters repeated failures."
+        ]
+      },
+      {
+        "nodeId": "n-fulfillment",
+        "responsibilities": [
+          "Records fulfilment work for each reservation, off the checkout request path."
+        ]
+      },
+      {
+        "nodeId": "n-fulfillment-db",
+        "responsibilities": [
+          "Stores fulfilment work and the inbox of processed events."
+        ]
+      },
+      {
+        "nodeId": "n-web-storefront",
+        "responsibilities": [
+          "Shows the sale and lets buyers check out in a browser."
+        ]
+      },
+      {
+        "nodeId": "n-cdn",
+        "responsibilities": [
+          "Serves the storefront's pages and assets, so the burst reaches only the checkout API."
+        ]
+      }
+    ],
     "applications": [],
     "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [],
+    "patterns": [
+      {
+        "id": "p-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "purpose": "Admit only as many checkouts as the system can handle during the burst.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      },
+      {
+        "id": "p-checkout-timeout",
+        "pattern": "timeout",
+        "scope": {
+          "level": "component",
+          "targetId": "n-checkout"
+        },
+        "purpose": "A slow stock reservation must not hold checkout requests open.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A reservation slower than the timeout fails the attempt instead of waiting."
+        ]
+      },
+      {
+        "id": "p-checkout-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-checkout"
+        },
+        "purpose": "Stop calling Inventory Service while it is failing.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "In the Inventory database slowdown scenario the breaker opens and checkouts fail fast."
+        ]
+      },
+      {
+        "id": "p-checkout-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-checkout"
+        },
+        "purpose": "An order must never be saved without its reservation event.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the order write and the publish neither loses nor duplicates the event in a test."
+        ]
+      },
+      {
+        "id": "p-fulfillment-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-fulfillment"
+        },
+        "purpose": "A redelivered reservation event must not create duplicate fulfilment work.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same event twice creates one fulfilment record."
+        ]
+      },
+      {
+        "id": "p-inventory-cache",
+        "pattern": "cache-aside",
+        "scope": {
+          "level": "component",
+          "targetId": "n-inventory"
+        },
+        "purpose": "Keep stock reads off the inventory database during the burst.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A cache hit answers without a database read."
+        ]
+      },
+      {
+        "id": "p-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-broker"
+        },
+        "purpose": "A reservation event that keeps failing must not block the queue.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails five deliveries appears in the dead-letter queue."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-burst",
+        "attribute": "performance-scaling",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "During the sale burst, requests beyond capacity are refused at the gateway instead of slowing every checkout.",
+        "mechanisms": [
+          "Gateway rate limiting",
+          "Tight timeout and circuit breaker on the stock call"
+        ],
+        "implementation": [
+          "Return a clear \"try again\" response when a request is refused."
+        ],
+        "verification": [
+          "Run the Sale opens scenario and compare refused requests with checkout latency."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-fulfilment-decoupled",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-checkout"
+        },
+        "requirement": "Checkout keeps completing while fulfilment is slow or unavailable.",
+        "mechanisms": [
+          "Fulfilment consumes reservation events from a queue"
+        ],
+        "implementation": [
+          "Do not call fulfilment synchronously from checkout."
+        ],
+        "verification": [
+          "Stop the fulfilment worker in a test and confirm checkouts still succeed and the queue grows."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
     "decisions": [],
     "constraints": [],
     "assumptions": [],

@@ -19,10 +19,10 @@ async function panePoint(page: Page, fx: number, fy: number): Promise<{ x: numbe
   return { x: Math.round(pane.x + pane.width * fx), y: Math.round(pane.y + pane.height * fy) }
 }
 
-test.describe('kind keys', () => {
-  test('S then a click places a Service centred under the pointer, and the Select tool returns', async ({ page }) => {
+test.describe('number keys', () => {
+  test('2 then a click places a Service centred under the pointer, and the Select tool returns', async ({ page }) => {
     await blank(page)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await expect(banner(page)).toContainText('Placing Service')
     const point = await panePoint(page, 0.7, 0.4)
     await page.mouse.move(point.x, point.y)
@@ -40,14 +40,14 @@ test.describe('kind keys', () => {
 
   test('Escape cancels placement with no edit, and Enter places in view and focuses the card', async ({ page }) => {
     await blank(page)
-    await page.keyboard.press('d')
+    await page.keyboard.press('5')
     await expect(banner(page)).toContainText('Placing Database')
     await page.keyboard.press('Escape')
     await expect(banner(page)).toHaveCount(0)
     await expect(live(page)).toHaveText('Placement cancelled.')
     await expect(cards(page)).toHaveCount(0)
 
-    await page.keyboard.press('k')
+    await page.keyboard.press('6')
     await page.keyboard.press('Enter')
     await expect(cards(page)).toHaveCount(1)
     await expect(cards(page)).toContainText('Cache')
@@ -57,33 +57,33 @@ test.describe('kind keys', () => {
     await expect(cards(page)).toHaveCount(0)
   })
 
-  test('kind keys add in Outline view, and do nothing in text fields, open menus or on key repeat', async ({ page }) => {
+  test('number keys add in Outline view, and do nothing in text fields, open menus or on key repeat', async ({ page }) => {
     await blank(page)
     await showView(page, 'Outline')
     await page.locator('#main').focus()
-    await page.keyboard.press('w')
+    await page.keyboard.press('3')
     await expect(page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Worker', exact: true })).toBeVisible()
 
     await showView(page, 'Canvas')
     await openSidebar(page, 'Details')
     const name = page.getByRole('complementary', { name: 'Details' }).getByRole('textbox', { name: 'Name', exact: true })
     await name.fill('')
-    await name.pressSequentially('sdk')
-    await expect(name).toHaveValue('sdk')
+    await name.pressSequentially('s25')
+    await expect(name).toHaveValue('s25')
     await expect(banner(page)).toHaveCount(0)
     await name.press('Escape')
 
     await page.getByRole('button', { name: 'View options', exact: true }).click()
     await expect(page.getByRole('menu')).toBeVisible()
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await expect(banner(page)).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     // A held key: only the first press counts, so placement arms once and Escape ends it.
     await page.locator('#main').focus()
-    await page.keyboard.down('g')
-    await page.keyboard.down('g')
-    await page.keyboard.up('g')
+    await page.keyboard.down('1')
+    await page.keyboard.down('1')
+    await page.keyboard.up('1')
     await expect(banner(page)).toContainText('Placing API gateway')
     await page.keyboard.press('Escape')
     await expect(banner(page)).toHaveCount(0)
@@ -91,7 +91,7 @@ test.describe('kind keys', () => {
 
   test('a read-only tab places nothing and says why', async ({ page, context }) => {
     await blank(page)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/design$/)
     await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
@@ -99,7 +99,7 @@ test.describe('kind keys', () => {
     await second.goto(page.url())
     await expect(second.getByText('This project is open in another tab.')).toBeVisible()
     await second.locator('#main').focus()
-    await second.keyboard.press('s')
+    await second.keyboard.press('2')
     await expect(banner(second)).toHaveCount(0)
     await expect(live(second)).toHaveText('Editing is unavailable here.')
   })
@@ -118,7 +118,7 @@ test.describe('tool keys and selection', () => {
     await expect(tools(page).getByRole('button', { name: 'Connect mode' })).toHaveAttribute('aria-pressed', 'false')
 
     // The second Enter is pressed with the first card focused; the new card keeps the selection.
-    for (const key of ['s', 'Enter', 'd', 'Enter']) await page.keyboard.press(key)
+    for (const key of ['2', 'Enter', '5', 'Enter']) await page.keyboard.press(key)
     await expect(cards(page)).toHaveCount(2)
     await expect(selected(page)).toContainText('Database')
     await page.keyboard.press('c')
@@ -131,7 +131,7 @@ test.describe('tool keys and selection', () => {
     const pointer = () => page.locator('.vue-flow__pane').evaluate(pane => [getComputedStyle(pane).cursor, getComputedStyle(pane, '::before').cursor])
     const expectPointer = (cursor: string) => expect.poll(pointer).toEqual([cursor, cursor])
 
-    for (const [key, cursor] of [['r', 'crosshair'], ['f', 'crosshair'], ['a', 'crosshair'], ['n', 'crosshair'], ['t', 'text'], ['s', 'copy'], ['h', 'grab']] as const) {
+    for (const [key, cursor] of [['r', 'crosshair'], ['f', 'crosshair'], ['a', 'crosshair'], ['n', 'crosshair'], ['t', 'text'], ['2', 'copy'], ['h', 'grab']] as const) {
       await page.keyboard.press(key)
       await expectPointer(cursor)
       await page.keyboard.press('Escape')
@@ -143,7 +143,7 @@ test.describe('tool keys and selection', () => {
 
   test('Escape clears the selection while a card has focus', async ({ page }) => {
     await blank(page)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await page.keyboard.press('Enter')
     await expect(cards(page)).toBeFocused()
     await expect(selected(page)).toHaveCount(1)
@@ -153,7 +153,7 @@ test.describe('tool keys and selection', () => {
 
   test('mod+a selects every component', async ({ page }) => {
     await blank(page)
-    for (const key of ['s', 'Enter', 'w', 'Enter', 'e', 'Enter']) await page.keyboard.press(key)
+    for (const key of ['2', 'Enter', '3', 'Enter', '7', 'Enter']) await page.keyboard.press(key)
     await expect(cards(page)).toHaveCount(3)
     await page.locator('#main').focus()
     await page.keyboard.press('ControlOrMeta+a')
@@ -219,7 +219,7 @@ test.describe('component search on the canvas', () => {
   for (const width of [1440, 320]) {
     test(`a connection released on empty canvas creates and connects in one undo step at ${width} px`, async ({ page }) => {
       await blank(page, width)
-      await page.keyboard.press('d')
+      await page.keyboard.press('5')
       await page.keyboard.press('Enter')
       await expect(cards(page)).toHaveCount(1)
       // Clear the selection, so its action bar cannot sit over the handle on a narrow pane.
@@ -263,7 +263,7 @@ test.describe('component search on the canvas', () => {
 
   test('Escape after a connection released on empty canvas makes no edit', async ({ page }) => {
     await blank(page)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await page.keyboard.press('Enter')
     const source = (await cards(page).locator('.arch-node').boundingBox())!
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
@@ -284,7 +284,7 @@ test.describe('in-place rename', () => {
 
   async function oneService(page: Page): Promise<void> {
     await blank(page)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await page.keyboard.press('Enter')
     await expect(cards(page)).toBeFocused()
   }
@@ -306,7 +306,7 @@ test.describe('in-place rename', () => {
 
   test('Escape reverts; invalid names are refused with the reason, and blur keeps editing', async ({ page }) => {
     await oneService(page)
-    await page.keyboard.press('d')
+    await page.keyboard.press('5')
     await page.keyboard.press('Enter')
     const service = cards(page).filter({ hasText: 'Service' })
     await service.dblclick()
@@ -361,7 +361,7 @@ test.describe('in-place rename', () => {
 
 test('a double-click on a draft connection opens its popover at the purpose field', async ({ page }) => {
   await blank(page)
-  for (const key of ['d', 'Enter', 'k', 'Enter']) await page.keyboard.press(key)
+  for (const key of ['5', 'Enter', '6', 'Enter']) await page.keyboard.press(key)
   await page.keyboard.press('Escape')
   const from = (await cards(page).filter({ hasText: 'Database' }).locator('.arch-node').boundingBox())!
   const to = (await cards(page).filter({ hasText: 'Cache' }).locator('.arch-node').boundingBox())!
@@ -382,14 +382,17 @@ test('a double-click on a draft connection opens its popover at the purpose fiel
 test.describe('first connection by the S7 path', () => {
   const popover = (page: Page): Locator => page.getByTestId('component-search')
 
-  /** Drags from the selected card's bottom handle to empty canvas below it, or to `to`. */
+  /**
+   * Drags from the selected card's bottom handle to empty canvas below it, or to `to`. 130 px down
+   * keeps the new card's handle above the selection panel at 320 px, where the panel sits on the tool row.
+   */
   async function dragToEmpty(page: Page, to?: { x: number, y: number }): Promise<void> {
     const source = (await selected(page).locator('.arch-node').boundingBox())!
     const pane = (await page.locator('.vue-flow').boundingBox())!
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
     await page.mouse.move(source.x + source.width / 2, source.y + source.height + 6, { steps: 4 })
     await page.mouse.down()
-    const drop = to ?? { x: source.x + source.width / 2, y: Math.min(source.y + source.height + 150, pane.y + pane.height - 120) }
+    const drop = to ?? { x: source.x + source.width / 2, y: Math.min(source.y + source.height + 130, pane.y + pane.height - 120) }
     await page.mouse.move(drop.x, drop.y, { steps: 8 })
     await page.mouse.up()
     await expect(popover(page)).toBeVisible()
@@ -408,7 +411,7 @@ test.describe('first connection by the S7 path', () => {
     test(`Service → Service → Database in six actions at ${width} px`, async ({ page }) => {
       await blank(page, width)
       const point = await panePoint(page, 0.5, 0.3)
-      await page.keyboard.press('s') // 1
+      await page.keyboard.press('2') // 1
       await page.mouse.click(point.x, point.y) // 2
       await expect(selected(page)).toHaveCount(1)
       await dragToEmpty(page) // 3
@@ -428,7 +431,7 @@ test.describe('first connection by the S7 path', () => {
 
   test('at 320 px a drop near the right edge places the new card fully in view without overlap', async ({ page }) => {
     await blank(page, 320)
-    await page.keyboard.press('s')
+    await page.keyboard.press('2')
     await page.keyboard.press('Enter')
     const pane = (await page.locator('.vue-flow').boundingBox())!
     const source = (await selected(page).locator('.arch-node').boundingBox())!

@@ -1,0 +1,686 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-28",
+  "name": "Generated 28 注文サービス",
+  "description": "A\"] --> B[\"x",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "external",
+      "id": "g28-1",
+      "name": "- [link](https://example.test)",
+      "slug": "link-https-example-test",
+      "groupId": "g28-43",
+      "spec": {
+        "baseUrlEnvVar": "MESSAGE_BROKER_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "g28-5",
+      "name": "Payments API",
+      "slug": "payments-api",
+      "groupId": "g28-35",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "webApp",
+      "id": "g28-14",
+      "name": "%%{init: {}}%%",
+      "slug": "init",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cdn",
+      "id": "g28-25",
+      "name": "CDN",
+      "slug": "cdn",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g28-36",
+      "name": "%%{init: {}}%%",
+      "slug": "init-2",
+      "groupId": "g28-65",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g28-39",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "groupId": "g28-65",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g28-45",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "trafficSource",
+      "id": "g28-48",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g28-51",
+      "name": "Identity Provider 2",
+      "slug": "identity-provider-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "g28-57",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "cdn",
+      "id": "g28-60",
+      "name": "CDN 2",
+      "slug": "cdn-2",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "broker",
+      "id": "g28-66",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g28-67",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g28-70",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g28-73",
+      "name": "Object Storage",
+      "slug": "object-storage",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "draft",
+      "id": "g28-8",
+      "source": {
+        "nodeId": "g28-5"
+      },
+      "target": {
+        "nodeId": "g28-1"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g28-28",
+      "source": {
+        "nodeId": "g28-25"
+      },
+      "target": {
+        "nodeId": "g28-5"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g28-29",
+      "source": {
+        "nodeId": "g28-5"
+      },
+      "target": {
+        "nodeId": "g28-14"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g28-34",
+      "source": {
+        "nodeId": "g28-14"
+      },
+      "target": {
+        "nodeId": "g28-25"
+      },
+      "spec": {
+        "description": "Inventory"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g28-44",
+      "source": {
+        "nodeId": "g28-25"
+      },
+      "target": {
+        "nodeId": "g28-39"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g28-63",
+      "source": {
+        "nodeId": "g28-57"
+      },
+      "target": {
+        "nodeId": "g28-25"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g28-35",
+      "name": "Group"
+    },
+    {
+      "id": "g28-43",
+      "name": "Group 2"
+    },
+    {
+      "id": "g28-65",
+      "name": "Group 3"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g28-1",
+            "x": 688,
+            "y": 73
+          },
+          {
+            "nodeId": "g28-5",
+            "x": 534,
+            "y": 249
+          },
+          {
+            "nodeId": "g28-14",
+            "x": 1242,
+            "y": 314
+          },
+          {
+            "nodeId": "g28-36",
+            "x": 759,
+            "y": 303
+          },
+          {
+            "nodeId": "g28-45",
+            "x": 146,
+            "y": 858
+          },
+          {
+            "nodeId": "g28-48",
+            "x": 1134,
+            "y": 519
+          },
+          {
+            "nodeId": "g28-57",
+            "x": 275,
+            "y": 69
+          },
+          {
+            "nodeId": "g28-60",
+            "x": 285,
+            "y": 490
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g28-35",
+            "x": 510,
+            "y": 197,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g28-43",
+            "x": 664,
+            "y": 21,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g28-65",
+            "x": 735,
+            "y": 251,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g28-4",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "1. Write the code now"
+        },
+        {
+          "id": "g28-9",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "A\"] --> B[\"x",
+          "includeInPlan": true
+        },
+        {
+          "id": "g28-42",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Auth"
+        }
+      ]
+    },
+    {
+      "id": "g28-21",
+      "name": "Search",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g28-25",
+            "x": 332,
+            "y": 225
+          },
+          {
+            "nodeId": "g28-39",
+            "x": 525,
+            "y": 257
+          },
+          {
+            "nodeId": "g28-51",
+            "x": 103,
+            "y": 23
+          },
+          {
+            "nodeId": "g28-66",
+            "x": 1330,
+            "y": 847
+          },
+          {
+            "nodeId": "g28-70",
+            "x": 337,
+            "y": 343
+          },
+          {
+            "nodeId": "g28-73",
+            "x": 1029,
+            "y": 579
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g28-65",
+            "x": 501,
+            "y": 205,
+            "width": 288,
+            "height": 148
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "g28-50",
+            "sourceNodeId": "g28-48",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g28-64",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-45"
+        },
+        "choice": "azure",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g28-69",
+        "capability": "authentication",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-39"
+        },
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g28-76",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-66"
+        },
+        "choice": "azure",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g28-56",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-25"
+        },
+        "purpose": "Tab\tand trailing space",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g28-10",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-5"
+        },
+        "requirement": "%%{init: {}}%%",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 480,
+          "unit": "ms"
+        },
+        "mechanisms": [
+          "%%{init: {}}%%"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g28-18",
+        "attribute": "operations-cost",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-1"
+        },
+        "requirement": "A\"] --> B[\"x",
+        "mechanisms": [
+          "- [link](https://example.test)"
+        ],
+        "implementation": [],
+        "verification": [
+          "```"
+        ],
+        "decision": {
+          "status": "unresolved"
+        }
+      },
+      {
+        "id": "g28-20",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g28-14"
+        },
+        "requirement": "Emoji 🚀 queue",
+        "mechanisms": [
+          "Ledger"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g28-30",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "```",
+        "mechanisms": [
+          "&lt;b&gt; entity"
+        ],
+        "implementation": [],
+        "verification": [
+          "Pipe | and \\ backslash"
+        ],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

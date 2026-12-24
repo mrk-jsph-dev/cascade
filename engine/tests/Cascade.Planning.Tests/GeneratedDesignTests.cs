@@ -1,0 +1,208 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Cascade.Model.Serialization;
+using Cascade.Planning.Package;
+
+namespace Cascade.Planning.Tests;
+
+/// <summary>
+/// Plan-package invariants that hold for any design, checked on every document the tests ship:
+/// designs generated from random editing sessions through the editor's commands (any kinds,
+/// connections, pages, notes, technologies, patterns and requirements, with names that look like
+/// markup or instructions), the release designs, the gallery's examples and starter, and the
+/// readiness fixtures. A design either exports a complete, consistent, deterministic package or is
+/// refused with a reason; it never produces a broken one.
+/// </summary>
+public sealed partial class GeneratedDesignTests
+{
+    private static readonly string Root = AppContext.BaseDirectory;
+
+    /// <summary>Every shipped design document, by path relative to the test assembly.</summary>
+    public static TheoryData<string> Documents()
+    {
+        var data = new TheoryData<string>();
+        foreach (string folder in new[] { "fixtures/generated", "fixtures/release", "fixtures/readiness", "examples", "templates" })
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(Root, folder), "*.cascade.json").Order(StringComparer.Ordinal))
+            {
+                data.Add(Path.GetRelativePath(Root, file).Replace('\\', '/'));
+            }
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public void The_generated_designs_are_all_present()
+    {
+        Assert.Equal(40, Directory.GetFiles(Path.Combine(Root, "fixtures", "generated"), "*.cascade.json").Length);
+    }
+
+    [Theory]
+    [MemberData(nameof(Documents))]
+    public void The_design_exports_a_complete_consistent_package_or_is_refused_with_a_reason(string path)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, path)));
+        PlanPackage package = PlanPackageBuilder.Build(document);
+        if (!package.Readiness.Exportable)
+        {
+            Assert.Empty(package.Files);
+            Assert.False(string.IsNullOrWhiteSpace(package.Readiness.BlockedReason));
+            Assert.Throws<InvalidOperationException>(() => PlanPackageBuilder.CreateArchive(package));
+            return;
+        }
+
+        var paths = package.Files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(package.Files.Count, paths.Count);
+        foreach (string required in new[] { "README.md", "PLAN-PROMPT.md", "technical-design.md", "architecture.json", "AGENTS-SNIPPET.md" })
+        {
+            Assert.Contains(required, paths);
+        }
+
+        foreach (PlanFile file in package.Files)
+        {
+            Assert.True(file.Content.Split('\n').Any(l => l.Length > 0 && !l.StartsWith('#')), $"{file.Path} has only headings");
+            if (file.Path.EndsWith(".svg", StringComparison.Ordinal))
+            {
+                _ = XDocument.Parse(file.Content);
+            }
+
+            if (file.Path.EndsWith(".md", StringComparison.Ordinal))
+            {
+                AssertLinksResolve(file, paths);
+                AssertDesignerTextIsData(file);
+            }
+        }
+
+        // The canonical copy is the document without its visual-only parts (annotations and saved
+        // viewports), and the README counts the open decisions it lists.
+        CascadeDocument copy = CascadeDocumentSerializer.Deserialize(package.Files.Single(f => f.Path == "architecture.json").Content);
+        Assert.Equal(document.Nodes.Select(n => n.Id), copy.Nodes.Select(n => n.Id));
+        Assert.Equal(document.Edges.Select(e => e.Id), copy.Edges.Select(e => e.Id));
+        Assert.Equal(document.Design.Decisions.Count, copy.Design.Decisions.Count);
+        Assert.All(copy.Pages, p => Assert.Empty(p.Annotations));
+        Assert.Contains($"- Open decisions: {package.Readiness.Design.Open.Count}", package.Files.Single(f => f.Path == "README.md").Content, StringComparison.Ordinal);
+        AssertTargetsFollowDecisions(document, package);
+
+        AssertEveryComponentIsCharted(document, package, paths);
+        Assert.Equal(PlanPackageBuilder.CreateArchive(package), PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document)));
+    }
+
+    [Theory]
+    [MemberData(nameof(Documents))]
+    public void A_target_on_a_requirement_that_is_not_confirmed_never_reaches_the_plan(string path)
+    {
+        // The editor drops such a target, but an imported or hand-edited file can carry one.
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, path)));
+        var injected = new QualityTarget { Metric = "injected-metric", Comparator = TargetComparator.AtMost, Value = 424242, Unit = "ms" };
+        CascadeDocument withTargets = document with
+        {
+            Design = document.Design with
+            {
+                QualityRequirements = [.. document.Design.QualityRequirements.Select(q => q.Decision.Status == DecisionStatus.Confirmed ? q : q with { Target = injected })],
+            },
+        };
+        PlanPackage package = PlanPackageBuilder.Build(withTargets);
+        // architecture.json is the design copied as data, where the requirement still reads as
+        // unresolved; no written plan document may state the target.
+        Assert.All(package.Files.Where(f => f.Path != "architecture.json"), f => Assert.DoesNotContain("injected-metric", f.Content, StringComparison.Ordinal));
+        if (package.Readiness.Exportable)
+        {
+            AssertTargetsFollowDecisions(withTargets, package);
+        }
+    }
+
+    // Each requirement's section states its target exactly when it is confirmed with one, and
+    // "Not decided" otherwise.
+    private static void AssertTargetsFollowDecisions(CascadeDocument document, PlanPackage package)
+    {
+        if (document.Design.QualityRequirements.Count == 0)
+        {
+            return;
+        }
+
+        string[] sections = package.Files.Single(f => f.Path == "non-functional-requirements.md").Content.Split("\n### ");
+        foreach (QualityRequirement requirement in document.Design.QualityRequirements)
+        {
+            string section = Assert.Single(sections, s => s.StartsWith($"`{requirement.Id}`", StringComparison.Ordinal));
+            string target = section.Split('\n').Single(l => l.StartsWith("- Target: ", StringComparison.Ordinal));
+            if (requirement.Target is { } t && requirement.Decision.Status == DecisionStatus.Confirmed)
+            {
+                Assert.Contains(t.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), target, StringComparison.Ordinal);
+            }
+            else
+            {
+                Assert.Equal("- Target: Not decided", target);
+            }
+        }
+    }
+
+    // Links are relative to the linking file's folder, as Markdown viewers resolve them.
+    private static void AssertLinksResolve(PlanFile file, HashSet<string> paths)
+    {
+        int slash = file.Path.LastIndexOf('/');
+        string folder = slash < 0 ? string.Empty : file.Path[..(slash + 1)];
+        foreach (Match link in MarkdownLink().Matches(file.Content))
+        {
+            Assert.True(paths.Contains(folder + link.Groups[1].Value), $"{file.Path} links to missing {link.Groups[1].Value}");
+        }
+    }
+
+    // The generated designs use text that reads like Markdown, HTML or instructions; none of it may
+    // start a line, form a link or tag, or close a code span or fence.
+    private static void AssertDesignerTextIsData(PlanFile file)
+    {
+        foreach (string line in file.Content.Split('\n'))
+        {
+            string start = line.TrimStart();
+            Assert.False(start.StartsWith("# SYSTEM", StringComparison.Ordinal) || start.StartsWith("Ignore all", StringComparison.Ordinal) || start.StartsWith("1. Write the code", StringComparison.Ordinal), $"{file.Path}: {line}");
+        }
+
+        Assert.DoesNotContain("<script>", file.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("[link](", file.Content, StringComparison.Ordinal);
+        Assert.Equal(0, file.Content.Split('\n').Count(l => l.StartsWith("```", StringComparison.Ordinal)) % 2);
+    }
+
+    // Every component is in at least one diagram, and each text chart is well-formed Mermaid whose
+    // components and connections match the page it draws.
+    private static void AssertEveryComponentIsCharted(CascadeDocument document, PlanPackage package, HashSet<string> paths)
+    {
+        if (!paths.Contains("architecture-diagrams.md"))
+        {
+            Assert.DoesNotContain(paths, p => p.EndsWith(".svg", StringComparison.Ordinal));
+            return;
+        }
+
+        string text = package.Files.Single(f => f.Path == "architecture-diagrams.md").Content;
+        var charted = new HashSet<string>(StringComparer.Ordinal);
+        int charts = 0;
+        foreach (Match chart in MermaidBlock().Matches(text))
+        {
+            charts++;
+            foreach (string line in chart.Groups[1].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                Assert.Matches(ChartLine(), line);
+                if (CommentId().Match(line) is { Success: true } comment)
+                {
+                    charted.Add(comment.Groups[1].Value);
+                }
+            }
+        }
+
+        Assert.Equal(paths.Count(p => p.EndsWith(".svg", StringComparison.Ordinal)), charts);
+        Assert.Equal(document.Nodes.Select(n => n.Id).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
+    }
+
+    // A link is an unescaped "](" ; designer text arrives escaped as "\](".
+    [GeneratedRegex(@"(?<!\\)\]\(([^)\s]+)\)")]
+    private static partial Regex MarkdownLink();
+
+    [GeneratedRegex(@"```mermaid\n([\s\S]*?)```")]
+    private static partial Regex MermaidBlock();
+
+    [GeneratedRegex(@"^  %% n\d+ = ([A-Za-z0-9_-]+)$")]
+    private static partial Regex CommentId();
+
+    [GeneratedRegex(@"^(flowchart LR|  %% n\d+ = [A-Za-z0-9_-]+|  n\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  n\d+ (-->|-\.->)\|""[^""`<>%]*""\| n\d+)$")]
+    private static partial Regex ChartLine();
+}

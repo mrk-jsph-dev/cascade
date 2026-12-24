@@ -10,7 +10,7 @@ import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import {
   addQualityRequirement, editorDecision, removeQualityRequirement, setPattern, updateQualityRequirement, type UserDecision,
 } from '~/studio/designCommands'
-import { COMPARATOR_LABEL, formatTarget, PATTERNS, QUALITY_ATTRIBUTE_LABEL, QUALITY_ATTRIBUTES, sameScope } from '~/studio/designLabels'
+import { COMPARATOR_LABEL, formatTarget, patternApplies, PATTERNS, QUALITY_ATTRIBUTE_LABEL, QUALITY_ATTRIBUTES, sameScope } from '~/studio/designLabels'
 import { statement } from '~/studio/fieldRules'
 import { describeDecision } from '~/studio/readiness'
 
@@ -25,6 +25,10 @@ const props = defineProps<{ scope: DesignScope, scopeLabel: string }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const disabled = computed(() => !studio.editable.value)
+/** The scoped component's kind; undefined for the system or a group. */
+const scopeKind = computed(() => (props.scope.level === 'component' ? doc.value.nodes.find(n => n.id === props.scope.targetId)?.kind : undefined))
+/** Patterns offered for an attribute: those that fit the component, plus any already recorded on it. */
+const patternsFor = (attribute: QualityAttribute) => PATTERNS.filter(p => p.attribute === attribute && (patternApplies(p.value, scopeKind.value) || !!usedPattern(p.value)))
 const headingId = useId()
 const fid = useId()
 
@@ -543,7 +547,7 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
       >
         <Plus aria-hidden="true" /> Add requirement
       </Button>
-      <template v-if="PATTERNS.some(p => p.attribute === attribute)">
+      <template v-if="patternsFor(attribute).length">
         <h4 class="pt-2 text-xs font-semibold text-text-muted uppercase">
           Patterns
         </h4>
@@ -552,7 +556,7 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
           aria-label="Patterns"
         >
           <li
-            v-for="pattern in PATTERNS.filter(p => p.attribute === attribute)"
+            v-for="pattern in patternsFor(attribute)"
             :key="pattern.value"
             class="flex items-center gap-2 py-1.5"
           >

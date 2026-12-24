@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps, type Edge } from '@xyflow/vue'
-import { labelAnchor, labelTransform, pathVertices } from '~/utils/edgeLabel'
+import { useEdgeLabel } from '~/composables/useEdgeLabelLayout'
+import { labelCandidates, labelTransform, pathVertices } from '~/utils/edgeLabel'
 import type { ConnectionKind } from '~/studio/connectionRules'
 import { computed } from 'vue'
 
@@ -42,8 +43,9 @@ const geometry = computed(() => getSmoothStepPath({
 }))
 
 // On the line, centred on its longest straight run, and lifted above the cards like the studio's
-// labels, so a label never lands on a bend or under a card.
-const labelStyle = computed(() => ({ transform: labelTransform(labelAnchor(pathVertices(geometry.value[0]))) }))
+// labels, so a label never lands on a bend or under a card. The canvas places every label against the others, so two pills never overlap.
+const label = useEdgeLabel(() => props.id, () => data.value.label, () => labelCandidates(pathVertices(geometry.value[0])))
+const labelStyle = computed(() => ({ transform: labelTransform(label.value.point) }))
 
 const failing = computed(() => data.value.count > 0 && data.value.errors * 2 >= data.value.count)
 const stroke = computed(() => (data.value.breaker === 'open' || failing.value || data.value.faulted
@@ -74,6 +76,7 @@ const breakerText = { none: '', closed: '', open: 'breaker open', halfOpen: 'bre
   />
   <EdgeLabelRenderer>
     <div
+      v-if="!label.hidden"
       class="nodrag nopan pointer-events-none absolute z-[1001] rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
       :class="data.breaker === 'open' || failing ? 'border-failure' : 'border-control-border'"
       :style="labelStyle"

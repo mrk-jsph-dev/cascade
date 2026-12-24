@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { reachableOperationIds, type CustomIcon, type Node } from '@cascade/model'
+import { reachableOperationIds, type CustomIcon, type Node, type NodeKind } from '@cascade/model'
 import { Cable, ChevronRight, Cpu, EyeOff, FolderOpen, Shield, Trash2 } from '@lucide/vue'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { deleteElements, renameNode, setNodeColor, setTrafficTarget, updateNode } from '~/studio/commands'
 import { hideFromPage } from '~/studio/pageCommands'
-import { CUSTOM_ICONS, KIND_DEFINITION } from '~/studio/kindCatalog'
+import { CUSTOM_ICONS, KIND_DEFINITION, KIND_DEFINITIONS, KIND_LABEL } from '~/studio/kindCatalog'
+import { changeNodeKind, previewKindChange } from '~/studio/kindChange'
 import { nodeColor } from '~/studio/projection'
 import { isServiceLike, operationsOf, pagesShowing } from '~/studio/documentEdits'
 import { isDefault } from '~/studio/defaultValues'
@@ -37,6 +38,47 @@ const shownOn = computed(() => pagesShowing(doc.value, props.node.id))
 const onThisPage = computed(() => shownOn.value.some(p => p.id === studio.pageId.value))
 const otherPages = computed(() => shownOn.value.filter(p => p.id !== studio.pageId.value))
 const confirmDelete = ref(false)
+
+/** Every kind, for Change kind; the current one is shown selected. */
+const KIND_OPTIONS = KIND_DEFINITIONS.map(k => ({ value: k.kind, label: k.label }))
+/** A kind change waiting for confirmation, with what it would keep, convert and clear. */
+const pendingKind = ref<NodeKind | null>(null)
+const kindEffect = computed(() => (pendingKind.value ? previewKindChange(doc.value, props.node.id, pendingKind.value) : null))
+const kindSummary = computed(() => {
+  const effect = kindEffect.value
+  if (!effect || !pendingKind.value) return []
+  const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
+  const lines = [`Keeps its name, color, group and place on every page.`]
+  if (KIND_DEFINITION[props.node.kind].simulated) lines.push(`Its ${KIND_LABEL[props.node.kind].toLowerCase()} settings (such as capacity, operations and simulation values) are replaced by the defaults of ${KIND_DEFINITION[pendingKind.value].phrase}.`)
+  if (effect.kept) lines.push(`${n(effect.kept, 'connection')} stay as they are.`)
+  if (effect.converted) lines.push(`${n(effect.converted, 'connection')} change to the kind the new pair allows.`)
+  if (effect.drafted) lines.push(`${n(effect.drafted, 'connection')} become drafts, because the new pair allows no kind. You can describe or remove them.`)
+  if (effect.technologies) lines.push(`${n(effect.technologies, 'technology choice')} for the old kind are cleared.`)
+  if (effect.patterns) lines.push(`${n(effect.patterns, 'engineering pattern')} that do not apply are removed.`)
+  if (effect.requirements) lines.push(`${n(effect.requirements, 'quality requirement')} are removed; this kind has none.`)
+  if (effect.faults) lines.push(`${n(effect.faults, 'simulation fault')} that no longer fit are removed from their scenarios.`)
+  return lines
+})
+// The confirmation takes focus when it opens, so keyboard and screen-reader users land on it.
+// Only its own Escape, Cancel and confirm return focus to the Kind field: when the selection moves
+// to another component the confirmation just closes, and focus stays where the user put it.
+const kindField = useTemplateRef<HTMLElement>('kindField')
+const kindConfirm = useTemplateRef<HTMLElement>('kindConfirm')
+watch(pendingKind, async (kind) => {
+  if (!kind) return
+  await nextTick()
+  kindConfirm.value?.focus()
+})
+async function closeKindConfirm(): Promise<void> {
+  pendingKind.value = null
+  await nextTick()
+  kindField.value?.querySelector<HTMLElement>('[role="combobox"]')?.focus()
+}
+function confirmKindChange(): void {
+  const kind = pendingKind.value
+  void closeKindConfirm()
+  if (kind) studio.execute(changeNodeKind(props.node.id, kind))
+}
 
 function setCustom(label: string, patch: { label?: string, icon?: CustomIcon }): void {
   studio.execute(updateNode(props.node.id, label, (n) => {
@@ -93,9 +135,11 @@ const OPERATION_TABS = new Set(['resilience', 'operations'])
 watch([() => props.node.id, hasOperations, tab], () => {
   if (OPERATION_TABS.has(tab.value) && !hasOperations.value) tab.value = 'general'
   if (tab.value === 'technology' && !sections.value.has('technology')) tab.value = 'general'
+  if (tab.value === 'requirements' && !sections.value.has('requirements')) tab.value = 'general'
 }, { immediate: true })
 watch(() => props.node.id, () => {
   confirmDelete.value = false
+  pendingKind.value = null
 })
 
 const nodeScope = computed(() => ({ level: 'component' as const, targetId: props.node.id }))
@@ -146,7 +190,7 @@ function remove(): void {
       :key="props.node.id"
       v-model="tab"
     >
-      <TabsList class="h-auto flex-wrap gap-x-3 gap-y-0 [&>[role=tab]]:min-h-9">
+      <TabsList class="inspector-tabs">
         <TabsTrigger value="general">
           General
         </TabsTrigger>
@@ -156,7 +200,10 @@ function remove(): void {
         >
           Technology
         </TabsTrigger>
-        <TabsTrigger value="requirements">
+        <TabsTrigger
+          v-if="sections.has('requirements')"
+          value="requirements"
+        >
           Requirements
         </TabsTrigger>
         <TabsTrigger
@@ -206,14 +253,15 @@ function remove(): void {
             :disabled="disabled"
             @commit="v => studio.execute(renameNode(props.node.id, v))"
           />
-          <div class="flex justify-end py-1">
+          <!-- Directly under the name, full width, so it reads as the component's own action. -->
+          <div class="grid pt-1 pb-2">
             <DisabledReason
               v-slot="{ describedBy }"
               :reason="disabled ? 'Editing is unavailable here.' : undefined"
             >
               <Button
                 variant="outline"
-                size="sm"
+                class="w-full"
                 :disabled="disabled"
                 :aria-describedby="describedBy"
                 aria-keyshortcuts="C"
@@ -222,6 +270,56 @@ function remove(): void {
                 <Cable aria-hidden="true" /> Connect to…
               </Button>
             </DisabledReason>
+          </div>
+          <div ref="kindField">
+            <SelectField
+              label="Kind"
+              :value="props.node.kind"
+              :options="KIND_OPTIONS"
+              :disabled="disabled"
+              help="What this component is. Changing it keeps the name, color and place; the summary says what else changes before anything does."
+              @commit="v => (pendingKind = v as NodeKind)"
+            />
+          </div>
+          <div
+            v-if="pendingKind"
+            ref="kindConfirm"
+            role="group"
+            aria-label="Confirm kind change"
+            data-own-escape
+            tabindex="-1"
+            class="grid gap-2 rounded-md border border-control-border bg-elevated p-3 outline-none focus-visible:outline-2 focus-visible:outline-focus"
+            @keydown.escape.stop.prevent="closeKindConfirm"
+          >
+            <p class="text-sm font-semibold text-text">
+              Change {{ props.node.name }} to {{ KIND_DEFINITION[pendingKind].phrase }}?
+            </p>
+            <ul class="grid list-disc gap-1 pl-4 text-xs text-text">
+              <li
+                v-for="line in kindSummary"
+                :key="line"
+              >
+                {{ line }}
+              </li>
+            </ul>
+            <p class="text-xs text-text-muted">
+              Undo restores everything.
+            </p>
+            <div class="flex gap-2">
+              <Button
+                size="sm"
+                @click="confirmKindChange"
+              >
+                Change to {{ KIND_LABEL[pendingKind] }}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                @click="closeKindConfirm"
+              >
+                Cancel
+              </Button>
+            </div>
           </div>
           <template v-if="props.node.kind === 'custom'">
             <TextField
@@ -451,7 +549,7 @@ function remove(): void {
               />
             </button>
           </li>
-          <li>
+          <li v-if="sections.has('requirements')">
             <button
               type="button"
               class="flex w-full items-center gap-3 py-2.5 text-left hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"

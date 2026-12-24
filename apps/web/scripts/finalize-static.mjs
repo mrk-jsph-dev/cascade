@@ -1,7 +1,9 @@
 // Writes .output/public/staticwebapp.config.json from staticwebapp.config.template.json,
 // replacing {{SCRIPT_HASHES}} in the Content-Security-Policy with a 'sha256-…' source for every
-// executable inline <script> in the generated HTML. Then writes the web app manifest and the
-// service worker (scripts/service-worker.mjs), whose precache list covers the finished output.
+// executable inline <script> in the generated HTML. Then writes robots.txt and, when the build
+// knows the production origin (CASCADE_SITE_URL), sitemap.xml (scripts/site-index.mjs), the web
+// app manifest and the service worker (scripts/service-worker.mjs), whose precache list covers
+// the finished output.
 //
 // Hash sources let the browser run exactly those inline scripts while blocking any other inline
 // script, which avoids 'unsafe-inline'. Nuxt's inline bootstrap embeds a per-build id, so hashes
@@ -15,6 +17,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeManifest, writeServiceWorker } from './service-worker.mjs'
+import { writeSiteIndex } from './site-index.mjs'
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = resolve(appRoot, process.argv[2] ?? '.output/public')
@@ -38,7 +41,7 @@ function fail(message) {
 const hashes = new Set()
 for (const file of htmlFiles(outDir)) {
   const html = readFileSync(file, 'utf8')
-  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
+  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
     if (/\bsrc\s*=/.test(attrs) || body.length === 0) continue
     const type = (/\btype\s*=\s*"([^"]*)"/.exec(attrs)?.[1] ?? '').toLowerCase()
     if (DATA_TYPES.has(type)) continue
@@ -56,6 +59,11 @@ config.globalHeaders['Content-Security-Policy'] = csp.replace(PLACEHOLDER, [...h
 
 writeFileSync(join(outDir, 'staticwebapp.config.json'), `${JSON.stringify(config, null, 2)}\n`)
 console.log(`staticwebapp.config.json written with ${hashes.size} inline script hash(es)`)
+
+// Same validation as nuxt.config.ts, which already rejected anything but an https origin.
+const origin = process.env.CASCADE_SITE_URL?.trim() ? new URL(process.env.CASCADE_SITE_URL.trim()).origin : ''
+const sitemapUrls = writeSiteIndex(outDir, origin)
+console.log(origin ? `robots.txt and sitemap.xml written: ${sitemapUrls} page(s)` : 'robots.txt written; no sitemap without CASCADE_SITE_URL')
 
 writeManifest(outDir)
 const worker = writeServiceWorker(outDir)

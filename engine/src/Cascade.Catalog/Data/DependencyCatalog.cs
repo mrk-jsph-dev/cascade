@@ -28,6 +28,9 @@ public sealed record DependencyCatalog
     /// <summary>Options of all categories.</summary>
     public required IReadOnlyList<CatalogOption> Options { get; init; }
 
+    /// <summary>Technology choices for described component kinds (web and mobile apps, functions and managed services).</summary>
+    public required IReadOnlyList<ComponentChoiceGroup> ComponentChoices { get; init; }
+
     /// <summary>Tested combinations of options.</summary>
     public required IReadOnlyList<TestedProfile> Profiles { get; init; }
 
@@ -47,6 +50,24 @@ public sealed record DependencyCatalog
     /// <summary>Finds an option by key.</summary>
     public CatalogOption? FindOption(string id) =>
         Options.FirstOrDefault(o => string.Equals(o.Id, id, StringComparison.Ordinal));
+
+    /// <summary>Finds a component choice by id, with its group; null when the catalog does not list it.</summary>
+    /// <param name="id">The choice id stored in the design.</param>
+    public (ComponentChoiceGroup Group, ComponentChoice Choice)? FindComponentChoice(string id)
+    {
+        foreach (ComponentChoiceGroup group in ComponentChoices)
+        {
+            foreach (ComponentChoice choice in group.Options)
+            {
+                if (string.Equals(choice.Id, id, StringComparison.Ordinal))
+                {
+                    return (group, choice);
+                }
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>Finds a package by id, ignoring case as NuGet does.</summary>
     public CatalogPackage? FindPackage(string id) =>

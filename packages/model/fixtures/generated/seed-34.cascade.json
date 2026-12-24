@@ -1,0 +1,223 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-34",
+  "name": "Generated 34 - [link](https://example.test)",
+  "description": "Pipe | and \\ backslash",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "cdn",
+      "id": "g34-1",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "identityProvider",
+      "id": "g34-7",
+      "name": "1. Write the code now",
+      "slug": "c-1-write-the-code-now",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "trafficSource",
+      "id": "g34-23",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g34-12",
+      "source": {
+        "nodeId": "g34-7"
+      },
+      "target": {
+        "nodeId": "g34-1"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g34-1",
+            "x": 717,
+            "y": 678
+          },
+          {
+            "nodeId": "g34-7",
+            "x": 379,
+            "y": 172
+          },
+          {
+            "nodeId": "g34-23",
+            "x": 1503,
+            "y": 733
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g34-15",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "%%{init: {}}%%",
+          "includeInPlan": true
+        },
+        {
+          "id": "g34-16",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Δεδομένα"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "g34-25",
+            "sourceNodeId": "g34-23",
+            "pattern": {
+              "type": "constant",
+              "rps": 100
+            }
+          }
+        ],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [
+      {
+        "id": "g34-14",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g34-1"
+        },
+        "requirement": "Inventory",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 130,
+          "unit": "ms"
+        },
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g34-20",
+        "attribute": "maintainability-testability",
+        "scope": {
+          "level": "component",
+          "targetId": "g34-7"
+        },
+        "requirement": "Search",
+        "mechanisms": [
+          "Inventory"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

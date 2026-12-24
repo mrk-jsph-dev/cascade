@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { fontStyle } from '~/studio/styles'
 import { Handle, Position, type NodeProps } from '@xyflow/vue'
 import { computed, inject } from 'vue'
 import { CONNECT_STATE } from '~/studio/connectionIntent'
@@ -8,6 +9,8 @@ import type { ArchFlowNode } from '~/studio/projection'
 
 /**
  * A component on the canvas: icon tile, name, kind-specific subtitle and validation status.
+ * A kind Cascade does not simulate says so in the card's tooltip and accessible name, not in
+ * the subtitle, which shows its technology or kind.
  * Four connection handles, one per side; the canvas runs in loose connection mode, so any handle
  * can start or end a connection, and the canvas resolves which end is the source. Handles are
  * pointer affordances and hidden from assistive technology; the connect dialog is the keyboard
@@ -36,6 +39,18 @@ const HANDLES = [
   { id: 'bottom', position: Position.Bottom },
   { id: 'left', position: Position.Left },
 ] as const
+
+/** The name's size, typeface, weight and slant from the component's label style (dynamic, so inline). */
+const nameStyle = computed(() => {
+  const style = props.data.labelStyle
+  if (!style) return undefined
+  return {
+    ...fontStyle(style, 1.25),
+    ...(style.bold === false ? { fontWeight: 400 } : {}),
+    ...(style.bold ? { fontWeight: 700 } : {}),
+    ...(style.italic ? { fontStyle: 'italic' } : {}),
+  }
+})
 </script>
 
 <template>
@@ -43,11 +58,11 @@ const HANDLES = [
     class="arch-node relative flex h-[72px] w-[240px] items-center gap-3 rounded-lg border bg-node px-3 shadow-sm"
     :class="[
       props.data.status?.kind === 'failed' ? 'border-failure' : color.border,
-      info.simulated ? '' : 'border-dashed',
       props.selected || connectRole === 'source' ? 'ring-2 ring-mint ring-offset-2 ring-offset-canvas' : '',
       connectRole === 'connect' ? 'outline-2 outline-offset-4 outline-mint outline-dashed' : '',
     ]"
     :data-kind="props.data.kind"
+    :title="info.simulated ? undefined : 'Not simulated: described in the plan only'"
     :data-connect="connectRole"
   >
     <span
@@ -67,6 +82,7 @@ const HANDLES = [
     <span class="min-w-0 flex-1">
       <span
         class="block truncate text-sm font-semibold text-text"
+        :style="nameStyle"
         data-node-name
       >{{ props.data.name }}</span>
       <span

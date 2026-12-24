@@ -1,6 +1,6 @@
 import { getSmoothStepPath, Position } from '@xyflow/vue'
 import { describe, expect, it } from 'vitest'
-import { labelAnchor, labelTransform, pathVertices } from '~/utils/edgeLabel'
+import { labelAnchor, labelCandidates, labelSize, labelTransform, pathVertices, placeLabels } from '~/utils/edgeLabel'
 
 const smoothStep = (sourceX: number, sourceY: number, sourcePosition: Position, targetX: number, targetY: number, targetPosition: Position) =>
   pathVertices(getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 10 })[0])
@@ -35,5 +35,64 @@ describe('connection label placement', () => {
 
   it('centres the label over its point on the line', () => {
     expect(labelTransform({ x: 10, y: 20 })).toBe('translate(10px, 20px) translate(-50%, -50%)')
+  })
+})
+
+describe('labelAnchor for arrows', () => {
+  it('puts the label where the engine export does: a short horizontal run before long vertical ones, else the longest segment', () => {
+    // The same routes as the engine's PagesPackageTests: both renderers must agree.
+    expect(labelAnchor([{ x: 0, y: 200 }, { x: 0, y: 350 }, { x: 40, y: 350 }, { x: 40, y: 500 }])).toEqual({ x: 20, y: 350 })
+    expect(labelAnchor([{ x: 500, y: 500 }, { x: 510, y: 510 }, { x: 610, y: 610 }])).toEqual({ x: 560, y: 560 })
+  })
+})
+
+describe('placing labels against each other', () => {
+  // Two connections between the same pair, one each way, take the same route.
+  const route = [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 200, y: 100 }]
+  const overlap = (a: { x: number, y: number }, at: string, b: { x: number, y: number }, bt: string) => {
+    const sa = labelSize(at)
+    const sb = labelSize(bt)
+    return Math.abs(a.x - b.x) * 2 < sa.width + sb.width && Math.abs(a.y - b.y) * 2 < sa.height + sb.height
+  }
+
+  it('starts with the anchor and offers other spots on the same line', () => {
+    const candidates = labelCandidates(route)
+    expect(candidates[0]).toEqual(labelAnchor(route))
+    expect(candidates).toContainEqual({ x: 50, y: 0 })
+    expect(candidates).toContainEqual({ x: 150, y: 0 })
+    expect(candidates).toContainEqual({ x: 200, y: 50 })
+  })
+
+  it('moves a second label along its own line instead of stacking it', () => {
+    const placed = placeLabels([
+      { id: 'a', text: 'Publish', candidates: labelCandidates(route) },
+      { id: 'b', text: 'Consume', candidates: labelCandidates(route) },
+    ])
+    const a = placed.get('a')!
+    const b = placed.get('b')!
+    expect(a).toEqual({ point: labelAnchor(route), hidden: false })
+    expect(b.hidden).toBe(false)
+    expect(overlap(a.point, 'Publish', b.point, 'Consume')).toBe(false)
+    expect(labelCandidates(route)).toContainEqual(b.point)
+  })
+
+  it('shows one pill for two same-kind connections sharing a route', () => {
+    const placed = placeLabels([
+      { id: 'a', text: 'Uses', candidates: labelCandidates(route) },
+      { id: 'b', text: 'Uses', candidates: labelCandidates(route) },
+    ])
+    expect(placed.get('a')!.hidden).toBe(false)
+    expect(placed.get('b')).toEqual({ point: labelAnchor(route), hidden: true })
+  })
+
+  it('keeps a label on its best spot when nothing is free, and is independent of other labels far away', () => {
+    const short = [{ x: 0, y: 0 }, { x: 10, y: 0 }]
+    const placed = placeLabels([
+      { id: 'a', text: 'HTTP', candidates: labelCandidates(short) },
+      { id: 'b', text: 'SQL', candidates: labelCandidates(short) },
+      { id: 'c', text: 'Cache', candidates: labelCandidates([{ x: 900, y: 900 }, { x: 1100, y: 900 }]) },
+    ])
+    expect(placed.get('b')!.point).toEqual(labelAnchor(short))
+    expect(placed.get('c')!.point).toEqual({ x: 1000, y: 900 })
   })
 })
