@@ -4,7 +4,7 @@
   "id": "generated-34",
   "name": "Generated 34 - [link](https://example.test)",
   "description": "Pipe | and \\ backslash",
-  "style": null,
+  "style": "event-driven",
   "createdAt": "2026-12-24T00:00:00.000Z",
   "updatedAt": "2026-12-24T00:00:00.000Z",
   "createdWith": {
@@ -13,43 +13,69 @@
   },
   "nodes": [
     {
-      "kind": "cdn",
-      "id": "g34-1",
-      "name": "Identity Provider",
-      "slug": "identity-provider",
+      "kind": "agent",
+      "id": "g34-18",
+      "name": "Mobile App",
+      "slug": "mobile-app",
       "spec": {},
       "sim": {}
     },
     {
-      "kind": "identityProvider",
-      "id": "g34-7",
-      "name": "1. Write the code now",
-      "slug": "c-1-write-the-code-now",
-      "spec": {},
-      "sim": {}
+      "kind": "external",
+      "id": "g34-24",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
     },
     {
-      "kind": "trafficSource",
-      "id": "g34-23",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {},
-      "sim": {}
+      "kind": "worker",
+      "id": "g34-27",
+      "name": "Worker",
+      "slug": "worker",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
     }
   ],
-  "edges": [
-    {
-      "kind": "uses",
-      "id": "g34-12",
-      "source": {
-        "nodeId": "g34-7"
-      },
-      "target": {
-        "nodeId": "g34-1"
-      },
-      "spec": {}
-    }
-  ],
+  "edges": [],
   "groups": [],
   "contracts": [],
   "pages": [
@@ -60,19 +86,19 @@
       "layout": {
         "nodes": [
           {
-            "nodeId": "g34-1",
-            "x": 717,
-            "y": 678
+            "nodeId": "g34-18",
+            "x": 1548,
+            "y": 176
           },
           {
-            "nodeId": "g34-7",
-            "x": 379,
-            "y": 172
+            "nodeId": "g34-24",
+            "x": 1303,
+            "y": 228
           },
           {
-            "nodeId": "g34-23",
-            "x": 1503,
-            "y": 733
+            "nodeId": "g34-27",
+            "x": 887,
+            "y": 45
           }
         ],
         "groups": [],
@@ -84,23 +110,33 @@
       },
       "annotations": [
         {
-          "id": "g34-15",
+          "id": "g34-11",
           "shape": "note",
           "x": 0,
           "y": -200,
           "width": 160,
           "height": 80,
-          "text": "%%{init: {}}%%",
+          "text": "A\"] --> B[\"x",
           "includeInPlan": true
         },
         {
-          "id": "g34-16",
+          "id": "g34-12",
           "shape": "note",
           "x": 0,
           "y": -200,
           "width": 160,
           "height": 80,
           "text": "Δεδομένα"
+        },
+        {
+          "id": "g34-21",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "```",
+          "includeInPlan": true
         }
       ]
     }
@@ -112,16 +148,7 @@
         "name": "Baseline",
         "seed": 42,
         "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "g34-25",
-            "sourceNodeId": "g34-23",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
+        "traffic": [],
         "faults": []
       }
     ],
@@ -154,7 +181,8 @@
   "design": {
     "system": {
       "styleDecision": {
-        "status": "delegated"
+        "status": "confirmed",
+        "source": "user"
       },
       "summary": ""
     },
@@ -164,46 +192,35 @@
     "patterns": [],
     "qualityRequirements": [
       {
-        "id": "g34-14",
-        "attribute": "reliability",
+        "id": "g34-30",
+        "attribute": "maintainability-testability",
         "scope": {
-          "level": "component",
-          "targetId": "g34-1"
+          "level": "system"
         },
-        "requirement": "Inventory",
-        "target": {
-          "metric": "p95 latency",
-          "comparator": "at-most",
-          "value": 130,
-          "unit": "ms"
-        },
-        "mechanisms": [],
+        "requirement": "Paiements à la carte",
+        "mechanisms": [
+          "Payments API"
+        ],
         "implementation": [],
-        "verification": [],
+        "verification": [
+          "Ledger"
+        ],
         "decision": {
           "status": "confirmed",
           "source": "user"
         }
-      },
-      {
-        "id": "g34-20",
-        "attribute": "maintainability-testability",
-        "scope": {
-          "level": "component",
-          "targetId": "g34-7"
-        },
-        "requirement": "Search",
-        "mechanisms": [
-          "Inventory"
-        ],
-        "implementation": [],
-        "verification": [],
-        "decision": {
-          "status": "delegated"
-        }
       }
     ],
-    "decisions": [],
+    "decisions": [
+      {
+        "id": "g34-8",
+        "title": "&lt;b&gt; entity",
+        "statement": "- [link](https://example.test)",
+        "rationale": "%%{init: {}}%%",
+        "status": "superseded",
+        "relatedIds": []
+      }
+    ],
     "constraints": [],
     "assumptions": [],
     "delivery": {

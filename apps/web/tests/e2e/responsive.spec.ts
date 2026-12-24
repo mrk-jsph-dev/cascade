@@ -81,6 +81,9 @@ async function layoutProblems(page: Page): Promise<Problems> {
   })
 }
 
+/** WebKit's two wordings for a navigation that another one replaced. */
+const INTERRUPTED = /is interrupted by another navigation|Frame load interrupted/
+
 /**
  * Opens a prerendered page. Its heading shows before the app hydrates, and on hydration the router
  * replaces the history entry for the same URL; WebKit reports that as a navigation, which makes a
@@ -93,7 +96,7 @@ async function open(page: Page, path: string): Promise<void> {
       return
     }
     catch (error) {
-      if (attempt >= 3 || !String(error).includes('is interrupted by another navigation')) throw error
+      if (attempt >= 3 || !INTERRUPTED.test(String(error))) throw error
     }
   }
 }

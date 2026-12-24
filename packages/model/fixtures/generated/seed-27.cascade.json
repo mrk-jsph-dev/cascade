@@ -13,26 +13,71 @@
   },
   "nodes": [
     {
-      "kind": "cdn",
+      "kind": "worker",
       "id": "g27-1",
-      "name": "- [link](https://example.test)",
-      "slug": "link-https-example-test",
-      "groupId": "g27-16",
+      "name": "注文サービス",
+      "slug": "component",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 8,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "custom",
+      "id": "g27-5",
+      "name": "Traffic Source",
+      "slug": "traffic-source",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "modelGateway",
+      "id": "g27-9",
+      "name": "Model Gateway",
+      "slug": "model-gateway",
       "spec": {},
       "sim": {}
     },
     {
       "kind": "broker",
-      "id": "g27-6",
-      "name": "Reporting",
-      "slug": "reporting",
-      "groupId": "g27-16",
+      "id": "g27-12",
+      "name": "Message Broker",
+      "slug": "message-broker",
       "spec": {
         "delivery": "at-least-once",
         "ordering": "none",
         "channels": [
           {
-            "id": "g27-7",
+            "id": "g27-13",
             "name": "events",
             "type": "topic",
             "capacity": 10000,
@@ -51,16 +96,30 @@
       }
     },
     {
-      "kind": "function",
-      "id": "g27-13",
-      "name": "Function",
-      "slug": "function",
-      "spec": {},
-      "sim": {}
+      "kind": "database",
+      "id": "g27-15",
+      "name": "Database",
+      "slug": "database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
     },
     {
       "kind": "cache",
-      "id": "g27-24",
+      "id": "g27-18",
       "name": "Cache",
       "slug": "cache",
       "spec": {
@@ -75,60 +134,138 @@
         },
         "hitProbability": 0.85
       }
+    },
+    {
+      "kind": "toolServer",
+      "id": "g27-22",
+      "name": "Tool Server",
+      "slug": "tool-server",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g27-25",
+      "name": "Cache 2",
+      "slug": "cache-2",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "service",
+      "id": "g27-30",
+      "name": "Service",
+      "slug": "service",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g27-33",
+      "name": "Message Broker 2",
+      "slug": "message-broker-2",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g27-34",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
     }
   ],
   "edges": [
     {
       "kind": "uses",
-      "id": "g27-10",
-      "source": {
-        "nodeId": "g27-1"
-      },
-      "target": {
-        "nodeId": "g27-6"
-      },
-      "spec": {}
-    },
-    {
-      "kind": "uses",
-      "id": "g27-20",
-      "source": {
-        "nodeId": "g27-6"
-      },
-      "target": {
-        "nodeId": "g27-1"
-      },
-      "spec": {}
-    },
-    {
-      "kind": "uses",
       "id": "g27-21",
       "source": {
-        "nodeId": "g27-1"
+        "nodeId": "g27-9"
       },
       "target": {
-        "nodeId": "g27-13"
+        "nodeId": "g27-5"
       },
       "spec": {}
     },
     {
       "kind": "uses",
-      "id": "g27-22",
+      "id": "g27-28",
       "source": {
-        "nodeId": "g27-6"
+        "nodeId": "g27-15"
       },
       "target": {
-        "nodeId": "g27-13"
+        "nodeId": "g27-9"
       },
       "spec": {}
-    }
-  ],
-  "groups": [
+    },
     {
-      "id": "g27-16",
-      "name": "Group"
+      "kind": "uses",
+      "id": "g27-29",
+      "source": {
+        "nodeId": "g27-15"
+      },
+      "target": {
+        "nodeId": "g27-22"
+      },
+      "spec": {
+        "description": "&lt;b&gt; entity"
+      }
     }
   ],
+  "groups": [],
   "contracts": [],
   "pages": [
     {
@@ -139,59 +276,45 @@
         "nodes": [
           {
             "nodeId": "g27-1",
-            "x": 432,
-            "y": 82
+            "x": 147,
+            "y": 425
           },
           {
-            "nodeId": "g27-6",
-            "x": 1444,
-            "y": 137
+            "nodeId": "g27-5",
+            "x": 983,
+            "y": 371
           },
           {
-            "nodeId": "g27-13",
-            "x": 1121,
-            "y": 21
+            "nodeId": "g27-9",
+            "x": 514,
+            "y": 812
           },
           {
-            "nodeId": "g27-24",
-            "x": 618,
-            "y": 498
+            "nodeId": "g27-18",
+            "x": 38,
+            "y": 776
+          },
+          {
+            "nodeId": "g27-22",
+            "x": 566,
+            "y": 357
+          },
+          {
+            "nodeId": "g27-25",
+            "x": 888,
+            "y": 405
+          },
+          {
+            "nodeId": "g27-30",
+            "x": 478,
+            "y": 160
+          },
+          {
+            "nodeId": "g27-33",
+            "x": 886,
+            "y": 35
           }
         ],
-        "groups": [
-          {
-            "groupId": "g27-16",
-            "x": 408,
-            "y": 30,
-            "width": 1300,
-            "height": 203
-          }
-        ],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": [
-        {
-          "id": "g27-5",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
-          "width": 160,
-          "height": 80,
-          "text": "Notifications",
-          "includeInPlan": true
-        }
-      ]
-    },
-    {
-      "id": "g27-9",
-      "name": "<script>alert(1)</script>",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [],
         "groups": [],
         "viewport": {
           "x": 0,
@@ -202,11 +325,22 @@
       "annotations": []
     },
     {
-      "id": "g27-23",
-      "name": "Δεδομένα",
+      "id": "g27-8",
+      "name": "Kundenkonto",
       "kind": "architecture",
       "layout": {
-        "nodes": [],
+        "nodes": [
+          {
+            "nodeId": "g27-12",
+            "x": 1037,
+            "y": 339
+          },
+          {
+            "nodeId": "g27-15",
+            "x": 771,
+            "y": 607
+          }
+        ],
         "groups": [],
         "viewport": {
           "x": 0,
@@ -264,25 +398,22 @@
     },
     "components": [],
     "applications": [],
-    "technologies": [],
-    "patterns": [
+    "technologies": [
       {
         "id": "g27-4",
-        "pattern": "rate-limiting",
+        "capability": "observability",
         "scope": {
           "level": "component",
           "targetId": "g27-1"
         },
-        "purpose": "- [link](https://example.test)",
+        "choice": "builtin",
         "decision": {
           "status": "confirmed",
           "source": "user"
-        },
-        "verification": [
-          "Pipe | and \\ backslash"
-        ]
+        }
       }
     ],
+    "patterns": [],
     "qualityRequirements": [],
     "decisions": [],
     "constraints": [],

@@ -6,12 +6,13 @@
 import type { ColorToken, CustomIcon, NodeKind } from '@cascade/model'
 
 export type KindTone = 'compute' | 'messaging' | 'storage' | 'neutral'
-export type KindGroup = 'Compute' | 'Messaging' | 'Storage' | 'Clients and edge' | 'Other'
+export type KindGroup = 'Compute' | 'Messaging' | 'Storage' | 'Clients and edge' | 'AI' | 'Other'
 
 /** Icons a kind (or a custom component) can be drawn with; nodeKinds.ts maps each to its glyph. */
 export type KindIcon
   = | 'activity' | 'layers' | 'box' | 'cog' | 'inbox' | 'database' | 'zap' | 'globe'
     | 'appWindow' | 'smartphone' | 'function' | 'keyRound' | 'archive' | 'network'
+    | 'route' | 'bot' | 'wrench'
     | CustomIcon
 
 /**
@@ -56,6 +57,11 @@ export const KIND_DEFINITIONS: readonly KindDefinition[] = [
   { kind: 'mobileApp', label: 'Mobile app', phrase: 'a mobile app', description: 'An app people install on a phone or tablet (not simulated)', defaultName: 'Mobile App', tone: 'neutral', group: 'Clients and edge', icon: 'smartphone', simulated: false, inspector: DESCRIBED_SECTIONS },
   { kind: 'cdn', label: 'CDN', phrase: 'a CDN', description: 'Serves cached content from locations near users (not simulated)', defaultName: 'CDN', tone: 'neutral', group: 'Clients and edge', icon: 'network', simulated: false, inspector: DESCRIBED_SECTIONS },
   { kind: 'identityProvider', label: 'Identity provider', phrase: 'an identity provider', description: 'Signs users in and issues tokens (not simulated)', defaultName: 'Identity Provider', tone: 'neutral', group: 'Clients and edge', icon: 'keyRound', simulated: false, inspector: DESCRIBED_SECTIONS },
+  { kind: 'modelProvider', label: 'Model provider', phrase: 'a model provider', description: 'Runs the AI models your system calls (not simulated)', defaultName: 'Model Provider', tone: 'neutral', group: 'AI', icon: 'cpu', simulated: false, inspector: DESCRIBED_SECTIONS },
+  { kind: 'modelGateway', label: 'Model gateway', phrase: 'a model gateway', description: 'Routes and controls requests to AI models (not simulated)', defaultName: 'Model Gateway', tone: 'neutral', group: 'AI', icon: 'route', simulated: false, inspector: DESCRIBED_SECTIONS },
+  { kind: 'vectorIndex', label: 'Vector index', phrase: 'a vector index', description: 'Finds stored content by meaning, using embeddings (not simulated)', defaultName: 'Vector Index', tone: 'storage', group: 'AI', icon: 'search', simulated: false, inspector: DESCRIBED_SECTIONS },
+  { kind: 'agent', label: 'AI agent', phrase: 'an AI agent', description: 'Uses an AI model to decide which steps and tools to use (not simulated)', defaultName: 'AI Agent', tone: 'compute', group: 'AI', icon: 'bot', simulated: false, inspector: DESCRIBED_SECTIONS },
+  { kind: 'toolServer', label: 'Tool server', phrase: 'a tool server', description: 'Offers tools to AI agents, for example over MCP (not simulated)', defaultName: 'Tool Server', tone: 'compute', group: 'AI', icon: 'wrench', simulated: false, inspector: DESCRIBED_SECTIONS },
   { kind: 'trafficSource', label: 'Traffic source', phrase: 'a traffic source', description: 'Sends simulated requests; used only in simulation', defaultName: 'Traffic Source', tone: 'neutral', group: 'Other', icon: 'activity', simulated: true, inspector: SIMULATED_SECTIONS.filter(s => s !== 'technology' && s !== 'requirements') },
   { kind: 'external', label: 'External API', phrase: 'an external dependency', description: 'A service someone else runs, such as a payment provider', defaultName: 'External API', tone: 'neutral', group: 'Other', icon: 'globe', simulated: true, inspector: SIMULATED_SECTIONS },
   { kind: 'custom', label: 'Custom component', phrase: 'a custom component', description: 'Anything else: name it and pick an icon. Exported as custom (not simulated)', defaultName: 'Component', tone: 'neutral', group: 'Other', icon: 'box', simulated: false, inspector: ['requirements', 'general', 'custom', 'pages', 'identity', 'danger'] },
@@ -72,8 +78,15 @@ export const KIND_TONE = byKind(k => k.tone)
 export const KIND_PHRASE = byKind(k => k.phrase)
 export const KIND_DEFAULT_NAME = byKind(k => k.defaultName)
 
+/** The parts of an AI system. All of them are described, not simulated. */
+export type AiKind = 'modelProvider' | 'modelGateway' | 'vectorIndex' | 'agent' | 'toolServer'
+
+export function isAiKind(kind: NodeKind): kind is AiKind {
+  return KIND_DEFINITION[kind].group === 'AI'
+}
+
 /** Kinds Cascade describes but does not simulate; they connect to others only by "uses". */
-export type DescribedKind = 'webApp' | 'mobileApp' | 'function' | 'identityProvider' | 'objectStorage' | 'cdn' | 'custom'
+export type DescribedKind = 'webApp' | 'mobileApp' | 'function' | 'identityProvider' | 'objectStorage' | 'cdn' | AiKind | 'custom'
 
 export function isDescribedKind(kind: NodeKind): kind is DescribedKind {
   return !KIND_DEFINITION[kind].simulated

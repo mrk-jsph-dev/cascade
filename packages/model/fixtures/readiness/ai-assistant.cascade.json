@@ -1,0 +1,394 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "ai-assistant",
+  "name": "Support Assistant",
+  "description": "Answers customer questions from the help articles and can open a support ticket.",
+  "style": "microservices",
+  "createdAt": "2026-12-24T09:00:00.000Z",
+  "updatedAt": "2026-12-24T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "webApp",
+      "id": "n-web",
+      "name": "Help Center",
+      "slug": "help-center",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "service",
+      "id": "n-chat",
+      "name": "Chat API",
+      "slug": "chat-api",
+      "spec": {
+        "replicas": 3,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "agent",
+      "id": "n-agent",
+      "name": "Support Agent",
+      "slug": "support-agent",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "modelGateway",
+      "id": "n-gateway",
+      "name": "Model Gateway",
+      "slug": "model-gateway",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "modelProvider",
+      "id": "n-model",
+      "name": "Chat Model",
+      "slug": "chat-model",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "vectorIndex",
+      "id": "n-index",
+      "name": "Article Index",
+      "slug": "article-index",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "toolServer",
+      "id": "n-tools",
+      "name": "Ticket Tools",
+      "slug": "ticket-tools",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "e-web-chat",
+      "source": {
+        "nodeId": "n-web"
+      },
+      "target": {
+        "nodeId": "n-chat"
+      },
+      "spec": {
+        "description": "Sends the customer question"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-chat-agent",
+      "source": {
+        "nodeId": "n-chat"
+      },
+      "target": {
+        "nodeId": "n-agent"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-agent-gateway",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {
+        "description": "Asks the model"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-gateway-model",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-model"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-agent-index",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-index"
+      },
+      "spec": {
+        "description": "Finds relevant help articles"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-agent-tools",
+      "source": {
+        "nodeId": "n-agent"
+      },
+      "target": {
+        "nodeId": "n-tools"
+      },
+      "spec": {
+        "description": "Opens a support ticket"
+      }
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-web",
+            "x": 40,
+            "y": 200
+          },
+          {
+            "nodeId": "n-chat",
+            "x": 300,
+            "y": 200
+          },
+          {
+            "nodeId": "n-agent",
+            "x": 560,
+            "y": 200
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 820,
+            "y": 80
+          },
+          {
+            "nodeId": "n-model",
+            "x": 1080,
+            "y": 80
+          },
+          {
+            "nodeId": "n-index",
+            "x": 820,
+            "y": 200
+          },
+          {
+            "nodeId": "n-tools",
+            "x": 820,
+            "y": 320
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [
+      {
+        "nodeId": "n-agent",
+        "responsibilities": [
+          "Decide whether to answer from the articles or offer a ticket"
+        ]
+      }
+    ],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "tech-model",
+        "capability": "ai-model",
+        "scope": {
+          "level": "component",
+          "targetId": "n-model"
+        },
+        "choice": "microsoft-foundry-models",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "tech-index",
+        "capability": "search",
+        "scope": {
+          "level": "component",
+          "targetId": "n-index"
+        },
+        "choice": "postgresql-pgvector",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "tech-agent",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "n-agent"
+        },
+        "decision": {
+          "status": "delegated"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "pat-approval",
+        "pattern": "human-approval",
+        "scope": {
+          "level": "component",
+          "targetId": "n-tools"
+        },
+        "purpose": "The customer confirms before a ticket is opened",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "No ticket is created without a recorded confirmation"
+        ]
+      },
+      {
+        "id": "pat-rag",
+        "pattern": "retrieval-augmented-generation",
+        "scope": {
+          "level": "component",
+          "targetId": "n-agent"
+        },
+        "purpose": "Answers come from the published help articles",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "qr-eval",
+        "attribute": "maintainability-testability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-agent"
+        },
+        "requirement": "Answers are checked against a kept set of questions before each release",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "adr-gateway",
+        "title": "Call models only through the gateway",
+        "statement": "Every request to a model goes through the model gateway.",
+        "rationale": "One place holds the keys and the limits.",
+        "status": "accepted",
+        "relatedIds": [
+          "n-gateway",
+          "n-model"
+        ]
+      }
+    ],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
 import { Download, FileCode, FileJson, FileText, Info, LoaderCircle, Package } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import DisabledReason from '~/components/common/DisabledReason.vue'
 import StatusBadge, { type StatusKind } from '~/components/common/StatusBadge.vue'
 import { Button } from '~/components/ui/button'
@@ -17,7 +17,14 @@ import { downloadBytes, downloadText } from '~/utils/download'
  * reference artifacts are shown with their own readiness. One the engine can emit for this design
  * is an opt-in checkbox, off by default; the others stay disabled with the engine's reason.
  */
-const props = defineProps<{ doc: CascadeDocument }>()
+const props = defineProps<{
+  doc: CascadeDocument
+  /**
+   * Finishes pending saves. The package carries the document's save time, so it is built from the
+   * document as saved: the project exported afterwards is then the same document.
+   */
+  settle?: () => Promise<unknown>
+}>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ restoreFocus: [] }>()
 const engine = useEngineClient()
@@ -57,6 +64,9 @@ watch(open, async (value) => {
   references.value = { infrastructure: false, pipeline: false }
   loading.value = true
   try {
+    await props.settle?.()
+    // A save updates `doc` in the parent; the new value arrives with its next render.
+    await nextTick()
     await refreshPreview()
   }
   finally {

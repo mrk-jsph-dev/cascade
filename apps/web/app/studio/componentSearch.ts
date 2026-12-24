@@ -18,6 +18,10 @@ const ALIASES: readonly Alias[] = [
   { terms: ['auth', 'login', 'signin', 'sso', 'oauth', 'oidc'], kinds: ['identityProvider'] },
   { terms: ['blob', 'bucket', 'files', 's3'], kinds: ['objectStorage'] },
   { terms: ['edge', 'contentdelivery'], kinds: ['cdn'] },
+  { terms: ['llm', 'gpt', 'inference', 'languagemodel'], kinds: ['modelProvider', 'modelGateway'] },
+  { terms: ['rag', 'embeddings', 'semanticsearch', 'vectordatabase', 'vectorstore'], kinds: ['vectorIndex'] },
+  { terms: ['mcp', 'modelcontextprotocol'], kinds: ['toolServer'] },
+  { terms: ['orchestrator', 'assistant', 'chatbot', 'copilot'], kinds: ['agent'] },
 ]
 
 /**

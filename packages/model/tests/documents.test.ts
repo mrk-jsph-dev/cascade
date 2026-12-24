@@ -53,6 +53,46 @@ describe('shipped documents', () => {
     expect(doc.design.qualityRequirements[0]!.target).toBeUndefined()
   })
 
+  it('the assistant template proposes its choices, names no product and holds no figures', () => {
+    const doc = readDocument('templates/support-assistant.cascade.json')
+    expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual([
+      'webApp Help Center', 'agent Support Agent', 'custom Conversation Store', 'modelProvider Model Provider', 'vectorIndex Article Index',
+      'toolServer Ticket Tools', 'function Article Indexer', 'objectStorage Help Articles', 'custom Ticketing System',
+    ])
+    // Only described kinds, whose settings and simulation assumptions are empty, so no number is suggested.
+    expect(doc.nodes.map(n => n.sim)).toEqual(doc.nodes.map(() => ({})))
+    expect(doc.simulation.scenarios).toEqual([])
+    expect(doc.style).toBeNull()
+    expect(doc.design.technologies).toEqual([])
+    expect(doc.design.patterns.map(p => [p.pattern, p.decision])).toEqual(
+      ['retrieval-augmented-generation', 'human-approval', 'least-privilege-tools'].map(p => [p, { status: 'proposed', source: 'default' }]))
+    expect(doc.design.decisions.map(d => d.status)).toEqual(['proposed'])
+    expect(doc.design.qualityRequirements.map(q => [q.id, q.decision.status])).toEqual([['q-answers', 'unresolved'], ['q-customer', 'unresolved']])
+    // The index is filled from the articles, and the tool acts only through the ticketing system.
+    expect(doc.edges.map(e => `${e.source.nodeId}>${e.target.nodeId}`)).toEqual([
+      'n-web>n-agent', 'n-agent>n-chats', 'n-agent>n-model', 'n-agent>n-index', 'n-agent>n-tools', 'n-tools>n-tickets',
+      'n-indexer>n-articles', 'n-indexer>n-model', 'n-indexer>n-index',
+    ])
+  })
+
+  it('the extraction template has no agent, names no product and leaves how documents are read open', () => {
+    const doc = readDocument('templates/document-extraction.cascade.json')
+    expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual([
+      'webApp Document Portal', 'function Documents API', 'objectStorage Uploaded Documents', 'custom Extracted Data',
+      'function Extractor', 'modelProvider Model Provider',
+    ])
+    expect(doc.nodes.map(n => n.sim)).toEqual(doc.nodes.map(() => ({})))
+    expect(doc.simulation.scenarios).toEqual([])
+    expect(doc.style).toBeNull()
+    expect(doc.design.technologies).toEqual([])
+    expect(doc.design.patterns.map(p => [p.pattern, p.decision])).toEqual([['guardrails', { status: 'proposed', source: 'default' }]])
+    expect(doc.design.decisions.map(d => d.status)).toEqual(['proposed'])
+    expect(doc.design.qualityRequirements.map(q => [q.id, q.decision.status])).toEqual([['q-reading', 'unresolved'], ['q-access', 'unresolved']])
+    expect(doc.edges.map(e => `${e.source.nodeId}>${e.target.nodeId}`)).toEqual([
+      'n-web>n-api', 'n-api>n-files', 'n-api>n-data', 'n-extract>n-files', 'n-extract>n-model', 'n-extract>n-data',
+    ])
+  })
+
   it('examples include operations, contracts and at least two scenarios each', () => {
     for (const path of CURRENT_DOCUMENTS.filter(p => p.startsWith('examples/'))) {
       const doc = readDocument(path)

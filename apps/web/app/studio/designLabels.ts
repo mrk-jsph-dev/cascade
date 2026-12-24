@@ -1,7 +1,6 @@
 // Display names and short explanations for the semantic design vocabulary (schema v2 `design`).
-import type {
-  ApplicationOrganization, CapabilityGroup, CascadeDocument, DesignScope, EngineeringPattern, Node, QualityAttribute, QualityTarget,
-} from '@cascade/model'
+// The Design page always loads these; what only the editing panels need is in designOptions.ts.
+import type { CapabilityGroup, CascadeDocument, DesignScope, EngineeringPattern, QualityAttribute, QualityTarget } from '@cascade/model'
 
 export const QUALITY_ATTRIBUTES: ReadonlyArray<{ value: QualityAttribute, label: string, hint: string }> = [
   { value: 'performance-scaling', label: 'Scalability', hint: 'Load, latency and capacity' },
@@ -31,6 +30,7 @@ export const CAPABILITY_LABEL: Record<CapabilityGroup, string> = {
   'observability': 'Logging and telemetry',
   'testing': 'Testing',
   'api-documentation': 'API documentation',
+  'ai-model': 'AI model',
 }
 
 export const PATTERNS: ReadonlyArray<{ value: EngineeringPattern, label: string, attribute: QualityAttribute }> = [
@@ -46,51 +46,17 @@ export const PATTERNS: ReadonlyArray<{ value: EngineeringPattern, label: string,
   { value: 'cache-aside', label: 'Cache-aside', attribute: 'performance-scaling' },
   { value: 'cqrs', label: 'CQRS', attribute: 'performance-scaling' },
   { value: 'event-sourcing', label: 'Event sourcing', attribute: 'data-integrity' },
+  { value: 'guardrails', label: 'Guardrails', attribute: 'security' },
+  { value: 'human-approval', label: 'Human approval', attribute: 'security' },
+  { value: 'least-privilege-tools', label: 'Least-privilege tools', attribute: 'security' },
+  { value: 'model-fallback', label: 'Model fallback', attribute: 'reliability' },
+  { value: 'token-budget', label: 'Token budget', attribute: 'operations-cost' },
+  { value: 'evaluation-suite', label: 'Evaluation suite', attribute: 'maintainability-testability' },
+  { value: 'retrieval-augmented-generation', label: 'Retrieval-augmented generation', attribute: 'data-integrity' },
 ]
-
-type Kind = Node['kind']
-const CALLERS: readonly Kind[] = ['gateway', 'service', 'worker', 'function', 'webApp', 'mobileApp']
-const CODE: readonly Kind[] = ['service', 'worker', 'function']
-
-/**
- * The component kinds each pattern describes, so a component's Requirements list offers only
- * patterns that make sense for it. Resilience patterns belong to components that call others;
- * consumer and data patterns to code that handles messages or owns data; rate limiting to what
- * receives traffic; a dead-letter queue to brokers and their consumers. Custom components may be
- * anything, and the system scope covers the whole design, so both offer every pattern.
- */
-const PATTERN_KINDS: Record<EngineeringPattern, readonly Kind[]> = {
-  'timeout': CALLERS,
-  'retry': CALLERS,
-  'circuit-breaker': CALLERS,
-  'bulkhead': ['gateway', 'service', 'worker', 'function'],
-  'dead-letter-queue': ['broker', ...CODE],
-  'idempotent-consumer': CODE,
-  'transactional-outbox': CODE,
-  'saga': CODE,
-  'rate-limiting': ['gateway', 'service', 'function', 'cdn'],
-  'cache-aside': CODE,
-  'cqrs': ['service', 'worker'],
-  'event-sourcing': ['service', 'worker'],
-}
-
-/** Whether a pattern applies to a component kind; undefined (the system scope) and custom components take every pattern. */
-export function patternApplies(pattern: EngineeringPattern, kind: Kind | undefined): boolean {
-  return kind === undefined || kind === 'custom' || PATTERN_KINDS[pattern].includes(kind)
-}
 
 export const PATTERN_LABEL = Object.fromEntries(PATTERNS.map(p => [p.value, p.label])) as Record<EngineeringPattern, string>
 export const PATTERN_ATTRIBUTE = Object.fromEntries(PATTERNS.map(p => [p.value, p.attribute])) as Record<EngineeringPattern, QualityAttribute>
-
-export const ORGANIZATIONS: ReadonlyArray<{ value: ApplicationOrganization, label: string, description: string }> = [
-  { value: 'vertical-slice', label: 'Vertical Slice', description: 'Group implementation by feature and keep infrastructure concerns explicit.' },
-  { value: 'layered', label: 'Layered', description: 'Separate presentation, application and data access; each layer depends only on the one below it.' },
-  { value: 'clean', label: 'Clean Architecture', description: 'Keep the domain at the center. Outer layers depend inward, and infrastructure implements interfaces the core defines.' },
-  { value: 'hexagonal', label: 'Hexagonal (ports and adapters)', description: 'Isolate core logic behind ports. Adapters connect it to HTTP, messaging and storage.' },
-  { value: 'modular', label: 'Modular', description: 'Split the application into modules with explicit public contracts and no shared internals.' },
-]
-
-export const ORGANIZATION_LABEL = Object.fromEntries(ORGANIZATIONS.map(o => [o.value, o.label])) as Record<ApplicationOrganization, string>
 
 export const COMPARATOR_LABEL: Record<QualityTarget['comparator'], string> = {
   'at-most': 'at most',

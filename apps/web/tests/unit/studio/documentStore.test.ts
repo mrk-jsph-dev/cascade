@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addNode, moveNodes, updateNode } from '~/studio/commands'
+import { sameContent } from '~/studio/documentStore'
 import { COALESCE_WINDOW_MS, MAX_HISTORY } from '~/studio/history'
 import { blank, createStore, example } from './helpers'
 
@@ -75,6 +76,62 @@ describe('DocumentStore', () => {
     const store = createStore(blank())
     store.readOnly.value = true
     expect(store.execute(addNode('cache', { x: 0, y: 0 }).command)).toEqual({ ok: false, reason: 'This project is read-only here.' })
+  })
+
+  describe('markSaved', () => {
+    const LATER = '2026-12-24T10:00:00Z'
+    const setReplicas = (replicas: number) => updateNode('n-orders', 'Change replicas', n => (n.kind === 'service' ? { ...n, spec: { ...n.spec, replicas } } : n), 'replicas')
+
+    it('records the save time without an undo step or another save', async () => {
+      const { loadDocumentSchemaValidator } = await import('@cascade/model')
+      const { DocumentStore } = await import('~/studio/documentStore')
+      let changes = 0
+      const store = new DocumentStore(example('ecommerce'), { validateSchema: await loadDocumentSchemaValidator(), onChange: () => changes++ })
+      store.execute(setReplicas(4))
+      const edited = store.document.value
+      const history = store.historyState.value
+      store.markSaved(edited, LATER)
+      expect(store.document.value).toEqual({ ...edited, updatedAt: LATER })
+      expect(Object.keys(store.document.value)).toEqual(Object.keys(edited))
+      expect(sameContent(edited, store.document.value)).toBe(true)
+      expect(store.historyState.value).toBe(history)
+      expect(changes).toBe(1)
+    })
+
+    it('ignores a save that finished after a newer edit', () => {
+      const store = createStore(example('ecommerce'))
+      store.execute(setReplicas(4))
+      const saving = store.document.value
+      store.execute(setReplicas(5))
+      const newer = store.document.value
+      store.markSaved(saving, LATER)
+      expect(store.document.value).toBe(newer)
+    })
+
+    it('keeps undo, redo and coalescing exact across a save', () => {
+      let now = 0
+      const store = createStore(example('ecommerce'), () => now)
+      const initial = store.document.value
+      store.execute(setReplicas(4))
+      store.markSaved(store.document.value, LATER)
+      now += COALESCE_WINDOW_MS - 1
+      store.execute(setReplicas(5))
+      const latest = store.document.value
+      store.undo()
+      expect(store.document.value).toBe(initial)
+      store.markSaved(initial, '2026-12-24T11:00:00Z')
+      store.redo()
+      expect(store.document.value).toBe(latest)
+      store.undo()
+      expect(store.document.value.updatedAt).toBe('2026-12-24T11:00:00Z')
+    })
+
+    it('sameContent sees every change except the save time', () => {
+      const doc = example('ecommerce')
+      expect(sameContent(doc, { ...doc, updatedAt: LATER })).toBe(true)
+      expect(sameContent(doc, { ...doc, name: 'Other' })).toBe(false)
+      expect(sameContent(doc, { ...doc, nodes: [...doc.nodes] })).toBe(false)
+    })
   })
 
   it('notifies onChange for commands, undo and redo', async () => {

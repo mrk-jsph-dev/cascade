@@ -157,8 +157,10 @@ const REASONS = Object.values(FAILURE_REASONS)
     <h2>What the model leaves out</h2>
     <ul>
       <li>
-        Web and mobile apps, functions, identity providers, object storage, CDNs and custom
+        Web and mobile apps, functions, identity providers, object storage, CDNs, AI components
+        (model providers and gateways, vector indexes, agents and tool servers) and custom
         components are described in the plan but not simulated, and neither are their connections.
+        Cascade has no figures for an AI component's latency, cost or answer quality.
         Traffic sources stand in for the clients that send requests.
       </li>
       <li>CPU, memory, garbage collection and network bandwidth are not modelled.</li>

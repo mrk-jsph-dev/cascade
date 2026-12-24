@@ -6,7 +6,7 @@
 // they await anything that is not an IndexedDB request, so validation always happens before a
 // transaction starts, never inside one.
 import {
-  backupFileName, copyDocument, exportFileName, importDocument, serializeBackups, serializeDocument, timestamp, utf8Length,
+  backupFileName, copyDocument, exportFileName, importDocument, readBackup, serializeBackups, serializeDocument, timestamp, utf8Length,
   type BackupEntry, type CascadeDocument, type ImportError, type Provenance,
 } from '@cascade/model'
 import type { CascadeDatabase, ProjectRecord, RevisionKind, RevisionRecord } from './db'
@@ -114,6 +114,19 @@ export class ProjectRepository {
   constructor(private readonly db: CascadeDatabase, options: RepositoryOptions) {
     this.provenance = options.provenance
     this.now = options.now ?? (() => new Date())
+  }
+
+  // Copying a document and reading a backup are offered here so that pages reach the migrations and
+  // integrity checks through this module, which is loaded on first use, and not in their first load.
+
+  /** A copy of a document under a new id, stamped with this app and engine; not stored. */
+  copyOf(source: CascadeDocument): CascadeDocument {
+    return copyDocument(source, { provenance: this.provenance, now: this.now() })
+  }
+
+  /** Reads a backup file's text; stores nothing. */
+  readBackup(text: string): ReturnType<typeof readBackup> {
+    return readBackup(text)
   }
 
   /** All projects, most recently saved first. */

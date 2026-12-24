@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ARCHITECTURE_STYLES, type ArchitectureStyle } from '@cascade/model'
 import { Network } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import { Button } from '~/components/ui/button'
 import { Label } from '~/components/ui/label'
@@ -11,6 +11,8 @@ import { setStyle, updateDocumentInfo } from '~/studio/commands'
 import { description as descriptionRule, displayName } from '~/studio/fieldRules'
 import { currentIssues } from '~/studio/projection'
 import { assessReadiness, describeDecision, READINESS_LABEL, type ReadinessLevel } from '~/studio/readiness'
+
+const DecisionsDialog = defineAsyncComponent(() => import('./DecisionsDialog.vue'))
 
 /** Shown when nothing is selected: the architecture's own details and its contracts. */
 const props = defineProps<{ tab?: string }>()
@@ -38,6 +40,16 @@ const READINESS_STATUS: Record<ReadinessLevel, StatusKind> = {
   'planning-ready': 'healthy',
 }
 const OPEN_STATE_LABEL = { unresolved: 'Not chosen', unconfirmed: 'Not confirmed', draft: 'Draft' } as const
+
+const decisionCount = computed(() => doc.value.design.decisions.length)
+const decisionsOpen = ref(false)
+const decisionsMounted = ref(false)
+const decisionsButton = useTemplateRef<ComponentPublicInstance>('decisionsButton')
+
+function openDecisions(): void {
+  decisionsMounted.value = true
+  decisionsOpen.value = true
+}
 
 function commitDescription(): void {
   descriptionError.value = descriptionRule(description.value)
@@ -192,6 +204,26 @@ function commitDescription(): void {
           >
             {{ readiness.delegated === 1 ? 'One decision is' : `${readiness.delegated} decisions are` }} left to the coding agent.
           </p>
+        </InspectorSection>
+        <InspectorSection title="Decisions">
+          <p class="text-xs text-text-muted">
+            {{ decisionCount === 0 ? 'None recorded. Record what was decided and why, so the plan carries it.' : decisionCount === 1 ? 'One decision recorded.' : `${decisionCount} decisions recorded.` }}
+          </p>
+          <div class="pt-1">
+            <Button
+              ref="decisionsButton"
+              variant="outline"
+              size="sm"
+              @click="openDecisions"
+            >
+              {{ disabled ? 'View decisions' : decisionCount === 0 ? 'Record decisions' : 'Edit decisions' }}
+            </Button>
+          </div>
+          <DecisionsDialog
+            v-if="decisionsMounted"
+            v-model:open="decisionsOpen"
+            @restore-focus="(decisionsButton?.$el as HTMLElement | undefined)?.focus()"
+          />
         </InspectorSection>
         <p class="text-xs text-text-muted">
           Select a component or connection on the canvas to edit it.

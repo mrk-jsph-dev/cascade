@@ -1,5 +1,6 @@
 // Size limits for documents. Collection limits are also encoded as maxItems in the JSON Schema;
-// tests/limits.test.ts keeps the two in step.
+// tests/limits.test.ts keeps the two in step. This module imports nothing, so a page can show a limit
+// without loading the code that enforces it.
 
 /** Current document schema version. Older versions are migrated on open and import. */
 export const CURRENT_SCHEMA_VERSION = 4
@@ -9,6 +10,12 @@ export const DOCUMENT_FORMAT = 'cascade.architecture'
 
 /** Largest accepted import, in bytes of UTF-8 text. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
+
+/** Largest accepted backup file, in bytes of UTF-8 text. */
+export const MAX_BACKUP_BYTES = 64 * 1024 * 1024
+
+/** Most documents one backup may hold. */
+export const MAX_BACKUP_DOCUMENTS = 500
 
 /**
  * Nesting depth accepted before parsing. A well-formed document nests about a dozen levels deep;

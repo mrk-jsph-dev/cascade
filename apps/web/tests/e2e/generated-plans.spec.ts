@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
@@ -14,8 +14,11 @@ import { fromMore, importDocument, openLibrary } from './helpers'
 const REPO = resolve(import.meta.dirname, '../../../..')
 const GENERATED = join(REPO, 'packages/model/fixtures/generated')
 const CLI = join(REPO, 'engine/src/Cascade.Cli')
-/** Planning-ready; six pages with groups and a note; many connections; configured with notes. */
-const SEEDS = ['seed-04', 'seed-10', 'seed-07', 'seed-17']
+/**
+ * Planning-ready with AI components and decisions; eight pages with groups and a note; nine
+ * connections; configured with AI components and five decisions.
+ */
+const SEEDS = ['seed-35', 'seed-10', 'seed-31', 'seed-07']
 
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const cli = (...args: string[]) => execFileSync('dotnet', ['run', '--project', CLI, '-c', 'Release', '--', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
@@ -96,20 +99,24 @@ test('a design sketched from a blank canvas exports the native plan archive of t
   const doc = JSON.parse(readFileSync(project, 'utf8')) as { updatedAt: string, nodes: Array<{ kind: string }>, edges: unknown[] }
   expect(doc.nodes.map(n => n.kind).sort()).toEqual(['database', 'service', 'webApp'])
   expect(doc.edges).toHaveLength(2)
-  // Autosave stamps updatedAt on the stored copy only, so the exported project can carry a later
-  // time than the open document the plan was built from; everything else is the same document.
+  // The plan is built from the document as saved, so the project exported after it is the same
+  // document, down to its save time, and the native archive is compared without adjusting either.
   const planned = JSON.parse(zipEntry(archive, '/architecture.json')) as { updatedAt: string }
-  writeFileSync(project, readFileSync(project, 'utf8').replace(`"updatedAt": "${doc.updatedAt}"`, `"updatedAt": "${planned.updatedAt}"`))
+  expect(planned.updatedAt).toBe(doc.updatedAt)
   const native = join(dir, 'native.zip')
   cli('plan', project, '--out', native)
   expect(sha256(archive)).toBe(sha256(native))
   expect(foreign).toEqual([])
 })
 
-for (const seed of SEEDS) {
-  test(`generated design ${seed} exports the native plan archive`, async ({ page }) => {
+const DESIGNS = [
+  ...SEEDS.map(seed => ({ seed, file: join(GENERATED, `${seed}.cascade.json`) })),
+  { seed: 'ai-assistant', file: join(REPO, 'packages/model/fixtures/readiness/ai-assistant.cascade.json') },
+]
+
+for (const { seed, file } of DESIGNS) {
+  test(`design ${seed} exports the native plan archive`, async ({ page }) => {
     test.setTimeout(300_000)
-    const file = join(GENERATED, `${seed}.cascade.json`)
     const foreign = watchForeignRequests(page)
     await page.setViewportSize({ width: 1440, height: 900 })
     await importDocument(page, JSON.parse(readFileSync(file, 'utf8')) as { name: string })

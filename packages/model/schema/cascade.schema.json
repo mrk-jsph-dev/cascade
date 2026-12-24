@@ -315,13 +315,18 @@
         { "$ref": "#/$defs/IdentityProviderNode" },
         { "$ref": "#/$defs/ObjectStorageNode" },
         { "$ref": "#/$defs/CdnNode" },
+        { "$ref": "#/$defs/ModelProviderNode" },
+        { "$ref": "#/$defs/ModelGatewayNode" },
+        { "$ref": "#/$defs/VectorIndexNode" },
+        { "$ref": "#/$defs/AgentNode" },
+        { "$ref": "#/$defs/ToolServerNode" },
         { "$ref": "#/$defs/CustomNode" }
       ]
     },
     "NodeKind": {
       "title": "NodeKind",
       "type": "string",
-      "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external", "webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "custom"]
+      "enum": ["trafficSource", "gateway", "service", "worker", "broker", "database", "cache", "external", "webApp", "mobileApp", "function", "identityProvider", "objectStorage", "cdn", "modelProvider", "modelGateway", "vectorIndex", "agent", "toolServer", "custom"]
     },
     "TrafficSourceNode": {
       "title": "TrafficSourceNode",
@@ -734,6 +739,96 @@
       "required": ["kind", "id", "name", "slug", "spec", "sim"],
       "properties": {
         "kind": { "const": "cdn" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "ModelProviderNode": {
+      "title": "ModelProviderNode",
+      "description": "Service that runs AI models and answers requests to them. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "modelProvider" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "ModelGatewayNode": {
+      "title": "ModelGatewayNode",
+      "description": "Entry point that routes and controls requests to AI models. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "modelGateway" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "VectorIndexNode": {
+      "title": "VectorIndexNode",
+      "description": "Index that finds stored content by the similarity of its embeddings. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "vectorIndex" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "AgentNode": {
+      "title": "AgentNode",
+      "description": "Program that uses an AI model to decide which steps and tools to use. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "agent" },
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "$ref": "#/$defs/DisplayName" },
+        "slug": { "$ref": "#/$defs/Slug" },
+        "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
+        "spec": { "$ref": "#/$defs/EmptySpec" },
+        "sim": { "$ref": "#/$defs/EmptySim" }
+      }
+    },
+    "ToolServerNode": {
+      "title": "ToolServerNode",
+      "description": "Server that offers tools and data to AI agents, for example over the Model Context Protocol. Described in the plan; not simulated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "properties": {
+        "kind": { "const": "toolServer" },
         "id": { "$ref": "#/$defs/Id" },
         "name": { "$ref": "#/$defs/DisplayName" },
         "slug": { "$ref": "#/$defs/Slug" },
@@ -1638,7 +1733,8 @@
       "type": "string",
       "enum": [
         "language-framework", "api-communication", "async-messaging", "database", "cache", "storage", "search", "hosting",
-        "data-access", "validation", "authentication", "resilience", "observability", "testing", "api-documentation"
+        "data-access", "validation", "authentication", "resilience", "observability", "testing", "api-documentation",
+        "ai-model"
       ]
     },
     "TechnologySelection": {
@@ -1660,7 +1756,9 @@
       "type": "string",
       "enum": [
         "retry", "timeout", "circuit-breaker", "bulkhead", "rate-limiting", "cache-aside", "transactional-outbox",
-        "idempotent-consumer", "dead-letter-queue", "saga", "cqrs", "event-sourcing"
+        "idempotent-consumer", "dead-letter-queue", "saga", "cqrs", "event-sourcing",
+        "guardrails", "human-approval", "least-privilege-tools", "model-fallback", "token-budget", "evaluation-suite",
+        "retrieval-augmented-generation"
       ]
     },
     "PatternSelection": {

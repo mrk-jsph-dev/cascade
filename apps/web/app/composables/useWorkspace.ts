@@ -1,4 +1,4 @@
-import { copyDocument, MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, readBackup, type CascadeDocument, type IntegrityIssue } from '@cascade/model'
+import { MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, type CascadeDocument, type IntegrityIssue } from '@cascade/model'
 import { computed, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { backupReminder, totalUnexportedSaves, type ReminderSnooze } from '~/persistence/backupReminder'
@@ -103,8 +103,8 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
   /** Stores a copy of `source` (a template) as a new project and returns it. */
   function createFrom(source: CascadeDocument, overrides: Partial<Pick<CascadeDocument, 'name' | 'description' | 'style'>> = {}) {
     return run('create the project', async () => {
-      const { repository, provenance, ensurePersistence } = await storage()
-      const document = { ...copyDocument(source, { provenance }), ...overrides }
+      const { repository, ensurePersistence } = await storage()
+      const document = { ...repository.copyOf(source), ...overrides }
       const project = await repository.create(document)
       await ensurePersistence()
       return project
@@ -137,7 +137,7 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
     return run('import the file', async () => {
       const { repository, ensurePersistence } = await storage()
       const text = await file.text()
-      const backup = await readBackup(text)
+      const backup = await repository.readBackup(text)
       // A document nested too deeply is refused by the document import too, with the document
       // limit and wording, so only a file recognized as a backup keeps the backup error.
       if (backup.ok) {
