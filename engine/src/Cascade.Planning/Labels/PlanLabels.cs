@@ -113,6 +113,9 @@ public static class PlanLabels
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };
 
+    /// <summary>The label of a connection whose meaning has not been chosen.</summary>
+    public const string DraftLabel = "Draft";
+
     /// <summary>Connection kind.</summary>
     public static string EdgeKind(Edge edge) => edge switch
     {
@@ -121,7 +124,7 @@ public static class PlanLabels
         ConsumeEdge => "Consume",
         PersistenceEdge => "SQL",
         CacheEdge => "Cache",
-        DraftEdge => "Draft",
+        DraftEdge => DraftLabel,
         UsesEdge => "Uses",
         _ => throw new ArgumentOutOfRangeException(nameof(edge)),
     };

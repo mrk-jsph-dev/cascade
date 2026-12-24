@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-import { backToProjects } from './helpers'
+import { expect, test, type Page } from './test'
+import { backToProjects, settled } from './helpers'
 
 // Workspace flows against the static build. Every test starts with an empty browser profile
 // (Playwright gives each test a fresh context), so IndexedDB starts empty.
@@ -29,16 +29,17 @@ async function openTemplate(page: Page, name: string): Promise<void> {
 
 test('every template opens its registered pattern guide', async ({ page }) => {
   const guides = [
+    { name: 'Support Assistant', path: '/docs/pattern-support-assistant' },
+    { name: 'Document Extraction', path: '/docs/pattern-document-extraction' },
     { name: 'E-commerce Platform', path: '/docs/pattern-ecommerce' },
     { name: 'Flash Sale', path: '/docs/pattern-flash-sale' },
     { name: 'Digital Wallet', path: '/docs/pattern-digital-wallet' },
     { name: 'Notification Hub', path: '/docs/pattern-notifications' },
   ]
 
-  await page.goto('/templates')
-
   for (const guide of guides) {
     await page.goto('/templates')
+    await settled(page)
     await page.getByRole('article', { name: guide.name })
       .getByRole('link', { name: `Pattern guide for ${guide.name}` })
       .click()

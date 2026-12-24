@@ -28,6 +28,13 @@ import type { SelectionAction } from '~/studio/actionBar'
 import { downloadBlob, downloadBytes, downloadText } from '~/utils/download'
 import { useEngineClient } from '~/engine/engineClient'
 
+// Dialogs load on first use, which keeps their code out of the route's initial JavaScript.
+const ConnectDialog = lazyDialog('The connection list', () => import('~/components/studio/ConnectDialog.vue'))
+const ConnectionPopover = lazyDialog('The connection editor', () => import('~/components/studio/ConnectionPopover.vue'))
+const DeliveryDialog = lazyDialog('Deployment and pipeline', () => import('~/components/studio/DeliveryDialog.vue'))
+const PlanExportDialog = lazyDialog('Generate plan', () => import('~/components/studio/PlanExportDialog.vue'))
+const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
+
 const route = useRoute()
 const router = useRouter()
 const projectId = String(route.params.id)
@@ -426,6 +433,16 @@ const connectionEditorMounted = ref(false)
 watch(studio.connectionEditor, (request) => {
   if (request) connectionEditorMounted.value = true
 })
+/** Unmounted as well, so the next request mounts them again, which starts a new download. */
+function cancelConnect(): void {
+  studio.connectFrom.value = null
+  studio.reconnectEnd.value = null
+  connectMounted.value = false
+}
+function cancelConnectionEditor(): void {
+  studio.connectionEditor.value = null
+  connectionEditorMounted.value = false
+}
 const deleteChoiceMounted = ref(false)
 let planOpener: HTMLElement | null = null
 function openPlanExport(event: MouseEvent): void {
@@ -1646,11 +1663,15 @@ async function exportProject(): Promise<void> {
           </div>
         </DesignPanel>
       </main>
-      <LazyConnectDialog v-if="connectMounted" />
-      <LazyConnectionPopover
+      <ConnectDialog
+        v-if="connectMounted"
+        @load-cancelled="cancelConnect"
+      />
+      <ConnectionPopover
         v-if="connectionEditorMounted"
         :docked="docked"
         @configure="configureConnection"
+        @load-cancelled="cancelConnectionEditor"
       />
       <p
         class="sr-only"
@@ -1708,19 +1729,19 @@ async function exportProject(): Promise<void> {
         </template>
       </StateMessage>
     </main>
-    <LazyDeliveryDialog
+    <DeliveryDialog
       v-if="doc && deliveryMounted"
       v-model:open="deliveryOpen"
       @restore-focus="restoreDeliveryFocus"
     />
-    <LazyPlanExportDialog
+    <PlanExportDialog
       v-if="studio.exportDocument.value && planMounted"
       v-model:open="planOpen"
       :doc="studio.exportDocument.value"
       :settle="studio.flush"
       @restore-focus="restorePlanFocus"
     />
-    <LazyConfirmDialog
+    <ConfirmDialog
       v-if="deleteChoiceMounted"
       v-model:open="deleteChoiceOpen"
       title="Delete from the whole project?"

@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { openSidebar, showView, tools } from './helpers'
 
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Download, type Page } from '@playwright/test'
+import { expect, test, type Download, type Page } from './test'
 import { choosePicker, fromMore, importDocument, settleToasts, tools, viewOption } from './helpers'
 
 // Multi-page projects against the static build with the real engine: page tabs by keyboard, undo

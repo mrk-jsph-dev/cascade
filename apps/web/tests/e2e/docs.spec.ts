@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
+import { settled } from './helpers'
 import { DOCS_PAGES } from '../../app/docs/pages'
 
 const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;')
@@ -48,6 +49,7 @@ test('the header marks Docs on the index and on every docs page, and no other li
 
   for (const entry of DOCS_PAGES) {
     await page.goto(entry.path)
+    await settled(page)
     // On a sub-page the link is not the current page, so only the prefix-match class marks the section.
     await expect(docs, entry.path).toHaveClass(active)
     await expect(docs, entry.path).not.toHaveAttribute('aria-current', 'page')

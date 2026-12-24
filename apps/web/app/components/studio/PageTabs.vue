@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { MAX_PAGES, type PageKind } from '@cascade/model'
 import { ChevronDown, Copy, Files, FileText, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
-import { computed, defineAsyncComponent, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
@@ -9,7 +9,7 @@ import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { addPage, deletePage, duplicatePage, movePage, renamePage } from '~/studio/pageCommands'
 
 // Only narrow screens rename in a dialog, so its code loads the first time one is opened.
-const PageRenameDialog = defineAsyncComponent(() => import('./PageRenameDialog.vue'))
+const PageRenameDialog = lazyDialog('Rename page', () => import('./PageRenameDialog.vue'))
 
 /**
  * The project's pages, along the bottom of the canvas. Pages are views of the one architecture:

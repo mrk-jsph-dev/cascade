@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import { DOCS_ROUTES } from './app/docs/pages'
+import { bundledPackages } from './scripts/bundled-packages.mjs'
 
 const includeDevPages = process.env.CASCADE_DEV_PAGES === '1'
 
@@ -22,6 +23,8 @@ const siteUrl = (() => {
   if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash) throw new Error(`CASCADE_SITE_URL must be an https origin, got ${value}`)
   return url.origin
 })()
+// One instance for the page and worker builds, which run separately, so it sees the packages of both.
+const packageInventory = bundledPackages()
 const engineVersion = /<Version>([^<]+)<\/Version>/.exec(readFileSync(new URL('../../engine/Directory.Build.props', import.meta.url), 'utf8'))?.[1]
 if (!engineVersion) throw new Error('engine/Directory.Build.props must declare <Version>.')
 
@@ -62,7 +65,7 @@ export default defineNuxtConfig({
     prerender: { routes: ['/', '/templates', ...DOCS_ROUTES], crawlLinks: false },
   },
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), packageInventory],
     build: {
       // Vite inlines assets under 4 KB as data: URIs. The CSP allows fonts only from 'self', so
       // font files are always emitted as files; other small assets keep the default behaviour.
@@ -70,7 +73,7 @@ export default defineNuxtConfig({
     },
     // The engine worker loads dotnet.js with dynamic import(), which only module workers support;
     // Vite's default worker output format (iife) produces classic workers.
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [packageInventory] },
   },
   typescript: { strict: true },
   telemetry: false,

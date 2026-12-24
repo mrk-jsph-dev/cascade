@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // Simulation Lab flows against the static build, with the real engine in its worker.
 //
@@ -123,7 +123,7 @@ test('the payment provider outage reproduces the native run: retries, breaker op
   expect(foreign).toEqual([])
 })
 
-test('pause freezes the virtual clock, play resumes it, and stop cancels a long run', async ({ page }) => {
+test('pause freezes the virtual clock, play resumes it, and stop cancels a long run', { tag: '@performance' }, async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
   await openLab(page, 'E-commerce Platform')
   await openSettings(page)
@@ -215,7 +215,7 @@ test('replaying a run reproduces it, and saved runs keep their metrics', async (
   await expect(page.getByRole('region', { name: 'Throughput' }).getByRole('img')).toBeVisible()
 })
 
-test('a run of over a million events completes within the limits and matches native', async ({ page }) => {
+test('a run of over a million events completes within the limits and matches native', { tag: '@performance' }, async ({ page }) => {
   await openLab(page, 'Flash Sale')
   await choose(page, 'Active scenario', 'Sale opens')
   const started = Date.now()

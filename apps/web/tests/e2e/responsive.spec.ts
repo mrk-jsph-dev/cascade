@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { DOCS_PAGES } from '../../app/docs/pages'
 import { openLibrary } from './helpers'
 

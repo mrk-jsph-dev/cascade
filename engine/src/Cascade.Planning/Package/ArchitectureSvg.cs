@@ -1,12 +1,14 @@
 using System.Text;
+using Cascade.Catalog;
 using Cascade.Planning.Labels;
 using static System.FormattableString;
 
 namespace Cascade.Planning.Package;
 
 /// <summary>
-/// Draws one page as a static SVG: components at their canvas positions, straight connection lines
-/// and the page's annotations. Only integer coordinates are written, so the output does not depend on number formatting.
+/// Draws one page as a static SVG that looks like the canvas: the same cards, icons, lines, labels,
+/// group frames and annotations at the same positions. Numbers are written with the invariant culture
+/// and at most two decimals, so the output is the same on every host.
 /// The drawing has no scripts, links, external references or embedded content.
 /// </summary>
 internal static class ArchitectureSvg
@@ -15,7 +17,20 @@ internal static class ArchitectureSvg
     private const int BoxWidth = 240;
     private const int BoxHeight = 72;
     private const int Padding = 40;
-    private const int MaxLabelRunes = 26;
+
+    // Inside a card: a 40 px icon tile 13 px from the edge, then the text, up to 13 px from the other edge.
+    private const int TileInset = 13;
+    private const int TileSize = 40;
+    private const int TextX = TileInset + TileSize + 12;
+    private const int TextWidth = BoxWidth - TextX - TileInset;
+    private const int MaxArrowLabelWidth = 222;
+
+    // The canvas's colors, as its design tokens name them.
+    private const string Background = "#fafbf9";
+    private const string Ink = "#202923";
+    private const string MutedInk = "#51645a";
+    private const string Line = "#7b8b81";
+    private const string LabelBorder = "#738479";
 
     // Displayed width cap; the viewBox keeps the full drawing, so a far-flung layout scales down.
     private const int MaxDisplayWidth = 1600;
@@ -47,107 +62,117 @@ internal static class ArchitectureSvg
     // documents that reach the CLI without schema validation.
     private static int FontPx(int? size, int fallback) => size is { } px ? Math.Clamp(px, 8, 96) : fallback;
 
-    // Generic families only: an exported image cannot load the app's web fonts.
+    // Inter is the canvas's typeface. An exported image cannot load a web font, so a reader without
+    // it sees the system's sans-serif.
     private static string Family(FontFamily? family) => family switch
     {
         FontFamily.Serif => "serif",
         FontFamily.Mono => "monospace",
-        _ => "sans-serif",
+        _ => "Inter, sans-serif",
     };
 
-    /// <summary>
-    /// Where an arrow's label goes, by the canvas's rule: the middle of the longest horizontal run
-    /// (consecutive same-direction segments joined; on a tie the later run), or of the longest
-    /// vertical run when every horizontal run is shorter than 32 px; with no horizontal or vertical
-    /// run at all, the middle of the longest segment.
-    /// </summary>
-    private static (double X, double Y) LabelAnchor(IReadOnlyList<CanvasPoint> points)
+    /// <summary>An SVG path along the points of <see cref="ConnectionRoute.Rounded"/>: straight to each corner, then around it.</summary>
+    private static string Path(List<ConnectionRoute.Point> points)
     {
-        const int MinLabelRun = 32;
-        var runs = new List<(bool Horizontal, int FromX, int FromY, int ToX, int ToY)>();
-        for (int i = 1; i < points.Count; i++)
+        var path = new StringBuilder(Invariant($"M{points[0].X:0.##},{points[0].Y:0.##}"));
+        for (int i = 1; i + 2 < points.Count; i += 3)
         {
-            (int fx, int fy) = (Clamp(points[i - 1].X), Clamp(points[i - 1].Y));
-            (int tx, int ty) = (Clamp(points[i].X), Clamp(points[i].Y));
-            bool horizontal = fy == ty;
-            if ((fx == tx && fy == ty) || (fx != tx && fy != ty))
-            {
-                continue;
-            }
-
-            if (runs.Count > 0 && runs[^1].Horizontal == horizontal && runs[^1].ToX == fx && runs[^1].ToY == fy)
-            {
-                runs[^1] = runs[^1] with { ToX = tx, ToY = ty };
-            }
-            else
-            {
-                runs.Add((horizontal, fx, fy, tx, ty));
-            }
+            path.Append(Invariant($" L{points[i].X:0.##},{points[i].Y:0.##} Q{points[i + 1].X:0.##},{points[i + 1].Y:0.##} {points[i + 2].X:0.##},{points[i + 2].Y:0.##}"));
         }
 
-        static int Length((bool Horizontal, int FromX, int FromY, int ToX, int ToY) run) =>
-            Math.Abs(run.ToX - run.FromX) + Math.Abs(run.ToY - run.FromY);
-
-        (bool Horizontal, int FromX, int FromY, int ToX, int ToY)? Longest(bool horizontal)
-        {
-            (bool Horizontal, int FromX, int FromY, int ToX, int ToY)? best = null;
-            foreach (var run in runs.Where(r => r.Horizontal == horizontal))
-            {
-                if (best is null || Length(run) >= Length(best.Value))
-                {
-                    best = run;
-                }
-            }
-
-            return best;
-        }
-
-        var across = Longest(true);
-        var upDown = Longest(false);
-        var chosen = across is { } a && (Length(a) >= MinLabelRun || upDown is null) ? across : upDown;
-        if (chosen is { } c)
-        {
-            return ((c.FromX + c.ToX) / 2.0, (c.FromY + c.ToY) / 2.0);
-        }
-
-        int bestSegment = 0;
-        double Span(int j) => Math.Sqrt(Math.Pow(Clamp(points[j + 1].X) - Clamp(points[j].X), 2) + Math.Pow(Clamp(points[j + 1].Y) - Clamp(points[j].Y), 2));
-        for (int i = 1; i < points.Count - 1; i++)
-        {
-            if (Span(i) > Span(bestSegment))
-            {
-                bestSegment = i;
-            }
-        }
-
-        return ((Clamp(points[bestSegment].X) + Clamp(points[bestSegment + 1].X)) / 2.0, (Clamp(points[bestSegment].Y) + Clamp(points[bestSegment + 1].Y)) / 2.0);
+        return path.Append(Invariant($" L{points[^1].X:0.##},{points[^1].Y:0.##}")).ToString();
     }
 
+    // The canvas's arrowhead, in the line's own color. Markers cannot inherit a color in every viewer,
+    // so each color used has its own; ids are "arrow" and "arrow-<color>".
+    private static string Marker(string id, string color) =>
+        $"<marker id=\"{id}\" viewBox=\"-10 -10 20 20\" refX=\"0\" refY=\"0\" markerWidth=\"16\" markerHeight=\"16\" orient=\"auto-start-reverse\"><path d=\"M-5-4L0 0L-5 4z\" fill=\"{color}\" stroke=\"{color}\" stroke-linejoin=\"round\"/></marker>";
+
+    private static string MarkerId(ColorToken? color) => color is { } token ? $"arrow-{token.ToString().ToLowerInvariant()}" : "arrow";
+
     /// <summary>
-    /// An SVG path through the points with each bend rounded by up to 10 px (a quadratic curve at the
-    /// corner, smaller where a leg is shorter than two radii), the rule the canvas uses for arrows.
+    /// The text cut with an ellipsis to fit a width. The width is estimated from the typeface's
+    /// average letter widths, because the drawing is made without a font to measure.
     /// </summary>
-    private static string RoundedPath(IReadOnlyList<CanvasPoint> points)
+    private static string Fit(string text, double fontSize, double width)
     {
-        const double Radius = 10;
-        var path = new StringBuilder(Invariant($"M{Clamp(points[0].X)},{Clamp(points[0].Y)}"));
-        for (int i = 1; i < points.Count - 1; i++)
+        double used = 0;
+        int kept = 0;
+        int length = 0;
+        foreach (Rune rune in text.EnumerateRunes())
         {
-            (double ax, double ay) = (Clamp(points[i - 1].X), Clamp(points[i - 1].Y));
-            (double px, double py) = (Clamp(points[i].X), Clamp(points[i].Y));
-            (double bx, double by) = (Clamp(points[i + 1].X), Clamp(points[i + 1].Y));
-            double toA = Math.Sqrt(((ax - px) * (ax - px)) + ((ay - py) * (ay - py)));
-            double toB = Math.Sqrt(((bx - px) * (bx - px)) + ((by - py) * (by - py)));
-            double r = Math.Min(Radius, Math.Min(toA / 2, toB / 2));
-            double fx = px + (toA == 0 ? 0 : (ax - px) / toA * r);
-            double fy = py + (toA == 0 ? 0 : (ay - py) / toA * r);
-            double tx = px + (toB == 0 ? 0 : (bx - px) / toB * r);
-            double ty = py + (toB == 0 ? 0 : (by - py) / toB * r);
-            path.Append(Invariant($" L{fx:0.##},{fy:0.##} Q{px},{py} {tx:0.##},{ty:0.##}"));
+            used += LetterWidth(rune) * fontSize;
+            if (used > width)
+            {
+                return string.Concat(text.AsSpan(0, kept).TrimEnd(), "…");
+            }
+
+            length += rune.Utf16SequenceLength;
+            if (used <= width - fontSize)
+            {
+                kept = length;
+            }
         }
 
-        path.Append(Invariant($" L{Clamp(points[^1].X)},{Clamp(points[^1].Y)}"));
-        return path.ToString();
+        return text;
+    }
+
+    private static double TextLength(string text, double fontSize) => text.EnumerateRunes().Sum(LetterWidth) * fontSize;
+
+    // In units of the font size.
+    private static double LetterWidth(Rune rune) => rune.Value switch
+    {
+        'i' or 'j' or 'l' or 'I' or '.' or ',' or ':' or ';' or '|' or '!' or '\'' or ' ' => 0.29,
+        'f' or 't' or 'r' or '(' or ')' or '[' or ']' or '-' or '/' or '\\' or '"' => 0.4,
+        'm' or 'w' or 'M' or 'W' or '@' or '%' => 0.9,
+        >= 'A' and <= 'Z' => 0.7,
+        >= 0x2E80 => 1.05,
+        _ => 0.6,
+    };
+
+    // A connection's or arrow's label: a pill centered on the line.
+    private static void AppendPill(StringBuilder svg, ConnectionRoute.Point center, string text, double fontSize, string textAttributes, bool draft)
+    {
+        double width = TextLength(text, fontSize) + 18;
+        double height = (fontSize * 4 / 3) + 6;
+        string dash = draft ? " stroke-dasharray=\"3 3\"" : string.Empty;
+        svg.Append(Invariant($"  <rect x=\"{center.X - (width / 2):0.##}\" y=\"{center.Y - (height / 2):0.##}\" width=\"{width:0.##}\" height=\"{height:0.##}\" rx=\"{height / 2:0.##}\" fill=\"#ffffff\" stroke=\"{LabelBorder}\"{dash}/>\n"));
+        svg.Append(Invariant($"  <text x=\"{center.X:0.##}\" y=\"{center.Y + (fontSize * 0.35):0.##}\" {textAttributes} font-size=\"{fontSize:0.##}\" text-anchor=\"middle\">{Xml(text)}</text>\n"));
+    }
+
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, Node node, int x, int y)
+    {
+        (string stroke, string fill) = Palette(node.Color ?? DefaultColor(node));
+        LabelStyle? label = node.Style;
+        int nameSize = FontPx(label?.FontSize, 14);
+        double nameLine = label?.FontSize is null ? 20 : nameSize * 1.25;
+        double top = y + ((BoxHeight - nameLine - 16) / 2);
+
+        // The card's soft shadow, as an offset shape: filters are not drawn by every viewer.
+        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y + 2}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"{Ink}\" fill-opacity=\"0.07\"/>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\"/>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x + TileInset}\" y=\"{y + ((BoxHeight - TileSize) / 2)}\" width=\"{TileSize}\" height=\"{TileSize}\" rx=\"6\" fill=\"{fill}\"/>\n"));
+        svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + 10} {y + 26}) scale(0.8333)\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{DiagramIcons.Of(node)}</g>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{Xml(Fit(node.Name, nameSize, TextWidth))}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameLine + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(Subtitle(document, node), 12, TextWidth))}</text>\n"));
+    }
+
+    // A card's second line, as the canvas shows it: the technology chosen for a described component,
+    // else what the component is, by the designer's own label when a custom component has one.
+    private static string Subtitle(CascadeDocument document, Node node)
+    {
+        if (node is DescriptiveNode)
+        {
+            foreach (TechnologySelection item in document.Design.Technologies.Where(t => t.Scope.Level == ScopeLevel.Component && t.Scope.TargetId == node.Id))
+            {
+                if (item.Choice is { } choice && CatalogSet.Embedded.Dependencies.FindComponentChoice(choice) is var (_, entry))
+                {
+                    return entry.Label;
+                }
+            }
+        }
+
+        return node is CustomNode { Spec.Label: { Length: > 0 } label } ? label : PlanLabels.NodeKind(node);
     }
 
     private static string Width(StrokeWidth? width, string fallback) => width switch
@@ -200,9 +225,9 @@ internal static class ArchitectureSvg
 
     private static ColorToken DefaultColor(Node node) => node switch
     {
-        ServiceNode or WorkerNode or FunctionNode => ColorToken.Green,
+        ServiceNode or WorkerNode or FunctionNode or AgentNode or ToolServerNode => ColorToken.Green,
         BrokerNode or CacheNode => ColorToken.Amber,
-        DatabaseNode or ObjectStorageNode => ColorToken.Blue,
+        DatabaseNode or ObjectStorageNode or VectorIndexNode => ColorToken.Blue,
         _ => ColorToken.Slate,
     };
 
@@ -235,8 +260,14 @@ internal static class ArchitectureSvg
         var svg = new StringBuilder();
         svg.Append(Invariant($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{minX} {minY} {width} {height}\" width=\"{displayWidth}\" height=\"{displayHeight}\" role=\"img\" aria-label=\"{title}\">\n"));
         svg.Append("  <title>").Append(title).Append("</title>\n");
-        svg.Append("  <defs><marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"10\" refY=\"5\" markerWidth=\"8\" markerHeight=\"8\" orient=\"auto-start-reverse\"><path d=\"M0 0L10 5L0 10z\" fill=\"#3f4a44\"/></marker></defs>\n");
-        svg.Append(Invariant($"  <rect x=\"{minX}\" y=\"{minY}\" width=\"{width}\" height=\"{height}\" fill=\"#ffffff\"/>\n"));
+        svg.Append("  <defs>").Append(Marker(MarkerId(null), Line));
+        foreach (ColorToken color in page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow).Select(a => a.Color).OfType<ColorToken>().Distinct().Order())
+        {
+            svg.Append(Marker(MarkerId(color), Palette(color).Stroke));
+        }
+
+        svg.Append("</defs>\n");
+        svg.Append(Invariant($"  <rect x=\"{minX}\" y=\"{minY}\" width=\"{width}\" height=\"{height}\" fill=\"{Background}\"/>\n"));
 
         // Group frames are the backdrop, as on the canvas: a dashed outline with the group's name.
         foreach (GroupBounds bounds in page.Layout.Groups)
@@ -254,6 +285,7 @@ internal static class ArchitectureSvg
             AppendAnnotation(svg, annotation);
         }
 
+        var labels = new List<ConnectionRoute.Label>();
         foreach (Edge edge in document.Edges)
         {
             string source = ValidationContext.SourceNodeId(edge);
@@ -263,26 +295,23 @@ internal static class ArchitectureSvg
                 continue;
             }
 
-            (int x1, int y1) = BorderPoint(Center(to), Center(from));
-            (int x2, int y2) = BorderPoint(Center(from), Center(to));
-            string dash = edge is DraftEdge or UsesEdge ? " stroke-dasharray=\"6 4\"" : string.Empty;
-            svg.Append(Invariant($"  <line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"#3f4a44\" stroke-width=\"1.5\"{dash} marker-end=\"url(#arrow)\"/>\n"));
-            svg.Append(Invariant($"  <text x=\"{(x1 + x2) / 2}\" y=\"{((y1 + y2) / 2) - 6}\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#3f4a44\" text-anchor=\"middle\">{Xml(PlanLabels.EdgeKind(edge))}</text>\n"));
+            List<ConnectionRoute.Point> points = ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight));
+            string dash = edge switch
+            {
+                DraftEdge => " stroke-dasharray=\"2 4\"",
+                PublishEdge or ConsumeEdge => " stroke-dasharray=\"6 4\"",
+                _ => string.Empty,
+            };
+            svg.Append(Invariant($"  <path d=\"{Path(points)}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\"{dash} marker-end=\"url(#arrow)\"/>\n"));
+            labels.Add(new ConnectionRoute.Label(edge.Id, PlanLabels.EdgeKind(edge), points));
         }
 
         foreach (Node node in document.Nodes)
         {
-            if (!positions.TryGetValue(node.Id, out (int X, int Y) position))
+            if (positions.TryGetValue(node.Id, out (int X, int Y) position))
             {
-                continue;
+                AppendCard(svg, document, node, position.X, position.Y);
             }
-
-            (int x, int y) = position;
-            (string stroke, string fill) = Palette(node.Color ?? DefaultColor(node));
-            svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"10\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"1.5\"/>\n"));
-            LabelStyle? label = node.Style;
-            svg.Append(Invariant($"  <text x=\"{x + 16}\" y=\"{y + 31}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{FontPx(label?.FontSize, 15)}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"#14261c\">{Xml(Truncate(node.Name, MaxLabelRunes))}</text>\n"));
-            svg.Append(Invariant($"  <text x=\"{x + 16}\" y=\"{y + 51}\" font-family=\"sans-serif\" font-size=\"12\" fill=\"#4d5a52\">{Xml(PlanLabels.NodeKind(node))}</text>\n"));
         }
 
         foreach (Annotation annotation in page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow))
@@ -290,7 +319,18 @@ internal static class ArchitectureSvg
             AppendAnnotation(svg, annotation);
         }
 
-        return svg.Append("</svg>\n").ToString();
+        // Labels come last: where two cards sit close together, a label stays readable above them.
+        Dictionary<string, ConnectionRoute.Point> placed = ConnectionRoute.Place(labels);
+        foreach (ConnectionRoute.Label label in labels)
+        {
+            if (placed.TryGetValue(label.Id, out ConnectionRoute.Point center))
+            {
+                bool draft = label.Text == PlanLabels.DraftLabel;
+                AppendPill(svg, center, label.Text, 12, $"font-family=\"{Family(null)}\" font-weight=\"500\"{(draft ? " font-style=\"italic\"" : string.Empty)} fill=\"{Ink}\"", draft);
+            }
+        }
+
+        return svg.Append("  <!--\n").Append(DiagramIcons.License.ReplaceLineEndings("\n")).Append("\n  -->\n</svg>\n").ToString();
     }
 
     private static int Clamp(int? value) => Math.Clamp(value ?? 0, -MaxCoordinate, MaxCoordinate);
@@ -324,7 +364,7 @@ internal static class ArchitectureSvg
         int y = Clamp(bounds.Y);
         int w = ClampSize(bounds.Width);
         int h = ClampSize(bounds.Height);
-        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" rx=\"12\" fill=\"{FillOf(style?.Fill, "#f7f8f6")}\" stroke=\"#8a958e\" stroke-width=\"{Width(style?.StrokeWidth, "1")}\"{Dash(style?.Stroke, " stroke-dasharray=\"6 4\"")}/>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{w}\" height=\"{h}\" rx=\"12\" fill=\"{FillOf(style?.Fill, "#f9faf7")}\" stroke=\"{Line}\" stroke-width=\"{Width(style?.StrokeWidth, "1")}\"{Dash(style?.Stroke, " stroke-dasharray=\"6 4\"")}/>\n"));
         string name = Truncate(group.Name, Math.Max(4, (w - 24) / 7));
         if (name.Length == 0)
         {
@@ -335,7 +375,7 @@ internal static class ArchitectureSvg
         {
             TextAlign.Center => x + (w / 2),
             TextAlign.Right => x + w - 12,
-            _ => x + 12,
+            _ => x + 13,
         };
         string anchor = style?.Align switch
         {
@@ -343,7 +383,7 @@ internal static class ArchitectureSvg
             TextAlign.Right => " text-anchor=\"end\"",
             _ => string.Empty,
         };
-        svg.Append(Invariant($"  <text x=\"{textX}\" y=\"{y + 18}\" font-family=\"{Family(style?.FontFamily)}\" font-size=\"{FontPx(style?.FontSize, 12)}\"{FontStyle(style?.Bold, style?.Italic, " font-weight=\"600\"")} fill=\"{TextFill(style?.TextColor, "#4d5a52")}\"{anchor}>{Xml(name)}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{textX}\" y=\"{y + 18}\" font-family=\"{Family(style?.FontFamily)}\" font-size=\"{FontPx(style?.FontSize, 12)}\"{FontStyle(style?.Bold, style?.Italic, " font-weight=\"600\"")} fill=\"{TextFill(style?.TextColor, MutedInk)}\"{anchor}>{Xml(name)}</text>\n"));
     }
 
     // Annotation text is the designer's free text: escaped for XML, split into at most four lines,
@@ -362,20 +402,21 @@ internal static class ArchitectureSvg
 
             ShapeStyle? line = annotation.Style;
             // Drawn like a connection: an arrow with no color of its own uses the connections' line
-            // color and 1.5 px weight, and its bends are rounded as the canvas draws them.
-            string arrowStroke = annotation.Color is null ? "#3f4a44" : stroke;
+            // color and 1.5 px weight, and its bends are rounded the same way.
+            string marker = MarkerId(annotation.Color);
             string heads = line?.Arrowheads switch
             {
                 Arrowheads.None => string.Empty,
-                Arrowheads.Both => " marker-start=\"url(#arrow)\" marker-end=\"url(#arrow)\"",
-                _ => " marker-end=\"url(#arrow)\"",
+                Arrowheads.Both => $" marker-start=\"url(#{marker})\" marker-end=\"url(#{marker})\"",
+                _ => $" marker-end=\"url(#{marker})\"",
             };
-            svg.Append(Invariant($"  <path d=\"{RoundedPath(points)}\" fill=\"none\" stroke=\"{arrowStroke}\" stroke-width=\"{Width(line?.StrokeWidth, "1.5")}\" stroke-linejoin=\"round\"{Dash(line?.Stroke)}{heads}/>\n"));
-            string label = Truncate(annotation.Text.Replace('\n', ' ').Trim(), MaxLabelRunes * 2);
+            ConnectionRoute.Point[] corners = [.. points.Select(p => new ConnectionRoute.Point(Clamp(p.X), Clamp(p.Y)))];
+            svg.Append(Invariant($"  <path d=\"{Path(ConnectionRoute.Rounded(corners))}\" fill=\"none\" stroke=\"{(annotation.Color is null ? Line : stroke)}\" stroke-width=\"{Width(line?.StrokeWidth, "1.5")}\" stroke-linejoin=\"round\"{Dash(line?.Stroke)}{heads}/>\n"));
+            int labelSize = FontPx(line?.FontSize, 12);
+            string label = Fit(annotation.Text.Replace('\n', ' ').Trim(), labelSize, MaxArrowLabelWidth);
             if (label.Length > 0)
             {
-                (double lx, double ly) = LabelAnchor(points);
-                svg.Append(Invariant($"  <text x=\"{lx:0.##}\" y=\"{ly - 6:0.##}\" font-family=\"{Family(line?.FontFamily)}\" font-size=\"{FontPx(line?.FontSize, 12)}\"{FontStyle(line?.Bold, line?.Italic)} fill=\"{TextFill(line?.TextColor, "#202923")}\" text-anchor=\"middle\">{Xml(label)}</text>\n"));
+                AppendPill(svg, ConnectionRoute.Anchor(corners), label, labelSize, $"font-family=\"{Family(line?.FontFamily)}\"{FontStyle(line?.Bold, line?.Italic, " font-weight=\"500\"")} fill=\"{TextFill(line?.TextColor, Ink)}\"", draft: false);
             }
 
             return;
@@ -425,7 +466,7 @@ internal static class ArchitectureSvg
         };
         int fontSize = FontPx(style?.FontSize, 13);
         string family = Family(style?.FontFamily);
-        string textFill = TextFill(style?.TextColor, "#202923");
+        string textFill = TextFill(style?.TextColor, Ink);
         string fontStyle = FontStyle(style?.Bold, style?.Italic);
         int shown = Math.Min(4, lines.Length);
         int firstY = centered ? y + (h / 2) - ((shown - 1) * 8) + 4 : y + 20;
@@ -474,28 +515,6 @@ internal static class ArchitectureSvg
         }
 
         return positions;
-    }
-
-    private static (int X, int Y) Center((int X, int Y) box) => (box.X + (BoxWidth / 2), box.Y + (BoxHeight / 2));
-
-    // Where the segment from `from` to the box centered at `center` crosses that box's border.
-    private static (int X, int Y) BorderPoint((int X, int Y) from, (int X, int Y) center)
-    {
-        long dx = from.X - center.X;
-        long dy = from.Y - center.Y;
-        if (dx == 0 && dy == 0)
-        {
-            return center;
-        }
-
-        // Scale (dx, dy) down so it ends on the border: by the half width or the half height,
-        // whichever is reached first. Integer arithmetic keeps the result exact on every host.
-        long halfWidth = BoxWidth / 2;
-        long halfHeight = BoxHeight / 2;
-        bool hitsSide = dy == 0 || (dx != 0 && Math.Abs(dx) * halfHeight >= Math.Abs(dy) * halfWidth);
-        return hitsSide
-            ? (center.X + (int)(Math.Sign(dx) * halfWidth), center.Y + (int)(dy * halfWidth / Math.Abs(dx)))
-            : (center.X + (int)(dx * halfHeight / Math.Abs(dy)), center.Y + (int)(Math.Sign(dy) * halfHeight));
     }
 
     private static string Truncate(string text, int maxRunes)

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // The backup reminder on Projects and Settings against the static build. Each test starts with an
 // empty browser profile. A project is made "due" by writing its reminder counters directly, since

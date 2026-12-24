@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 // @ts-expect-error -- a plain ES module script, without type declarations
 import { cspProblems, verifySite } from '../../scripts/verify-headers.mjs'
 

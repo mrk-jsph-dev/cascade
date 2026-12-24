@@ -34,9 +34,10 @@ public sealed class StarterTemplateTests
 
         Assert.True(package.Readiness.Exportable);
         Assert.Equal(Readiness.ReadinessLevel.Configured, package.Readiness.Design.Level);
-        Assert.Contains("## Open (3)", open, StringComparison.Ordinal);
-        Assert.Contains("| `style` | Architecture style | Unresolved |", open, StringComparison.Ordinal);
-        Assert.Contains("| `technology:tech-api-hosting` | Hosting · API (`n-api`) | Proposed, not confirmed |", open, StringComparison.Ordinal);
-        Assert.Contains("| `quality:qr-api-reliability` | Reliability: How reliable the API must be is not decided yet. · API (`n-api`) | Unresolved |", open, StringComparison.Ordinal);
+        Assert.Equal(3, package.Readiness.Design.Open.Count);
+        Assert.Contains("## To settle", open, StringComparison.Ordinal);
+        Assert.Contains("| O1 | Which architecture style should the system use? | Not decided yet |", open, StringComparison.Ordinal);
+        Assert.Contains("| O2 | Hosting for API: ", open, StringComparison.Ordinal);
+        Assert.Contains("| O3 | Reliability of API: How reliable the API must be is not decided yet. (R1) | Not decided yet |", open, StringComparison.Ordinal);
     }
 }

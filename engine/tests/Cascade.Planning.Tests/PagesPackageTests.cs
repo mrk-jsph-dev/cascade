@@ -86,9 +86,9 @@ public sealed class PagesPackageTests
         Assert.EndsWith("L300,36", (string?)arrow.Attribute("d"), StringComparison.Ordinal);
 
         XElement z = svg.Descendants(Svg + "text").Single(t => t.Value == "via queue");
-        Assert.Equal(("20", "344"), ((string?)z.Attribute("x"), (string?)z.Attribute("y")));
+        Assert.Equal(("20", "354.2"), ((string?)z.Attribute("x"), (string?)z.Attribute("y")));
         XElement diagonal = svg.Descendants(Svg + "text").Single(t => t.Value == "loose");
-        Assert.Equal(("560", "554"), ((string?)diagonal.Attribute("x"), (string?)diagonal.Attribute("y")));
+        Assert.Equal(("560", "564.2"), ((string?)diagonal.Attribute("x"), (string?)diagonal.Attribute("y")));
     }
 
     [Fact]
@@ -99,14 +99,14 @@ public sealed class PagesPackageTests
         Assert.Equal(["architecture.svg", "architecture-2.svg"], svgs);
 
         string readme = FileText(package, "README.md");
-        Assert.Contains("[architecture.svg](architecture.svg): Diagram of the page “Overview”", readme, StringComparison.Ordinal);
-        Assert.Contains("[architecture-2.svg](architecture-2.svg): Diagram of the page “Orders detail”", readme, StringComparison.Ordinal);
+        Assert.Contains("| [architecture.svg](architecture.svg) | Diagram of the page “Overview”", readme, StringComparison.Ordinal);
+        Assert.Contains("| [architecture-2.svg](architecture-2.svg) | Diagram of the page “Orders detail”", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("Ideas", readme, StringComparison.Ordinal);
 
         // The detail page draws only its two components and the connection between them.
         XDocument detail = XDocument.Parse(FileText(package, "architecture-2.svg"));
-        Assert.Equal(2, detail.Descendants(Svg + "rect").Count(r => (string?)r.Attribute("rx") == "10"));
-        Assert.Single(detail.Descendants(Svg + "line"));
+        Assert.Equal(2, detail.Descendants(Svg + "rect").Count(r => (string?)r.Attribute("width") == "240" && r.Attribute("stroke") is not null));
+        Assert.Single(detail.Descendants(Svg + "path"), p => p.Attribute("marker-end") is not null);
         Assert.Equal("E-commerce Platform: Orders detail", detail.Root!.Element(Svg + "title")!.Value);
 
         // The text diagrams have one Mermaid chart per diagram page, with the same content.
@@ -115,7 +115,7 @@ public sealed class PagesPackageTests
         Assert.Contains("## “Orders detail” ([architecture-2.svg](architecture-2.svg))", text, StringComparison.Ordinal);
         Assert.DoesNotContain("Ideas", text, StringComparison.Ordinal);
         string detailChart = text[text.IndexOf("## “Orders detail”", StringComparison.Ordinal)..];
-        Assert.Equal(2, detailChart.Split('\n').Count(l => l.StartsWith("  %% n", StringComparison.Ordinal)));
+        Assert.Equal(2, detailChart.Split('\n').Count(l => l.StartsWith("  C", StringComparison.Ordinal) && l.Contains('[', StringComparison.Ordinal)));
         Assert.Single(detailChart.Split('\n'), l => l.Contains("-->", StringComparison.Ordinal));
     }
 
@@ -125,7 +125,7 @@ public sealed class PagesPackageTests
         PlanPackage package = PlanPackageBuilder.Build(MultiPage());
         XDocument overview = XDocument.Parse(FileText(package, "architecture.svg"));
         // The arrow is a path with rounded bends and the connections' arrowhead, as on the canvas.
-        Assert.Single(overview.Descendants(Svg + "path"), p => (string?)p.Attribute("marker-end") == "url(#arrow)" && (string?)p.Attribute("fill") == "none");
+        Assert.Equal(MultiPage().Edges.Count + 1, overview.Descendants(Svg + "path").Count(p => (string?)p.Attribute("marker-end") == "url(#arrow)" && (string?)p.Attribute("fill") == "none"));
         Assert.Contains(overview.Descendants(Svg + "text"), t => t.Value == "Edge zone");
         Assert.Contains(overview.Descendants(Svg + "rect"), r => (string?)r.Attribute("stroke") == "#215a78");
 
@@ -205,19 +205,19 @@ public sealed class PagesPackageTests
             });
         }));
         string design = FileText(package, "technical-design.md");
-        Assert.Contains("| `n-web` | Storefront | Web app |", design, StringComparison.Ordinal);
-        Assert.Contains("| `n-search` | Search | Custom component (“Search \\*index\\*”) |", design, StringComparison.Ordinal);
-        Assert.Contains("| `e-web-gateway` | Storefront (`n-web`) | API Gateway (`n-gateway`) | Uses | Described, not simulated. Purpose: Calls the API |", design, StringComparison.Ordinal);
+        Assert.Contains("| Storefront | Web app |", design, StringComparison.Ordinal);
+        Assert.Contains("| Search | “Search \\*index\\*” |", design, StringComparison.Ordinal);
+        Assert.Contains("| Storefront | API Gateway | Uses | Calls the API |", design, StringComparison.Ordinal);
 
         // Placed on no page, both still appear in the first diagram, the web app in violet.
         XDocument svg = XDocument.Parse(FileText(package, "architecture.svg"));
         Assert.Contains(svg.Descendants(Svg + "text"), t => t.Value == "Storefront");
         Assert.Contains(svg.Descendants(Svg + "rect"), r => (string?)r.Attribute("stroke") == "#654894");
 
-        // In the text diagram the "uses" relationship is dotted, like its dashed SVG line.
+        // A "uses" relationship is a solid line in the text diagram, as in the image.
         string text = FileText(package, "architecture-diagrams.md");
         Assert.Contains("[\"Storefront<br/>Web app\"]", text, StringComparison.Ordinal);
-        Assert.Matches(@"\n  n\d+ -\.->\|""Uses""\| n\d+\n", text);
+        Assert.Matches(@"\n  C\d+ -->\|""Uses""\| C\d+\n", text);
     }
 
     [Fact]

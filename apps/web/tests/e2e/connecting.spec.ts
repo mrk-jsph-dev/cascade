@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { fitCanvas, openLibrary, settleToasts, showView } from './helpers'
 
 type Side = 'top' | 'right' | 'bottom' | 'left'

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { backToProjects, openLibrary, settleToasts } from './helpers'
 
 // Connection legibility, draft handling, clipboard shortcuts and save-failure recovery in the

@@ -41,8 +41,8 @@ async function open(template: ArchitectureTemplate): Promise<void> {
             questions still open, name no products, and are not simulated. The other four
             have operations, contracts and simulation scenarios, written to demonstrate messaging and simulation. Each uses the
             transactional outbox for events published alongside database writes, and idempotent
-            consumers for redelivered messages. They record no technologies, patterns or quality
-            requirements, so a plan generated from one lists those as not specified.
+            consumers for redelivered messages. They record patterns and quality requirements
+            but no technologies, so a plan generated from one lists technologies as not specified.
           </p>
         </details>
       </div>

@@ -81,7 +81,7 @@ public sealed partial class GeneratedDesignTests
         Assert.Equal(document.Edges.Select(e => e.Id), copy.Edges.Select(e => e.Id));
         Assert.Equal(document.Design.Decisions.Count, copy.Design.Decisions.Count);
         Assert.All(copy.Pages, p => Assert.Empty(p.Annotations));
-        Assert.Contains($"- Open decisions: {package.Readiness.Design.Open.Count}", package.Files.Single(f => f.Path == "README.md").Content, StringComparison.Ordinal);
+        Assert.Contains($"| Open decisions | {package.Readiness.Design.Open.Count}", package.Files.Single(f => f.Path == "README.md").Content, StringComparison.Ordinal);
         AssertTargetsFollowDecisions(document, package);
 
         AssertEveryComponentIsCharted(document, package, paths);
@@ -121,10 +121,11 @@ public sealed partial class GeneratedDesignTests
             return;
         }
 
-        string[] sections = package.Files.Single(f => f.Path == "non-functional-requirements.md").Content.Split("\n### ");
-        foreach (QualityRequirement requirement in document.Design.QualityRequirements)
+        string[] sections = package.Files.Single(f => f.Path == "non-functional-requirements.md").Content.Split("\n## ");
+        for (int i = 0; i < document.Design.QualityRequirements.Count; i++)
         {
-            string section = Assert.Single(sections, s => s.StartsWith($"`{requirement.Id}`", StringComparison.Ordinal));
+            QualityRequirement requirement = document.Design.QualityRequirements[i];
+            string section = Assert.Single(sections, s => s.StartsWith($"R{i + 1}. ", StringComparison.Ordinal));
             string target = section.Split('\n').Single(l => l.StartsWith("- Target: ", StringComparison.Ordinal));
             if (requirement.Target is { } t && requirement.Decision.Status == DecisionStatus.Confirmed)
             {
@@ -199,15 +200,15 @@ public sealed partial class GeneratedDesignTests
             foreach (string line in chart.Groups[1].Value.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
                 Assert.Matches(ChartLine(), line);
-                if (CommentId().Match(line) is { Success: true } comment)
+                if (ChartedComponent().Match(line) is { Success: true } component)
                 {
-                    charted.Add(comment.Groups[1].Value);
+                    charted.Add(component.Groups[1].Value);
                 }
             }
         }
 
         Assert.Equal(paths.Count(p => p.EndsWith(".svg", StringComparison.Ordinal)), charts);
-        Assert.Equal(document.Nodes.Select(n => n.Id).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
+        Assert.Equal(document.Nodes.Select((_, i) => $"C{i + 1}").Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
     }
 
     // A link is an unescaped "](" ; designer text arrives escaped as "\](".
@@ -217,9 +218,9 @@ public sealed partial class GeneratedDesignTests
     [GeneratedRegex(@"```mermaid\n([\s\S]*?)```")]
     private static partial Regex MermaidBlock();
 
-    [GeneratedRegex(@"^  %% n\d+ = ([A-Za-z0-9_-]+)$")]
-    private static partial Regex CommentId();
+    [GeneratedRegex(@"^  (C\d+)\[")]
+    private static partial Regex ChartedComponent();
 
-    [GeneratedRegex(@"^(flowchart LR|  %% n\d+ = [A-Za-z0-9_-]+|  n\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  n\d+ (-->|-\.->)\|""[^""`<>%]*""\| n\d+)$")]
+    [GeneratedRegex(@"^(flowchart LR|  C\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+)$")]
     private static partial Regex ChartLine();
 }
