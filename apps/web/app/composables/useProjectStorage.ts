@@ -16,7 +16,10 @@ export interface ProjectStorage {
   db: CascadeDatabase
   repository: ProjectRepository
   provenance: Provenance
-  /** Requests persistent storage the first time it is called after a project exists. */
+  /**
+   * Requests persistent storage the first time it is called after a project exists. Resolves
+   * without the answer: Firefox asks the user, and its promise stays pending until they reply.
+   */
   ensurePersistence: () => Promise<void>
 }
 
@@ -43,7 +46,7 @@ async function createStorage(provenance: Provenance): Promise<ProjectStorage> {
     async ensurePersistence() {
       if (await getSetting(db, 'persistenceRequested')) return
       await setSetting(db, 'persistenceRequested', true)
-      await requestPersistence()
+      void requestPersistence().catch(() => {})
     },
   }
 }
