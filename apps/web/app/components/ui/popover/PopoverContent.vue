@@ -36,7 +36,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 // are those of Chromium and Firefox, of Safari, and of Vite for a style sheet.
 const root = injectPopoverRootContext()
 onErrorCaptured((error, _instance, info) => {
-  if (!/async component loader|runtime-13$/.test(info)) return
+  if (info !== 'async component loader' && !info.endsWith('#runtime-13')) return
   if (!/dynamically imported module|Importing a module script failed|Unable to preload CSS/.test(String(error))) return
   console.error('Popover did not load:', error)
   root.onOpenChange(false)
