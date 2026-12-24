@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { fromMore } from './helpers'
 
 // Backup restore paths outside Settings, and the local-data lifecycle across client-side

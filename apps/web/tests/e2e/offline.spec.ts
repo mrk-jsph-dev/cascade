@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
+import { settled } from './helpers'
 
 // Offline use after the first visit, served by the service worker against the static build.
 
@@ -48,6 +49,7 @@ test('the site works offline after one visit, including the engine', async ({ pa
 
   for (const [path, heading] of [['/', /Map it before/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
     await page.goto(path)
+    await settled(page)
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }
   await page.goto(projectUrl)

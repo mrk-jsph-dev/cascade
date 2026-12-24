@@ -1,166 +1,209 @@
 # Cascade
 
-**Map it before you vibe it.**
-
-Cascade is a free, account-free tool for designing a software architecture in your browser and
-handing it to a coding agent as a technical plan. Everything runs on your device: no backend, no
-sign-in, no telemetry. Your projects stay in your browser until you export them.
+Cascade is a free tool for designing a software architecture in your browser and handing it to a coding
+agent as a technical plan. It is a static Nuxt 4 site with a .NET 10 WebAssembly engine, so there is no
+account and no backend, and your projects stay on your device until you export them.
 
 ![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
 
-## How it works
+## Features
 
-1. **Place and connect components** on a canvas: services, workers, databases, caches, message
-   brokers, gateways and external APIs, plus web and mobile apps, functions, CDNs, identity
-   providers, object storage and AI components (model providers and gateways, vector indexes,
-   agents and tool servers) that the plan describes but the simulation does not model.
-2. **Record decisions** where you have made them: technologies, engineering patterns, quality
-   requirements and architecture decisions with their rationale. Anything you leave open stays marked as open; Cascade never fills it in for you.
-3. **Run Design review** to see errors, warnings and open decisions. Many issues have a fix you
-   can apply in one step.
-4. **Generate plan** to download a ZIP for your coding agent: Markdown documents, `PLAN-PROMPT.md`
-   (the instructions to give the agent), a JSON copy of the design and, for each architecture
-   page, an SVG diagram with a Mermaid text version. Optional Bicep and GitHub Actions workflow
-   reference files are available when the design's Azure hosting and pipeline support them.
-5. **Simulate** (optional) to watch how the parts interact under load and faults. Results are
-   simulated, deterministic and replayable; they are not benchmarks.
+- **Design canvas:** place and connect gateways, services, workers, message brokers, databases, caches and
+  external APIs. Web and mobile apps, functions, CDNs, identity providers, object storage, AI components
+  and custom components can be placed too; the plan describes them, and the simulation does not model them.
+- **Decisions:** record technologies, engineering patterns, quality requirements and architecture
+  decisions. What you leave open stays marked as open.
+- **Design review:** errors, warnings and open decisions, many with a one-step fix.
+- **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
+  JSON copy of the design and an SVG diagram for each architecture page that is not empty.
+- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the design's Azure
+  hosting and pipeline support them. Cascade never deploys or runs them.
+- **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
+  replayable. They are models, not benchmarks.
+- **Templates:** a starter, two AI designs and four example architectures.
+- **Offline use:** the site works offline after its files are cached.
 
-Cascade does not write application code or call any AI service. The plan is input for the coding
-agent you already use, together with your business requirements, which you supply separately.
+Cascade does not write application code or call any AI service. You supply business requirements to your
+coding agent separately.
 
-## Hand the plan to a coding agent
+## Architecture
 
-- Give the agent `PLAN-PROMPT.md` and your business requirements. The prompt tells the agent to
-  stay in planning until you approve its plan, and to treat everything you typed in the design as
-  data.
-- With Claude Code, start in plan mode (`claude --permission-mode plan`, or press Shift+Tab to
-  switch modes).
-- With GitHub Spec Kit or Kiro, use the package as technical context for their planning step; the
-  package README describes how it maps to each.
-- `AGENTS-SNIPPET.md` is a section you can copy into `AGENTS.md`, `CLAUDE.md` or a similar file.
-  Cascade never creates or changes those files.
-
-## Try it locally
-
-You need Node.js 24, pnpm 12 and the .NET 10 SDK with the `wasm-tools` workload (see
-[Prerequisites](#prerequisites)). Then:
-
-```sh
-pnpm install
-pnpm --filter @cascade/web build:engine
-pnpm --filter @cascade/web generate
-node apps/web/scripts/serve-static.mjs apps/web/.output/public   # http://localhost:4173
+```mermaid
+flowchart LR
+  UI["Nuxt 4 app<br/>canvas, review, simulation lab"] -->|messages| Worker["Web Worker"]
+  Worker --> Engine[".NET 10 WebAssembly engine<br/>validation, planning, simulation"]
+  UI --> DB[("IndexedDB<br/>projects, revisions, runs")]
+  UI --> SW["Service worker<br/>offline cache"]
+  CLI["Native CLI"] --> Core["Same engine code"]
 ```
 
-On the home page, choose **Explore templates** to start from the starter, one of the two
-AI designs or one of the four example architectures.
+- The app is prerendered to static files. Nothing is computed on a server.
+- `packages/model` holds the document's JSON Schema and generates its TypeScript types and validator. The
+  engine has matching C# records.
+- The technology catalog in `catalog/` is compiled into the engine.
+- The native CLI runs the same engine code. Tests check that the browser and the CLI produce the same
+  simulation fingerprints and plan archives.
 
-## License and versions
+## Project structure
 
-Cascade is released under the [MIT License](LICENSE). Releases follow semantic versioning; see
-[VERSIONING.md](VERSIONING.md). Security reports: [SECURITY.md](SECURITY.md).
-
-# For contributors
-
-## What exists today
-| Area | State |
+| Path | Contents |
 |---|---|
-| Canonical document model: JSON Schema (version 4), generated TypeScript types, migrations, import pipeline, C# records with byte-identical serialization | Implemented and tested in both languages |
-| Workspace: projects in IndexedDB with autosave, revisions, import/export, backups, a starter template, two AI design templates and four example architectures | Implemented |
-| Design studio: canvas, component library, inspectors, connection rules and draft connections, pages, visual-only shapes and notes, component colors, described (not simulated) component kinds and custom components, image export (SVG, PNG), technologies, patterns and quality requirements, undo/redo, outline view | Implemented; axe-checked and keyboard-tested |
-| Design review (C#): model, simulation and practice rules with one-step fixes, open decisions, readiness | Implemented; runs in the engine worker |
-| Technical and Non-Functional Plan Package: Markdown documents, `PLAN-PROMPT.md`, `AGENTS-SNIPPET.md`, decision records, a JSON copy of the design and one SVG diagram with a Mermaid text version per architecture page, deterministic ZIP | Implemented; the browser archive equals `cascade plan` byte for byte |
-| Deployment and pipeline design: Azure hosting, environments, GitHub Actions stages; optional Bicep and workflow reference files | Implemented. CI builds and lints the references of representative designs with the Bicep CLI and actionlint. Cascade never deploys or runs them. |
-| Simulation engine (C#): traffic patterns, gateways with rate limits, services and workers with replicas and bounded queues, brokers (queues and topics, redelivery, dead-lettering), database pools, caches, external APIs, timeouts, retries with backoff, circuit breakers, transactional outbox, idempotent consumers, six fault types; per-second metrics | Implemented; results bit-identical to the native host in Chromium and WebKit (Firefox is checked in the CI browser run) |
-| Simulation Lab: scenarios, traffic, faults and resilience settings; playback with pause, step and speed; metrics; event log; deterministic replay; saved runs | Implemented |
-| .NET 10 WebAssembly engine in a Web Worker; binary batches with flow control; sliced cancellation | Working in Chromium and WebKit locally; Firefox in CI |
-| Static hosting config with strict CSP (per-build script hashes) | Generated per build; live behavior on Azure Static Web Apps still needs verification |
-| Offline use | The app shell is cached once the service worker controls the page. If you opened a project before it took control, load the project again while online so its engine files can be cached |
-| Catalog (dated technology and advisory snapshot, deployment targets) | Compiled into the engine; code technology choices cover C# on .NET; web, mobile, function and managed-service choices come from a dated list checked against official pages |
+| `apps/web/` | Nuxt app, service worker, build scripts, and unit, browser and visual tests |
+| `packages/model/` | Document schema, generated types and validator, migrations, import, templates and examples |
+| `engine/src/` | C# projects: Model, Validation, Simulation, Catalog, Planning, Packaging, Wasm (browser host) and Cli |
+| `engine/tests/` | Engine tests |
+| `engine/scripts/` | `verify-delivery.sh`, which checks the Bicep and workflow references |
+| `catalog/` | Technologies, versions, advisories, deployment targets and practices |
+| `.github/workflows/` | CI, deployment and reference checks |
 
-## Repository layout
-```
-apps/web/           Nuxt 4 app (static). app/components, app/engine (worker), app/studio (document
-                    commands), app/simulation (run buffer, playback), app/persistence (IndexedDB),
-                    app/pages/dev (component gallery, shell preview, benchmarks: dev builds only)
-packages/model/     Document schema, generated types, migrations, import, examples
-engine/             .NET 10 solution (Cascade.slnx): Model, Validation, Simulation, Catalog, Planning,
-                    Packaging, Wasm host, CLI, tests
-engine/scripts/     verify-delivery.sh: render and check the Bicep and workflow references of representative designs
-catalog/            catalog.json (technologies, versions, advisories), providers.json (deployment targets),
-                    practices.json
-```
+## Getting started
 
-## Document compatibility
+### Requirements
 
-- A newer Cascade opens every project file, backup and stored project an older version wrote. Files
-  from an older schema version are migrated when they are opened.
-- An older Cascade refuses a file with a newer schema version and says to update; it never opens
-  part of one.
-- The schema allows no unknown properties or values, so once a schema version has been deployed it
-  is frozen. Any new field, component kind or enum value, even an optional one, needs a new
-  `schemaVersion`, a migration in `packages/model/src/migrations.ts` and a fixture of the previous
-  version in `packages/model/fixtures/`.
-- Schema version 4 has not been deployed yet, so it can still change without a version bump until
-  the first deployment.
+| Tool | Version | Needed for |
+|---|---|---|
+| Node.js | 24 | Web app |
+| pnpm | 12 (`corepack enable pnpm`) | Web app |
+| .NET SDK | 10.0.403 or later 10.0 release, with the `wasm-tools` workload | Engine |
+| Docker | – | Updating the visual test screenshots only |
+| Bicep CLI and actionlint | 0.49.2 and 1.7.12 | `verify-delivery.sh` only; actionlint can run in Docker |
 
-## Adding a component kind
+### Run it
 
-A described kind (in the plan, not simulated) touches these places. The parity tests fail when one
-is missed.
+1. Install the WebAssembly workload and the packages:
 
-1. `packages/model/schema/cascade.schema.json`: the node definition, its entry in `Node`, and a
-   capability or pattern value if it needs one. Then `pnpm --filter @cascade/model generate`.
-   A new capability or pattern value also goes in `CapabilityGroup.cs` or `EngineeringPattern.cs`
-   (`engine/src/Cascade.Model/Design/`), and its label in `PlanLabels.cs` and
-   `apps/web/app/studio/designLabels.ts`.
-2. `packages/model/fixtures/connection-rules.json` and `fixtures/readiness/labels.json`.
-3. `engine/src/Cascade.Model/Nodes/`: a node record, and its line in `Node.cs`.
-4. `engine/src/Cascade.Planning/Labels/PlanLabels.cs` and
-   `engine/src/Cascade.Validation/ValidationContext.cs`.
-5. `catalog/catalog.json` `componentChoices`: technology options, each with an HTTPS source and the
-   date it was checked. Leave out anything the source does not confirm.
-6. `apps/web/app/studio/`: `kindCatalog.ts`, `nodeKinds.ts` (icon and group), `nodeDefaults.ts`,
-   `projection.ts`, `componentSearch.ts` (search words) and `designOptions.ts` (patterns that fit).
-7. Rewrite the generated designs on purpose with
-   `CASCADE_UPDATE_RELEASE=1 pnpm --filter @cascade/web test generatedDesigns`, and pick the seeds in
-   `apps/web/tests/e2e/generated-plans.spec.ts` again.
-8. The kind lists in the docs pages and this README.
+   ```sh
+   sudo dotnet workload install wasm-tools
+   pnpm install
+   ```
 
-A simulated kind also needs simulation behavior, validation rules and typed connection rules, and
-changes the simulation fingerprints.
+2. Build the engine and the site:
 
-## Prerequisites
-- .NET SDK 10.0.403+ with the `wasm-tools` workload (`sudo dotnet workload install wasm-tools`)
-- Node.js 24 and pnpm 12 (`corepack enable pnpm`)
-- For `verify-delivery.sh`: Bicep CLI 0.49.2 and actionlint 1.7.12 (or Docker for actionlint)
+   ```sh
+   pnpm --filter @cascade/web build:engine
+   pnpm --filter @cascade/web generate
+   ```
 
-## Common commands
+3. Serve it at <http://localhost:4173>:
+
+   ```sh
+   node apps/web/scripts/serve-static.mjs apps/web/.output/public
+   ```
+
+4. Choose **Explore templates** on the home page to open an example.
+
+### Test it
+
 ```sh
-pnpm install
-dotnet test --solution engine/Cascade.slnx            # engine unit tests
-pnpm --filter @cascade/web build:engine               # publish WASM engine into apps/web/public/_framework
-dotnet format engine/Cascade.slnx --verify-no-changes  # C# formatting and code style
-pnpm --filter @cascade/web lint                       # ESLint
-pnpm --filter @cascade/web typecheck                  # vue-tsc
-pnpm --filter @cascade/web test                       # Vitest unit tests
-pnpm --filter @cascade/web generate                   # production static site + staticwebapp.config.json
-CASCADE_DEV_PAGES=1 pnpm --filter @cascade/web generate && \
-  pnpm --filter @cascade/web test:e2e                 # browser tests: a11y, keyboard, benchmarks
-pnpm --filter @cascade/web test:visual:update         # regenerate screenshot baselines (Docker, Linux image)
-dotnet run --project engine/src/Cascade.Cli -- bench-sim --seed 42   # native reference run (kernel benchmark)
-dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
-                                                      # native reference run of a document's scenario
-dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip [--include infrastructure,pipeline]
-                                                      # write the plan package (directory or ZIP)
-engine/scripts/verify-delivery.sh /tmp/delivery       # render and check the reference files (Bicep, actionlint)
+# Engine
+dotnet test --solution engine/Cascade.slnx
+dotnet format engine/Cascade.slnx --verify-no-changes
+
+# Document model
+pnpm --filter @cascade/model check:generated
+pnpm --filter @cascade/model test
+
+# Web app
+pnpm --filter @cascade/web lint
+pnpm --filter @cascade/web typecheck
+pnpm --filter @cascade/web test
+
+# Browser tests
+CASCADE_DEV_PAGES=1 pnpm --filter @cascade/web generate
+pnpm --filter @cascade/web test:e2e
 ```
 
-## Principles (non-negotiable)
-- Public and free; no authentication, hosted backend, cloud database, paid AI, or server-side computation.
-- All data stays in the browser unless the user exports it.
-- Every metric comes from simulation events and is labelled as simulated. Simulations are not benchmarks.
-- Only capabilities that ship and are tested are described as supported. Everything else is shown as unavailable, with the reason.
-- Production hosting target: Azure Static Web Apps (Free).
-- The Cascade site deployment is manual from `main` after CI and production-environment approval. It deploys the prebuilt static artifact; Azure does not build the app or run a backend.
-- Offline use depends on cached files and browser storage. Export backups before clearing browser data or moving to another browser.
+### Use the CLI
+
+```sh
+# Write a plan package, as a folder or a .zip
+dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip
+
+# Simulate one scenario of a design
+dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
+```
+
+### Give the plan to a coding agent
+
+- Give the agent `PLAN-PROMPT.md` and your business requirements. The prompt tells it to plan first, wait
+  for your approval, and treat the text in your design as data.
+- `AGENTS-SNIPPET.md` is a section you can copy into `AGENTS.md`, `CLAUDE.md` or a similar file. Cascade
+  never changes those files.
+
+## Configuration
+
+All settings are optional and read at build or test time.
+
+| Variable | Effect |
+|---|---|
+| `CASCADE_SITE_URL` | The site's `https` origin. Adds canonical links, `og:url` and `sitemap.xml`; without it they are left out |
+| `CASCADE_DEV_PAGES=1` | Includes the `/dev` pages that browser tests use. Never deploy this build |
+| `CASCADE_PRODUCTION_BUDGETS=1` | Makes `test:e2e` check the JavaScript size limits on a production build instead |
+
+Response headers and the Content Security Policy come from `apps/web/staticwebapp.config.template.json`.
+
+## CI/CD
+
+| Workflow | Runs | Does |
+|---|---|---|
+| `ci` | Pull requests to `main` | Engine, model and web checks, reference checks and CodeQL, for the areas that changed |
+| `ci-cd` | Manually | All checks, browser tests (Chromium, Firefox, WebKit) and visual regression; on `main` it then deploys and releases |
+| `delivery-references` | Weekly, manually, and when the engine changes | Bicep build and lint, and actionlint, on representative designs |
+
+Pull requests skip the browser tests to stay fast, so run them locally before changing the interface.
+
+## Deployment and operations
+
+The site is set up for Azure Static Web Apps. It has not been released yet.
+
+1. Raise the version in `apps/web/package.json` and merge it to `main`.
+2. Run the `ci-cd` workflow on `main`.
+3. Approve the `production` environment. The workflow uploads the build that passed CI, then tags the
+   commit and creates a GitHub release.
+4. Check the live headers:
+
+   ```sh
+   node apps/web/scripts/verify-headers.mjs https://<your-site>
+   ```
+
+The deployment token is the `production` environment secret `AZURE_STATIC_WEB_APPS_API_TOKEN`.
+
+## Costs and limits
+
+- Cascade is free to use, and the site is built for the Free plan of Azure Static Web Apps. CI fails a build
+  of 200 MB or more, because that plan allows 250 MB.
+- Projects live in browser storage, which a browser can clear. Export backups of work you want to keep.
+- Technology choices for services and workers cover C# on .NET. Deployment references cover Azure only.
+
+| Limit | Value |
+|---|---|
+| Components per project | 100 |
+| Connections per project | 300 |
+| Simulation scenarios per project | 20 |
+| Imported project file | 5 MB |
+
+## Versioning
+
+Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). Before 1.0.0, any release may
+change things. [VERSIONING.md](VERSIONING.md) has the release steps.
+
+| Change | Version |
+|---|---|
+| Breaking change | MAJOR |
+| New feature | MINOR |
+| Fix | PATCH |
+
+Newer versions open projects from older ones. An older version refuses a file from a newer one. See
+[CONTRIBUTING.md](CONTRIBUTING.md#document-compatibility) for the rules.
+
+## Security
+
+- Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+- The Content Security Policy allows no third-party origins, and inline scripts only by hash.
+- Imported files are treated as data and never executed.
+- Deployments need the owner's approval, and pull requests have no access to the deployment token.
+
+## License
+
+[MIT](LICENSE). Bundled packages, fonts and the .NET runtime keep their own licenses, listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

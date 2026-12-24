@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { importDocument, openSidebar, settleToasts } from './helpers'
 
 // Semantic design editing in the Design workspace: the connection popover, technology picker,

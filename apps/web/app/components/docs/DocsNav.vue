@@ -52,6 +52,11 @@ const LINK = 'block rounded-sm border-l-2 border-transparent px-2.5 py-1.5 text-
         {{ link.title }}
       </NuxtLink>
     </div>
+    <!-- A plain link: the file is part of the built site, not a route. -->
+    <a
+      href="/third-party-notices.txt"
+      :class="LINK"
+    >Third-party notices</a>
     <!-- Always rendered so screen readers announce the message when it appears. -->
     <p
       class="px-2.5 text-text-muted empty:hidden"

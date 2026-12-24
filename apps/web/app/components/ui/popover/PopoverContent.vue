@@ -2,8 +2,11 @@
 import type { PopoverContentEmits, PopoverContentProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
+import { onErrorCaptured } from 'vue'
+import { toast } from 'vue-sonner'
 import { cn } from '~/lib/utils'
 import {
+  injectPopoverRootContext,
   PopoverContent,
   PopoverPortal,
   useForwardPropsEmits,
@@ -25,6 +28,21 @@ const emits = defineEmits<PopoverContentEmits>()
 const delegatedProps = reactiveOmit(props, 'class')
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+// Reka downloads the popover's own code when one first opens, and shows nothing if that fails. The
+// popover is then closed again, so the next click on its button starts a new download. Vue names
+// the source of the error in development and gives its number (13) in production. Any other error
+// from a loader is a defect in the loaded code, so only a failed download is handled: the messages
+// are those of Chromium and Firefox, of Safari, and of Vite for a style sheet.
+const root = injectPopoverRootContext()
+onErrorCaptured((error, _instance, info) => {
+  if (!/async component loader|runtime-13$/.test(info)) return
+  if (!/dynamically imported module|Importing a module script failed|Unable to preload CSS/.test(String(error))) return
+  console.error('Popover did not load:', error)
+  root.onOpenChange(false)
+  toast.error('That did not load. Check your connection, then open it again.', { id: 'popover-load' })
+  return false
+})
 </script>
 
 <template>

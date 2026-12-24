@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 
 // The global error page (app/error.vue) replaces the whole app for an unknown address. Nuxt renders
 // it instead of app.vue, so everything it uses must work without app-level providers.

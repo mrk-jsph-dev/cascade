@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { openLibrary, openSidebar, showView, viewOption } from './helpers'
 
 // Design studio flows against the static build, with the real engine validating in its worker.

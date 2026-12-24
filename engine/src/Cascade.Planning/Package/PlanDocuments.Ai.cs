@@ -21,15 +21,16 @@ internal sealed partial class PlanDocuments
         }
 
         md.Heading(2, "AI components")
-            .Paragraph("Cascade describes these components and does not simulate them. It has no figures for their latency, cost or answer quality.")
-            .Line("| ID | Name | Kind | Technology |").Line("|---|---|---|---|");
+            .Line("| Ref | Name | Kind | Technology |").Line("|---|---|---|---|");
         foreach (Node node in parts)
         {
-            md.Line($"| {M.Id(node.Id)} | {M.Text(node.Name)} | {KindCell(node)} | {AiTechnology(node)} |");
+            int number = IndexOf(document.Nodes, n => n.Id == node.Id) + 1;
+            md.Line(FormattableString.Invariant($"| C{number} | {M.Text(node.Name)} | {KindCell(node)} | {AiTechnology(node)} |"));
         }
 
-        md.Line().Heading(3, "Questions to settle with the user")
-            .Paragraph("Where a requirement, pattern or decision in this package already answers a question, use that answer. Otherwise ask the user, and do not assume one.");
+        md.Line().Paragraph("This plan has no figures for their speed, cost or answer quality.")
+            .Heading(3, "Questions to settle")
+            .Paragraph("Where a requirement, pattern or decision in this plan already answers a question, use that answer. Otherwise ask; do not assume one.");
         bool agents = parts.Any(n => n is AgentNode);
         bool tools = parts.Any(n => n is ToolServerNode);
         bool index = parts.Any(n => n is VectorIndexNode);
@@ -72,8 +73,8 @@ internal sealed partial class PlanDocuments
         [
             .. _design.Technologies
                 .Where(t => t.Scope.Level == ScopeLevel.Component && t.Scope.TargetId == node.Id)
-                .Select(t => $"{ChoiceText(t)} ({DecisionText.Status(t.Decision)})"),
+                .Select(t => string.IsNullOrWhiteSpace(t.Choice) ? DecisionText.Status(t.Decision, chosen: false) : $"{ChoiceText(t)} ({DecisionText.Status(t.Decision)})"),
         ];
-        return choices.Length == 0 ? "Not recorded" : string.Join("; ", choices);
+        return choices.Length == 0 ? "Not decided yet" : string.Join("; ", choices);
     }
 }

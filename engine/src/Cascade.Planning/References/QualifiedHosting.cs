@@ -27,7 +27,7 @@ internal static class QualifiedHosting
 
     public const string CheckoutAction = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
     public const string SetupDotnetAction = "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0";
-    public const string AzureLoginAction = "azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0";
+    public const string AzureLoginAction = "azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1";
 
     /// <summary>The SDK band the setup step installs; Cascade's .NET catalog targets .NET 10.</summary>
     public const string DotnetVersion = "10.0.x";

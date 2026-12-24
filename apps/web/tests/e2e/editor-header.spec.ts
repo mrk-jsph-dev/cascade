@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { showView, tools } from './helpers'
 
 const header = (page: Page): Locator => page.getByRole('banner')

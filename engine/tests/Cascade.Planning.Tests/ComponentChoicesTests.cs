@@ -59,7 +59,7 @@ public sealed class ComponentChoicesTests
         }));
 
         string stack = package.Files.Single(f => f.Path == "technology-stack.md").Content;
-        Assert.Contains("- Choice: React 19 (`react`)", stack, StringComparison.Ordinal);
-        Assert.Contains("- Reference: https://react.dev/versions (Cascade's catalog, checked 2026-12-23)", stack, StringComparison.Ordinal);
+        Assert.Contains("| T1 | Language and framework | Web | React 19 | Confirmed |", stack, StringComparison.Ordinal);
+        Assert.Contains("- **T1** Source: https://react.dev/versions (checked 2026-12-24)", stack, StringComparison.Ordinal);
     }
 }

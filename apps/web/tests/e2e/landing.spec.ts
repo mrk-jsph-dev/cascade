@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { EXAMPLE_DOCUMENT } from '../../app/landing/exampleDocument'
 import {
   ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, EXAMPLE_LABEL, FLOW_NOTICE, HOW_DRAWER_TITLE, MOVE_NOTICE, OUTLINE_LABEL,

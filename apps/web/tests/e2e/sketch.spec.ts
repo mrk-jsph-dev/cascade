@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test'
 import { backToProjects, choosePicker, fitCanvas, fromMore, openLibrary, openSidebar, showView } from './helpers'
 
 test('opening and leaving a fresh sketch creates no saved project', async ({ page }) => {

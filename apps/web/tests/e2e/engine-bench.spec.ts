@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import type { EngineBenchmarkResults } from '../../app/types/benchmarks'
 
 // Reference value produced by the native host from the same engine code:
@@ -9,7 +9,7 @@ import type { EngineBenchmarkResults } from '../../app/types/benchmarks'
 const NATIVE_FINGERPRINT = 'd47c8a8506eef9f4'
 const MAX_MESSAGE_BYTES = 1024 * 1024
 
-test('engine runs in a worker, matches native results, and meets budgets', async ({ page, browserName }) => {
+test('engine runs in a worker, matches native results, and meets budgets', { tag: '@performance' }, async ({ page, browserName }) => {
   const foreignRequests: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).origin !== 'http://localhost:4173') foreignRequests.push(request.url())

@@ -13,21 +13,27 @@ namespace Cascade.Planning.Package;
 internal static class ArchitectureMermaid
 {
     /// <summary>
-    /// One flowchart for <paramref name="page"/>. Mermaid node ids are generated (n1, n2, … in
-    /// document order) because document ids may contain sequences Mermaid reads as arrows; a comment
-    /// maps each to its document id. Every label is quoted and escaped by <see cref="Label"/>.
+    /// One flowchart for <paramref name="page"/>. A box's id is its component's reference in the plan
+    /// (C1, C2, … in document order), so a component has the same id in every chart. Every label is
+    /// quoted and escaped by <see cref="Label"/>.
     /// </summary>
     public static string Render(CascadeDocument document, Page page, bool includeUnplaced)
     {
         Dictionary<string, (int X, int Y)> positions = ArchitectureSvg.Positions(document, page, includeUnplaced);
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         var chart = new StringBuilder("flowchart LR\n");
-        foreach (Node node in document.Nodes.Where(n => positions.ContainsKey(n.Id)))
+        for (int i = 0; i < document.Nodes.Count; i++)
         {
-            string id = Invariant($"n{ids.Count + 1}");
+            Node node = document.Nodes[i];
+            if (!positions.ContainsKey(node.Id))
+            {
+                continue;
+            }
+
+            string id = Invariant($"C{i + 1}");
             ids[node.Id] = id;
-            chart.Append(CultureInfo.InvariantCulture, $"  %% {id} = {CommentId(node.Id)}\n");
-            chart.Append(CultureInfo.InvariantCulture, $"  {id}[\"{Label(node.Name)}<br/>{Label(PlanLabels.NodeKind(node))}\"]\n");
+            string kind = node is CustomNode { Spec.Label: { Length: > 0 } label } ? label : PlanLabels.NodeKind(node);
+            chart.Append(CultureInfo.InvariantCulture, $"  {id}[\"{Label(node.Name)}<br/>{Label(kind)}\"]\n");
         }
 
         foreach (Edge edge in document.Edges)
@@ -39,17 +45,13 @@ internal static class ArchitectureMermaid
                 continue;
             }
 
-            // Dotted like the dashed SVG line: a draft or "uses" connection carries no simulated behavior.
-            string arrow = edge is DraftEdge or UsesEdge ? "-.->" : "-->";
+            // Dotted where the image's line is dashed or dotted: messages, and connections not decided yet.
+            string arrow = edge is DraftEdge or PublishEdge or ConsumeEdge ? "-.->" : "-->";
             chart.Append(CultureInfo.InvariantCulture, $"  {from} {arrow}|\"{Label(PlanLabels.EdgeKind(edge))}\"| {to}\n");
         }
 
         return chart.ToString();
     }
-
-    // Document ids are letters, digits, hyphens and underscores; anything else is dropped so a
-    // comment can only ever hold an id.
-    private static string CommentId(string id) => new([.. id.Where(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')]);
 
     /// <summary>
     /// Text for a quoted Mermaid label. Letters, digits, spaces and plain punctuation stay as they
