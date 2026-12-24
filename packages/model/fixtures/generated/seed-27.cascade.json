@@ -1,0 +1,304 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-27",
+  "name": "Generated 27 注文サービス",
+  "description": "Orders",
+  "style": "event-driven",
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "cdn",
+      "id": "g27-1",
+      "name": "- [link](https://example.test)",
+      "slug": "link-https-example-test",
+      "groupId": "g27-16",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "broker",
+      "id": "g27-6",
+      "name": "Reporting",
+      "slug": "reporting",
+      "groupId": "g27-16",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g27-7",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "function",
+      "id": "g27-13",
+      "name": "Function",
+      "slug": "function",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g27-24",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g27-10",
+      "source": {
+        "nodeId": "g27-1"
+      },
+      "target": {
+        "nodeId": "g27-6"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g27-20",
+      "source": {
+        "nodeId": "g27-6"
+      },
+      "target": {
+        "nodeId": "g27-1"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g27-21",
+      "source": {
+        "nodeId": "g27-1"
+      },
+      "target": {
+        "nodeId": "g27-13"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g27-22",
+      "source": {
+        "nodeId": "g27-6"
+      },
+      "target": {
+        "nodeId": "g27-13"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g27-16",
+      "name": "Group"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g27-1",
+            "x": 432,
+            "y": 82
+          },
+          {
+            "nodeId": "g27-6",
+            "x": 1444,
+            "y": 137
+          },
+          {
+            "nodeId": "g27-13",
+            "x": 1121,
+            "y": 21
+          },
+          {
+            "nodeId": "g27-24",
+            "x": 618,
+            "y": 498
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g27-16",
+            "x": 408,
+            "y": 30,
+            "width": 1300,
+            "height": 203
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g27-5",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Notifications",
+          "includeInPlan": true
+        }
+      ]
+    },
+    {
+      "id": "g27-9",
+      "name": "<script>alert(1)</script>",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "g27-23",
+      "name": "Δεδομένα",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "g27-4",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "g27-1"
+        },
+        "purpose": "- [link](https://example.test)",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Pipe | and \\ backslash"
+        ]
+      }
+    ],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

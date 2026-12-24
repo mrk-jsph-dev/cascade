@@ -1,0 +1,243 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-32",
+  "name": "Generated 32 Paiements à la carte",
+  "description": "```",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "custom",
+      "id": "g32-21",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "icon": "box"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "function",
+      "id": "g32-25",
+      "name": "Service",
+      "slug": "service",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g32-28",
+      "name": "Object Storage",
+      "slug": "object-storage",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g32-38",
+      "source": {
+        "nodeId": "g32-25"
+      },
+      "target": {
+        "nodeId": "g32-21"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g32-21",
+            "x": 117,
+            "y": 179
+          },
+          {
+            "nodeId": "g32-25",
+            "x": 346,
+            "y": 494
+          },
+          {
+            "nodeId": "g32-28",
+            "x": 82,
+            "y": 503
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g32-7",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Δεδομένα"
+        },
+        {
+          "id": "g32-31",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "<script>alert(1)</script>"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [
+      {
+        "id": "g32-32",
+        "attribute": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g32-25"
+        },
+        "requirement": "Ledger",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 286,
+          "unit": "ms"
+        },
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g32-36",
+        "attribute": "operations-cost",
+        "scope": {
+          "level": "component",
+          "targetId": "g32-25"
+        },
+        "requirement": "Orders",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 59,
+          "unit": "ms"
+        },
+        "mechanisms": [
+          "Auth"
+        ],
+        "implementation": [],
+        "verification": [
+          "- [link](https://example.test)"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g32-37",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "g32-28"
+        },
+        "requirement": "%%{init: {}}%%",
+        "mechanisms": [
+          "Auth"
+        ],
+        "implementation": [],
+        "verification": [
+          "注文サービス"
+        ],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

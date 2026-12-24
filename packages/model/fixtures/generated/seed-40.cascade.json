@@ -1,0 +1,312 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-40",
+  "name": "Generated 40 - [link](https://example.test)",
+  "description": "Pipe | and \\ backslash",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "identityProvider",
+      "id": "g40-1",
+      "name": "Identity Provider",
+      "slug": "identity-provider",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "external",
+      "id": "g40-4",
+      "name": "Orders",
+      "slug": "orders",
+      "spec": {
+        "baseUrlEnvVar": "ORDERS_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "database",
+      "id": "g40-7",
+      "name": "Database 2",
+      "slug": "database-2",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "g40-11",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "objectStorage",
+      "id": "g40-15",
+      "name": "Object Storage",
+      "slug": "object-storage",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g40-21",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "cache",
+      "id": "g40-25",
+      "name": "Cache",
+      "slug": "cache",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "uses",
+      "id": "g40-19",
+      "source": {
+        "nodeId": "g40-1"
+      },
+      "target": {
+        "nodeId": "g40-15"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g40-20",
+      "source": {
+        "nodeId": "g40-1"
+      },
+      "target": {
+        "nodeId": "g40-4"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g40-1",
+            "x": 1027,
+            "y": 150
+          },
+          {
+            "nodeId": "g40-4",
+            "x": 343,
+            "y": 167
+          },
+          {
+            "nodeId": "g40-7",
+            "x": 1544,
+            "y": 640
+          },
+          {
+            "nodeId": "g40-11",
+            "x": 1492,
+            "y": 248
+          },
+          {
+            "nodeId": "g40-15",
+            "x": 1432,
+            "y": 677
+          },
+          {
+            "nodeId": "g40-21",
+            "x": 421,
+            "y": 815
+          },
+          {
+            "nodeId": "g40-25",
+            "x": 1474,
+            "y": 111
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g40-10",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "- [link](https://example.test)"
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g40-14",
+        "capability": "authentication",
+        "scope": {
+          "level": "component",
+          "targetId": "g40-1"
+        },
+        "choice": "keycloak",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g40-24",
+        "capability": "hosting",
+        "scope": {
+          "level": "component",
+          "targetId": "g40-11"
+        },
+        "choice": "local",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [],
+    "qualityRequirements": [
+      {
+        "id": "g40-18",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "g40-7"
+        },
+        "requirement": "&lt;b&gt; entity",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

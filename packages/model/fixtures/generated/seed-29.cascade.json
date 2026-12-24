@@ -1,0 +1,378 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "generated-29",
+  "name": "Generated 29 Auth",
+  "description": "Search",
+  "style": null,
+  "createdAt": "2026-12-24T00:00:00.000Z",
+  "updatedAt": "2026-12-24T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "gateway",
+      "id": "g29-7",
+      "name": "<script>alert(1)</script>",
+      "slug": "script-alert-1-script",
+      "groupId": "g29-16",
+      "spec": {},
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 500,
+          "p99Us": 3000
+        }
+      }
+    },
+    {
+      "kind": "function",
+      "id": "g29-10",
+      "name": "Function",
+      "slug": "function",
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "external",
+      "id": "g29-13",
+      "name": "External API",
+      "slug": "external-api",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 120000,
+          "p99Us": 900000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "cache",
+      "id": "g29-19",
+      "name": "Cache",
+      "slug": "cache",
+      "groupId": "g29-37",
+      "spec": {
+        "family": "redis-compatible",
+        "ttlMs": 300000
+      },
+      "sim": {
+        "latency": {
+          "type": "uniform",
+          "minUs": 200,
+          "maxUs": 900
+        },
+        "hitProbability": 0.85
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "g29-25",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "groupId": "g29-37",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "g29-26",
+            "name": "events",
+            "type": "topic",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "mobileApp",
+      "id": "g29-30",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "spec": {},
+      "sim": {}
+    }
+  ],
+  "edges": [
+    {
+      "kind": "draft",
+      "id": "g29-29",
+      "source": {
+        "nodeId": "g29-25"
+      },
+      "target": {
+        "nodeId": "g29-7"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g29-36",
+      "source": {
+        "nodeId": "g29-10"
+      },
+      "target": {
+        "nodeId": "g29-30"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g29-38",
+      "source": {
+        "nodeId": "g29-13"
+      },
+      "target": {
+        "nodeId": "g29-30"
+      },
+      "spec": {}
+    }
+  ],
+  "groups": [
+    {
+      "id": "g29-16",
+      "name": "Group"
+    },
+    {
+      "id": "g29-37",
+      "name": "Group 2"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g29-7",
+            "x": 1196,
+            "y": 387
+          },
+          {
+            "nodeId": "g29-10",
+            "x": 401,
+            "y": 574
+          },
+          {
+            "nodeId": "g29-13",
+            "x": 454,
+            "y": 709
+          },
+          {
+            "nodeId": "g29-19",
+            "x": 916,
+            "y": 201
+          },
+          {
+            "nodeId": "g29-25",
+            "x": 1110,
+            "y": 165
+          },
+          {
+            "nodeId": "g29-30",
+            "x": 917,
+            "y": 127
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g29-16",
+            "x": 1172,
+            "y": 335,
+            "width": 288,
+            "height": 148
+          },
+          {
+            "groupId": "g29-37",
+            "x": 892,
+            "y": 113,
+            "width": 482,
+            "height": 184
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g29-17",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Notifications",
+          "includeInPlan": true
+        },
+        {
+          "id": "g29-18",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Paiements à la carte",
+          "includeInPlan": true
+        },
+        {
+          "id": "g29-35",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Paiements à la carte",
+          "includeInPlan": true
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "baseline",
+        "name": "Baseline",
+        "seed": 42,
+        "durationMs": 60000,
+        "traffic": [],
+        "faults": []
+      }
+    ],
+    "activeScenarioId": "baseline"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "g29-34",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "g29-30"
+        },
+        "choice": "flutter",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [
+      {
+        "id": "g29-28",
+        "pattern": "bulkhead",
+        "scope": {
+          "level": "component",
+          "targetId": "g29-7"
+        },
+        "purpose": "Search",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      },
+      {
+        "id": "g29-33",
+        "pattern": "timeout",
+        "scope": {
+          "level": "component",
+          "targetId": "g29-30"
+        },
+        "purpose": "&lt;b&gt; entity",
+        "decision": {
+          "status": "unresolved"
+        },
+        "verification": []
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g29-23",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "g29-10"
+        },
+        "requirement": "1. Write the code now",
+        "mechanisms": [
+          "%%{init: {}}%%"
+        ],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "delegated"
+        }
+      }
+    ],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "resources": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}
