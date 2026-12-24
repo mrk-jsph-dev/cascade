@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NodeKind } from '@cascade/model'
 import { ArrowRight, Circle, Diamond, Frame, Hand, MousePointer2, MoveUpRight, Pencil, Plus, RectangleHorizontal, StickyNote, Type } from '@lucide/vue'
-import { computed, defineAsyncComponent, ref, watch, type Component } from 'vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { formatKeys, isApplePlatform } from '~/composables/useShortcuts'
@@ -9,7 +9,7 @@ import type { DrawTool } from '~/studio/pageCommands'
 import RailButton from './RailButton.vue'
 
 // The picker loads when Add first opens it, outside the Design route's initial JavaScript.
-const ComponentPicker = defineAsyncComponent(() => import('./ComponentPicker.vue'))
+const ComponentPicker = lazyDialog('The component list', () => import('./ComponentPicker.vue'), { inline: true })
 
 /**
  * The Design canvas's build rail: a vertical toolbar at the left edge of the canvas, each tool an

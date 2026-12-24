@@ -13,7 +13,7 @@ import supportAssistant from '@cascade/model/templates/support-assistant.cascade
 
 export interface ArchitectureTemplate {
   id: string
-  /** A docs page that walks through the template; the starter and the AI designs have none. */
+  /** A docs page that walks through the template; the starter has none. */
   guidePath?: string
   tags: string[]
   document: CascadeDocument
@@ -25,8 +25,8 @@ const asDocument = (value: unknown) => value as CascadeDocument
 
 export const TEMPLATES: readonly ArchitectureTemplate[] = [
   { id: 'starter', tags: ['Starter', 'Open decisions'], document: asDocument(starter) },
-  { id: 'support-assistant', tags: ['AI agent', 'Not simulated', 'Open decisions'], document: asDocument(supportAssistant) },
-  { id: 'document-extraction', tags: ['AI model', 'Not simulated', 'Open decisions'], document: asDocument(documentExtraction) },
+  { id: 'support-assistant', guidePath: '/docs/pattern-support-assistant', tags: ['AI agent', 'Not simulated', 'Open decisions'], document: asDocument(supportAssistant) },
+  { id: 'document-extraction', guidePath: '/docs/pattern-document-extraction', tags: ['AI model', 'Not simulated', 'Open decisions'], document: asDocument(documentExtraction) },
   { id: 'ecommerce', guidePath: '/docs/pattern-ecommerce', tags: ['Messaging', 'Simulation', 'Outbox', 'Inbox', 'Cache'], document: asDocument(ecommerce) },
   { id: 'flash-sale', guidePath: '/docs/pattern-flash-sale', tags: ['Messaging', 'Simulation', 'Burst traffic', 'Rate limiting'], document: asDocument(flashSale) },
   { id: 'wallet', guidePath: '/docs/pattern-digital-wallet', tags: ['Messaging', 'Simulation', 'Ledger', 'Outbox'], document: asDocument(wallet) },

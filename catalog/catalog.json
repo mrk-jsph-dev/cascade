@@ -1,7 +1,7 @@
 {
   "$schema": "./schema/catalog.schema.json",
   "catalogVersion": "1.0.0",
-  "advisorySnapshotDate": "2026-12-15",
+  "advisorySnapshotDate": "2026-12-24",
   "targetFrameworks": [
     {
       "id": "net10.0",
@@ -217,7 +217,7 @@
       ],
       "label": "Framework",
       "description": "The framework the web app is built with. Labels name the current major line; check the linked page for the latest release.",
-      "verifiedOn": "2026-12-23",
+      "verifiedOn": "2026-12-24",
       "options": [
         {
           "id": "react",
@@ -229,7 +229,7 @@
         {
           "id": "vue",
           "label": "Vue 3.5",
-          "description": "A progressive framework with single-file components. Vue 2 reached end of life on 31 December 2023.",
+          "description": "A progressive framework with single-file components. Vue has no fixed release cycle.",
           "source": "https://vuejs.org/about/releases",
           "status": "supported"
         },
@@ -283,13 +283,13 @@
       ],
       "label": "Framework",
       "description": "How the mobile app is built.",
-      "verifiedOn": "2026-12-23",
+      "verifiedOn": "2026-12-24",
       "options": [
         {
           "id": "swiftui",
           "label": "SwiftUI (Swift 6, iOS)",
           "description": "Apple's declarative UI framework for iOS and iPadOS apps, built with Xcode.",
-          "source": "https://developer.apple.com/xcode/swiftui/",
+          "source": "https://developer.apple.com/documentation/swiftui",
           "status": "supported"
         },
         {
@@ -309,14 +309,14 @@
         {
           "id": "react-native",
           "label": "React Native",
-          "description": "Native iOS and Android apps written with React in TypeScript or JavaScript. Only the latest releases are supported; see the versions page.",
-          "source": "https://reactnative.dev/versions",
+          "description": "Native iOS and Android apps written with React in TypeScript or JavaScript. Only the latest minor releases are supported; see the releases page.",
+          "source": "https://reactnative.dev/releases/overview",
           "status": "supported"
         },
         {
           "id": "dotnet-maui",
           "label": ".NET MAUI (.NET 10)",
-          "description": "Cross-platform native apps in C# and XAML for iOS, Android, Windows and macOS.",
+          "description": "Cross-platform native apps in C# and XAML for iOS, Android, Windows and macOS. .NET MAUI 10 is supported until 11 May 2027, earlier than .NET 10 itself.",
           "source": "https://dotnet.microsoft.com/platform/support/policy/maui",
           "status": "supported"
         }
@@ -528,7 +528,7 @@
         {
           "id": "ollama",
           "label": "Ollama",
-          "description": "Runs open models that you host yourself.",
+          "description": "Runs open models on your own computers or servers; its cloud models run on Ollama's service instead.",
           "source": "https://docs.ollama.com/",
           "status": "supported"
         }
@@ -672,7 +672,6 @@
       "id": "recommended",
       "label": "Recommended",
       "description": "Minimal APIs, EF Core, data annotations and built-in logging.",
-      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "minimal-apis" },
         { "category": "persistence", "option": "efcore" },
@@ -687,7 +686,6 @@
       "id": "controllers-dapper",
       "label": "Controllers and Dapper",
       "description": "Controllers, Dapper, FluentValidation and Serilog.",
-      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "controllers" },
         { "category": "persistence", "option": "dapper" },
@@ -702,7 +700,6 @@
       "id": "minimal-dapper",
       "label": "Minimal APIs and Dapper",
       "description": "Minimal APIs, Dapper, data annotations and Serilog.",
-      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "minimal-apis" },
         { "category": "persistence", "option": "dapper" },
@@ -717,7 +714,6 @@
       "id": "controllers-efcore",
       "label": "Controllers and EF Core",
       "description": "Controllers, EF Core, FluentValidation and built-in logging.",
-      "verifiedOn": "2026-12-15",
       "options": [
         { "category": "api", "option": "controllers" },
         { "category": "persistence", "option": "efcore" },
@@ -751,7 +747,7 @@
       "license": "Apache-2.0 OR MPL-2.0",
       "projectUrl": "https://github.com/rabbitmq/rabbitmq-dotnet-client",
       "versions": [
-        { "version": "7.3.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+        { "version": "7.3.1", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {
@@ -930,7 +926,7 @@
       "license": "Apache-2.0",
       "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
       "versions": [
-        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+        { "version": "1.22.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {
@@ -938,7 +934,7 @@
       "license": "Apache-2.0",
       "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
       "versions": [
-        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+        { "version": "1.22.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {
@@ -946,7 +942,7 @@
       "license": "Apache-2.0",
       "projectUrl": "https://github.com/open-telemetry/opentelemetry-dotnet-contrib",
       "versions": [
-        { "version": "1.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+        { "version": "1.22.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {
@@ -1028,8 +1024,8 @@
     { "id": "dotnet-aspnet", "image": "mcr.microsoft.com/dotnet/aspnet", "tag": "10.0.16-noble-chiseled", "license": "MIT", "purpose": "Runtime stage of service images; distroless, non-root." },
     { "id": "dotnet-aspnet-extra", "image": "mcr.microsoft.com/dotnet/aspnet", "tag": "10.0.16-noble-chiseled-extra", "license": "MIT", "purpose": "Runtime stage of components that connect to SQL Server, which needs ICU; distroless, non-root." },
     { "id": "postgres", "image": "postgres", "tag": "18.7-alpine", "license": "PostgreSQL", "purpose": "PostgreSQL databases." },
-    { "id": "sqlserver", "image": "mcr.microsoft.com/mssql/server", "tag": "2025-CU9-ubuntu-24.04", "license": "LicenseRef-Microsoft-SQL-Server-Developer", "purpose": "SQL Server databases (Developer edition, for local development only)." },
-    { "id": "rabbitmq", "image": "rabbitmq", "tag": "4.3.9-management-alpine", "license": "MPL-2.0", "purpose": "Message broker." },
+    { "id": "sqlserver", "image": "mcr.microsoft.com/mssql/server", "tag": "2025-CU11-GDR1-ubuntu-24.04", "license": "LicenseRef-Microsoft-SQL-Server-Developer", "purpose": "SQL Server databases (Developer edition, for local development only)." },
+    { "id": "rabbitmq", "image": "rabbitmq", "tag": "4.4.2-management-alpine", "license": "MPL-2.0", "purpose": "Message broker." },
     { "id": "valkey", "image": "valkey/valkey", "tag": "9.0.9-alpine", "license": "BSD-3-Clause", "purpose": "Redis-compatible cache." },
     { "id": "aspire-dashboard", "image": "mcr.microsoft.com/dotnet/aspire-dashboard", "tag": "13.6.5", "license": "MIT", "purpose": "Local OTLP endpoint and telemetry viewer." },
     { "id": "devcontainer", "image": "mcr.microsoft.com/devcontainers/dotnet", "tag": "3.0.1-10.0-noble", "license": "MIT", "purpose": "Dev container with the .NET SDK." }

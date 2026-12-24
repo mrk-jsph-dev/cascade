@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 
 // Automated WCAG 2.2 A/AA checks with axe-core. Automation catches a subset of issues (contrast,
 // names, roles, landmarks); keyboard behaviour is covered separately in shell.spec.ts.

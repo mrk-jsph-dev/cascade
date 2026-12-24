@@ -215,6 +215,10 @@ function toggle(name: DrawerName) {
           class="hover:text-text max-[360px]:hidden"
           rel="noopener"
         >Security policy</a>
+        <a
+          href="/third-party-notices.txt"
+          class="hover:text-text max-lg:hidden"
+        >Third-party notices</a>
         <span class="ml-auto max-md:hidden">Static site. No cookies, no analytics.</span>
       </footer>
     </div>

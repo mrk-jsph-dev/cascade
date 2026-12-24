@@ -24,27 +24,34 @@ public sealed class AiTemplateTests
     }
 
     [Theory]
-    [InlineData("support-assistant", "p-retrieval p-approval p-least", "q-answers q-customer", "decisions/0001-use-an-agent-instead-of-a-fixed-pipeline.md")]
-    [InlineData("document-extraction", "p-check", "q-reading q-access", "decisions/0001-use-fixed-steps-instead-of-an-agent.md")]
-    public void The_plan_package_lists_every_choice_as_open(string name, string patterns, string requirements, string record)
+    [InlineData("support-assistant", 3, 2, "decisions/0001-use-an-agent-instead-of-a-fixed-pipeline.md")]
+    [InlineData("document-extraction", 1, 2, "decisions/0001-use-fixed-steps-instead-of-an-agent.md")]
+    public void The_plan_package_lists_every_choice_as_open(string name, int patterns, int requirements, string record)
     {
         PlanPackage package = PlanPackageBuilder.Build(Load(name));
         string Content(string path) => package.Files.Single(f => f.Path == path).Content;
         string[] open = Content("open-decisions.md").Split('\n');
 
         Assert.True(package.Readiness.Exportable);
-        Assert.Contains("| `style` | Architecture style | Unresolved |", open);
-        foreach (string pattern in patterns.Split(' '))
+        Assert.Contains("| O1 | Which architecture style should the system use? | Not decided yet |", open);
+        for (int i = 1; i <= patterns; i++)
         {
-            Assert.Contains(open, l => l.StartsWith($"| `pattern:{pattern}` |", StringComparison.Ordinal) && l.EndsWith("| Proposed, not confirmed |", StringComparison.Ordinal));
+            Assert.Single(open, l => l.EndsWith($"? (P{i}) | Proposed, not confirmed |", StringComparison.Ordinal));
         }
 
-        foreach (string requirement in requirements.Split(' '))
+        for (int i = 1; i <= requirements; i++)
         {
-            Assert.Contains(open, l => l.StartsWith($"| `quality:{requirement}` |", StringComparison.Ordinal) && l.EndsWith("| Unresolved |", StringComparison.Ordinal));
+            Assert.Single(open, l => l.EndsWith($" (R{i}) | Not decided yet |", StringComparison.Ordinal));
         }
 
+        Assert.Equal(1 + patterns + requirements, package.Readiness.Design.Open.Count);
+        // The same file leads to what is unsettled without being counted above.
+        string rest = Content("open-decisions.md")[Content("open-decisions.md").IndexOf("## Also to confirm", StringComparison.Ordinal)..];
+        Assert.Contains("- D1, ", rest, StringComparison.Ordinal);
+        Assert.Contains("The design does not specify technology choices or project structure.", rest, StringComparison.Ordinal);
+        Assert.Contains("The AI components bring their own questions.", rest, StringComparison.Ordinal);
         Assert.Contains("- Status: Proposed", Content(record), StringComparison.Ordinal);
+        Assert.Matches("\n- Applies to: [A-Z][A-Za-z ,]+\n", Content(record));
         Assert.Contains("## AI components", Content("technical-design.md"), StringComparison.Ordinal);
     }
 }

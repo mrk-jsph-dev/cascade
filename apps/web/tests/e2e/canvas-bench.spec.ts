@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test'
 import type { CanvasBenchmarkResults } from '../../app/types/benchmarks'
 
 const MIN_FPS = 50
@@ -9,7 +9,7 @@ const MIN_FPS = 50
 // what Safari or Firefox reach on desktop hardware (WebKit: ~16 fps on CI vs 60 fps on macOS).
 // The budget is therefore enforced for every browser locally, but only for Chromium on CI;
 // other CI browsers still record their numbers as test annotations.
-test('100 nodes / 300 edges with particle overlay sustain 50 fps', async ({ page, browserName }) => {
+test('100 nodes / 300 edges with particle overlay sustain 50 fps', { tag: '@performance' }, async ({ page, browserName }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await page.goto('/dev/canvas-bench')
   await page.waitForFunction(() => window.__canvasBench?.complete === true, null, { timeout: 60_000 })
@@ -31,7 +31,7 @@ test('100 nodes / 300 edges with particle overlay sustain 50 fps', async ({ page
 // Pages keep each canvas within the limits (only the open page renders), so the multiples are
 // recorded, not held to the frame budget: they show the headroom above what one page can hold.
 for (const scale of [2, 3]) {
-  test(`${scale}× the limits (${100 * scale} nodes / ${300 * scale} edges): frame rates recorded`, async ({ page, browserName }) => {
+  test(`${scale}× the limits (${100 * scale} nodes / ${300 * scale} edges): frame rates recorded`, { tag: '@performance' }, async ({ page, browserName }) => {
     test.setTimeout(90_000)
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto(`/dev/canvas-bench?scale=${scale}`)
@@ -54,7 +54,7 @@ for (const scale of [2, 3]) {
 // numbers are written next to the desktop ones.
 const MID_RANGE_MIN_FPS = 30
 
-test('mid-range device (CPU 4× slower): the limits stay at or above 30 fps', async ({ page, browserName }) => {
+test('mid-range device (CPU 4× slower): the limits stay at or above 30 fps', { tag: '@performance' }, async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium DevTools Protocol command')
   test.setTimeout(120_000)
   const cdp = await page.context().newCDPSession(page)

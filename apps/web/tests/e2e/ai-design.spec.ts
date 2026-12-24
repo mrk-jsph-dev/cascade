@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test'
 import { fromMore, importDocument, openLibrary, openSidebar, settleToasts, showView } from './helpers'
 
 // Designs with AI components, the recorded-decision editor, files from other schema versions, and
@@ -249,16 +249,16 @@ test('a project file from schema version 1 opens, and one from a future version 
   expect(saved.schemaVersion).toBe(4)
 })
 
-for (const { name, count, record } of [
-  { name: 'Support Assistant', count: 9, record: '0001-use-an-agent-instead-of-a-fixed-pipeline' },
-  { name: 'Document Extraction', count: 6, record: '0001-use-fixed-steps-instead-of-an-agent' },
+for (const { name, count, record, guide } of [
+  { name: 'Support Assistant', count: 9, record: '0001-use-an-agent-instead-of-a-fixed-pipeline', guide: '/docs/pattern-support-assistant' },
+  { name: 'Document Extraction', count: 6, record: '0001-use-fixed-steps-instead-of-an-agent', guide: '/docs/pattern-document-extraction' },
 ]) {
   test(`the ${name} template opens as a copy whose plan can be generated`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/templates')
     const card = page.getByRole('article', { name })
-    await expect(card).toContainText('Cascade does not simulate it')
-    await expect(card.getByRole('link')).toHaveCount(0)
+    await expect(card).toContainText('Not simulated')
+    await expect(card.getByRole('link')).toHaveAttribute('href', guide)
     await card.getByRole('button', { name: 'Open as copy' }).click()
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(cards(page)).toHaveCount(count)

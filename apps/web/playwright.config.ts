@@ -12,12 +12,18 @@ const visual = process.env.VISUAL === '1'
 const productionBudgets = process.env.CASCADE_PRODUCTION_BUDGETS === '1'
 const browserSpecs = productionBudgets ? 'production/**/*.spec.ts' : 'e2e/**/*.spec.ts'
 
+const PERFORMANCE = /@performance/
+const part = process.env.CASCADE_E2E_PART
+
 export default defineConfig({
   testDir: './tests',
   timeout: 180_000,
-  // CI runners have 2 vCPUs. Parallel browsers would compete for CPU and distort the frame-time and
-  // throughput measurements, so tests run one at a time there.
-  workers: process.env.CI ? 1 : undefined,
+  // scripts/run-e2e.mjs runs the tests tagged @performance on their own, one at a time: a browser
+  // running beside them would take CPU time from the frame rates and durations they measure.
+  // Ordinary tests use two workers on CI, where a browser without a GPU also draws on the CPU.
+  workers: part === 'performance' ? 1 : process.env.CI ? 2 : undefined,
+  grep: part === 'performance' ? PERFORMANCE : undefined,
+  grepInvert: part === 'ordinary' ? PERFORMANCE : undefined,
   reporter: [['list']],
   snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002 } },

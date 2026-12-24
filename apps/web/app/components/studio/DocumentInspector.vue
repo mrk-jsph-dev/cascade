@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ARCHITECTURE_STYLES, type ArchitectureStyle } from '@cascade/model'
 import { Network } from '@lucide/vue'
-import { computed, defineAsyncComponent, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import { Button } from '~/components/ui/button'
 import { Label } from '~/components/ui/label'
@@ -12,7 +12,7 @@ import { description as descriptionRule, displayName } from '~/studio/fieldRules
 import { currentIssues } from '~/studio/projection'
 import { assessReadiness, describeDecision, READINESS_LABEL, type ReadinessLevel } from '~/studio/readiness'
 
-const DecisionsDialog = defineAsyncComponent(() => import('./DecisionsDialog.vue'))
+const DecisionsDialog = lazyDialog('Architecture decisions', () => import('./DecisionsDialog.vue'))
 
 /** Shown when nothing is selected: the architecture's own details and its contracts. */
 const props = defineProps<{ tab?: string }>()

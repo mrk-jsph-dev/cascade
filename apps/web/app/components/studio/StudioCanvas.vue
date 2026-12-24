@@ -37,7 +37,7 @@ import GroupNode from './GroupNode.vue'
 // the Design route's initial JavaScript.
 const CanvasWelcome = defineAsyncComponent(() => import('./CanvasWelcome.vue'))
 // The component search opens on `/`, a double-click or a connection released on empty canvas.
-const ComponentSearchPopover = defineAsyncComponent(() => import('./ComponentSearchPopover.vue'))
+const ComponentSearchPopover = lazyDialog('Component search', () => import('./ComponentSearchPopover.vue'))
 const CanvasNameField = defineAsyncComponent(() => import('./CanvasNameField.vue'))
 // Shapes and notes, with their resize handles, load when a page first shows one.
 const AnnotationNode = defineAsyncComponent(() => import('./AnnotationNode.vue'))

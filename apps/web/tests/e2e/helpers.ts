@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from './test'
 
 /** The Design editor's build rail: Add component, Connect, Select, Pan and the Sketch tools. */
 export const tools = (page: Page): Locator => page.getByRole('toolbar', { name: 'Canvas tools' })
@@ -78,4 +78,13 @@ export const choosePicker = (page: Page): Locator => tools(page).getByRole('butt
 export async function openLibrary(page: Page): Promise<void> {
   await choosePicker(page).click()
   await page.getByRole('button', { name: 'All components, with descriptions' }).click()
+}
+
+/**
+ * Waits until a page has finished downloading, for a test that opens another address next. Leaving
+ * earlier cancels the page's downloads; Nuxt then reloads the page to recover the "missing" file, and
+ * in WebKit that reload can cancel the new navigation.
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle')
 }

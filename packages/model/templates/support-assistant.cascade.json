@@ -3,7 +3,7 @@
   "schemaVersion": 4,
   "id": "template-support-assistant",
   "name": "Support Assistant",
-  "description": "An AI agent that answers customers from your help articles and opens a support ticket once they confirm. Its choices are proposals to review, and Cascade does not simulate it.",
+  "description": "An AI agent that answers customers from your help articles and opens a support ticket once they confirm. Its choices are proposals to review.",
   "style": null,
   "createdAt": "2026-12-24T00:00:00.000Z",
   "updatedAt": "2026-12-24T00:00:00.000Z",

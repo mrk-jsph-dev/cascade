@@ -59,6 +59,18 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     section: 'Using Cascade',
   },
   {
+    path: '/docs/pattern-support-assistant',
+    title: 'Support assistant pattern guide',
+    summary: 'Follow a customer question through an AI agent, from article search to a confirmed ticket, with sources for each choice.',
+    section: 'Using Cascade',
+  },
+  {
+    path: '/docs/pattern-document-extraction',
+    title: 'Document extraction pattern guide',
+    summary: 'Follow a document from upload to reviewed fields, and see why the template uses fixed steps instead of an agent.',
+    section: 'Using Cascade',
+  },
+  {
     path: '/docs/supported-features',
     title: 'Supported and not yet available',
     summary: 'What this release supports, and what appears in the interface but is not available yet.',

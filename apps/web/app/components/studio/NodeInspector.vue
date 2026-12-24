@@ -768,7 +768,7 @@ function remove(): void {
             :value="props.node.slug"
             :validate="slugRule"
             :disabled="disabled"
-            help="Names this component in the plan package and in reference resource names."
+            help="Names this component's resources in the example Bicep template."
             @commit="v => studio.execute(updateNode(props.node.id, 'Change slug', n => ({ ...n, slug: v })))"
           />
           <FieldRow label="Id">
