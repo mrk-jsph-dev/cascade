@@ -12,7 +12,7 @@ const helpId = useId()
 </script>
 
 <template>
-  <div class="grid gap-1.5">
+  <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5">
     <Label :for="id">{{ props.label }}</Label>
     <Select
       v-model="model"

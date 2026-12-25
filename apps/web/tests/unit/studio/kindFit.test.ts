@@ -13,12 +13,13 @@ const catalog = { dependencies: catalogJson, providers: providersJson } as unkno
 // What the Technology tab offers each kind on its own, before any connection: code runtimes only
 // for code, front-end frameworks for web apps, platform choices for mobile apps, managed services
 // for the described infrastructure kinds, and nothing for traffic sources and custom components.
+// Logging lists nothing until a language is chosen, because its options depend on it.
 // Rows that depend on connections (API style, data access, messaging, cache) are tested with the
 // connections that bring them.
 const EXPECTED: Record<NodeKind, string[]> = {
-  gateway: ['language-framework:net10.0|net11.0', 'observability:builtin|serilog', 'hosting:local|azure|aws|gcp'],
-  service: ['language-framework:net10.0|net11.0', 'observability:builtin|serilog', 'hosting:local|azure|aws|gcp'],
-  worker: ['language-framework:net10.0|net11.0', 'observability:builtin|serilog', 'hosting:local|azure|aws|gcp'],
+  gateway: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24', 'observability:', 'hosting:local|azure|aws|gcp'],
+  service: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24', 'observability:', 'hosting:local|azure|aws|gcp'],
+  worker: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24', 'observability:', 'hosting:local|azure|aws|gcp'],
   function: ['language-framework:azure-functions-dotnet-isolated', 'hosting:azure-functions-flex-consumption'],
   broker: ['hosting:local|azure|aws|gcp'],
   database: ['hosting:local|azure|aws|gcp'],

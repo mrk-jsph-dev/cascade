@@ -346,10 +346,8 @@
           "level": "component",
           "targetId": "g33-38"
         },
-        "choice": "builtin",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       }
     ],

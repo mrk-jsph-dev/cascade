@@ -86,6 +86,10 @@ internal static class Violations
                 [{"id":"st-a","name":"Release","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[]}]
                 """);
         }),
+        ["CAS-W011"] = () => Examples.Ecommerce_(d => d["design"]!["technologies"] = JsonNode.Parse("""
+            [{"id":"t-a","capability":"language-framework","scope":{"level":"component","targetId":"n-orders"},"choice":"nodejs-26","decision":{"status":"confirmed","source":"user"}},
+             {"id":"t-b","capability":"data-access","scope":{"level":"component","targetId":"n-orders"},"choice":"efcore","decision":{"status":"confirmed","source":"user"}}]
+            """)),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 
         // Practice

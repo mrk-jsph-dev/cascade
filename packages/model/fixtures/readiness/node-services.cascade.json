@@ -1,0 +1,1067 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 4,
+  "id": "01JFDELIVERY00000000000000-node",
+  "name": "Node.js notifications",
+  "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
+  "style": "event-driven",
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "trafficSource",
+      "id": "n-apps",
+      "name": "Client applications",
+      "slug": "client-applications",
+      "spec": {
+        "operationId": "op-notify"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "gateway",
+      "id": "n-gateway",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 1000,
+          "burst": 200
+        }
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 800,
+          "p99Us": 4000
+        }
+      }
+    },
+    {
+      "kind": "service",
+      "id": "n-api",
+      "name": "Notification API",
+      "slug": "notification-api",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [
+          {
+            "id": "op-notify",
+            "name": "RequestNotification",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/notifications",
+              "requestContractId": "c-notify",
+              "responseContractId": "c-notify-accepted"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-api-db",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-api-publish",
+                "contractId": "c-requested",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-status",
+            "name": "GetNotificationStatus",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/notifications/{notificationId}",
+              "responseContractId": "c-status"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-api-db",
+                "mode": "read"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-api-db",
+      "name": "Notifications DB",
+      "slug": "notifications-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "broker",
+      "id": "n-broker",
+      "name": "Message Broker",
+      "slug": "message-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "ch-requested",
+            "name": "notifications.requested",
+            "type": "queue",
+            "capacity": 10000,
+            "overflow": "reject",
+            "maxDeliveries": 8,
+            "deadLetter": true
+          }
+        ]
+      },
+      "sim": {
+        "deliveryLatency": {
+          "type": "lognormal",
+          "p50Us": 2000,
+          "p99Us": 15000
+        }
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "n-delivery",
+      "name": "Delivery Worker",
+      "slug": "delivery-worker",
+      "spec": {
+        "replicas": 3,
+        "concurrency": 16,
+        "operations": [
+          {
+            "id": "op-deliver",
+            "name": "DeliverNotification",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-delivery-consume",
+              "contractId": "c-requested"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-delivery-email"
+              },
+              {
+                "type": "call",
+                "edgeId": "e-delivery-sms"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-delivery-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ],
+        "resilience": {
+          "timeoutMs": 5000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 4,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 15000,
+          "p99Us": 120000
+        },
+        "errorProbability": 0.01
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-delivery-db",
+      "name": "Delivery DB",
+      "slug": "delivery-db",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    },
+    {
+      "kind": "external",
+      "id": "n-email",
+      "name": "Email Provider",
+      "slug": "email-provider",
+      "spec": {
+        "baseUrlEnvVar": "EMAIL_PROVIDER_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 80000,
+          "p99Us": 600000
+        },
+        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "external",
+      "id": "n-sms",
+      "name": "SMS Provider",
+      "slug": "sms-provider",
+      "spec": {
+        "baseUrlEnvVar": "SMS_PROVIDER_BASE_URL"
+      },
+      "sim": {
+        "latency": {
+          "type": "lognormal",
+          "p50Us": 150000,
+          "p99Us": 1200000
+        },
+        "errorProbability": 0.03
+      }
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-apps-gateway",
+      "source": {
+        "nodeId": "n-apps"
+      },
+      "target": {
+        "nodeId": "n-gateway"
+      },
+      "spec": {},
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-gateway-api",
+      "source": {
+        "nodeId": "n-gateway"
+      },
+      "target": {
+        "nodeId": "n-api"
+      },
+      "spec": {
+        "timeoutMs": 2000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 300,
+          "maxUs": 1200
+        }
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-api-db",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-api-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-api-publish",
+      "source": {
+        "nodeId": "n-api"
+      },
+      "target": {
+        "nodeId": "n-broker",
+        "channelId": "ch-requested"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-delivery-consume",
+      "source": {
+        "nodeId": "n-broker",
+        "channelId": "ch-requested"
+      },
+      "target": {
+        "nodeId": "n-delivery"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      },
+      "sim": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-delivery-db",
+      "source": {
+        "nodeId": "n-delivery"
+      },
+      "target": {
+        "nodeId": "n-delivery-db"
+      },
+      "spec": {},
+      "sim": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-delivery-email",
+      "source": {
+        "nodeId": "n-delivery"
+      },
+      "target": {
+        "nodeId": "n-email"
+      },
+      "spec": {
+        "timeoutMs": 4000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 2000,
+          "maxUs": 10000
+        }
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-delivery-sms",
+      "source": {
+        "nodeId": "n-delivery"
+      },
+      "target": {
+        "nodeId": "n-sms"
+      },
+      "spec": {
+        "timeoutMs": 4000
+      },
+      "sim": {
+        "networkLatency": {
+          "type": "uniform",
+          "minUs": 2000,
+          "maxUs": 10000
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "contracts": [
+    {
+      "id": "c-notify",
+      "name": "NotificationRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "recipientId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "template",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "variables",
+          "type": "string",
+          "list": true,
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "c-notify-accepted",
+      "name": "NotificationAccepted",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-requested",
+      "name": "NotificationRequested",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "recipientId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "template",
+          "type": "string",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-status",
+      "name": "NotificationStatus",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "attempts",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "kind": "architecture",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-apps",
+            "x": 0,
+            "y": 160
+          },
+          {
+            "nodeId": "n-gateway",
+            "x": 260,
+            "y": 160
+          },
+          {
+            "nodeId": "n-api",
+            "x": 520,
+            "y": 160
+          },
+          {
+            "nodeId": "n-api-db",
+            "x": 520,
+            "y": 340
+          },
+          {
+            "nodeId": "n-broker",
+            "x": 780,
+            "y": 160
+          },
+          {
+            "nodeId": "n-delivery",
+            "x": 1040,
+            "y": 160
+          },
+          {
+            "nodeId": "n-delivery-db",
+            "x": 1040,
+            "y": 340
+          },
+          {
+            "nodeId": "n-email",
+            "x": 1300,
+            "y": 60
+          },
+          {
+            "nodeId": "n-sms",
+            "x": 1300,
+            "y": 260
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": [
+      {
+        "id": "s-steady",
+        "name": "Steady traffic",
+        "seed": 5,
+        "durationMs": 60000,
+        "traffic": [
+          {
+            "id": "t-poisson",
+            "sourceNodeId": "n-apps",
+            "pattern": {
+              "type": "poisson",
+              "meanRps": 300
+            }
+          }
+        ],
+        "faults": []
+      },
+      {
+        "id": "s-provider-trouble",
+        "name": "SMS provider trouble",
+        "seed": 77,
+        "durationMs": 120000,
+        "traffic": [
+          {
+            "id": "t-constant",
+            "sourceNodeId": "n-apps",
+            "pattern": {
+              "type": "constant",
+              "rps": 250
+            }
+          }
+        ],
+        "faults": [
+          {
+            "type": "errorRate",
+            "id": "f-sms-errors",
+            "target": {
+              "edgeId": "e-delivery-sms"
+            },
+            "startMs": 20000,
+            "durationMs": 40000,
+            "probability": 0.5
+          },
+          {
+            "type": "brokerDelay",
+            "id": "f-broker-delay",
+            "nodeId": "n-broker",
+            "startMs": 70000,
+            "durationMs": 20000,
+            "addedUs": 250000
+          }
+        ]
+      }
+    ],
+    "activeScenarioId": "s-steady"
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [
+      {
+        "id": "t-gateway-language-framework",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "choice": "nodejs-26",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-gateway-observability",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "choice": "pino",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-gateway-api-communication",
+        "capability": "api-communication",
+        "scope": {
+          "level": "component",
+          "targetId": "n-gateway"
+        },
+        "choice": "fastify-http-proxy",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-language-framework",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "nodejs-26",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-observability",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "pino",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-api-communication",
+        "capability": "api-communication",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "fastify",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-validation",
+        "capability": "validation",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "ajv",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-data-access",
+        "capability": "data-access",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "typeorm",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-api-async-messaging",
+        "capability": "async-messaging",
+        "scope": {
+          "level": "component",
+          "targetId": "n-api"
+        },
+        "choice": "azure-service-bus-js",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-delivery-language-framework",
+        "capability": "language-framework",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "choice": "nodejs-26",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-delivery-observability",
+        "capability": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "choice": "pino",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-delivery-data-access",
+        "capability": "data-access",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "choice": "typeorm",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "t-delivery-async-messaging",
+        "capability": "async-messaging",
+        "scope": {
+          "level": "component",
+          "targetId": "n-delivery"
+        },
+        "choice": "azure-service-bus-js",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      }
+    ],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "target": "azure",
+      "targetDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "environments": [
+        {
+          "id": "env-dev",
+          "name": "Development",
+          "kind": "development",
+          "approval": "none"
+        },
+        {
+          "id": "env-prod",
+          "name": "Production",
+          "kind": "production",
+          "approval": "manual"
+        }
+      ],
+      "resources": [
+        {
+          "nodeId": "n-gateway",
+          "mappingId": "azure-container-apps",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "scaling": {
+            "minReplicas": 1,
+            "maxReplicas": 3
+          },
+          "ingress": "external"
+        },
+        {
+          "nodeId": "n-api",
+          "mappingId": "azure-container-apps",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "scaling": {
+            "minReplicas": 1,
+            "maxReplicas": 5
+          },
+          "ingress": "internal"
+        },
+        {
+          "nodeId": "n-delivery",
+          "mappingId": "azure-container-apps",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "scaling": {
+            "minReplicas": 0,
+            "maxReplicas": 10
+          },
+          "ingress": "none"
+        },
+        {
+          "nodeId": "n-broker",
+          "mappingId": "azure-service-bus",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          }
+        },
+        {
+          "nodeId": "n-api-db",
+          "mappingId": "azure-postgresql-flexible",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          }
+        },
+        {
+          "nodeId": "n-delivery-db",
+          "mappingId": "azure-postgresql-flexible",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          }
+        }
+      ],
+      "pipeline": {
+        "platform": "github-actions",
+        "platformDecision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "stages": [
+          {
+            "id": "st-build",
+            "name": "Build",
+            "kind": "build",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "st-build-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-build-run",
+                "action": "run",
+                "command": "npm ci && npm run build"
+              }
+            ]
+          },
+          {
+            "id": "st-test",
+            "name": "Test",
+            "kind": "test",
+            "dependsOn": [
+              "st-build"
+            ],
+            "steps": [
+              {
+                "id": "st-test-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-test-run",
+                "action": "run",
+                "command": "npm ci && npm test"
+              }
+            ]
+          },
+          {
+            "id": "st-scan",
+            "name": "Scan",
+            "kind": "scan",
+            "dependsOn": [
+              "st-build"
+            ],
+            "steps": [
+              {
+                "id": "st-scan-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-scan-run",
+                "action": "run",
+                "command": "npm audit"
+              }
+            ]
+          },
+          {
+            "id": "st-dev",
+            "name": "Deploy to Development",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-test",
+              "st-scan"
+            ],
+            "environmentId": "env-dev",
+            "steps": [
+              {
+                "id": "st-dev-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-dev-2",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-dev-3",
+                "action": "deploy-infrastructure"
+              }
+            ]
+          },
+          {
+            "id": "st-prod",
+            "name": "Deploy to Production",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-dev"
+            ],
+            "environmentId": "env-prod",
+            "steps": [
+              {
+                "id": "st-prod-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-prod-2",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-prod-3",
+                "action": "deploy-infrastructure"
+              },
+              {
+                "id": "st-prod-4",
+                "action": "run",
+                "name": "Show the deployed revision",
+                "command": "az containerapp revision list --name \"$APP_NAME\" --resource-group \"$RESOURCE_GROUP\" --output table"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

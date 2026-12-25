@@ -269,6 +269,8 @@ test('Add page opens on a press even when the button moves before the release', 
   })
   await page.mouse.up()
   await expect(menu).toBeVisible()
+  // The menu takes focus just after it appears; Escape pressed before that goes elsewhere.
+  await expect(menu).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await expect(add).toBeFocused()
