@@ -2,7 +2,7 @@
 // reference resolves to an entity of the right kind. Semantic rules (which connections are
 // allowed, practice rules) belong to the engine's validator and are not checked here.
 import { MAX_REPORTED_ISSUES } from './limits'
-import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, Node, Operation, OperationStep } from './generated/types'
+import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, Node, Operation, OperationStep, PipelineStep } from './generated/types'
 
 export interface IntegrityIssue {
   /** JSON Pointer to the offending value. */
@@ -216,9 +216,15 @@ function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap
       if ((step.action === 'run') !== (step.command !== undefined)) {
         issues.add(`${path}/steps/${t}/command`, step.action === 'run' ? 'A custom step needs a command.' : 'Only a custom step has a command.')
       }
+      if (TOOL_ACTIONS.has(step.action) !== (step.tool !== undefined)) {
+        issues.add(`${path}/steps/${t}/tool`, TOOL_ACTIONS.has(step.action) ? 'This step needs a build tool.' : 'Only the setup, build, test and audit steps have a build tool.')
+      }
     })
   })
 }
+
+/** Step actions that every language but .NET shares; the step's tool says which commands they run. */
+const TOOL_ACTIONS: ReadonlySet<PipelineStep['action']> = new Set(['setup-runtime', 'build', 'test', 'audit'])
 
 const BOX_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note'])
 

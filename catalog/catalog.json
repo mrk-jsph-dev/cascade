@@ -5,9 +5,9 @@
   "languages": [
     { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
     { "id": "node", "label": "Node.js", "status": "supported", "reason": null },
-    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET, Node.js and Python only in this release." },
+    { "id": "java", "label": "Java", "status": "supported", "reason": null },
     { "id": "python", "label": "Python", "status": "supported", "reason": null },
-    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET, Node.js and Python only in this release." }
+    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET, Node.js, Python and Java only in this release." }
   ],
   "runtimes": [
     {
@@ -42,7 +42,8 @@
       "supportEnds": "2029-04-30",
       "note": "Long-term support release, supported until 30 April 2029.",
       "source": "https://nodejs.org/en/about/previous-releases",
-      "verifiedOn": "2026-12-25"
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "26"
     },
     {
       "id": "nodejs-24",
@@ -52,7 +53,8 @@
       "supportEnds": "2028-04-30",
       "note": "Long-term support release in its maintenance phase, supported until 30 April 2028.",
       "source": "https://nodejs.org/en/about/previous-releases",
-      "verifiedOn": "2026-12-25"
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "24"
     },
     {
       "id": "python-3.15",
@@ -62,7 +64,8 @@
       "supportEnds": "2031-10",
       "note": "Bug fixes until about October 2028, then security fixes only; supported until October 2031.",
       "source": "https://devguide.python.org/versions/",
-      "verifiedOn": "2026-12-25"
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "3.15"
     },
     {
       "id": "python-3.14",
@@ -72,7 +75,30 @@
       "supportEnds": "2030-10",
       "note": "Bug fixes until about October 2027, then security fixes only; supported until October 2030.",
       "source": "https://devguide.python.org/versions/",
-      "verifiedOn": "2026-12-25"
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "3.14"
+    },
+    {
+      "id": "java-25",
+      "language": "java",
+      "label": "Java 25 (LTS)",
+      "status": "recommended",
+      "supportEnds": "2032-10",
+      "note": "Long-term support release. The date depends on who builds the JDK; Amazon Corretto 25 is supported until October 2032.",
+      "source": "https://aws.amazon.com/corretto/faqs/",
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "25"
+    },
+    {
+      "id": "java-21",
+      "language": "java",
+      "label": "Java 21 (LTS)",
+      "status": "supported",
+      "supportEnds": "2030-10",
+      "note": "Long-term support release. The date depends on who builds the JDK; Amazon Corretto 21 is supported until October 2030.",
+      "source": "https://aws.amazon.com/corretto/faqs/",
+      "verifiedOn": "2026-12-25",
+      "setupVersion": "21"
     }
   ],
   "categories": [
@@ -81,49 +107,49 @@
       "label": "API style",
       "description": "How HTTP operations become endpoints.",
       "appliesTo": ["service"],
-      "defaults": { "dotnet": "minimal-apis", "node": "fastify", "python": "fastapi" }
+      "defaults": { "dotnet": "minimal-apis", "node": "fastify", "python": "fastapi", "java": "spring-boot" }
     },
     {
       "id": "persistence",
       "label": "Data access",
       "description": "How operations read and write their databases.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "efcore", "node": "typeorm", "python": "sqlalchemy" }
+      "defaults": { "dotnet": "efcore", "node": "typeorm", "python": "sqlalchemy", "java": "spring-data-jpa" }
     },
     {
       "id": "validation",
       "label": "Request validation",
       "description": "How request bodies are checked before an operation runs.",
       "appliesTo": ["service"],
-      "defaults": { "dotnet": "data-annotations", "node": "ajv", "python": "pydantic" }
+      "defaults": { "dotnet": "data-annotations", "node": "ajv", "python": "pydantic", "java": "hibernate-validator" }
     },
     {
       "id": "logging",
       "label": "Logging",
       "description": "Structured logging provider.",
       "appliesTo": ["gateway", "service", "worker"],
-      "defaults": { "dotnet": "builtin", "node": "pino", "python": "structlog" }
+      "defaults": { "dotnet": "builtin", "node": "pino", "python": "structlog", "java": "logback" }
     },
     {
       "id": "messaging",
       "label": "Messaging",
       "description": "Broker client used by publishers and consumers.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "rabbitmq", "node": "amqplib", "python": "pika" }
+      "defaults": { "dotnet": "rabbitmq", "node": "amqplib", "python": "pika", "java": "rabbitmq-amqp-java" }
     },
     {
       "id": "cache",
       "label": "Cache client",
       "description": "Client for Redis-compatible caches.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "redis", "node": "node-redis", "python": "redis-py" }
+      "defaults": { "dotnet": "redis", "node": "node-redis", "python": "redis-py", "java": "lettuce" }
     },
     {
       "id": "gateway",
       "label": "Gateway",
       "description": "Reverse proxy that routes HTTP edges from the gateway.",
       "appliesTo": ["gateway"],
-      "defaults": { "dotnet": "yarp", "node": "fastify-http-proxy", "python": "aiohttp" }
+      "defaults": { "dotnet": "yarp", "node": "fastify-http-proxy", "python": "aiohttp", "java": "spring-cloud-gateway" }
     }
   ],
   "options": [
@@ -751,6 +777,263 @@
       "requires": [],
       "conflicts": [],
       "source": "https://docs.aiohttp.org/en/stable/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "spring-boot",
+      "category": "api",
+      "language": "java",
+      "label": "Spring Boot 4",
+      "description": "Builds stand-alone applications on the Spring Framework, web APIs included.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://spring.io/projects/spring-boot",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "quarkus",
+      "category": "api",
+      "language": "java",
+      "label": "Quarkus 4",
+      "description": "A Java framework for services and web APIs. Version 4 needs Java 21 or later.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://quarkus.io/blog/quarkus-4-0-released/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "micronaut",
+      "category": "api",
+      "language": "java",
+      "label": "Micronaut 5",
+      "description": "A JVM framework that wires dependencies at compile time.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://micronaut.io/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "spring-data-jpa",
+      "category": "persistence",
+      "language": "java",
+      "label": "Spring Data JPA",
+      "description": "Repositories on top of the Jakarta Persistence API. With Spring Boot, Hibernate does the object-relational mapping.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql", "sqlserver"],
+      "source": "https://docs.spring.io/spring-boot/reference/data/sql.html",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "hibernate-orm",
+      "category": "persistence",
+      "language": "java",
+      "label": "Hibernate ORM 7",
+      "description": "An object-relational mapper that implements Jakarta Persistence.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql", "sqlserver"],
+      "source": "https://github.com/hibernate/hibernate-orm",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "jooq",
+      "category": "persistence",
+      "language": "java",
+      "label": "jOOQ 3",
+      "description": "Builds type-safe SQL in Java, with code generated from the database schema.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql"],
+      "databasesNote": "jOOQ's support matrix lists SQL Server for its commercial editions only.",
+      "source": "https://www.jooq.org/download/support-matrix",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "mybatis",
+      "category": "persistence",
+      "language": "java",
+      "label": "MyBatis 3",
+      "description": "Maps SQL you write yourself to Java objects, not an object-relational mapper.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://mybatis.org/mybatis-3/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "hibernate-validator",
+      "category": "validation",
+      "language": "java",
+      "label": "Hibernate Validator 9",
+      "description": "The reference implementation of Jakarta Validation, which checks data against annotations.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/hibernate/hibernate-validator",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "logback",
+      "category": "logging",
+      "language": "java",
+      "label": "Logback 1",
+      "description": "A logging framework that implements the SLF4J API. Spring Boot starters use it by default.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://logback.qos.ch/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "log4j2",
+      "category": "logging",
+      "language": "java",
+      "label": "Log4j 2",
+      "description": "A logging framework whose layouts can write JSON.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://logging.apache.org/log4j/2.x/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "rabbitmq-amqp-java",
+      "category": "messaging",
+      "language": "java",
+      "label": "RabbitMQ AMQP 1.0 Java client",
+      "description": "The client the RabbitMQ team recommends for new Java applications. It needs RabbitMQ 4.0 or later, and the project says its API is still stabilizing.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.rabbitmq.com/client-libraries/java-client",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "rabbitmq-java",
+      "category": "messaging",
+      "language": "java",
+      "label": "RabbitMQ Java client 5",
+      "description": "A client for RabbitMQ over AMQP 0-9-1.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.rabbitmq.com/client-libraries/java-client",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "spring-amqp",
+      "category": "messaging",
+      "language": "java",
+      "label": "Spring AMQP 4 (RabbitMQ)",
+      "description": "Templates and listener containers for RabbitMQ in Spring applications.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://spring.io/projects/spring-amqp",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "azure-service-bus-java",
+      "category": "messaging",
+      "language": "java",
+      "label": "Azure Service Bus client 7",
+      "description": "Microsoft's Java client library for Azure Service Bus queues, topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["azure-service-bus"],
+      "source": "https://learn.microsoft.com/java/api/overview/azure/messaging-servicebus-readme",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "lettuce",
+      "category": "cache",
+      "language": "java",
+      "label": "Lettuce 7",
+      "description": "A Redis client for synchronous, asynchronous and reactive use. Spring Boot uses it by default.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://redis.io/docs/latest/develop/clients/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "jedis",
+      "category": "cache",
+      "language": "java",
+      "label": "Jedis 8",
+      "description": "A Redis client for synchronous use only.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://redis.io/docs/latest/develop/clients/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "valkey-glide-java",
+      "category": "cache",
+      "language": "java",
+      "label": "Valkey GLIDE 2",
+      "description": "The official Valkey client, for Valkey and Redis OSS.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/valkey-io/valkey-glide",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "spring-cloud-gateway",
+      "category": "gateway",
+      "language": "java",
+      "label": "Spring Cloud Gateway 5",
+      "description": "A library for building an API gateway on Spring. It routes requests by rules you configure.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://spring.io/projects/spring-cloud-gateway",
       "verifiedOn": "2026-12-25"
     }
   ],

@@ -1,15 +1,19 @@
-import type { CascadeDocument, Delivery } from '@cascade/model'
+import type { CascadeDocument, Delivery, PipelineStage } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
-import type { DeploymentTargetEntry } from '~/engine/catalog'
+import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
 import { deleteElements } from '~/studio/commands'
 import {
-  defaultIngress, hostableNodes, hostingOptions, presetSteps, removeStage, setDelivery,
+  changeTool, defaultIngress, hostableNodes, hostingOptions, pipelineLanguages, presetSteps, removeStage, setDelivery, suggestedTool, toolChoices,
 } from '~/studio/deliveryCommands'
+import { stepLabel } from '~/studio/deliveryLabels'
 import { assessReadiness } from '~/studio/readiness'
-import { createStore, example, expectLoadable } from './helpers'
+import { createStore, example, expectLoadable, readModelFile } from './helpers'
 
 const azure = (providersJson.targets as DeploymentTargetEntry[]).find(t => t.id === 'azure')
+const catalog = { dependencies: catalogJson, providers: providersJson } as unknown as CatalogBundle
+const fixture = (name: string) => JSON.parse(readModelFile(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
 const user = { status: 'confirmed', source: 'user' } as const
 const ids = (...values: string[]) => () => values.shift() ?? 'unused'
 
@@ -119,8 +123,52 @@ describe('draft helpers', () => {
     expect(presetSteps('custom')).toEqual([])
   })
 
-  it('leaves the .NET steps out when nothing uses .NET', () => {
-    expect(presetSteps('build', ids('x'), { dotnet: false }).map(s => s.action)).toEqual(['checkout'])
-    expect(presetSteps('deploy', ids('x', 'y', 'z'), { dotnet: false }).map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
+  const labels = (kind: PipelineStage['kind'], languages: string[], stages: PipelineStage[] = []) => presetSteps(kind, undefined, { languages, stages }).map(stepLabel)
+
+  it('gives a stage the steps of each language the design uses', () => {
+    expect(labels('build', ['node'])).toEqual(['Check out code', 'Set up runtime (Node.js, npm)', 'Build (Node.js, npm)'])
+    expect(labels('test', ['dotnet', 'java'])).toEqual(['Check out code', 'Set up .NET', 'Run tests (.NET)', 'Set up runtime (Java, Maven)', 'Run tests (Java, Maven)'])
+    expect(labels('scan', ['python', 'java'])).toEqual(['Check out code', 'Set up runtime (Python, pip)', 'Check dependencies (Python, pip)', 'Check dependencies (Java, Maven)'])
+    expect(labels('deploy', ['java'])).toEqual(['Check out code', 'Sign in to Azure (OIDC)', 'Deploy infrastructure (Bicep)'])
+  })
+
+  it('keeps the tool the other stages use for a language', () => {
+    const stage: PipelineStage = { id: 's', name: 'Build', kind: 'build', dependsOn: [], steps: [{ id: 'x', action: 'build', tool: 'gradle' }] }
+    expect(labels('test', ['node', 'java'], [stage])).toEqual(['Check out code', 'Set up runtime (Node.js, npm)', 'Run tests (Node.js, npm)', 'Set up runtime (Java, Gradle)', 'Run tests (Java, Gradle)'])
+  })
+
+  it('finds the design\'s languages; an open one counts as .NET', () => {
+    const doc = fixture('shared-steps')
+    expect(pipelineLanguages(doc, catalog)).toEqual(['dotnet', 'node', 'java', 'python'])
+    expect(pipelineLanguages(fixture('java-services'), catalog)).toEqual(['java'])
+    expect(pipelineLanguages(example('ecommerce'), catalog)).toEqual(['dotnet'])
+    expect(pipelineLanguages(fixture('java-services'), null)).toEqual([])
+    const open = fixture('java-services')
+    open.design.technologies = open.design.technologies.filter(t => t.scope.level !== 'component' || t.scope.targetId !== 'n-gateway')
+    expect(pipelineLanguages(open, catalog)).toEqual(['dotnet', 'java'])
+  })
+
+  it('changes the tool of the stage\'s other steps for the same language', () => {
+    const steps = presetSteps('test', ids('a', 'b', 'c', 'd', 'e'), { languages: ['node', 'java'] })
+    expect(changeTool(steps, 'c', 'pnpm').map(s => s.tool)).toEqual([undefined, 'pnpm', 'pnpm', 'maven', 'maven'])
+    expect(changeTool(steps, 'c', 'uv').map(s => s.tool)).toEqual([undefined, 'npm', 'uv', 'maven', 'maven'])
+  })
+
+  it('ignores a tool on a step that has none', () => {
+    expect(stepLabel({ action: 'azure-login', tool: 'npm' })).toBe('Sign in to Azure (OIDC)')
+  })
+
+  it('offers the tools of the design\'s languages first', () => {
+    expect(toolChoices(['java'])).toEqual(['maven', 'gradle', 'npm', 'pnpm', 'pip', 'uv'])
+    expect(suggestedTool(['dotnet', 'java'], [])).toBe('maven')
+    expect(suggestedTool(['java'], [{ id: 's', name: 'Build', kind: 'build', dependsOn: [], steps: [{ id: 'x', action: 'build', tool: 'gradle' }] }])).toBe('gradle')
+    expect(suggestedTool(['dotnet'], [])).toBe('npm')
+    expect(toolChoices(['dotnet'])).toEqual(['npm', 'pnpm', 'pip', 'uv', 'maven', 'gradle'])
+  })
+
+  it('stores steps the document accepts', () => {
+    const doc = fixture('java-services')
+    doc.design.delivery.pipeline.stages = (['build', 'test', 'scan'] as const).map(kind => ({ id: kind, name: kind, kind, dependsOn: [], steps: presetSteps(kind, undefined, { languages: ['dotnet', 'node', 'java', 'python'] }) }))
+    expectLoadable(doc)
   })
 })

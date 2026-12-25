@@ -13,6 +13,7 @@ public sealed class CatalogSetTests
         Assert.Equal("net10.0", set.Dependencies.RecommendedRuntime("dotnet").Id);
         Assert.Equal("nodejs-26", set.Dependencies.RecommendedRuntime("node").Id);
         Assert.Equal("python-3.15", set.Dependencies.RecommendedRuntime("python").Id);
+        Assert.Equal("java-25", set.Dependencies.RecommendedRuntime("java").Id);
         Assert.Contains(set.Providers.Targets, t => t.Id == "local" && t.Status == SupportStatus.Supported);
     }
 
@@ -62,7 +63,7 @@ public sealed class CatalogSetTests
         };
         DependencyCatalog badDefault = embedded.Dependencies with
         {
-            Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify", ["python"] = "fastapi" } }, .. embedded.Dependencies.Categories.Skip(1)],
+            Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify", ["python"] = "fastapi", ["java"] = "spring-boot" } }, .. embedded.Dependencies.Categories.Skip(1)],
         };
 
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(duplicateOption, embedded.Providers, embedded.Practices));

@@ -17,9 +17,9 @@ const catalog = { dependencies: catalogJson, providers: providersJson } as unkno
 // Rows that depend on connections (API style, data access, messaging, cache) are tested with the
 // connections that bring them.
 const EXPECTED: Record<NodeKind, string[]> = {
-  gateway: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24|python-3.15|python-3.14', 'observability:', 'hosting:local|azure|aws|gcp'],
-  service: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24|python-3.15|python-3.14', 'observability:', 'hosting:local|azure|aws|gcp'],
-  worker: ['language-framework:net10.0|net11.0|nodejs-26|nodejs-24|python-3.15|python-3.14', 'observability:', 'hosting:local|azure|aws|gcp'],
+  gateway: ['language-framework:net10.0|nodejs-26|python-3.15|java-25|net11.0|nodejs-24|python-3.14|java-21', 'observability:', 'hosting:local|azure|aws|gcp'],
+  service: ['language-framework:net10.0|nodejs-26|python-3.15|java-25|net11.0|nodejs-24|python-3.14|java-21', 'observability:', 'hosting:local|azure|aws|gcp'],
+  worker: ['language-framework:net10.0|nodejs-26|python-3.15|java-25|net11.0|nodejs-24|python-3.14|java-21', 'observability:', 'hosting:local|azure|aws|gcp'],
   function: ['language-framework:azure-functions-dotnet-isolated|aws-lambda-dotnet10|aws-lambda-nodejs26|aws-lambda-nodejs24', 'hosting:azure-functions-flex-consumption|aws-lambda'],
   broker: ['hosting:local|azure|aws|gcp'],
   database: ['hosting:local|azure|aws|gcp'],

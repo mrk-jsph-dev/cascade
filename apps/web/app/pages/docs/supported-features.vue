@@ -46,10 +46,10 @@
         per component or for the whole system, each either decided or left open.
       </li>
       <li>
-        C# on .NET, TypeScript on Node.js or Python for services, workers and gateways. The options
-        for API style, data access, validation, logging, messaging, cache and proxy follow the
-        language, and changing the language clears the choices that are only for another language, in
-        one undoable step.
+        Four languages for services, workers and gateways: C# (on .NET), TypeScript (on Node.js),
+        Python and Java. The options for API style, data access, validation, logging, messaging,
+        cache and proxy follow the language, and changing the language clears the choices that are
+        only for another language, in one undoable step.
       </li>
       <li>
         Technology choices for web and mobile apps, functions, identity providers, object storage,
@@ -94,6 +94,12 @@
         Deployment and pipeline records where components run on Azure or AWS, the environments and
         the GitHub Actions stages. The plan package can then include a workflow reference file to
         adapt, and for Azure a Bicep one; Cascade does not deploy or run them.
+      </li>
+      <li>
+        Ready-made steps set up the runtime, build, test and check dependencies for .NET, Node.js
+        (npm or pnpm), Python (pip or uv) and Java (Maven or Gradle). They use each tool's usual
+        commands, so the repository has to be laid out for them; the workflow file's README lists
+        what each tool expects. For anything else, add your own command as a custom step.
       </li>
       <li>
         It opens from the project menu. Hosting choices are the Azure or AWS services in the
@@ -143,12 +149,8 @@
           <td>Not generated. The coding agent writes it from the plan package and your business requirements.</td>
         </tr>
         <tr>
-          <td>Technologies for Java and Go services</td>
-          <td>Not in the catalog. Technology choices for services, workers and gateways cover .NET, Node.js and Python only.</td>
-        </tr>
-        <tr>
-          <td>Ready-made pipeline steps for Node.js and Python</td>
-          <td>Not available. The build, test and audit steps are for .NET; add your own commands as custom steps.</td>
+          <td>Technologies for Go services</td>
+          <td>Not in the catalog. Technology choices for services, workers and gateways cover .NET, Node.js, Python and Java only.</td>
         </tr>
         <tr>
           <td>Serverless hosting (for example Azure Functions)</td>

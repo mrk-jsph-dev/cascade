@@ -20,6 +20,8 @@ designs=(
   "$repo/packages/model/fixtures/readiness/delivery.cascade.json"
   "$repo/packages/model/fixtures/readiness/node-services.cascade.json"
   "$repo/packages/model/fixtures/readiness/python-services.cascade.json"
+  "$repo/packages/model/fixtures/readiness/java-services.cascade.json"
+  "$repo/packages/model/fixtures/readiness/shared-steps.cascade.json"
   "$repo/packages/model/fixtures/readiness/aws-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
   "$repo/packages/model/fixtures/delivery/edge-names.cascade.json"

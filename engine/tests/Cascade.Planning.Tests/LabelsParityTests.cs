@@ -35,6 +35,29 @@ public sealed class LabelsParityTests
         Check<IngressExposure>("ingress", PlanLabels.Ingress);
         Check<PipelineStageKind>("stageKind", PlanLabels.StageKind);
         Check<PipelineAction>("stepAction", PlanLabels.StepAction);
+        Check<PipelineTool>("pipelineTool", PlanLabels.Tool);
+    }
+
+    [Fact]
+    public void A_tool_on_a_step_that_has_none_does_not_show()
+    {
+        Assert.Equal("Sign in to Azure (OIDC)", PlanLabels.Step(PipelineAction.AzureLogin, PipelineTool.Npm));
+    }
+
+    [Fact]
+    public void Shared_step_labels_match_for_every_action_and_tool()
+    {
+        JsonObject expected = Labels["toolStep"]!.AsObject();
+        PipelineAction[] actions = [.. Enum.GetValues<PipelineAction>().Where(References.PipelineLanguage.NeedsTool)];
+        PipelineTool[] tools = Enum.GetValues<PipelineTool>();
+        Assert.Equal(actions.Length * tools.Length, expected.Count);
+        foreach (PipelineAction action in actions)
+        {
+            foreach (PipelineTool tool in tools)
+            {
+                Assert.Equal((string)expected[$"{Wire(action)}:{Wire(tool)}"]!, PlanLabels.Step(action, tool));
+            }
+        }
     }
 
     [Theory]
@@ -65,9 +88,12 @@ public sealed class LabelsParityTests
         Assert.Equal(expected.Count, values.Length);
         foreach (T value in values)
         {
-            string wire = JsonSerializer.Deserialize<string>(JsonSerializer.Serialize(value, WireNames))!;
+            string wire = Wire(value);
             Assert.True(expected.ContainsKey(wire), $"{table}: labels.json has no entry for {wire}");
             Assert.Equal((string)expected[wire]!, label(value));
         }
     }
+
+    private static string Wire<T>(T value)
+        where T : struct, Enum => JsonSerializer.Deserialize<string>(JsonSerializer.Serialize(value, WireNames))!;
 }

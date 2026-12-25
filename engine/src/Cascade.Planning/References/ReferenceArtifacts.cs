@@ -215,10 +215,17 @@ internal sealed class ReferenceArtifacts
             return Needs($"Choose an environment for {Names(noEnvironment)}.");
         }
 
-        string[] dotnetStages = [.. pipeline.Stages.Where(s => s.Steps.Any(t => PipelineLanguage.IsDotnetStep(t.Action))).Select(s => s.Name)];
-        if (dotnetStages.Length > 0 && PipelineLanguage.NothingUsesDotnet(_document))
+        string[] noTool = [.. pipeline.Stages.Where(s => s.Steps.Any(t => PipelineLanguage.NeedsTool(t.Action) && t.Tool is null)).Select(s => s.Name)];
+        if (noTool.Length > 0)
         {
-            return Needs($"Replace the .NET steps in {Names(dotnetStages)}; no component uses .NET.");
+            return Needs($"Choose a build tool for every step in {Names(noTool)}.");
+        }
+
+        foreach (string language in PipelineLanguage.InPipeline(_document).Where(l => PipelineLanguage.NothingUses(_document, l)))
+        {
+            string[] stages = [.. pipeline.Stages.Where(s => s.Steps.Any(t => PipelineLanguage.Of(t) == language)).Select(s => s.Name)];
+            string label = PipelineLanguage.Label(language);
+            return Needs($"Replace the {label} steps in {Names(stages)}; no component uses {label}.");
         }
 
         foreach ((PipelineAction login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws) })
