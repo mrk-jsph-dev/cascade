@@ -58,11 +58,6 @@ test('every row offers Java options only, and a switch from .NET or Python is on
   await choose(page, panel, 'language-framework', 'java-25')
   const notice = page.locator('[data-sonner-toast]', { hasText: 'Cleared EF Core: not for this language.' })
   await expect(notice).toBeVisible()
-  expect(await optionsOf(page, panel, 'api-communication')).toEqual(['spring-boot', 'quarkus', 'micronaut'])
-  expect(await optionsOf(page, panel, 'data-access')).toEqual(['spring-data-jpa', 'hibernate-orm', 'jooq', 'mybatis'])
-  expect(await optionsOf(page, panel, 'validation')).toEqual(['hibernate-validator'])
-  expect(await optionsOf(page, panel, 'observability')).toEqual(['logback', 'log4j2'])
-  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['rabbitmq-amqp-java', 'rabbitmq-java', 'spring-amqp', 'azure-service-bus-java', 'google-cloud-pubsub-java'])
   await notice.getByRole('button', { name: 'Undo' }).click()
   await expect(row(panel, 'language-framework')).toContainText('.NET 10')
   await expect(row(panel, 'data-access')).toContainText('EF Core')
@@ -72,6 +67,12 @@ test('every row offers Java options only, and a switch from .NET or Python is on
   await choose(page, panel, 'language-framework', 'java-21')
   await expect(page.locator('[data-sonner-toast]', { hasText: 'Cleared SQLAlchemy 2: not for this language.' })).toBeVisible()
   await expect(row(panel, 'language-framework')).toContainText('Java 21 (LTS)')
+
+  expect(await optionsOf(page, panel, 'api-communication')).toEqual(['spring-boot', 'quarkus', 'micronaut'])
+  expect(await optionsOf(page, panel, 'data-access')).toEqual(['spring-data-jpa', 'hibernate-orm', 'jooq', 'mybatis'])
+  expect(await optionsOf(page, panel, 'validation')).toEqual(['hibernate-validator'])
+  expect(await optionsOf(page, panel, 'observability')).toEqual(['logback', 'log4j2'])
+  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['rabbitmq-amqp-java', 'rabbitmq-java', 'spring-amqp', 'azure-service-bus-java', 'google-cloud-pubsub-java'])
 })
 
 test('a Java gateway runs as a plain container and is offered Spring Cloud Gateway only', async ({ page }) => {

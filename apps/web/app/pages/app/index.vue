@@ -220,7 +220,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
     <ConfirmDialog
       v-model:open="deleteOpen"
       :title="`Delete “${pendingDelete?.name ?? ''}”?`"
-      description="The project and its saved revisions are removed from this browser. Export it first if you may need it again."
+      description="The project and its saved versions are removed from this browser. Export it first if you may need it again."
       confirm-label="Delete project"
       destructive
       @confirm="confirmDelete"

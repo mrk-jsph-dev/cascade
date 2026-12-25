@@ -35,7 +35,7 @@ export function useOpenProject(projectId: string) {
         case 'ok':
           state.value = { status: 'ready', project: result.project, document: result.document }
           if (result.migratedFrom !== null) {
-            toast.info(`Upgraded this project from schema version ${result.migratedFrom}. The previous version is kept as a backup revision.`)
+            toast.info(`Upgraded this project from schema version ${result.migratedFrom}. The design from before is kept in Version history.`)
           }
           break
         case 'missing':
@@ -61,14 +61,14 @@ export function useOpenProject(projectId: string) {
     try {
       const result = await (await loadProjectStorage(versions)).repository.restore(revision.id!)
       if (!result.ok) {
-        toast.error(`That revision cannot be restored either: ${result.error.message}`)
+        toast.error(`That version cannot be restored either: ${result.error.message}`)
         return
       }
-      toast.success('Restored the project from its last valid revision.')
+      toast.success('Restored the project from its last valid version.')
       await load()
     }
     catch (error) {
-      toast.error(storageErrorMessage('restore the revision', error))
+      toast.error(storageErrorMessage('restore the version', error))
     }
   }
 

@@ -20,7 +20,13 @@
       <li>
         A backup of every project in one file, or several when there are more than 500 projects or
         64 MB, restored through the same import. Backups hold each project's current version, not
-        its revision history or saved runs.
+        its version history or saved runs.
+      </li>
+      <li>
+        Version history, from the project menu: save the current design as a named version, see what
+        changed between two versions, and restore one as a single step you can undo. Cascade also
+        keeps up to 20 automatic versions while you edit, at least five minutes apart. History stays in this
+        browser and is not part of exports, share links or backups.
       </li>
       <li>A starter template, two AI designs that are not simulated (a support assistant and document extraction), and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
       <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
@@ -112,8 +118,9 @@
       </li>
       <li>
         On Google Cloud, message brokers map to Pub/Sub. It has its own API, so design review warns
-        when a component that uses the broker has a RabbitMQ client. The catalog has a Pub/Sub client
-        for each language.
+        when a component that uses the broker has a RabbitMQ client. On Azure, brokers map to
+        Service Bus, and the same warning applies there. The catalog has a Pub/Sub client and a
+        Service Bus client for each language.
       </li>
       <li>
         Choosing another cloud suggests a matching service for each component. A suggestion

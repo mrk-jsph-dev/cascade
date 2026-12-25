@@ -19,6 +19,9 @@
     <None Include="../../../packages/model/fixtures/readiness/*.json" LinkBase="fixtures/readiness" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/annotations.cascade.json" Link="fixtures/annotations.cascade.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/designer-text.json" Link="fixtures/designer-text.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/compare/*.json" LinkBase="fixtures/compare" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/*.cascade.json" Exclude="../../../packages/model/fixtures/*.v?.cascade.json;../../../packages/model/fixtures/annotations.cascade.json" LinkBase="fixtures/model" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/schema/cascade.schema.json" LinkBase="schema" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/release/*.json" LinkBase="fixtures/release" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/generated/*.json" LinkBase="fixtures/generated" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/examples/*.json" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />

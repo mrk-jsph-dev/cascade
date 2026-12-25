@@ -10,6 +10,7 @@
 // and the loop stops producing while more than MAX_UNACKED_BATCHES are unacknowledged, so a page
 // that falls behind never accumulates an unbounded backlog of messages.
 import type { CatalogBundle } from './catalog'
+import type { DesignComparison } from './comparison'
 import type { PlanPreview } from './plan'
 import { isFatalEngineError } from './fatalError'
 import { PROTOCOL_VERSION, parseSliceStatus, type EngineRequest, type EngineResponse, type SimulationSummary, type ValidationReport } from './protocol'
@@ -32,6 +33,7 @@ interface EngineExports {
   Catalog(): string
   PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): string
   PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): Uint8Array
+  Compare(beforeJson: string, afterJson: string): string
   PageSvg(documentJson: string, pageId: string): string
   PageImagesArchive(documentJson: string): Uint8Array
 }
@@ -244,6 +246,9 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
       }
       case 'plan.archive':
         await planArchive(request)
+        break
+      case 'compare':
+        post({ type: 'compare', requestId: request.requestId, comparison: JSON.parse(requireEngine().Compare(request.before, request.after)) as DesignComparison })
         break
       case 'page.svg':
         post({ type: 'page.svg', requestId: request.requestId, svg: requireEngine().PageSvg(request.document, request.pageId) })

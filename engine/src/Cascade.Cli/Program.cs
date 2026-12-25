@@ -4,6 +4,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Cascade.Model;
 using Cascade.Model.Serialization;
+using Cascade.Planning;
+using Cascade.Planning.Comparison;
 using Cascade.Planning.Package;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
@@ -17,6 +19,7 @@ using Cascade.Validation;
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
 //   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]
+//   cascade compare <before.cascade.json> <after.cascade.json>
 //   cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]
 //   cascade rules [--out file.json]
 //
@@ -29,6 +32,7 @@ try
         "validate" when args.Length >= 2 => ValidateDocument(args[1], new CliOptions(args[2..])),
         "simulate" when args.Length >= 2 => SimulateDocument(args[1], new CliOptions(args[2..])),
         "plan" when args.Length >= 2 => PlanDocument(args[1], new CliOptions(args[2..])),
+        "compare" when args.Length == 3 => CompareDocuments(args[1], args[2]),
         "images" when args.Length >= 2 => PageImagesOf(args[1], new CliOptions(args[2..])),
         "rules" => WriteRules(new CliOptions(args[1..])),
         _ => Usage(),
@@ -145,6 +149,17 @@ static int PlanDocument(string path, CliOptions options)
     return 0;
 }
 
+// Prints what differs between two versions of a design as JSON, the same text as the browser engine's.
+// Differences are not a failure, so the exit code is 0 either way.
+static int CompareDocuments(string before, string after)
+{
+    DesignComparison comparison = DesignComparer.Compare(
+        CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(before)),
+        CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(after)));
+    Console.WriteLine(JsonSerializer.Serialize(comparison, PlanningJsonContext.Default.DesignComparison));
+    return 0;
+}
+
 // One page as an SVG (--page), or every page in a ZIP: the same bytes as the browser's image export.
 static int PageImagesOf(string path, CliOptions options)
 {
@@ -199,6 +214,7 @@ static int Usage()
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
         "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]\n" +
+        "       cascade compare <before.cascade.json> <after.cascade.json>\n" +
         "       cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]\n" +
         "       cascade rules [--out file.json]");
     return 2;

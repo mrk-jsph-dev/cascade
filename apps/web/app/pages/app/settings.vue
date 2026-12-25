@@ -182,7 +182,7 @@ async function clearAll(): Promise<void> {
                         scope="col"
                         class="py-2 pr-4 text-right font-medium"
                       >
-                        Revisions
+                        Versions
                       </th>
                       <th
                         scope="col"
@@ -271,7 +271,7 @@ async function clearAll(): Promise<void> {
               </h2>
               <p class="text-xs text-text-muted">
                 A backup is one file with the current version of every project (several files if there
-                are too many for one). Revision history and
+                are too many for one). Version history and
                 saved simulation runs are not included; a run can be repeated from the same seed.
                 Import accepts a backup or a single .cascade.json project. Restored projects are added
                 next to the existing ones, as copies when the same project is already here.
@@ -389,7 +389,7 @@ async function clearAll(): Promise<void> {
                 Clear all data
               </h2>
               <p class="text-xs text-text-muted">
-                Removes every project, revision and saved run from this browser, and resets these
+                Removes every project, version and saved run from this browser, and resets these
                 settings and remembered panel sizes to their defaults. Back up first if you may need
                 your projects again.
               </p>
@@ -416,7 +416,7 @@ async function clearAll(): Promise<void> {
     <ConfirmDialog
       v-model:open="clearOpen"
       title="Clear all Cascade data?"
-      :description="`Every project, revision and saved run stored by Cascade in this browser is removed, and settings are reset. This cannot be undone. Type “${CLEAR_PHRASE}” to confirm.`"
+      :description="`Every project, version and saved run stored by Cascade in this browser is removed, and settings are reset. This cannot be undone. Type “${CLEAR_PHRASE}” to confirm.`"
       confirm-label="Clear all data"
       :confirm-text="CLEAR_PHRASE"
       destructive
