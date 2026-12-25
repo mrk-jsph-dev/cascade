@@ -15,8 +15,13 @@ const browserSpecs = productionBudgets ? 'production/**/*.spec.ts' : 'e2e/**/*.s
 const PERFORMANCE = /@performance/
 const part = process.env.CASCADE_E2E_PART
 
+// Playwright empties its output folder when a run starts, so each kind of run has its own: the
+// performance part would otherwise delete the traces and screenshots of failed ordinary tests.
+const outputDir = `test-results/${visual ? 'visual' : productionBudgets ? 'budgets' : part ?? 'all'}`
+
 export default defineConfig({
   testDir: './tests',
+  outputDir,
   timeout: 180_000,
   // scripts/run-e2e.mjs runs the tests tagged @performance on their own, one at a time: a browser
   // running beside them would take CPU time from the frame rates and durations they measure.
@@ -24,7 +29,7 @@ export default defineConfig({
   workers: part === 'performance' ? 1 : process.env.CI ? 2 : undefined,
   grep: part === 'performance' ? PERFORMANCE : undefined,
   grepInvert: part === 'ordinary' ? PERFORMANCE : undefined,
-  reporter: [['list']],
+  reporter: [['list'], ['./tests/navigationReporter.ts']],
   snapshotPathTemplate: '{testDir}/visual/__screenshots__/{arg}{ext}',
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002 } },
   use: { baseURL: 'http://localhost:4173' },

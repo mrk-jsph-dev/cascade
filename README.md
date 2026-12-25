@@ -2,7 +2,7 @@
 
 Cascade is a free tool for designing a software architecture in your browser and handing it to a coding
 agent as a technical plan. It is a static Nuxt 4 site with a .NET 10 WebAssembly engine, so there is no
-account and no backend, and your projects stay on your device until you export them.
+account and no backend, and your projects stay on your device until you export or share them.
 
 ![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
 
@@ -20,6 +20,8 @@ account and no backend, and your projects stay on your device until you export t
   hosting and pipeline support them. Cascade never deploys or runs them.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
   replayable. They are models, not benchmarks.
+- **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
+  their own copy. Cascade does not upload the design; very large designs need a file export instead.
 - **Templates:** a starter, two AI designs and four example architectures.
 - **Offline use:** the site works offline after its files are cached.
 
