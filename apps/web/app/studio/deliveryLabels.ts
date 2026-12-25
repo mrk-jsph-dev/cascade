@@ -5,6 +5,7 @@ import type { Delivery, DeliveryEnvironment, HostingResource, PipelineDesign, Pi
 export const DELIVERY_TARGET_LABEL: Record<NonNullable<Delivery['target']>, string> = {
   azure: 'Azure',
   aws: 'AWS',
+  gcp: 'Google Cloud',
 }
 
 export const PIPELINE_PLATFORM_LABEL: Record<NonNullable<PipelineDesign['platform']>, string> = {
@@ -49,6 +50,7 @@ export const STEP_ACTION_LABEL: Record<PipelineStep['action'], string> = {
   'audit': 'Check dependencies',
   'azure-login': 'Sign in to Azure (OIDC)',
   'aws-login': 'Sign in to AWS (OIDC)',
+  'gcp-login': 'Sign in to Google Cloud (OIDC)',
   'deploy-infrastructure': 'Deploy infrastructure (Bicep)',
   'run': 'Custom command',
 }

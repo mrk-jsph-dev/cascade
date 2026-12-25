@@ -506,7 +506,7 @@
           "level": "component",
           "targetId": "g19-18"
         },
-        "choice": "aws-lambda-dotnet10",
+        "choice": "aws-lambda-nodejs26",
         "decision": {
           "status": "confirmed",
           "source": "user"

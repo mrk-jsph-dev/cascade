@@ -153,9 +153,7 @@ test('the technology picker lists only catalog options and records the choice wi
   await expect(picker).toBeVisible()
   await expect(picker.locator('[data-option="azure"]')).toBeEnabled()
   await expect(picker.locator('[data-option="aws"]')).toBeEnabled()
-  const gcp = picker.locator('[data-option="gcp"]')
-  await expect(gcp).toBeDisabled()
-  await expect(gcp).toHaveAccessibleDescription(/Deployment design covers Azure and AWS only in this release\./)
+  await expect(picker.locator('[data-option="gcp"]')).toBeEnabled()
   await expectAccessible(page, '[data-slot="popover-content"]')
 
   await page.keyboard.press('Escape')

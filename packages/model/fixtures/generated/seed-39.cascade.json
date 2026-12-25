@@ -670,7 +670,7 @@
           "level": "component",
           "targetId": "g39-4"
         },
-        "choice": "aws",
+        "choice": "gcp",
         "decision": {
           "status": "confirmed",
           "source": "user"

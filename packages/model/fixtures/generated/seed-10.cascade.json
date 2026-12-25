@@ -650,7 +650,7 @@
           "level": "component",
           "targetId": "g10-9"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"
@@ -663,7 +663,7 @@
           "level": "component",
           "targetId": "g10-65"
         },
-        "choice": "qdrant",
+        "choice": "amazon-opensearch-service",
         "decision": {
           "status": "confirmed",
           "source": "user"

@@ -267,6 +267,21 @@
       "conflicts": []
     },
     {
+      "id": "google-cloud-pubsub-dotnet",
+      "category": "messaging",
+      "language": "dotnet",
+      "label": "Google.Cloud.PubSub.V1",
+      "description": "Google's .NET client library for Pub/Sub topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Google.Cloud.PubSub.V1"],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["gcp-pubsub"],
+      "source": "https://docs.cloud.google.com/pubsub/docs/reference/libraries",
+      "verifiedOn": "2026-12-25"
+    },
+    {
       "id": "redis",
       "category": "cache",
       "language": "dotnet",
@@ -477,6 +492,21 @@
       "conflicts": [],
       "brokers": ["azure-service-bus"],
       "source": "https://learn.microsoft.com/javascript/api/overview/azure/service-bus-readme",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "google-cloud-pubsub-js",
+      "category": "messaging",
+      "language": "node",
+      "label": "Google Cloud Pub/Sub client 6",
+      "description": "Google's Node.js client library for Pub/Sub topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["gcp-pubsub"],
+      "source": "https://docs.cloud.google.com/pubsub/docs/reference/libraries",
       "verifiedOn": "2026-12-25"
     },
     {
@@ -738,6 +768,21 @@
       "verifiedOn": "2026-12-25"
     },
     {
+      "id": "google-cloud-pubsub-python",
+      "category": "messaging",
+      "language": "python",
+      "label": "Google Cloud Pub/Sub client 2",
+      "description": "Google's Python client library for Pub/Sub topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["gcp-pubsub"],
+      "source": "https://docs.cloud.google.com/pubsub/docs/reference/libraries",
+      "verifiedOn": "2026-12-25"
+    },
+    {
       "id": "redis-py",
       "category": "cache",
       "language": "python",
@@ -981,6 +1026,21 @@
       "verifiedOn": "2026-12-25"
     },
     {
+      "id": "google-cloud-pubsub-java",
+      "category": "messaging",
+      "language": "java",
+      "label": "Google Cloud Pub/Sub client 1",
+      "description": "Google's Java client library for Pub/Sub topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["gcp-pubsub"],
+      "source": "https://docs.cloud.google.com/pubsub/docs/reference/libraries",
+      "verifiedOn": "2026-12-25"
+    },
+    {
       "id": "lettuce",
       "category": "cache",
       "language": "java",
@@ -1120,6 +1180,24 @@
           "verifiedOn": "2026-12-25",
           "cloud": "aws",
           "status": "supported"
+        },
+        {
+          "id": "firebase-hosting",
+          "label": "Firebase Hosting",
+          "description": "Google's hosting for static and single-page web apps, served from a global content delivery network.",
+          "source": "https://firebase.google.com/docs/hosting",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
+          "status": "supported"
+        },
+        {
+          "id": "firebase-app-hosting",
+          "label": "Firebase App Hosting",
+          "description": "Google's hosting for web apps that also run on a server, built on Cloud Run.",
+          "source": "https://firebase.google.com/docs/app-hosting",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
+          "status": "supported"
         }
       ]
     },
@@ -1214,6 +1292,33 @@
           "verifiedOn": "2026-12-25",
           "cloud": "aws",
           "status": "supported"
+        },
+        {
+          "id": "gcp-functions-dotnet10",
+          "label": "C# · .NET 10 (Cloud Run functions)",
+          "description": "The managed .NET 10 runtime of Cloud Run functions.",
+          "source": "https://docs.cloud.google.com/run/docs/runtimes/function-runtimes",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
+          "status": "supported"
+        },
+        {
+          "id": "gcp-functions-nodejs26",
+          "label": "TypeScript · Node.js 26 (Cloud Run functions)",
+          "description": "The managed Node.js 26 runtime of Cloud Run functions. TypeScript is compiled to JavaScript before deployment.",
+          "source": "https://docs.cloud.google.com/run/docs/runtimes/function-runtimes",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
+          "status": "supported"
+        },
+        {
+          "id": "gcp-functions-nodejs24",
+          "label": "TypeScript · Node.js 24 (Cloud Run functions)",
+          "description": "The managed Node.js 24 runtime of Cloud Run functions. TypeScript is compiled to JavaScript before deployment.",
+          "source": "https://docs.cloud.google.com/run/docs/runtimes/function-runtimes",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
+          "status": "supported"
         }
       ]
     },
@@ -1242,6 +1347,15 @@
           "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
           "verifiedOn": "2026-12-25",
           "cloud": "aws",
+          "status": "supported"
+        },
+        {
+          "id": "gcp-cloud-run-functions",
+          "label": "Cloud Run functions",
+          "description": "Runs functions on Google Cloud, for up to 60 minutes each when called over HTTP.",
+          "source": "https://docs.cloud.google.com/run/docs/functions/comparison",
+          "verifiedOn": "2026-12-25",
+          "cloud": "gcp",
           "status": "supported"
         }
       ]
@@ -1289,6 +1403,14 @@
           "label": "Amazon Cognito",
           "description": "Sign-in and user directories for apps on AWS.",
           "source": "https://docs.aws.amazon.com/cognito/",
+          "status": "supported"
+        },
+        {
+          "id": "google-identity-platform",
+          "label": "Identity Platform",
+          "description": "Sign-in and user accounts for apps, from Google Cloud.",
+          "source": "https://docs.cloud.google.com/identity-platform/docs/concepts-authentication",
+          "verifiedOn": "2026-12-25",
           "status": "supported"
         }
       ]
@@ -1445,6 +1567,14 @@
           "status": "supported"
         },
         {
+          "id": "google-apigee",
+          "label": "Apigee (AI gateway)",
+          "description": "Google Cloud's API management product, used to route model requests to different models.",
+          "source": "https://docs.cloud.google.com/apigee/docs/api-platform/fundamentals/build-ai-gateway",
+          "verifiedOn": "2026-12-25",
+          "status": "supported"
+        },
+        {
           "id": "litellm-proxy",
           "label": "LiteLLM Proxy Server",
           "description": "A self-hosted, OpenAI-compatible gateway to model providers.",
@@ -1496,6 +1626,22 @@
           "label": "Amazon S3 Vectors",
           "description": "Vector storage and similarity search in Amazon S3.",
           "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html",
+          "verifiedOn": "2026-12-25",
+          "status": "supported"
+        },
+        {
+          "id": "google-vector-search",
+          "label": "Vector Search (Gemini platform)",
+          "description": "Managed approximate nearest neighbor search on Google Cloud.",
+          "source": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/vector-search/overview",
+          "verifiedOn": "2026-12-25",
+          "status": "supported"
+        },
+        {
+          "id": "google-agent-retrieval",
+          "label": "Agent Retrieval (Gemini platform)",
+          "description": "Formerly Vector Search 2.0. A Google Cloud search engine that stores data together with its vectors.",
+          "source": "https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/vector-search-2/overview",
           "verifiedOn": "2026-12-25",
           "status": "supported"
         }
@@ -1642,6 +1788,14 @@
       "projectUrl": "https://github.com/rabbitmq/rabbitmq-dotnet-client",
       "versions": [
         { "version": "7.3.1", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Google.Cloud.PubSub.V1",
+      "license": "Apache-2.0",
+      "projectUrl": "https://github.com/googleapis/google-cloud-dotnet",
+      "versions": [
+        { "version": "3.40.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {

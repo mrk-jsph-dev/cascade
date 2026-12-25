@@ -19,7 +19,7 @@ export const CONNECTION_RULE_SENTENCE = 'Typed connections follow allowed combin
  * qualified hosting set (Container Apps, Service Bus, PostgreSQL Flexible Server) and the workflow
  * only GitHub Actions; Cascade's CI checks representative output, never the user's own files.
  */
-export const DELIVERY_SENTENCE = 'Deployment and pipeline records where components run on Azure or AWS, the environments and the GitHub Actions stages. The plan package can then include a workflow reference file to adapt, and for Azure a Bicep one; Cascade does not deploy or run them.'
+export const DELIVERY_SENTENCE = 'Deployment and pipeline records where components run on Azure, AWS or Google Cloud, the environments and the GitHub Actions stages. The plan package can then include a workflow reference file to adapt, and for Azure a Bicep one; Cascade does not deploy or run them.'
 
 /** Simulation outputs come from user-entered parameters, never from running real software. */
 export const SIMULATION_SENTENCE = 'Simulation is an optional model: its results follow from the latencies, error rates and capacities you enter, and they are not measurements of real software.'

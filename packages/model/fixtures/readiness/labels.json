@@ -92,7 +92,8 @@
   },
   "deliveryTarget": {
     "azure": "Azure",
-    "aws": "AWS"
+    "aws": "AWS",
+    "gcp": "Google Cloud"
   },
   "pipelinePlatform": {
     "github-actions": "GitHub Actions"
@@ -131,6 +132,7 @@
     "audit": "Check dependencies",
     "azure-login": "Sign in to Azure (OIDC)",
     "aws-login": "Sign in to AWS (OIDC)",
+    "gcp-login": "Sign in to Google Cloud (OIDC)",
     "deploy-infrastructure": "Deploy infrastructure (Bicep)",
     "run": "Custom command"
   },

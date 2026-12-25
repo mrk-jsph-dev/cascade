@@ -159,7 +159,7 @@ const v3ToV4: Migration = (document) => {
 }
 
 /**
- * Version 5 lets a delivery design target AWS and sign in to it. Every version-4 document is already
+ * Version 5 lets a delivery design target AWS or Google Cloud and sign in to it. Every version-4 document is already
  * a valid version-5 one, so only the number changes.
  */
 const v4ToV5: Migration = document => ({ ...document, schemaVersion: 5 })

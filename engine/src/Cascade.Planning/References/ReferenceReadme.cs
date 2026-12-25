@@ -22,6 +22,8 @@ internal static class ReferenceReadme
         bool infrastructure = templateParameters.Count > 0;
         bool signsIn = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
         bool signsInToAws = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AwsLogin));
+        bool signsInToGcp = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.GcpLogin));
+        bool ownDeployCommand = QualifiedHosting.NeedsDeployCommand(document.Design.Delivery.Target);
         var md = new M().Heading(1, "Example deployment files")
             .Paragraph($"Example deployment files for {M.Quoted(document.Name)}, to adapt to the repository and its environments. They have not been deployed or run, and contain no credentials.")
             .Heading(2, "Files");
@@ -37,7 +39,7 @@ internal static class ReferenceReadme
         }
 
         md.Line().Heading(2, "Check before use")
-            .Paragraph($"These files have not been checked. Run these first, for example with {(document.Design.Delivery.Target == DeliveryTarget.Aws ? WorkflowValidator : Validators)}:");
+            .Paragraph($"These files have not been checked. Run these first, for example with {(ownDeployCommand ? WorkflowValidator : Validators)}:");
         if (infrastructure)
         {
             md.Bullet($"{M.Id("bicep build infra/main.bicep")} and {M.Id("bicep lint infra/main.bicep")}")
@@ -74,6 +76,12 @@ internal static class ReferenceReadme
             rows.Add((WorkflowWriter.AwsRegionVariable, "Variable", "AWS Region to deploy to."));
         }
 
+        if (signsInToGcp)
+        {
+            rows.Add((WorkflowWriter.GcpProjectVariable, "Variable", "Id of the Google Cloud project to deploy to."));
+            rows.Add((WorkflowWriter.GcpProviderVariable, "Variable", $"Full name of the workload identity provider for GitHub, which starts with {M.Id("projects/")} and the project number. Its attribute condition should allow only this repository, and the environment or branch that deploys."));
+        }
+
         foreach (TemplateParameter parameter in infrastructure ? templateParameters : workflowParameters ?? [])
         {
             rows.Add((parameter.EnvironmentVariable, parameter.Secure ? "Secret" : "Variable", $"{M.Text(parameter.Description)} Template parameter {M.Id(parameter.Name)}."));
@@ -96,9 +104,9 @@ internal static class ReferenceReadme
         }
 
         md.Heading(2, "Not included");
-        if (document.Design.Delivery.Target == DeliveryTarget.Aws)
+        if (ownDeployCommand)
         {
-            md.Bullet("Infrastructure files for AWS, and the command that deploys to it unless the design has one.");
+            md.Bullet($"Infrastructure files for {PlanLabels.Target(document.Design.Delivery.Target!.Value)}, and the command that deploys to it unless the design has one.");
         }
         else
         {
@@ -124,6 +132,13 @@ internal static class ReferenceReadme
             if (signsInToAws)
             {
                 md.Bullet("The IAM identity provider for GitHub, and the role and permissions the workflow needs in AWS.");
+            }
+
+            if (signsInToGcp)
+            {
+                md.Bullet("The workload identity pool and provider for GitHub, and the roles the workflow needs in Google Cloud.")
+                    .Bullet($"Ignore rules for {M.Id("gha-creds-*.json")}. The sign-in action writes a credentials file with such a name to the workspace; keep it out of commits, container images and build output.")
+                    .Bullet($"Support from Google for the sign-in action. {M.Id("google-github-actions/auth")} states that it is not an officially supported Google product.");
             }
         }
 

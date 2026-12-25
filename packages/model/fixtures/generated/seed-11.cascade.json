@@ -428,7 +428,7 @@
           "level": "component",
           "targetId": "g11-25"
         },
-        "choice": "qdrant",
+        "choice": "amazon-opensearch-service",
         "decision": {
           "status": "confirmed",
           "source": "user"

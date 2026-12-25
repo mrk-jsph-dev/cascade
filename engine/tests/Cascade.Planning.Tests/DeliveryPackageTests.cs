@@ -258,6 +258,7 @@ public sealed class DeliveryPackageTests
     [InlineData("java-services", "d11ff0ecc06ecef5b983175ed7ea1449a390a9a8d000b657d3177525344993e6")]
     [InlineData("shared-steps", "68497c09d533834dc9af0bc304fba15e1b20a4dedb0f463d1877ba3bedee4dc7")]
     [InlineData("aws-services", "fbd22de3ae2ab07f4feb514467468bb351858cf423af2ebd27ad93dd2619822b")]
+    [InlineData("gcp-services", "a6c8edcb91458583d0188b2b8e4fcc17e06f464d8c62303de9f8e645b704edaa")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));

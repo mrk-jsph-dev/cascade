@@ -91,7 +91,7 @@
     <h3>Deployment and pipeline</h3>
     <ul>
       <li>
-        Deployment and pipeline records where components run on Azure or AWS, the environments and
+        Deployment and pipeline records where components run on Azure, AWS or Google Cloud, the environments and
         the GitHub Actions stages. The plan package can then include a workflow reference file to
         adapt, and for Azure a Bicep one; Cascade does not deploy or run them.
       </li>
@@ -102,16 +102,21 @@
         what each tool expects. For anything else, add your own command as a custom step.
       </li>
       <li>
-        It opens from the project menu. Hosting choices are the Azure or AWS services in the
-        catalog. Each choice can be decided, left open or left to the coding agent.
+        It opens from the project menu. Hosting choices are the Azure, AWS or Google Cloud
+        services in the catalog. Each choice can be decided, left open or left to the coding agent.
       </li>
       <li>
-        For AWS, the catalog has a service for each kind of component except mobile apps and custom
-        components. Each one was checked on an official AWS page, and
+        For AWS and Google Cloud, the catalog has a service for each kind of component except mobile
+        apps and custom components. Each one was checked on an official page of that provider, and
         <code>deployment.md</code> gives the page, the date and the limits noted there.
       </li>
       <li>
-        Choosing the other cloud suggests a matching service for each component. A suggestion
+        On Google Cloud, message brokers map to Pub/Sub. It has its own API, so design review warns
+        when a component that uses the broker has a RabbitMQ client. The catalog has a Pub/Sub client
+        for each language.
+      </li>
+      <li>
+        Choosing another cloud suggests a matching service for each component. A suggestion
         counts as decided only after you confirm it. A component without a match is named.
       </li>
       <li>
@@ -156,15 +161,15 @@
           <td>Serverless hosting (for example Azure Functions)</td>
           <td>
             Not available for Azure in Deployment and pipeline. A function can record Azure Functions
-            as its hosting choice in the plan. For AWS, a function can run on AWS Lambda.
+            as its hosting choice in the plan. A function can run on AWS Lambda for AWS, and on Cloud Run functions for Google Cloud.
           </td>
         </tr>
         <tr>
-          <td>Deployment designs for Google Cloud, and pipelines on other platforms</td>
-          <td>Not available. Deployment and pipeline supports Azure, AWS and GitHub Actions only.</td>
+          <td>Deployment designs for other clouds, and pipelines on other platforms</td>
+          <td>Not available. Deployment and pipeline supports Azure, AWS, Google Cloud and GitHub Actions only.</td>
         </tr>
         <tr>
-          <td>Infrastructure files and a ready-made deploy step for AWS</td>
+          <td>Infrastructure files and a ready-made deploy step for AWS and Google Cloud</td>
           <td>Not available. Add your own deploy command as a custom step; the plan says when one is missing.</td>
         </tr>
         <tr>
