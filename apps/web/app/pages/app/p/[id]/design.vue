@@ -450,25 +450,41 @@ function cancelConnectionEditor(): void {
 }
 const deleteChoiceMounted = ref(false)
 let planOpener: HTMLElement | null = null
+/** Deployment and pipeline was asked for in the plan export, which has to finish closing first. */
+let deliveryAfterPlan = false
 function openPlanExport(event: MouseEvent): void {
   const target = event.currentTarget
   planOpener = target instanceof HTMLElement ? target : document.activeElement instanceof HTMLElement ? document.activeElement : null
+  deliveryAfterPlan = false
   planMounted.value = true
   planOpen.value = true
 }
+function openDeliveryFromPlan(): void {
+  deliveryAfterPlan = true
+  planOpen.value = false
+}
 function restorePlanFocus(): void {
+  if (deliveryAfterPlan) {
+    deliveryAfterPlan = false
+    openDelivery()
+    return
+  }
   planOpener?.focus()
   planOpener = null
 }
 
 // Deployment and pipeline opens from the project menu. The menu returns focus to its button as
-// it closes, which is where focus goes back when the dialog closes. Lazy and kept mounted, like
-// the plan export.
+// it closes, which is where focus goes back when the dialog closes. Opened from the plan export,
+// it returns focus to the button that opened that. Lazy and kept mounted, like the plan export.
 const deliveryOpen = ref(false)
 const deliveryMounted = ref(false)
 function openDelivery(): void {
   deliveryMounted.value = true
   deliveryOpen.value = true
+}
+function restoreDeliveryFocus(): void {
+  if (planOpener) restorePlanFocus()
+  else restoreMenuFocus()
 }
 function restoreMenuFocus(): void {
   globalThis.document.querySelector<HTMLElement>('[data-testid="project-menu"]')?.focus()
@@ -1761,7 +1777,7 @@ async function exportProject(): Promise<void> {
     <DeliveryDialog
       v-if="doc && deliveryMounted"
       v-model:open="deliveryOpen"
-      @restore-focus="restoreMenuFocus"
+      @restore-focus="restoreDeliveryFocus"
     />
     <VersionHistoryDialog
       v-if="doc && historyMounted"
@@ -1781,6 +1797,8 @@ async function exportProject(): Promise<void> {
       v-model:open="planOpen"
       :doc="studio.exportDocument.value"
       :settle="studio.flush"
+      :locked-elsewhere="studio.lockedElsewhere.value"
+      @open-delivery="openDeliveryFromPlan"
       @restore-focus="restorePlanFocus"
     />
     <ConfirmDialog

@@ -16,6 +16,9 @@ account and no backend, and your projects stay on your device until you export o
 - **Design review:** errors, warnings and open decisions, many with a one-step fix.
 - **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
   JSON copy of the design and an SVG diagram for each architecture page that is not empty.
+- **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
+  version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
+  asks your agent to plan the change, not a rebuild.
 - **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the design's
   hosting and pipeline support them. Bicep is for Azure only. Cascade never deploys or runs them.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
@@ -121,6 +124,9 @@ pnpm --filter @cascade/web test:e2e
 # Write a plan package, as a folder or a .zip
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip
 
+# Write a change plan: the updated plan plus what changed since an earlier design
+dotnet run --project engine/src/Cascade.Cli -- plan packages/model/fixtures/compare/after.cascade.json --since packages/model/fixtures/compare/before.cascade.json --out change.zip
+
 # Simulate one scenario of a design
 dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
 ```
@@ -175,8 +181,8 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 - Cascade is free to use, and the site is built for the Free plan of Azure Static Web Apps. CI fails a build
   of 200 MB or more, because that plan allows 250 MB.
 - Projects live in browser storage, which a browser can clear. Export backups of work you want to keep.
-- Version history keeps named versions and up to 20 automatic ones per project, in this browser only. It is not
-  part of exports, share links or backups.
+- Version history keeps named versions, up to 20 automatic ones and the designs of the last 10 plans you
+  generated per project, in this browser only. It is not part of exports, share links or backups.
 - Technology choices for services, workers and gateways cover four languages: C# (on .NET), TypeScript (on Node.js),
   Python and Java. Ready-made pipeline steps cover the same four. Deployment designs cover Azure, AWS and
   Google Cloud, and the infrastructure reference covers Azure only.
@@ -190,8 +196,9 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 
 ## Versioning
 
-Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). Before 1.0.0, any release may
-change things. [VERSIONING.md](VERSIONING.md) has the release steps.
+Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). From 1.0.0, every later 1.x version opens projects, backups and share links made by 1.0.0 or later. Plan
+package file names and references keep their meaning.
+[VERSIONING.md](VERSIONING.md) has the release steps.
 
 | Change | Version |
 |---|---|

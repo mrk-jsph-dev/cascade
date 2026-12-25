@@ -46,7 +46,12 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
             }
             else
             {
+                int first = values.Count;
                 Property(owner, property, old, current, prefix, values);
+                for (int i = first; i < values.Count && ComparisonLabels.IsModeling(property); i++)
+                {
+                    values[i] = values[i] with { Modeling = true };
+                }
             }
         }
 

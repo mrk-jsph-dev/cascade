@@ -18,7 +18,7 @@ using Cascade.Validation;
 //   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
-//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]
+//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline] [--since <earlier.cascade.json>]
 //   cascade compare <before.cascade.json> <after.cascade.json>
 //   cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]
 //   cascade rules [--out file.json]
@@ -116,12 +116,16 @@ static int SimulateDocument(string path, CliOptions options)
 }
 
 // Writes the technical and non-functional plan package; prints its root, file count, size and SHA-256.
-// The archive bytes equal the browser engine's for the same document.
+// The archive bytes equal the browser engine's for the same document. With --since it is a change plan:
+// the same package plus what changed since that earlier design.
 static int PlanDocument(string path, CliOptions options)
 {
     string output = options.GetString("--out") ?? throw new UsageException("--out is required");
     CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
-    PlanPackage package = PlanPackageBuilder.Build(document, PlanOptionsFrom(options.GetString("--include")));
+    PlanOptions include = PlanOptionsFrom(options.GetString("--include"));
+    PlanPackage package = options.GetString("--since") is { } earlier
+        ? PlanPackageBuilder.BuildChange(CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(earlier)), document, include)
+        : PlanPackageBuilder.Build(document, include);
     if (!package.Readiness.Exportable)
     {
         Console.Error.WriteLine($"error: {package.Readiness.BlockedReason}");
@@ -213,7 +217,7 @@ static int Usage()
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
-        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline]\n" +
+        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline] [--since <earlier.cascade.json>]\n" +
         "       cascade compare <before.cascade.json> <after.cascade.json>\n" +
         "       cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]\n" +
         "       cascade rules [--out file.json]");

@@ -46,8 +46,9 @@ export interface DocumentRecord {
  * autosave: the state a save replaced, the most recent ones kept per project.
  * checkpoint: named by the user, kept until deleted.
  * backup: written automatically before a migration or restore replaces the document.
+ * plan: the design a plan package was generated from, so a later one can say what changed since.
  */
-export type RevisionKind = 'autosave' | 'checkpoint' | 'backup'
+export type RevisionKind = 'autosave' | 'checkpoint' | 'backup' | 'plan'
 
 export interface RevisionRecord {
   id?: number

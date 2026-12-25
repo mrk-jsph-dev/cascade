@@ -16,4 +16,7 @@ public sealed record PlanPackage
 
     /// <summary>Files in reading order. Only files with content for this design are included.</summary>
     public required IReadOnlyList<PlanFile> Files { get; init; }
+
+    /// <summary>What changed since the earlier design, for a change plan; null for a full plan.</summary>
+    public PlanChanges? Changes { get; init; }
 }

@@ -46,6 +46,22 @@ public sealed class PlanLanguageTests
         }
     }
 
+    [Theory]
+    [InlineData("complex", "delivery")]
+    [InlineData("delivery", "complex")]
+    [InlineData("ai-assistant", "node-services")]
+    [InlineData("aws-services", "gcp-services")]
+    public void No_change_plan_shows_a_model_id_or_names_the_tool(string earlier, string current)
+    {
+        string[] ids = [.. Ids(JsonNode.Parse(Fixtures.Text(earlier))).Concat(Ids(JsonNode.Parse(Fixtures.Text(current)))).Distinct(StringComparer.Ordinal).Where(id => !PlainWords.Contains(id))];
+        PlanPackage package = PlanPackageBuilder.BuildChange(Fixtures.Load(earlier), Fixtures.Load(current), PlanOptions.Default);
+        foreach (PlanFile file in package.Files.Where(f => f.Path != "architecture.json"))
+        {
+            Assert.DoesNotContain("cascade", file.Content, StringComparison.OrdinalIgnoreCase);
+            Assert.All(ids, id => Assert.DoesNotMatch($@"(?<![\w-]){Regex.Escape(id)}(?![\w-])", file.Content));
+        }
+    }
+
     [Fact]
     public void The_ids_this_checks_for_are_in_the_canonical_copy()
     {
