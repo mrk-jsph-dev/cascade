@@ -168,6 +168,17 @@ describe('delivery integrity', () => {
       '/design/delivery/pipeline/stages/4/steps/3/command: A custom step needs a command.',
     ])
   })
+
+  it('keeps build tools to the setup, build, test and audit steps', () => {
+    expect(after((doc) => {
+      const steps = doc.design.delivery.pipeline.stages[0]!.steps
+      steps[0]!.tool = 'npm'
+      steps.push({ id: 'st-shared', action: 'build' }, { id: 'st-fine', action: 'test', tool: 'maven' })
+    })).toEqual([
+      '/design/delivery/pipeline/stages/0/steps/0/tool: Only the setup, build, test and audit steps have a build tool.',
+      '/design/delivery/pipeline/stages/0/steps/3/tool: This step needs a build tool.',
+    ])
+  })
 })
 
 describe('page integrity', () => {

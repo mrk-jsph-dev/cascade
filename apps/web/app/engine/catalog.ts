@@ -77,6 +77,8 @@ export interface CatalogRuntime {
   note: string
   source: string
   verifiedOn: string
+  /** The version a pipeline's setup step installs; every language except .NET has one. */
+  setupVersion?: string
   sdkVersion?: string
   sdkRollForward?: string
 }

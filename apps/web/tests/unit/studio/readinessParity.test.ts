@@ -1,6 +1,7 @@
 // readiness.ts against the fixtures the engine's C# readiness port is also checked against
 // (Cascade.Planning.Tests). The contract is level, counts and the ordered open items (key, state,
 // target); labels are UI text and are not part of it.
+import type { PipelineTool } from '~/studio/deliveryLabels'
 import { readdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createRequire } from 'node:module'
@@ -77,6 +78,9 @@ describe('design labels shared with the engine', () => {
       ingress: delivery.INGRESS_LABEL,
       stageKind: delivery.STAGE_KIND_LABEL,
       stepAction: delivery.STEP_ACTION_LABEL,
+      pipelineTool: delivery.PIPELINE_TOOL_LABEL,
+      toolStep: Object.fromEntries((Object.keys(delivery.PIPELINE_TOOL_LABEL) as PipelineTool[]).flatMap(tool =>
+        (['setup-runtime', 'build', 'test', 'audit'] as const).map(action => [`${action}:${tool}`, delivery.stepLabel({ action, tool })]))),
       referenceHosting: delivery.REFERENCE_HOSTING,
     })
   })

@@ -127,7 +127,7 @@ describe('capabilitiesFor', () => {
     expect(hosting.options.find(o => o.id === 'aws')?.disabledReason).toBeUndefined()
     expect(hosting.options.find(o => o.id === 'gcp')?.disabledReason).toBe('Deployment design covers Azure and AWS only in this release.')
     const framework = choices[0]!
-    expect(framework.options.map(o => [o.id, o.disabledReason])).toEqual([['net10.0', undefined], ['net11.0', undefined], ['nodejs-26', undefined], ['nodejs-24', undefined], ['python-3.15', undefined], ['python-3.14', undefined]])
+    expect(framework.options.map(o => [o.id, o.disabledReason])).toEqual([['net10.0', undefined], ['nodejs-26', undefined], ['python-3.15', undefined], ['java-25', undefined], ['net11.0', undefined], ['nodejs-24', undefined], ['python-3.14', undefined], ['java-21', undefined]])
     expect(choiceLabel(hosting, 'unknown-cloud')).toBe('unknown-cloud (not in the catalog)')
   })
 

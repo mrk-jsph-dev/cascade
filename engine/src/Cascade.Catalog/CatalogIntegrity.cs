@@ -146,6 +146,7 @@ internal static class CatalogIntegrity
         {
             Require(catalog.FindLanguage(runtime.Language)?.Status == SupportStatus.Supported, $"Runtime {runtime.Id} names {runtime.Language}, which is not a supported language.");
             Require(DateOnly.TryParseExact(runtime.SupportEnds, SupportEndFormats, out _), $"Runtime {runtime.Id} has an invalid supportEnds date.");
+            Require(runtime.Language == "dotnet" || !string.IsNullOrWhiteSpace(runtime.SetupVersion), $"Runtime {runtime.Id} has no setupVersion.");
             RequireSource($"Runtime {runtime.Id}", runtime.Source, runtime.VerifiedOn);
         }
 

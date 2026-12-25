@@ -4,7 +4,6 @@ import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle } from '~/engine/catalog'
 import { applyRuntime, chooseRuntime, describeLanguageChange, languageOf } from '~/studio/componentLanguage'
-import { nothingUsesDotnet } from '~/studio/deliveryCommands'
 import { capabilitiesFor, choiceLabel } from '~/studio/technologyOptions'
 import { createStore, example, expectLoadable, readModelFile } from './helpers'
 
@@ -54,7 +53,7 @@ describe('options follow the language', () => {
   it('asks for a language first, and offers only that language\'s options after', () => {
     const open = design({ node: 'n-orders', choices: [] })
     expect(row(open, 'n-orders', 'data-access')).toMatchObject({ needsLanguage: true, options: [] })
-    for (const [runtime, language] of [['nodejs-26', 'node'], ['net10.0', 'dotnet'], ['python-3.15', 'python']] as const) {
+    for (const [runtime, language] of [['nodejs-26', 'node'], ['net10.0', 'dotnet'], ['python-3.15', 'python'], ['java-25', 'java']] as const) {
       const doc = design({ node: 'n-orders', choices: [{ capability: 'language-framework', choice: runtime }] })
       for (const choices of capabilitiesFor(nodeOf(doc, 'n-orders'), catalog, doc)) {
         for (const option of choices.options) {
@@ -85,6 +84,18 @@ describe('options follow the language', () => {
       'sqlalchemy': undefined,
       'django-orm': 'Does not support SQL Server. Django\'s documentation lists SQL Server only as a third-party backend.',
       'psycopg': 'Does not support SQL Server. It is a driver for PostgreSQL only.',
+    })
+  })
+
+  it('offers jOOQ for PostgreSQL only, and the other Java options for both databases', () => {
+    const reasons = (databaseFamily: Case['databaseFamily']) => Object.fromEntries(
+      row(design({ node: 'n-orders', databaseFamily, choices: [{ capability: 'language-framework', choice: 'java-25' }] }), 'n-orders', 'data-access').options.map(o => [o.id, o.disabledReason]))
+    expect(reasons('postgresql')).toEqual({ 'spring-data-jpa': undefined, 'hibernate-orm': undefined, 'jooq': undefined, 'mybatis': undefined })
+    expect(reasons('sqlserver')).toEqual({
+      'spring-data-jpa': undefined,
+      'hibernate-orm': undefined,
+      'jooq': 'Does not support SQL Server. jOOQ\'s support matrix lists SQL Server for its commercial editions only.',
+      'mybatis': undefined,
     })
   })
 
@@ -137,17 +148,5 @@ describe('choosing a runtime', () => {
     const { doc, effect } = applyRuntime(start, 'n-gateway', 'nodejs-26', catalog, 'x')
     expect(doc.design.delivery.resources).toEqual([{ ...start.design.delivery.resources[0]!, mappingId: 'azure-container-apps' }])
     expect(describeLanguageChange(effect)).toBe('Hosting changed from YARP on Container Apps to Container Apps.')
-  })
-})
-
-describe('nothingUsesDotnet', () => {
-  it('holds only when every service, worker and gateway has another language', () => {
-    const start = example('ecommerce')
-    expect(nothingUsesDotnet(start, catalog)).toBe(false)
-    const code = start.nodes.filter(n => ['gateway', 'service', 'worker'].includes(n.kind))
-    const all = code.reduce((doc, n, i) => applyRuntime(doc, n.id, 'nodejs-26', catalog, `t-${i}`).doc, start)
-    expect(nothingUsesDotnet(all, catalog)).toBe(true)
-    expect(nothingUsesDotnet(applyRuntime(all, code[0]!.id, 'net10.0', catalog, 'x').doc, catalog)).toBe(false)
-    expect(nothingUsesDotnet(all, null)).toBe(false)
   })
 })

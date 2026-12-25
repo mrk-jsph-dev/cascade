@@ -1933,7 +1933,7 @@ export interface PipelineStage {
   steps: PipelineStep[]
 }
 /**
- * A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run.
+ * A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PipelineStep".
@@ -1946,10 +1946,15 @@ export interface PipelineStep {
     | 'dotnet-build'
     | 'dotnet-test'
     | 'dependency-audit'
+    | 'setup-runtime'
+    | 'build'
+    | 'test'
+    | 'audit'
     | 'azure-login'
     | 'aws-login'
     | 'deploy-infrastructure'
     | 'run'
+  tool?: 'npm' | 'pnpm' | 'pip' | 'uv' | 'maven' | 'gradle'
   name?: DisplayName
   command?: string
 }
