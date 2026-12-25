@@ -259,6 +259,13 @@
     "contradictions": 0,
     "open": []
   },
+  "python-services": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": []
+  },
   "aws-services": {
     "modelErrors": [],
     "level": "planning-ready",

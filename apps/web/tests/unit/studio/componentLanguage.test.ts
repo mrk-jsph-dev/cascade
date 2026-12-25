@@ -54,7 +54,7 @@ describe('options follow the language', () => {
   it('asks for a language first, and offers only that language\'s options after', () => {
     const open = design({ node: 'n-orders', choices: [] })
     expect(row(open, 'n-orders', 'data-access')).toMatchObject({ needsLanguage: true, options: [] })
-    for (const [runtime, language] of [['nodejs-26', 'node'], ['net10.0', 'dotnet']] as const) {
+    for (const [runtime, language] of [['nodejs-26', 'node'], ['net10.0', 'dotnet'], ['python-3.15', 'python']] as const) {
       const doc = design({ node: 'n-orders', choices: [{ capability: 'language-framework', choice: runtime }] })
       for (const choices of capabilitiesFor(nodeOf(doc, 'n-orders'), catalog, doc)) {
         for (const option of choices.options) {
@@ -74,6 +74,17 @@ describe('options follow the language', () => {
       kysely: undefined,
       prisma: 'Does not support SQL Server. Its documentation points to Prisma ORM 7 for SQL Server.',
       drizzle: 'Does not support SQL Server. Its SQL Server guide installs a release candidate.',
+    })
+  })
+
+  it('offers the Django ORM and Psycopg for PostgreSQL only', () => {
+    const reasons = (databaseFamily: Case['databaseFamily']) => Object.fromEntries(
+      row(design({ node: 'n-orders', databaseFamily, choices: [{ capability: 'language-framework', choice: 'python-3.15' }] }), 'n-orders', 'data-access').options.map(o => [o.id, o.disabledReason]))
+    expect(reasons('postgresql')).toEqual({ 'sqlalchemy': undefined, 'django-orm': undefined, 'psycopg': undefined })
+    expect(reasons('sqlserver')).toEqual({
+      'sqlalchemy': undefined,
+      'django-orm': 'Does not support SQL Server. Django\'s documentation lists SQL Server only as a third-party backend.',
+      'psycopg': 'Does not support SQL Server. It is a driver for PostgreSQL only.',
     })
   })
 
@@ -98,6 +109,15 @@ describe('choosing a runtime', () => {
     expect(describeLanguageChange(effect)).toBe('Cleared EF Core and Serilog: not for this language.')
     expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(start)
+  })
+
+  it('switches between any two languages, and hosts a Python gateway as a plain container', () => {
+    const node = design({ node: 'n-orders', choices: [{ capability: 'language-framework', choice: 'nodejs-26' }, { capability: 'data-access', choice: 'typeorm' }] })
+    const python = applyRuntime(node, 'n-orders', 'python-3.15', catalog, 'x')
+    expect(choicesOf(python.doc)).toEqual(['python-3.15'])
+    expect(describeLanguageChange(python.effect)).toBe('Cleared TypeORM 1: not for this language.')
+    const gateway = applyRuntime(design({ node: 'n-gateway', choices: [], hosting: 'azure-container-apps-yarp' }), 'n-gateway', 'python-3.15', catalog, 'x')
+    expect(gateway.doc.design.delivery.resources[0]!.mappingId).toBe('azure-container-apps')
   })
 
   it('leaves other components alone', () => {

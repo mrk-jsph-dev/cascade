@@ -46,9 +46,10 @@
         per component or for the whole system, each either decided or left open.
       </li>
       <li>
-        C# on .NET or TypeScript on Node.js for services, workers and gateways. The options for API
-        style, data access, validation, logging, messaging, cache and proxy follow the language, and
-        changing the language clears the choices that are only for the other one, in one undoable step.
+        C# on .NET, TypeScript on Node.js or Python for services, workers and gateways. The options
+        for API style, data access, validation, logging, messaging, cache and proxy follow the
+        language, and changing the language clears the choices that are only for another language, in
+        one undoable step.
       </li>
       <li>
         Technology choices for web and mobile apps, functions, identity providers, object storage,
@@ -142,11 +143,11 @@
           <td>Not generated. The coding agent writes it from the plan package and your business requirements.</td>
         </tr>
         <tr>
-          <td>Technologies for Java, Python and Go services</td>
-          <td>Not in the catalog. Technology choices for services, workers and gateways cover .NET and Node.js only.</td>
+          <td>Technologies for Java and Go services</td>
+          <td>Not in the catalog. Technology choices for services, workers and gateways cover .NET, Node.js and Python only.</td>
         </tr>
         <tr>
-          <td>Ready-made pipeline steps for Node.js</td>
+          <td>Ready-made pipeline steps for Node.js and Python</td>
           <td>Not available. The build, test and audit steps are for .NET; add your own commands as custom steps.</td>
         </tr>
         <tr>
