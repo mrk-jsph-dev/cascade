@@ -2,8 +2,7 @@
 import { type Component, ref, shallowRef, watch } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Kbd } from '~/components/ui/kbd'
-import { formatKeys, openShortcutSheet, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcut, useShortcutList } from '~/composables/useShortcuts'
-import { shortcut } from '~/shell/globalShortcuts'
+import { formatKeys, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcutList } from '~/composables/useShortcuts'
 
 /**
  * Lists every currently registered shortcut, grouped. Opened with `?` or a page's Help button.
@@ -23,8 +22,8 @@ function focusSheet(event: Event): void {
   document.getElementById('shortcut-sheet')?.focus()
 }
 
-// The whole catalog loads when "All pages" is first shown. Every page carries this sheet, so a failed
-// download is handled here in a few lines instead of with lazyDialog, whose message is larger.
+// The whole catalog loads when "All pages" is first shown. A failed download is reported in
+// place, so the view switch and the other list stay usable.
 const reference = shallowRef<Component>()
 const referenceFailed = ref(false)
 async function loadReference(): Promise<void> {
@@ -35,15 +34,8 @@ async function loadReference(): Promise<void> {
     referenceFailed.value = true
   }
 }
-watch(() => open.value && view.value === 'all', shown => shown && !reference.value && void loadReference())
-
-// A page with no shortcuts of its own (the landing page) opts out with `shortcutSheet: false`.
-const route = useRoute()
-useShortcut({
-  ...shortcut('help.shortcuts'),
-  when: () => route.meta.shortcutSheet !== false,
-  handler: () => openShortcutSheet('page'),
-})
+// Immediate, because the sheet can arrive already open on that list.
+watch(() => open.value && view.value === 'all', shown => shown && !reference.value && void loadReference(), { immediate: true })
 </script>
 
 <template>
