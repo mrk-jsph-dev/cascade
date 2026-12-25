@@ -35,6 +35,7 @@ test('only the landing page describes the application, as data the security poli
     'description': await page.locator('meta[name="description"]').getAttribute('content'),
     'applicationCategory': 'DeveloperApplication',
     'isAccessibleForFree': true,
+    'offers': { '@type': 'Offer', 'price': 0 },
   })
   // A client-side navigation removes it again.
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Docs' }).click()
