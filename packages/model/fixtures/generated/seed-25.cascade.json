@@ -449,7 +449,7 @@
           "level": "component",
           "targetId": "g25-53"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

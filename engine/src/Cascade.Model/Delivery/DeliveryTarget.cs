@@ -12,4 +12,8 @@ public enum DeliveryTarget
     /// <summary>Amazon Web Services.</summary>
     [JsonStringEnumMemberName("aws")]
     Aws,
+
+    /// <summary>Google Cloud.</summary>
+    [JsonStringEnumMemberName("gcp")]
+    Gcp,
 }

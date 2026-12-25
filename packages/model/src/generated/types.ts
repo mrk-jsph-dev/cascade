@@ -1848,7 +1848,7 @@ export interface DesignNote {
  * via the `definition` "Delivery".
  */
 export interface Delivery {
-  target?: 'azure' | 'aws'
+  target?: 'azure' | 'aws' | 'gcp'
   targetDecision: Decision
   /**
    * @maxItems 8
@@ -1952,6 +1952,7 @@ export interface PipelineStep {
     | 'audit'
     | 'azure-login'
     | 'aws-login'
+    | 'gcp-login'
     | 'deploy-infrastructure'
     | 'run'
   tool?: 'npm' | 'pnpm' | 'pip' | 'uv' | 'maven' | 'gradle'

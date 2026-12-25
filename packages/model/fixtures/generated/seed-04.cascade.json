@@ -232,7 +232,7 @@
           "level": "component",
           "targetId": "g4-21"
         },
-        "choice": "aws",
+        "choice": "gcp",
         "decision": {
           "status": "confirmed",
           "source": "user"

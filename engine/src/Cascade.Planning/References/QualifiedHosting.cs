@@ -41,11 +41,16 @@ internal static class QualifiedHosting
 
     public const string AwsLoginAction = "aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3";
 
+    public const string GcpLoginAction = "google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0";
+
     /// <summary>The SDK band the setup step installs; Cascade's .NET catalog targets .NET 10.</summary>
     public const string DotnetVersion = "10.0.x";
 
     /// <summary>The JDK vendor the Java setup step installs; the catalog's Java support dates are for its builds.</summary>
     public const string JavaDistribution = "corretto";
+
+    // Must match the id of the deploy step in the catalog's deploySteps lists.
+    private const string DeployStep = "deploy-infrastructure";
 
     private static readonly Dictionary<string, HostingKind> Kinds = new(StringComparer.Ordinal)
     {
@@ -74,6 +79,10 @@ internal static class QualifiedHosting
     /// </summary>
     public static ProviderMapping? MappingFor(DeliveryTarget target, string mappingId, Node node) =>
         HostingSemantics.Of(node) is { } semantics ? Target(target)?.Find(semantics, mappingId) : null;
+
+    /// <summary>Whether a deploy stage for <paramref name="target"/> needs the designer's own command, because no ready-made step deploys to it.</summary>
+    public static bool NeedsDeployCommand(DeliveryTarget? target) =>
+        target is { } chosen && Target(chosen)?.DeploySteps is { } steps && !steps.Contains(DeployStep, StringComparer.Ordinal);
 
     /// <summary>The catalog entry of <paramref name="target"/>, or null.</summary>
     public static DeploymentTargetEntry? Target(DeliveryTarget target) => CatalogSet.Embedded.Providers.FindTarget(HostingFit.TargetId(target));

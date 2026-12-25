@@ -46,7 +46,7 @@
         instructions file (Cascade never changes that file). It states its own readiness: a draft
         is marked as a draft. When every hosted component
         is mapped to Azure Container Apps, Azure Service Bus or Azure Database for PostgreSQL, you
-        can also include a Bicep reference template. A GitHub Actions pipeline for Azure or AWS can
+        can also include a Bicep reference template. A GitHub Actions pipeline for Azure, AWS or Google Cloud can
         add a workflow reference. They are examples to adapt, not tested deployments.
       </li>
     </ol>
@@ -62,7 +62,7 @@
       </li>
       <li>
         <strong>Deployment and pipeline.</strong> Deployment and pipeline records where components
-        run on Azure or AWS, the environments and the GitHub Actions stages. The plan package can
+        run on Azure, AWS or Google Cloud, the environments and the GitHub Actions stages. The plan package can
         then include a workflow reference file to adapt, and for Azure a Bicep one; Cascade does
         not deploy or run them.
         It opens from the project menu, and the package describes the design in

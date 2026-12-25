@@ -1845,7 +1845,7 @@
       "additionalProperties": false,
       "required": ["targetDecision", "environments", "resources", "pipeline"],
       "properties": {
-        "target": { "type": "string", "enum": ["azure", "aws"] },
+        "target": { "type": "string", "enum": ["azure", "aws", "gcp"] },
         "targetDecision": { "$ref": "#/$defs/Decision" },
         "environments": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DeliveryEnvironment" } },
         "resources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/HostingResource" } },
@@ -1931,7 +1931,7 @@
         "id": { "$ref": "#/$defs/Id" },
         "action": {
           "type": "string",
-          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "setup-runtime", "build", "test", "audit", "azure-login", "aws-login", "deploy-infrastructure", "run"]
+          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "setup-runtime", "build", "test", "audit", "azure-login", "aws-login", "gcp-login", "deploy-infrastructure", "run"]
         },
         "tool": {
           "type": "string",

@@ -125,6 +125,7 @@ internal static class CatalogIntegrity
             foreach (ProviderMapping mapping in target.Mappings)
             {
                 Require(mapping.NotFor is null || mapping.NotFor.All(id => set.Dependencies.FindComponentChoice(id) is not null), $"Hosting {mapping.MappingId} excludes an unknown choice.");
+                Require(mapping.Clients is null || (mapping.Clients.Count > 0 && mapping.Clients.All(id => set.Dependencies.FindOption(id)?.Category == "messaging")), $"Hosting {mapping.MappingId} names an unknown messaging client.");
                 // The local and Azure mappings predate sources; every later target states where each service was checked.
                 if ((target.Status == SupportStatus.Supported && target.Id is not ("local" or "azure")) || mapping.Source is not null)
                 {
