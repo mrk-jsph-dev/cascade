@@ -50,7 +50,7 @@ const options = computed(() => {
     <ul
       v-if="!props.choices.needsLanguage"
       :id="listId"
-      class="grid max-h-72 gap-1 overflow-y-auto"
+      class="grid max-h-[max(18rem,45dvh)] gap-1 overflow-y-auto"
       :aria-label="`${props.choices.label} options`"
     >
       <li

@@ -254,6 +254,7 @@ public sealed class DeliveryPackageTests
     [Theory]
     [InlineData("delivery", "3bb15a818ef4b2676f6eb30a4aa66dc4ba373b5240867a00234c1e0d1ca4e243")]
     [InlineData("node-services", "277992edc2c7d955381131a42fb3c99c4072acc6f3ecce7b04710cfd4bbe8d78")]
+    [InlineData("python-services", "2c65d248b729fb02d61fb94e060b71a0054d2bb1fa54195939f59d847b2914ef")]
     [InlineData("aws-services", "fbd22de3ae2ab07f4feb514467468bb351858cf423af2ebd27ad93dd2619822b")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {

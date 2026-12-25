@@ -1,6 +1,6 @@
 namespace Cascade.Catalog.Data;
 
-/// <summary>A runtime release a component can be written for, such as .NET 10 or Node.js 26.</summary>
+/// <summary>A runtime release a component can be written for, such as .NET 10, Node.js 26 or Python 3.15.</summary>
 public sealed record RuntimeEntry
 {
     /// <summary>Stable identifier, stored as the design's language and framework choice.</summary>
@@ -15,7 +15,7 @@ public sealed record RuntimeEntry
     /// <summary>Whether the runtime can be selected, and which one its language recommends.</summary>
     public required SupportStatus Status { get; init; }
 
-    /// <summary>End of the publisher's support, ISO 8601 date.</summary>
+    /// <summary>End of the publisher's support: YYYY-MM-DD, or YYYY-MM when the publisher names only the month.</summary>
     public required string SupportEnds { get; init; }
 
     /// <summary>The release's support phase, in words.</summary>

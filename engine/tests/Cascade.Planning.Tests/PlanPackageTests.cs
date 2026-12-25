@@ -217,6 +217,7 @@ public sealed partial class PlanPackageTests
     [InlineData("delivery", "8ff4446dced44660b299a7a506a249a08b3ba22e731e69e5dbaded7618d1a4f6")]
     [InlineData("ai-assistant", "eb99db321effc510c4137237abeb17bcb328e29ea9c0f98d523ff79f6ec98518")]
     [InlineData("node-services", "0d953508361cc1dd5d09ff7650c43219deda7e8c3a33d84e17e148c8be7de133")]
+    [InlineData("python-services", "20c20c32805da2b17bd8ace668aaa12555424da113bd56e18b17d23c4336f162")]
     [InlineData("aws-services", "b40a24ea16ae0d5b9357bf0c18d747c7608b41ea21fe5135bd30a70c1eb06870")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {

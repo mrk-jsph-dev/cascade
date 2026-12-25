@@ -189,6 +189,139 @@
       "hosting": "azure-container-apps",
       "language": "node",
       "misfits": []
+    },
+    {
+      "name": "a Python runtime with fitting choices",
+      "node": "n-orders",
+      "databaseFamily": "sqlserver",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "python-3.15"
+        },
+        {
+          "capability": "api-communication",
+          "choice": "fastapi"
+        },
+        {
+          "capability": "data-access",
+          "choice": "sqlalchemy"
+        },
+        {
+          "capability": "hosting",
+          "choice": "azure"
+        }
+      ],
+      "language": "python",
+      "misfits": []
+    },
+    {
+      "name": "no runtime, but a Python option",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "flask"
+        }
+      ],
+      "language": "python",
+      "misfits": []
+    },
+    {
+      "name": "a .NET option on a Python component",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "python-3.14"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        }
+      ],
+      "language": "python",
+      "misfits": [
+        "EF Core is for .NET, but Order Service uses Python."
+      ]
+    },
+    {
+      "name": "the Django ORM with SQL Server",
+      "node": "n-orders",
+      "databaseFamily": "sqlserver",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "python-3.15"
+        },
+        {
+          "capability": "data-access",
+          "choice": "django-orm"
+        }
+      ],
+      "language": "python",
+      "misfits": [
+        "Django ORM does not support SQL Server, which Order Service connects to. Django's documentation lists SQL Server only as a third-party backend."
+      ]
+    },
+    {
+      "name": "YARP hosting for a Python gateway",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "python-3.15"
+        }
+      ],
+      "hosting": "azure-container-apps-yarp",
+      "language": "python",
+      "misfits": [
+        "YARP on Container Apps is for .NET, but API Gateway uses Python."
+      ]
+    },
+    {
+      "name": "plain container hosting for a Python gateway",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "python-3.15"
+        },
+        {
+          "capability": "api-communication",
+          "choice": "aiohttp"
+        }
+      ],
+      "hosting": "azure-container-apps",
+      "language": "python",
+      "misfits": []
+    },
+    {
+      "name": "options of three languages and no runtime",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "fastify"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        },
+        {
+          "capability": "validation",
+          "choice": "pydantic"
+        }
+      ],
+      "language": null,
+      "misfits": [
+        "Order Service has choices for .NET, Node.js and Python, but no language is chosen."
+      ]
     }
   ]
 }

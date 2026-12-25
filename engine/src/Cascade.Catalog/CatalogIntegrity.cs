@@ -9,6 +9,9 @@ internal static class CatalogIntegrity
 {
     private static readonly string[] DatabaseFamilies = ["postgresql", "sqlserver"];
 
+    // Some publishers, Python among them, state only the month in which support ends.
+    private static readonly string[] SupportEndFormats = ["yyyy-MM-dd", "yyyy-MM"];
+
     public static void Check(CatalogSet set)
     {
         DependencyCatalog catalog = set.Dependencies;
@@ -142,7 +145,7 @@ internal static class CatalogIntegrity
         foreach (RuntimeEntry runtime in catalog.Runtimes)
         {
             Require(catalog.FindLanguage(runtime.Language)?.Status == SupportStatus.Supported, $"Runtime {runtime.Id} names {runtime.Language}, which is not a supported language.");
-            Require(DateOnly.TryParseExact(runtime.SupportEnds, "yyyy-MM-dd", out _), $"Runtime {runtime.Id} has an invalid supportEnds date.");
+            Require(DateOnly.TryParseExact(runtime.SupportEnds, SupportEndFormats, out _), $"Runtime {runtime.Id} has an invalid supportEnds date.");
             RequireSource($"Runtime {runtime.Id}", runtime.Source, runtime.VerifiedOn);
         }
 
