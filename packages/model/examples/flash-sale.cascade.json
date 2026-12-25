@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "example-flash-sale",
   "name": "Flash Sale",
   "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue. The web storefront and CDN are described for the plan; in the simulation the buyers traffic source stands in for the storefront.",

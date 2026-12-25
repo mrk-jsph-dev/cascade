@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "release-event-driven",
   "name": "Order Events",
   "description": "Orders are accepted by an API and processed asynchronously by workers through a message broker.",

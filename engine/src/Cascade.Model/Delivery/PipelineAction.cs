@@ -29,6 +29,10 @@ public enum PipelineAction
     [JsonStringEnumMemberName("azure-login")]
     AzureLogin,
 
+    /// <summary>Signs in to AWS with OpenID Connect.</summary>
+    [JsonStringEnumMemberName("aws-login")]
+    AwsLogin,
+
     /// <summary>Deploys the infrastructure template.</summary>
     [JsonStringEnumMemberName("deploy-infrastructure")]
     DeployInfrastructure,

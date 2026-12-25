@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-4",
   "name": "Generated 4 &lt;b&gt; entity",
   "description": "Kundenkonto",
@@ -232,7 +232,7 @@
           "level": "component",
           "targetId": "g4-21"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

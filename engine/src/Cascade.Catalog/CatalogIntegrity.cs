@@ -38,7 +38,8 @@ internal static class CatalogIntegrity
                 // A choice id is stored in the design, so it must not also name a dependency option.
                 Require(catalog.FindOption(choice.Id) is null, $"Component choice {choice.Id} reuses a dependency option id.");
                 Require(catalog.FindRuntime(choice.Id) is null, $"Component choice {choice.Id} reuses a runtime id.");
-                Require(Uri.TryCreate(choice.Source, UriKind.Absolute, out Uri? source) && source.Scheme == Uri.UriSchemeHttps, $"Component choice {choice.Id} needs an HTTPS source.");
+                RequireSource($"Component choice {choice.Id}", choice.Source, choice.VerifiedOn ?? group.VerifiedOn);
+                Require(choice.Cloud is null || set.Providers.FindTarget(choice.Cloud) is not null, $"Component choice {choice.Id} names unknown deployment target {choice.Cloud}.");
             }
         }
 
@@ -54,6 +55,7 @@ internal static class CatalogIntegrity
                 RequireSource($"Option {option.Id}", option.Source, option.VerifiedOn);
             }
 
+            Require(option.Brokers is null || (option.Brokers.Count > 0 && option.Brokers.All(b => set.Providers.Targets.Any(t => t.Find("broker", b) is not null))), $"Option {option.Id} names an unknown broker service.");
             foreach (string id in option.Requires.Concat(option.Conflicts))
             {
                 Require(catalog.FindOption(id) is not null, $"Option {option.Id} refers to unknown option {id}.");
@@ -104,10 +106,28 @@ internal static class CatalogIntegrity
             }
         }
 
+        CheckTargets(set);
         foreach (Practice practice in set.Practices.Practices)
         {
             bool isPattern = practice.Check.Type != PracticeCheckType.Ci;
             Require(!isPattern || (practice.Check.Pattern is not null && practice.Check.Files is { Count: > 0 }), $"Practice {practice.Id} needs files and a pattern.");
+        }
+    }
+
+    private static void CheckTargets(CatalogSet set)
+    {
+        foreach (DeploymentTargetEntry target in set.Providers.Targets)
+        {
+            Unique(target.Mappings.Select(m => $"{m.Semantics} {m.MappingId}"), $"{target.Id} hosting");
+            foreach (ProviderMapping mapping in target.Mappings)
+            {
+                Require(mapping.NotFor is null || mapping.NotFor.All(id => set.Dependencies.FindComponentChoice(id) is not null), $"Hosting {mapping.MappingId} excludes an unknown choice.");
+                // The local and Azure mappings predate sources; every later target states where each service was checked.
+                if ((target.Status == SupportStatus.Supported && target.Id is not ("local" or "azure")) || mapping.Source is not null)
+                {
+                    RequireSource($"{target.Id} hosting {mapping.MappingId}", mapping.Source, mapping.VerifiedOn);
+                }
+            }
         }
     }
 

@@ -1,3 +1,6 @@
+using Cascade.Catalog;
+using Cascade.Catalog.Data;
+using Cascade.Catalog.Resolution;
 using Cascade.Planning.Labels;
 using Cascade.Planning.Readiness;
 using Cascade.Planning.References;
@@ -67,14 +70,66 @@ internal sealed partial class PlanDocuments
         }
 
         var hosted = new HashSet<string>(delivery.Resources.Select(r => r.NodeId), StringComparer.Ordinal);
-        string[] unmapped = [.. document.Nodes.Where(n => QualifiedHosting.Semantics(n) is not null && !hosted.Contains(n.Id)).Select(n => NodeName(n.Id))];
+        DeploymentTargetEntry? entry = delivery.Target is { } chosen ? QualifiedHosting.Target(chosen) : null;
+        // Without a target, the kinds that can run locally are the ones that need a host.
+        DeploymentTargetEntry kinds = entry ?? CatalogSet.Embedded.Providers.FindTarget("local")!;
+        bool Offered(Node node) => node is not ExternalNode && HostingSemantics.Of(node) is { } semantics && kinds.Mappings.Any(m => m.Semantics == semantics);
+        string[] unmapped = [.. document.Nodes.Where(n => Offered(n) && !hosted.Contains(n.Id)).Select(n => NodeName(n.Id))];
         if (unmapped.Length > 0)
         {
             md.Heading(2, "Components without hosting")
                 .Paragraph($"The design does not say where these run: {string.Join(", ", unmapped)}. Treat it as not decided, and ask.");
         }
 
+        if (entry is { IsSourced: true })
+        {
+            WriteServices(md, entry);
+            string[] unmatched = [.. document.Nodes
+                .Where(n => HostingSemantics.Of(n) is not null && !Offered(n) && !delivery.Resources.Any(r => r.NodeId == n.Id && r.MappingId is not null))
+                .Select(n => NodeName(n.Id))];
+            if (unmatched.Length > 0)
+            {
+                md.Heading(2, $"Components without a matching {entry.Label} service")
+                    .Paragraph($"No {entry.Label} service was matched to these: {string.Join(", ", unmatched)}. Ask whether they need hosting at all.");
+            }
+        }
+
+        IReadOnlyList<TechnologyMisfit> misfits = HostingFit.Misfits(document, CatalogSet.Embedded, n => PlainNodeName(IndexOf(document.Nodes, d => d.Id == n.Id)));
+        if (misfits.Count > 0)
+        {
+            md.Heading(2, "Choices that do not match the target").Paragraph("Ask which choice is right before planning around them.");
+            foreach (TechnologyMisfit misfit in misfits)
+            {
+                md.Bullet(M.Text(misfit.Message));
+            }
+
+            md.Line();
+        }
+
         return md.ToString();
+    }
+
+    // What each service in the design is and where that was checked, once per service.
+    private void WriteServices(M md, DeploymentTargetEntry target)
+    {
+        ProviderMapping[] services = [.. DeliveryDesign.Resources
+            .Where(r => r.MappingId is not null)
+            .Select(r => target.Mappings.FirstOrDefault(m => m.MappingId == r.MappingId))
+            .OfType<ProviderMapping>()
+            .DistinctBy(m => m.MappingId)];
+        if (services.Length == 0)
+        {
+            return;
+        }
+
+        md.Heading(2, $"About these {target.Label} services")
+            .Paragraph("Cloud services change. Check each page again before planning around a limit or version.");
+        foreach (ProviderMapping service in services)
+        {
+            md.Bullet($"**{service.Label}**: {service.Note} [Source]({service.Source}), checked {service.VerifiedOn}.");
+        }
+
+        md.Line();
     }
 
     private string WritePipeline()
@@ -124,6 +179,15 @@ internal sealed partial class PlanDocuments
             }
 
             md.Line();
+        }
+
+        string[] noDeployStep = [.. pipeline.Stages
+            .Where(s => s.Kind == PipelineStageKind.Deploy && delivery.Target == DeliveryTarget.Aws && !s.Steps.Any(t => t.Action == PipelineAction.Run))
+            .Select(s => M.Text(s.Name))];
+        if (noDeployStep.Length > 0)
+        {
+            md.Heading(2, "Stages without a deploy command")
+                .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to AWS, and add that step.");
         }
 
         // Preset build, test and audit steps run the dotnet tool, so they do nothing for other languages.

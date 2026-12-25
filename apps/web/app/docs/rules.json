@@ -239,6 +239,13 @@
       "rationale": "A library or host made for one language cannot be used from another, and a data access library supports only some databases. The coding agent would have to guess which choice you meant."
     },
     {
+      "code": "CAS-W012",
+      "title": "Hosting does not match the deployment target",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A service of one cloud does not run on another, and a messaging client works only with the brokers it was made for. The coding agent would have to guess which choice you meant."
+    },
+    {
       "code": "CAS-P001",
       "title": "Dual write",
       "scope": "practice",

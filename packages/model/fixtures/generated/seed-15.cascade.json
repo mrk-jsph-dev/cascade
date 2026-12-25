@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-15",
   "name": "Generated 15 Reporting",
   "description": "注文サービス",

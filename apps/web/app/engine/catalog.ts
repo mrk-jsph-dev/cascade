@@ -52,6 +52,8 @@ export interface CatalogOption {
   databases?: string[]
   /** What the project says about the families `databases` leaves out. */
   databasesNote?: string
+  /** Hosting mappings of the brokers a messaging client works with; absent when it is not tied to one. */
+  brokers?: string[]
   /** The official page the option was checked against, and when. */
   source?: string
   verifiedOn?: string
@@ -85,6 +87,14 @@ export interface HostingMapping {
   label: string
   /** Languages the mapping is for; absent when it hosts any container. */
   languages?: string[]
+  /** The service runs the component's container, so replica bounds and ingress apply. */
+  container?: boolean
+  /** Technology choices the service is not suggested for. */
+  notFor?: string[]
+  /** The official page the service was checked against, when, and what to know about it. */
+  source?: string
+  verifiedOn?: string
+  note?: string
 }
 
 /** One choice for a described component kind, with the official page it was checked against. */
@@ -93,6 +103,9 @@ export interface ComponentChoice {
   label: string
   description: string
   source: string
+  verifiedOn?: string
+  /** The deployment target the option runs on, when it exists on one cloud only. */
+  cloud?: string
   status: SupportStatus
   reason?: string
 }
@@ -135,6 +148,10 @@ export interface DeploymentTargetEntry {
   label: string
   status: SupportStatus
   reason?: string
+  /** Heading for the components that run as containers. */
+  containerGroup?: string
+  /** Steps a new deploy stage starts with. */
+  deploySteps?: string[]
   requiredTransports: string[]
   mappings: HostingMapping[]
 }

@@ -289,11 +289,11 @@ export type NodeKind =
 export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
 
 /**
- * A Cascade architecture document, schema version 4. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
+ * A Cascade architecture document, schema version 5. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 4
+  schemaVersion: 5
   id: Id
   name: DisplayName
   description: Description
@@ -1848,7 +1848,7 @@ export interface DesignNote {
  * via the `definition` "Delivery".
  */
 export interface Delivery {
-  target?: 'azure'
+  target?: 'azure' | 'aws'
   targetDecision: Decision
   /**
    * @maxItems 8
@@ -1947,6 +1947,7 @@ export interface PipelineStep {
     | 'dotnet-test'
     | 'dependency-audit'
     | 'azure-login'
+    | 'aws-login'
     | 'deploy-infrastructure'
     | 'run'
   name?: DisplayName

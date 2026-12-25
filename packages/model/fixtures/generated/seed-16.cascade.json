@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-16",
   "name": "Generated 16 ![image](https://example.test/x.png)",
   "description": "Search",
@@ -610,7 +610,7 @@
           "level": "component",
           "targetId": "g16-47"
         },
-        "choice": "local",
+        "choice": "azure",
         "decision": {
           "status": "confirmed",
           "source": "user"

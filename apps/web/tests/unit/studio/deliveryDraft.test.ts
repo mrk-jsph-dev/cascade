@@ -54,7 +54,7 @@ describe('delivery draft', () => {
     draft.hosting['n-api']!.maxReplicas = '2'
     const run = draft.stages.flatMap(s => s.steps.map(step => ({ s, step }))).find(x => x.step.action === 'run')!
     run.step.command = '  '
-    expect(draftProblems(draft).map(p => [p.key, p.message])).toEqual([
+    expect(draftProblems(draft, doc).map(p => [p.key, p.message])).toEqual([
       [`env:${draft.environments[1]!.id}:name`, 'Another environment already uses this name.'],
       ['hosting:n-api:replicas', 'The minimum cannot be more than the maximum.'],
       [`step:${run.s.id}:${run.step.id}`, 'Enter the command to run.'],

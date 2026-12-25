@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "template-document-extraction",
   "name": "Document Extraction",
   "description": "An application where an AI model extracts fields from uploaded documents and people correct the results. There is no agent: every document takes the same steps. Its choices are proposals to review.",
