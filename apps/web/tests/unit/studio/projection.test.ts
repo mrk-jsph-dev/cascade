@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ValidationIssue } from '~/engine/protocol'
-import { currentIssues, projectEdges } from '~/studio/projection'
+import { currentIssues, projectEdges, projectNodes } from '~/studio/projection'
 import { example } from './helpers'
 
 const edgeError = (edgeId: string): ValidationIssue => ({
@@ -23,6 +23,28 @@ function project(issues: readonly ValidationIssue[], validated: boolean) {
     previousEdges: new Map(),
   })
 }
+
+describe('projectNodes', () => {
+  it('offers a group\'s page link only where following it changes the page', () => {
+    const doc = example('wallet')
+    const [first] = doc.pages
+    const layout = { ...first!.layout, groups: [{ groupId: 'g', x: 0, y: 0, width: 400, height: 300 }] }
+    const linked = {
+      ...doc,
+      pages: [{ ...first!, layout }, { ...first!, id: 'second', name: 'Second', layout: { ...layout } }],
+      groups: [{ id: 'g', name: 'Core', linkPageId: 'second' }],
+    }
+    const link = (pageId?: string) => {
+      const nodes = projectNodes({ doc: linked, pageId, issues: [], validated: false, editable: true, previousNodes: new Map(), previousEdges: new Map() })
+      const group = nodes.find(n => n.type === 'archGroup')
+      expect(group).toBeDefined()
+      return (group!.data as { linkPageName?: string }).linkPageName
+    }
+    expect(link(first!.id)).toBe('Second')
+    expect(link('second')).toBeUndefined()
+    expect(link()).toBeUndefined()
+  })
+})
 
 describe('projectEdges', () => {
   it('labels every connection with its protocol, also in the compact canvas', () => {

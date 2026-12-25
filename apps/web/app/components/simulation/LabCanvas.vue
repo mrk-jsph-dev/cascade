@@ -7,8 +7,10 @@ import { useElementSize } from '@vueuse/core'
 import { computed, markRaw, shallowRef, useTemplateRef, watch } from 'vue'
 import ArchNode from '~/components/studio/ArchNode.vue'
 import GroupNode from '~/components/studio/GroupNode.vue'
+import { useMotionPreference } from '~/composables/useMotionPreference'
 import { EdgeField, NodeField, type RunBuffer } from '~/simulation/runBuffer'
 import { nodeRunStatus } from '~/simulation/nodeStatus'
+import { isDescribedKind } from '~/studio/kindCatalog'
 import { projectEdges, projectNodes, type ArchFlowNode, type FlowNode } from '~/studio/projection'
 import LabEdge, { type LabEdgeData, type LabFlowEdge } from './LabEdge.vue'
 
@@ -26,6 +28,7 @@ const props = defineProps<{
   animate: boolean
 }>()
 const zoom = defineModel<number>('zoom', { default: 1 })
+const motion = useMotionPreference()
 const emit = defineEmits<{ selectNode: [nodeId: string | null] }>()
 
 const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode) }
@@ -72,6 +75,8 @@ const nodes = computed<FlowNode[]>(() => {
   return baseNodes.value.map((flowNode) => {
     if (flowNode.type !== 'arch') return flowNode
     const i = index.get(flowNode.id)!
+    // The engine gives a described component a row of zeros, which are not measurements.
+    if (isDescribedKind(props.doc.nodes[i]!.kind)) return { ...flowNode, data: { ...flowNode.data, subtitle: 'Not simulated' } }
     const status = nodeRunStatus(buffer, s, i, breakerOpenAt.has(i), false)
     const node: ArchFlowNode = { ...flowNode, data: { ...flowNode.data, status, subtitle: subtitle(i, s, buffer) ?? flowNode.data.subtitle } }
     node.ariaLabel = `${flowNode.data.name}, ${status.label}, ${node.data.subtitle}`
@@ -104,7 +109,7 @@ const edges = computed<LabFlowEdge[]>(() => {
       targetHandle: edge.targetHandle,
       data,
       markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-      ariaLabel: active
+      ariaLabel: active && data.kind !== 'draft' && data.kind !== 'uses'
         ? `${edge.ariaLabel}, ${data.count} per second${data.errors ? `, ${data.errors} failed` : ''}${BREAKER_LABEL[data.breaker]}`
         : edge.ariaLabel,
     }
@@ -155,11 +160,20 @@ watch([nodesReady, width, height, () => `${props.doc.id}:${props.doc.nodes.lengt
   requestAnimationFrame(() => void flow?.fitView({ padding: clearArea(w), maxZoom: 1 }))
 })
 
+// While a zoom requested by the control animates, the flow reports each intermediate level. Writing
+// those back would restart the animation from there and stop it a step short, so they are ignored
+// until it settles.
+let zoomingTo: number | null = null
 watch(zoom, (value) => {
-  if (flow && Math.abs(flow.getViewport().zoom - value) > 0.001) void flow.zoomTo(value, { duration: 120 })
+  if (!flow || Math.abs(flow.getViewport().zoom - value) <= 0.001) return
+  zoomingTo = value
+  void flow.zoomTo(value, { duration: motion.reduced.value ? 0 : 120 }).finally(() => {
+    if (zoomingTo === value) zoomingTo = null
+  })
 })
 
 function onViewportChange(viewport: { zoom: number }): void {
+  if (zoomingTo !== null) return
   const rounded = Math.round(viewport.zoom * 100) / 100
   if (rounded !== zoom.value) zoom.value = rounded
 }
@@ -213,6 +227,13 @@ function onViewportChange(viewport: { zoom: number }): void {
   .lab-canvas :deep(.vue-flow__attribution) {
     bottom: 4.5rem;
     right: 1rem;
+  }
+}
+
+/* Between the two breakpoints the bottom row wraps, so the playback bar is above the help button. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .lab-canvas :deep(.vue-flow__attribution) {
+    bottom: 13rem;
   }
 }
 

@@ -29,6 +29,13 @@ const sectionId = (section: string) => `docs-${section.replace(/\s+/g, '-').toLo
             How to place and connect components and generate a technical plan package, what the optional
             simulation model means, and how the optional deployment and pipeline design works.
           </p>
+          <p class="text-sm text-text-muted">
+            Found a problem? <a
+              href="https://github.com/mrk-jsph-dev/cascade/issues"
+              rel="noopener"
+              class="font-medium text-mint underline underline-offset-4"
+            >Report it on GitHub</a>.
+          </p>
         </div>
         <section
           v-for="group in sections"

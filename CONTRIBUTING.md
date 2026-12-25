@@ -31,8 +31,7 @@ node apps/web/scripts/notices.mjs     # needs the .NET wasm-tools workload for t
   is frozen. Any new field, component kind or enum value, even an optional one, needs a new
   `schemaVersion`, a migration in `packages/model/src/migrations.ts` and a fixture of the previous
   version in `packages/model/fixtures/`.
-- Schema version 5 has not been deployed yet, so it can still change without a version bump until
-  the first deployment.
+- Schema version 5 is first deployed with Cascade 1.0.0 and is frozen from then on.
 
 ## Adding a component kind
 

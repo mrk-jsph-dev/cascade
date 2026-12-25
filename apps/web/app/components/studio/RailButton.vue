@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Component, useTemplateRef } from 'vue'
+import { type Component, onMounted, useTemplateRef } from 'vue'
 import { Kbd } from '~/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
 import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
@@ -18,7 +18,7 @@ import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
  * disabled and enabled again would anchor to a detached element, at the viewport's corner.
  */
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   label: string
   caption: string
   icon: Component
@@ -28,15 +28,25 @@ const props = defineProps<{
   menu?: boolean
   disabledReason?: string
   tooltipSide?: 'top' | 'right'
-}>()
+}>(), { shortcut: undefined, pressed: undefined, expanded: undefined, disabledReason: undefined, tooltipSide: undefined })
 defineEmits<{ click: [event: MouseEvent] }>()
 
+const root = useTemplateRef<HTMLSpanElement>('root')
 const button = useTemplateRef<HTMLButtonElement>('button')
+
+// A closing popover or menu calls focus() on the element its trigger recorded. That is the root,
+// which cannot take focus, so the root passes the call on to the button.
+onMounted(() => {
+  if (root.value) root.value.focus = options => button.value?.focus(options)
+})
 defineExpose({ focus: () => button.value?.focus() })
 </script>
 
 <template>
-  <span class="inline-flex">
+  <span
+    ref="root"
+    class="inline-flex"
+  >
     <DisabledReason :reason="props.disabledReason">
       <template #default="{ describedBy }">
         <Tooltip :disabled="!!props.disabledReason">
@@ -48,7 +58,7 @@ defineExpose({ focus: () => button.value?.focus() })
               class="rail-button"
               :aria-label="props.label"
               :aria-pressed="props.pressed"
-              :aria-expanded="props.expanded"
+              :aria-expanded="props.expanded ?? ($attrs['aria-expanded'] as boolean | undefined)"
               :aria-describedby="describedBy"
               :aria-keyshortcuts="props.shortcut ? toAriaKeyShortcuts(props.shortcut) : undefined"
               :disabled="!!props.disabledReason"

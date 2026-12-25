@@ -16,7 +16,10 @@ import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
  * `tooltipSide` places the tooltip, such as to the right of a vertical toolbar. `hideTooltip` keeps
  * it closed while what the button opened is showing.
  * `focus()` is exposed so callers can return focus here after the region it controls closes.
+ * Attributes, such as a class or a menu trigger's state and key handling, go to the button itself:
+ * DisabledReason renders no element of its own to receive them.
  */
+defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{
   label: string
   icon: Component
@@ -58,6 +61,7 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
           <Button
             v-if="props.to && !props.disabledReason"
             ref="button"
+            v-bind="$attrs"
             :variant="props.variant"
             :size="props.size"
             as-child
@@ -77,12 +81,13 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
           <Button
             v-else
             ref="button"
+            v-bind="$attrs"
             :variant="props.variant"
             :size="props.size"
             :aria-label="props.label"
             :aria-pressed="props.pressed"
-            :aria-expanded="props.expanded"
-            :aria-controls="props.controls"
+            :aria-expanded="props.expanded ?? ($attrs['aria-expanded'] as boolean | undefined)"
+            :aria-controls="props.controls ?? ($attrs['aria-controls'] as string | undefined)"
             :aria-describedby="describedBy"
             :aria-keyshortcuts="props.shortcut ? toAriaKeyShortcuts(props.shortcut) : undefined"
             :disabled="!!props.disabledReason"

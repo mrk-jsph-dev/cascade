@@ -58,6 +58,20 @@ public sealed class AwsTargetTests
     }
 
     [Fact]
+    public void A_blocked_design_is_not_told_about_a_document_it_does_not_get()
+    {
+        CascadeDocument document = Fixtures.Load("aws-services");
+        ValidationReport report = ArchitectureValidator.Validate(document);
+        ValidationIssue error = report.Issues.Count > 0 ? report.Issues[0] : throw new InvalidOperationException("The fixture has no finding to turn into an error.");
+        ValidationReport blocked = report with { Issues = [error with { Severity = IssueSeverity.Error, Scope = RuleScope.Model }] };
+
+        PackageReadiness readiness = PlanReadiness.Package(document, blocked);
+
+        Assert.False(readiness.Exportable);
+        Assert.Equal("The infrastructure template covers Azure only.", readiness.Artifacts[0].Reason);
+    }
+
+    [Fact]
     public void The_pipeline_names_deploy_stages_without_a_command()
     {
         string text = Content(PlanPackageBuilder.Build(Fixtures.Load("aws-services")), "pipeline.md");

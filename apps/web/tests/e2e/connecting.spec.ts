@@ -280,9 +280,9 @@ test.describe('Connect mode', () => {
     await expect(page.locator('[data-connect]')).toHaveCount(0)
   })
 
-  test('a selected component becomes the source, and touch taps connect', async ({ browser, browserName }) => {
+  test('a selected component becomes the source, and touch taps connect', async ({ newVisitor, browserName }) => {
     test.skip(browserName !== 'chromium', 'Touch is emulated in Chromium; real-device touch is human evidence.')
-    const context = await browser.newContext({ hasTouch: true, viewport: { width: 320, height: 800 } })
+    const context = await newVisitor({ hasTouch: true, viewport: { width: 320, height: 800 } })
     const page = await context.newPage()
     await design(page, ['Service', 'Database'], 320)
     await card(page, 'Service').tap()

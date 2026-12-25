@@ -34,22 +34,22 @@
         <strong>The customer confirms first.</strong> OWASP advises human approval for high-impact
         actions, and only the tools and permissions an agent needs
         (<a
-          href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/"
+          href="https://genai.owasp.org/llm2026/llm032026-excessive-agency/"
           rel="noopener"
-        >LLM06: Excessive Agency</a>).
+        >LLM03:2026 Excessive Agency</a>).
       </li>
       <li>
-        <strong>Permission is checked outside the model.</strong> The same page advises authorization
-        in the systems that carry out the action, not in the model. That is why Ticket Tools checks
+        <strong>Permission is checked outside the model.</strong> The same page advises checking
+        authorization in code, not leaving it to the model. That is why Ticket Tools checks
         whether the customer may open the ticket.
       </li>
       <li>
         <strong>Articles and messages are content, not instructions.</strong> Text from outside can
         carry hidden instructions. Keeping it apart limits their influence but does not remove the risk
         (<a
-          href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+          href="https://genai.owasp.org/llm2026/llm012026-prompt-injection/"
           rel="noopener"
-        >LLM01: Prompt Injection</a>).
+        >LLM01:2026 Prompt Injection</a>).
       </li>
       <li>
         <strong>Conversations are stored.</strong> Microsoft's baseline chat architecture keeps

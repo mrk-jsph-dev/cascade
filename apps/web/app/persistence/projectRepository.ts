@@ -265,6 +265,17 @@ export class ProjectRepository {
     })
   }
 
+  /** Keeps a document that must not replace the stored one, as a backup revision. */
+  async keepAsBackup(document: CascadeDocument, label: string): Promise<void> {
+    const { projects, revisions } = this.db
+    await this.db.transaction('rw', [projects, revisions], async () => {
+      await revisions.add({
+        projectId: document.id, kind: 'backup', label, savedAt: timestamp(this.now()), schemaVersion: document.schemaVersion, text: serializeDocument(document),
+      })
+      await this.prune(document.id, 'backup', MAX_BACKUP_REVISIONS)
+    })
+  }
+
   /**
    * Keeps the design a plan package was generated from. Generating from the same document again only
    * updates the time, so repeated exports do not push out the designs of earlier plans.
