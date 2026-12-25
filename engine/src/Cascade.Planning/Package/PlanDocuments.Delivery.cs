@@ -109,14 +109,16 @@ internal sealed partial class PlanDocuments
         return md.ToString();
     }
 
-    // What each service in the design is and where that was checked, once per service.
+    // What each service in the design is and where that was checked. A service that hosts several kinds
+    // of component can have a different note for each, so it is listed once per note.
     private void WriteServices(M md, DeploymentTargetEntry target)
     {
         ProviderMapping[] services = [.. DeliveryDesign.Resources
             .Where(r => r.MappingId is not null)
-            .Select(r => target.Mappings.FirstOrDefault(m => m.MappingId == r.MappingId))
+            .Select(r => (document.Nodes.FirstOrDefault(n => n.Id == r.NodeId) is { } node && HostingSemantics.Of(node) is { } semantics ? target.Find(semantics, r.MappingId!) : null)
+                ?? target.Mappings.FirstOrDefault(m => m.MappingId == r.MappingId))
             .OfType<ProviderMapping>()
-            .DistinctBy(m => m.MappingId)];
+            .DistinctBy(m => (m.MappingId, m.Note))];
         if (services.Length == 0)
         {
             return;
@@ -182,12 +184,12 @@ internal sealed partial class PlanDocuments
         }
 
         string[] noDeployStep = [.. pipeline.Stages
-            .Where(s => s.Kind == PipelineStageKind.Deploy && delivery.Target == DeliveryTarget.Aws && !s.Steps.Any(t => t.Action == PipelineAction.Run))
+            .Where(s => s.Kind == PipelineStageKind.Deploy && QualifiedHosting.NeedsDeployCommand(delivery.Target) && !s.Steps.Any(t => t.Action == PipelineAction.Run))
             .Select(s => M.Text(s.Name))];
         if (noDeployStep.Length > 0)
         {
             md.Heading(2, "Stages without a deploy command")
-                .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to AWS, and add that step.");
+                .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to {PlanLabels.Target(delivery.Target!.Value)}, and add that step.");
         }
 
         // A ready-made step runs one language's tools, so it does nothing for components in another.

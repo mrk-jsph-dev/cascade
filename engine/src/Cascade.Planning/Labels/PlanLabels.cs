@@ -136,6 +136,7 @@ public static class PlanLabels
     {
         DeliveryTarget.Azure => "Azure",
         DeliveryTarget.Aws => "AWS",
+        DeliveryTarget.Gcp => "Google Cloud",
         _ => throw new ArgumentOutOfRangeException(nameof(target)),
     };
 
@@ -198,6 +199,7 @@ public static class PlanLabels
         PipelineAction.Audit => "Check dependencies",
         PipelineAction.AzureLogin => "Sign in to Azure (OIDC)",
         PipelineAction.AwsLogin => "Sign in to AWS (OIDC)",
+        PipelineAction.GcpLogin => "Sign in to Google Cloud (OIDC)",
         PipelineAction.DeployInfrastructure => "Deploy infrastructure (Bicep)",
         PipelineAction.Run => "Custom command",
         _ => throw new ArgumentOutOfRangeException(nameof(action)),

@@ -49,6 +49,10 @@ public enum PipelineAction
     [JsonStringEnumMemberName("aws-login")]
     AwsLogin,
 
+    /// <summary>Signs in to Google Cloud with OpenID Connect.</summary>
+    [JsonStringEnumMemberName("gcp-login")]
+    GcpLogin,
+
     /// <summary>Deploys the infrastructure template.</summary>
     [JsonStringEnumMemberName("deploy-infrastructure")]
     DeployInfrastructure,

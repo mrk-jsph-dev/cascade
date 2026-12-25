@@ -94,6 +94,8 @@ export interface HostingMapping {
   container?: boolean
   /** Technology choices the service is not suggested for. */
   notFor?: string[]
+  /** Messaging options that work with a broker service; absent when the catalog does not limit them. */
+  clients?: string[]
   /** The official page the service was checked against, when, and what to know about it. */
   source?: string
   verifiedOn?: string

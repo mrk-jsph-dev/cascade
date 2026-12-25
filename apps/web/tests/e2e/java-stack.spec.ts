@@ -62,7 +62,7 @@ test('every row offers Java options only, and a switch from .NET or Python is on
   expect(await optionsOf(page, panel, 'data-access')).toEqual(['spring-data-jpa', 'hibernate-orm', 'jooq', 'mybatis'])
   expect(await optionsOf(page, panel, 'validation')).toEqual(['hibernate-validator'])
   expect(await optionsOf(page, panel, 'observability')).toEqual(['logback', 'log4j2'])
-  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['rabbitmq-amqp-java', 'rabbitmq-java', 'spring-amqp', 'azure-service-bus-java'])
+  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['rabbitmq-amqp-java', 'rabbitmq-java', 'spring-amqp', 'azure-service-bus-java', 'google-cloud-pubsub-java'])
   await notice.getByRole('button', { name: 'Undo' }).click()
   await expect(row(panel, 'language-framework')).toContainText('.NET 10')
   await expect(row(panel, 'data-access')).toContainText('EF Core')

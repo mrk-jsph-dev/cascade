@@ -39,7 +39,7 @@ public static class HostingFit
                 {
                     misfits.Add(new(n, t, null, $"{name} uses {other.Label}, which is for {other.Cloud}, but the deployment target is {target.Label}."));
                 }
-                else if (catalog.Dependencies.FindOption(choice) is { Brokers: { } brokers } client && OtherBroker(document, node, brokers, target) is { } broker)
+                else if (catalog.Dependencies.FindOption(choice) is { Category: "messaging" } client && OtherBroker(document, node, client, target) is { } broker)
                 {
                     misfits.Add(new(n, t, null, $"{client.Label} does not work with {broker.Service}, which hosts {nameOf?.Invoke(broker.Node) ?? broker.Node.Name}. {name} uses that client."));
                 }
@@ -69,6 +69,7 @@ public static class HostingFit
     {
         DeliveryTarget.Azure => "azure",
         DeliveryTarget.Aws => "aws",
+        DeliveryTarget.Gcp => "gcp",
         _ => throw new ArgumentOutOfRangeException(nameof(target)),
     };
 
@@ -85,15 +86,15 @@ public static class HostingFit
             : null;
     }
 
-    private static (Node Node, string Service)? OtherBroker(CascadeDocument document, Node client, IReadOnlyList<string> brokers, DeploymentTargetEntry target)
+    private static (Node Node, string Service)? OtherBroker(CascadeDocument document, Node node, CatalogOption client, DeploymentTargetEntry target)
     {
-        IEnumerable<string> connected = document.Edges.OfType<PublishEdge>().Where(e => e.Source.NodeId == client.Id).Select(e => e.Target.NodeId)
-            .Concat(document.Edges.OfType<ConsumeEdge>().Where(e => e.Target.NodeId == client.Id).Select(e => e.Source.NodeId));
+        IEnumerable<string> connected = document.Edges.OfType<PublishEdge>().Where(e => e.Source.NodeId == node.Id).Select(e => e.Target.NodeId)
+            .Concat(document.Edges.OfType<ConsumeEdge>().Where(e => e.Target.NodeId == node.Id).Select(e => e.Source.NodeId));
         foreach (string id in connected)
         {
             if (document.Design.Delivery.Resources.FirstOrDefault(r => r.NodeId == id)?.MappingId is { } mappingId
-                && !brokers.Contains(mappingId, StringComparer.Ordinal)
                 && target.Find("broker", mappingId) is { } mapping
+                && (client.Brokers?.Contains(mappingId, StringComparer.Ordinal) == false || mapping.Clients?.Contains(client.Id, StringComparer.Ordinal) == false)
                 && document.Nodes.FirstOrDefault(n => n.Id == id) is { } broker)
             {
                 return (broker, mapping.Label);

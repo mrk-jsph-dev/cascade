@@ -115,6 +115,7 @@ const DESIGNS = [
   { seed: 'python-services', file: join(REPO, 'packages/model/fixtures/readiness/python-services.cascade.json') },
   { seed: 'java-services', file: join(REPO, 'packages/model/fixtures/readiness/java-services.cascade.json') },
   { seed: 'shared-steps', file: join(REPO, 'packages/model/fixtures/readiness/shared-steps.cascade.json') },
+  { seed: 'gcp-services', file: join(REPO, 'packages/model/fixtures/readiness/gcp-services.cascade.json') },
   { seed: 'ai-assistant', file: join(REPO, 'packages/model/fixtures/readiness/ai-assistant.cascade.json') },
 ]
 

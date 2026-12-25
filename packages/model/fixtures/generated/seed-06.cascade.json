@@ -554,7 +554,7 @@
           "level": "component",
           "targetId": "g6-24"
         },
-        "choice": "amazon-s3-vectors",
+        "choice": "google-agent-retrieval",
         "decision": {
           "status": "confirmed",
           "source": "user"

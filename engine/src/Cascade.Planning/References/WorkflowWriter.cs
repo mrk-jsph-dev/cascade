@@ -25,6 +25,12 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
     /// <inheritdoc cref="AwsRoleVariable"/>
     public const string AwsRegionVariable = "AWS_REGION";
 
+    /// <summary>Repository variables google-github-actions/auth reads for direct workload identity federation.</summary>
+    public const string GcpProjectVariable = "GCP_PROJECT_ID";
+
+    /// <inheritdoc cref="GcpProjectVariable"/>
+    public const string GcpProviderVariable = "GCP_WORKLOAD_IDENTITY_PROVIDER";
+
     public string Write()
     {
         Cascade.Model.Delivery delivery = document.Design.Delivery;
@@ -53,7 +59,7 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 yaml.Append("    environment: ").Append(Escape.YamlString(environment.Name)).Append('\n');
             }
 
-            if (stage.Steps.Any(s => s.Action is PipelineAction.AzureLogin or PipelineAction.AwsLogin))
+            if (stage.Steps.Any(s => s.Action is PipelineAction.AzureLogin or PipelineAction.AwsLogin or PipelineAction.GcpLogin))
             {
                 yaml.Append("    permissions:\n      contents: read\n      id-token: write\n");
             }
@@ -112,6 +118,12 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                     .Append("        with:\n")
                     .Append("          role-to-assume: ${{ vars.").Append(AwsRoleVariable).Append(" }}\n")
                     .Append("          aws-region: ${{ vars.").Append(AwsRegionVariable).Append(" }}\n");
+                break;
+            case PipelineAction.GcpLogin:
+                yaml.Append("        uses: ").Append(QualifiedHosting.GcpLoginAction).Append('\n')
+                    .Append("        with:\n")
+                    .Append("          project_id: ${{ vars.").Append(GcpProjectVariable).Append(" }}\n")
+                    .Append("          workload_identity_provider: ${{ vars.").Append(GcpProviderVariable).Append(" }}\n");
                 break;
             case PipelineAction.DeployInfrastructure:
                 yaml.Append("        run: az deployment group create --resource-group \"$").Append(ResourceGroupVariable)

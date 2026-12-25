@@ -118,14 +118,17 @@ describe('setPattern', () => {
 describe('capabilitiesFor', () => {
   const node = (id: string) => example('ecommerce').nodes.find(n => n.id === id)!
 
-  it('lists only catalog options, with roadmap hosting disabled and its reason', () => {
+  it('lists only catalog options, with unsupported hosting disabled and its reason', () => {
     const choices = capabilitiesFor(node('n-orders'), catalog)
     expect(choices.map(c => c.capability)).toEqual(['language-framework', 'api-communication', 'data-access', 'validation', 'observability', 'async-messaging', 'cache', 'hosting'])
     const hosting = choices.find(c => c.capability === 'hosting')!
     expect(hosting.options.find(o => o.id === 'local')?.disabledReason).toBeUndefined()
     expect(hosting.options.find(o => o.id === 'azure')?.disabledReason).toBeUndefined()
     expect(hosting.options.find(o => o.id === 'aws')?.disabledReason).toBeUndefined()
-    expect(hosting.options.find(o => o.id === 'gcp')?.disabledReason).toBe('Deployment design covers Azure and AWS only in this release.')
+    expect(hosting.options.find(o => o.id === 'gcp')?.disabledReason).toBeUndefined()
+    const targets = catalog.providers.targets.map(t => (t.id === 'gcp' ? { ...t, status: 'roadmap' as const, reason: 'Not in this release.' } : t))
+    const limited = capabilitiesFor(node('n-orders'), { ...catalog, providers: { ...catalog.providers, targets } }).find(c => c.capability === 'hosting')!
+    expect(limited.options.filter(o => o.disabledReason).map(o => [o.id, o.disabledReason])).toEqual([['gcp', 'Not in this release.']])
     const framework = choices[0]!
     expect(framework.options.map(o => [o.id, o.disabledReason])).toEqual([['net10.0', undefined], ['nodejs-26', undefined], ['python-3.15', undefined], ['java-25', undefined], ['net11.0', undefined], ['nodejs-24', undefined], ['python-3.14', undefined], ['java-21', undefined]])
     expect(choiceLabel(hosting, 'unknown-cloud')).toBe('unknown-cloud (not in the catalog)')
