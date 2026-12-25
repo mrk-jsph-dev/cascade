@@ -1,4 +1,5 @@
 import { test as base, type Page, type Response } from '@playwright/test'
+import { NAVIGATION_REPEATED } from './annotations'
 
 export * from '@playwright/test'
 
@@ -31,7 +32,7 @@ function repeatUnanswered(page: Page): void {
       const result = await Promise.race([first, unanswered])
       if (result !== 'unanswered') return result
       first.catch(() => {}) // The second navigation interrupts it.
-      base.info().annotations.push({ type: 'navigation repeated', description: page.url() })
+      base.info().annotations.push({ type: NAVIGATION_REPEATED, description: page.url() })
       console.warn(`navigation repeated: no answer within ${NO_ANSWER_MS / 1000} s in "${base.info().title}"`)
       return await run(...args)
     }

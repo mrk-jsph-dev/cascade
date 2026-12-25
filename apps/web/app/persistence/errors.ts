@@ -13,8 +13,17 @@ export function isQuotaError(error: unknown): boolean {
   return false
 }
 
-/** IndexedDB is unavailable, e.g. in some private browsing modes or when disabled by policy. */
+const UNAVAILABLE = new Set(['MissingAPIError', 'InvalidStateError', 'OpenFailedError', 'SecurityError'])
+
+/**
+ * True when opening IndexedDB failed because the browser does not offer it or refuses it, e.g. in
+ * some private browsing modes or when site data is blocked. Dexie reports a failed open as a
+ * DatabaseClosedError with the cause as its `inner` error. A DatabaseClosedError without such a
+ * cause means that the connection was closed later, which is not this case.
+ */
 export function isStorageUnavailable(error: unknown): boolean {
-  const name = (error as { name?: unknown } | null)?.name
-  return name === 'MissingAPIError' || name === 'InvalidStateError' || name === 'OpenFailedError'
+  for (let current: unknown = error; current; current = (current as { inner?: unknown }).inner) {
+    if (UNAVAILABLE.has(String((current as { name?: unknown }).name))) return true
+  }
+  return false
 }

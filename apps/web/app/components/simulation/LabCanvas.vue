@@ -183,6 +183,7 @@ function onViewportChange(viewport: { zoom: number }): void {
       :min-zoom="0.1"
       :max-zoom="2"
       color-mode="light"
+      role="region"
       aria-label="Simulated architecture"
       @init="onInit"
       @nodes-initialized="nodesReady = true"
@@ -200,16 +201,16 @@ function onViewportChange(viewport: { zoom: number }): void {
 
 /*
  * The attribution sits in the bottom-right corner, above the help button that floats there, from
- * the sm breakpoint; below it the bottom edge is busier, so it stays at the canvas's top right.
+ * the sm breakpoint. On a phone the run island fills the top edge, so it sits in the bottom row
+ * instead, in the gap between the zoom group and the help button (58 px wide at 320 px).
  */
 .lab-canvas :deep(.vue-flow__attribution) {
-  top: 0;
-  bottom: auto;
+  bottom: 1.25rem;
+  right: 3.875rem;
 }
 
 @media (min-width: 640px) {
   .lab-canvas :deep(.vue-flow__attribution) {
-    top: auto;
     bottom: 4.5rem;
     right: 1rem;
   }
