@@ -216,6 +216,7 @@ public sealed partial class PlanPackageTests
     [InlineData("complex", "86b6d66164e53c064c5a851600f1e1db62551f8db3194e47650195b6a48a28b7")]
     [InlineData("delivery", "8a0ccb06a1d0c78efb2d3180288310d3c9d644ffb0b97837776fe77eff34c113")]
     [InlineData("ai-assistant", "7ecc63999548a615be9b0b5d4a053303444492f26d27cf6ca10cb2dda331c862")]
+    [InlineData("node-services", "05097c34fb3017694b94e4c87e468e7e45a18585f6b193319f5afd3c25657ddd")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

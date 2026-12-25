@@ -17,6 +17,7 @@ cli=(dotnet run --project "$repo/engine/src/Cascade.Cli" -c Release --no-build -
 expected_bicep="0.49.2"
 designs=(
   "$repo/packages/model/fixtures/readiness/delivery.cascade.json"
+  "$repo/packages/model/fixtures/readiness/node-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
   "$repo/packages/model/fixtures/delivery/edge-names.cascade.json"
 )

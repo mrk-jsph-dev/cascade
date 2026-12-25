@@ -1,4 +1,6 @@
 using System.Text;
+using Cascade.Catalog;
+using Cascade.Catalog.Resolution;
 using Cascade.Model.Serialization;
 using Cascade.Planning.Labels;
 using Cascade.Planning.Readiness;
@@ -518,6 +520,17 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             notes.ForEach(n => md.Bullet(n));
         }
 
+        IReadOnlyList<TechnologyMisfit> misfits = TechnologyFit.Misfits(document, CatalogSet.Embedded, n => PlainNodeName(IndexOf(document.Nodes, d => d.Id == n.Id)));
+        if (misfits.Count > 0)
+        {
+            md.Heading(2, "Choices that do not fit together")
+                .Paragraph("These contradict each other. Ask the user which one is right before planning work on the component.");
+            foreach (TechnologyMisfit misfit in misfits)
+            {
+                md.Bullet((misfit.TechnologyIndex is { } index ? Invariant($"**T{index + 1}** ") : string.Empty) + M.Text(misfit.Message));
+            }
+        }
+
         return md.ToString();
     }
 
@@ -848,8 +861,14 @@ internal sealed partial class PlanDocuments(CascadeDocument document, PackageRea
             return "a component that is no longer in the design";
         }
 
+        return M.Text(PlainNodeName(index));
+    }
+
+    // The same name before Markdown escaping, for sentences that are escaped as a whole.
+    private string PlainNodeName(int index)
+    {
         string name = document.Nodes[index].Name;
-        return document.Nodes.Count(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)) > 1 ? Invariant($"{M.Text(name)} (C{index + 1})") : M.Text(name);
+        return document.Nodes.Count(n => string.Equals(n.Name, name, StringComparison.OrdinalIgnoreCase)) > 1 ? Invariant($"{name} (C{index + 1})") : name;
     }
 
     private string ConnectionName(string id)

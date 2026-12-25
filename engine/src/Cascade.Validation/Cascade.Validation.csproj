@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Cascade.Model/Cascade.Model.csproj" />
+    <ProjectReference Include="../Cascade.Catalog/Cascade.Catalog.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Cascade.Model" />

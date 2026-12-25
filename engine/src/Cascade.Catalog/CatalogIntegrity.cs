@@ -7,13 +7,17 @@ namespace Cascade.Catalog;
 /// <summary>Cross-reference checks run when a <see cref="CatalogSet"/> is created.</summary>
 internal static class CatalogIntegrity
 {
+    private static readonly string[] DatabaseFamilies = ["postgresql", "sqlserver"];
+
     public static void Check(CatalogSet set)
     {
         DependencyCatalog catalog = set.Dependencies;
         Require(set.Providers.CatalogVersion == catalog.CatalogVersion, "providers.json and catalog.json have different catalog versions.");
         Require(set.Practices.CatalogVersion == catalog.CatalogVersion, "practices.json and catalog.json have different catalog versions.");
-        Require(catalog.TargetFrameworks.Count(f => f.Status == SupportStatus.Recommended) == 1, "Exactly one target framework must be recommended.");
 
+        Unique(catalog.Languages.Select(l => l.Id), "language");
+        Unique(catalog.Runtimes.Select(r => r.Id), "runtime");
+        CheckLanguages(set);
         Unique(catalog.Categories.Select(c => c.Id), "category");
         Unique(catalog.Options.Select(o => o.Id), "option");
         Unique(catalog.Profiles.Select(p => p.Id), "profile");
@@ -33,6 +37,7 @@ internal static class CatalogIntegrity
             {
                 // A choice id is stored in the design, so it must not also name a dependency option.
                 Require(catalog.FindOption(choice.Id) is null, $"Component choice {choice.Id} reuses a dependency option id.");
+                Require(catalog.FindRuntime(choice.Id) is null, $"Component choice {choice.Id} reuses a runtime id.");
                 Require(Uri.TryCreate(choice.Source, UriKind.Absolute, out Uri? source) && source.Scheme == Uri.UriSchemeHttps, $"Component choice {choice.Id} needs an HTTPS source.");
             }
         }
@@ -40,6 +45,15 @@ internal static class CatalogIntegrity
         foreach (CatalogOption option in catalog.Options)
         {
             Require(catalog.FindCategory(option.Category) is not null, $"Option {option.Id} names unknown category {option.Category}.");
+            Require(catalog.FindLanguage(option.Language) is not null, $"Option {option.Id} names unknown language {option.Language}.");
+            Require(catalog.FindRuntime(option.Id) is null, $"Option {option.Id} reuses a runtime id.");
+            Require(option.Databases is null || (option.Databases.Count > 0 && option.Databases.All(DatabaseFamilies.Contains)), $"Option {option.Id} names an unknown database family.");
+            // The .NET options predate sources; every later language states where each option was checked.
+            if (option.Language != "dotnet" || option.Source is not null)
+            {
+                RequireSource($"Option {option.Id}", option.Source, option.VerifiedOn);
+            }
+
             foreach (string id in option.Requires.Concat(option.Conflicts))
             {
                 Require(catalog.FindOption(id) is not null, $"Option {option.Id} refers to unknown option {id}.");
@@ -53,9 +67,18 @@ internal static class CatalogIntegrity
 
         foreach (CatalogCategory category in catalog.Categories)
         {
-            CatalogOption? option = catalog.FindOption(category.DefaultOption);
-            Require(option?.Category == category.Id, $"Category {category.Id} defaults to {category.DefaultOption}, which is not one of its options.");
-            Require(option!.Status == SupportStatus.Supported, $"Category {category.Id} defaults to an option that is not supported.");
+            foreach (string id in category.Defaults.Keys)
+            {
+                Require(catalog.FindLanguage(id) is not null, $"Category {category.Id} has a default for unknown language {id}.");
+            }
+
+            foreach (LanguageEntry language in catalog.Languages.Where(l => l.Status == SupportStatus.Supported))
+            {
+                Require(category.Defaults.TryGetValue(language.Id, out string? id), $"Category {category.Id} has no default for {language.Id}.");
+                CatalogOption? option = catalog.FindOption(id!);
+                Require(option?.Category == category.Id && option.Language == language.Id, $"Category {category.Id} defaults to {id} for {language.Id}, which is not one of its options.");
+                Require(option!.Status == SupportStatus.Supported, $"Category {category.Id} defaults to an option that is not supported.");
+            }
         }
 
         foreach (TestedProfile profile in catalog.Profiles)
@@ -64,7 +87,7 @@ internal static class CatalogIntegrity
             foreach (CatalogCategory category in catalog.Categories)
             {
                 CatalogOption? option = profile.OptionFor(category.Id) is { } id ? catalog.FindOption(id) : null;
-                Require(option?.Category == category.Id, $"Profile {profile.Id} has no valid option for {category.Id}.");
+                Require(option?.Category == category.Id && option.Language == "dotnet", $"Profile {profile.Id} has no valid .NET option for {category.Id}.");
             }
         }
 
@@ -86,6 +109,33 @@ internal static class CatalogIntegrity
             bool isPattern = practice.Check.Type != PracticeCheckType.Ci;
             Require(!isPattern || (practice.Check.Pattern is not null && practice.Check.Files is { Count: > 0 }), $"Practice {practice.Id} needs files and a pattern.");
         }
+    }
+
+    private static void CheckLanguages(CatalogSet set)
+    {
+        DependencyCatalog catalog = set.Dependencies;
+        foreach (LanguageEntry language in catalog.Languages.Where(l => l.Status == SupportStatus.Supported))
+        {
+            Require(catalog.Runtimes.Count(r => r.Language == language.Id && r.Status == SupportStatus.Recommended) == 1, $"Language {language.Id} needs exactly one recommended runtime.");
+        }
+
+        foreach (RuntimeEntry runtime in catalog.Runtimes)
+        {
+            Require(catalog.FindLanguage(runtime.Language)?.Status == SupportStatus.Supported, $"Runtime {runtime.Id} names {runtime.Language}, which is not a supported language.");
+            Require(DateOnly.TryParseExact(runtime.SupportEnds, "yyyy-MM-dd", out _), $"Runtime {runtime.Id} has an invalid supportEnds date.");
+            RequireSource($"Runtime {runtime.Id}", runtime.Source, runtime.VerifiedOn);
+        }
+
+        foreach (ProviderMapping mapping in set.Providers.Targets.SelectMany(t => t.Mappings))
+        {
+            Require(mapping.Languages is null || (mapping.Languages.Count > 0 && mapping.Languages.All(l => catalog.FindLanguage(l) is not null)), $"Hosting {mapping.MappingId} names an unknown language.");
+        }
+    }
+
+    private static void RequireSource(string what, string? source, string? verifiedOn)
+    {
+        Require(Uri.TryCreate(source, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps, $"{what} needs an HTTPS source.");
+        Require(DateOnly.TryParseExact(verifiedOn, "yyyy-MM-dd", out _), $"{what} has an invalid verifiedOn date.");
     }
 
     private static void Unique(IEnumerable<string> ids, string what)

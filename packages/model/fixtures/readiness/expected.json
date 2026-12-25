@@ -251,5 +251,12 @@
         }
       }
     ]
+  },
+  "node-services": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 0,
+    "contradictions": 0,
+    "open": []
   }
 }

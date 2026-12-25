@@ -2,10 +2,12 @@
 import type { CapabilityGroup, Node } from '@cascade/model'
 import { ChevronLeft, ChevronRight, LoaderCircle } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { toast } from 'vue-sonner'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { useCatalog } from '~/composables/useCatalog'
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
+import { applyRuntime, chooseRuntime, CODE_KINDS, describeLanguageChange } from '~/studio/componentLanguage'
 import { setTechnology, type TechnologyValue } from '~/studio/designCommands'
 import { describeDecision } from '~/studio/readiness'
 import { capabilitiesFor, choiceLabel, selectionFor, type CapabilityChoices } from '~/studio/technologyOptions'
@@ -30,7 +32,11 @@ const waiting = computed(() => {
   const shown = new Set(rows.value.map(r => r.capability))
   return capabilitiesFor(props.node, catalog.value).filter(r => !shown.has(r.capability)).map(r => r.label.toLowerCase())
 })
-const verifiedOn = computed(() => rows.value.find(r => r.verifiedOn)?.verifiedOn)
+/** The oldest check date, only when every row of catalog options has one: the note speaks for all of them. */
+const verifiedOn = computed(() => {
+  const dates = rows.value.filter(r => r.capability !== 'hosting').map(r => r.verifiedOn)
+  return dates.every(d => d !== undefined) ? dates.sort()[0] : undefined
+})
 const current = (capability: CapabilityGroup) => selectionFor(doc.value.design.technologies, props.node.id, capability)
 
 function valueText(row: CapabilityChoices): string {
@@ -52,7 +58,31 @@ const inlineRow = computed(() => (docked.value ? undefined : rows.value.find(r =
 const root = useTemplateRef<HTMLElement>('root')
 
 function choose(row: CapabilityChoices, value: TechnologyValue): void {
+  if (row.capability === 'language-framework' && typeof value === 'object' && catalog.value && CODE_KINDS.has(props.node.kind)) {
+    chooseLanguage(value.choice)
+    return
+  }
   if (studio.execute(setTechnology({ level: 'component', targetId: props.node.id }, row.capability, value))) void closePicker()
+}
+
+/** Records the runtime and says what it cleared, since those rows may be out of view. */
+function chooseLanguage(runtimeId: string): void {
+  const { effect } = applyRuntime(doc.value, props.node.id, runtimeId, catalog.value!, 'preview')
+  if (!studio.execute(chooseRuntime(props.node.id, runtimeId, catalog.value!))) return
+  void closePicker()
+  const message = describeLanguageChange(effect)
+  if (!message) return
+  const changed = doc.value
+  toast(message, {
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        // A later edit would be undone instead of this one.
+        if (doc.value === changed) studio.travel('undo')
+        else toast.info('You have made other changes since. Use Undo to step back through them.')
+      },
+    },
+  })
 }
 
 async function closePicker(): Promise<void> {

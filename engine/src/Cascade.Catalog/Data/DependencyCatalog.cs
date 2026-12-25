@@ -16,11 +16,11 @@ public sealed record DependencyCatalog
     /// <summary>Date the advisory data was taken, ISO 8601.</summary>
     public required string AdvisorySnapshotDate { get; init; }
 
-    /// <summary>Target frameworks.</summary>
-    public required IReadOnlyList<TargetFrameworkEntry> TargetFrameworks { get; init; }
+    /// <summary>Languages for services, workers and gateways, supported or planned.</summary>
+    public required IReadOnlyList<LanguageEntry> Languages { get; init; }
 
-    /// <summary>Code-generation ecosystems.</summary>
-    public required IReadOnlyList<AdapterEntry> Adapters { get; init; }
+    /// <summary>Runtime releases of the supported languages, in display order.</summary>
+    public required IReadOnlyList<RuntimeEntry> Runtimes { get; init; }
 
     /// <summary>Option categories.</summary>
     public required IReadOnlyList<CatalogCategory> Categories { get; init; }
@@ -85,9 +85,18 @@ public sealed record DependencyCatalog
         Tools.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.Ordinal))
         ?? throw new KeyNotFoundException($"The catalog has no tool '{id}'.");
 
-    /// <summary>The recommended target framework.</summary>
-    public TargetFrameworkEntry RecommendedFramework =>
-        TargetFrameworks.First(f => f.Status == SupportStatus.Recommended);
+    /// <summary>Finds a language by key.</summary>
+    public LanguageEntry? FindLanguage(string id) =>
+        Languages.FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.Ordinal));
+
+    /// <summary>Finds a runtime by the id a design stores.</summary>
+    public RuntimeEntry? FindRuntime(string id) =>
+        Runtimes.FirstOrDefault(r => string.Equals(r.Id, id, StringComparison.Ordinal));
+
+    /// <summary>The recommended runtime of a language.</summary>
+    /// <exception cref="InvalidOperationException">The language has no recommended runtime.</exception>
+    public RuntimeEntry RecommendedRuntime(string languageId) =>
+        Runtimes.First(r => r.Language == languageId && r.Status == SupportStatus.Recommended);
 
     /// <summary>The recommended version of a package.</summary>
     /// <exception cref="KeyNotFoundException">The catalog has no such package.</exception>

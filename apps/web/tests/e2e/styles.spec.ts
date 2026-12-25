@@ -98,6 +98,8 @@ test('an arrow gets heads at both ends, a dotted line and a label', async ({ pag
   await page.mouse.down()
   await page.mouse.move(800, 300, { steps: 6 })
   await page.mouse.up()
+  // Until the arrow is on the canvas, a click on its line is a click on the empty pane.
+  await expect(page.locator('.annotation[data-shape="arrow"]')).toBeVisible()
   await page.mouse.click(650, 300)
   await expect(styleBar(page)).toBeVisible()
   await choose(page, /^Line:/, 'At both ends')

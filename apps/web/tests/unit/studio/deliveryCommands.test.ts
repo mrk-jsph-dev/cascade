@@ -83,6 +83,14 @@ describe('hosting options', () => {
     expect(hostingOptions(node('n-orders'), undefined)).toEqual([])
   })
 
+  it('offers YARP to a gateway unless it is written in another language', () => {
+    const gateway = example('ecommerce').nodes.find(n => n.kind === 'gateway')!
+    const ids = (language?: string) => hostingOptions(gateway, azure, language).map(o => o.mappingId)
+    expect(ids()).toEqual(['azure-container-apps-yarp', 'azure-container-apps'])
+    expect(ids('dotnet')).toEqual(['azure-container-apps-yarp', 'azure-container-apps'])
+    expect(ids('node')).toEqual(['azure-container-apps'])
+  })
+
   it('never offers traffic sources or external systems', () => {
     const doc = example('ecommerce')
     const kinds = new Set(hostableNodes(doc).map(n => n.kind))
@@ -109,5 +117,10 @@ describe('draft helpers', () => {
   it('gives each stage kind its preset steps; a custom stage starts empty', () => {
     expect(presetSteps('scan', ids('x', 'y', 'z')).map(s => s.action)).toEqual(['checkout', 'setup-dotnet', 'dependency-audit'])
     expect(presetSteps('custom')).toEqual([])
+  })
+
+  it('leaves the .NET steps out when nothing uses .NET', () => {
+    expect(presetSteps('build', ids('x'), { dotnet: false }).map(s => s.action)).toEqual(['checkout'])
+    expect(presetSteps('deploy', ids('x', 'y', 'z'), { dotnet: false }).map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
   })
 })

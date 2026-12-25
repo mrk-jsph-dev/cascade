@@ -251,11 +251,13 @@ public sealed class DeliveryPackageTests
     }
 
     // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
-    [Fact]
-    public void The_archive_with_references_matches_its_golden_hash()
+    [Theory]
+    [InlineData("delivery", "e82702a87ddcff69d1f440bdd59a2defe6bf872021cd08ead871589f131169af")]
+    [InlineData("node-services", "3b6f8cf72cf1ba486af6bb276edb54d9688997bcf5fc75f04de192b7d7cb2343")]
+    public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
-        byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both));
-        Assert.Equal("e82702a87ddcff69d1f440bdd59a2defe6bf872021cd08ead871589f131169af", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archive)));
+        byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));
+        Assert.Equal(expected, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(archive)));
     }
 
     [Fact]

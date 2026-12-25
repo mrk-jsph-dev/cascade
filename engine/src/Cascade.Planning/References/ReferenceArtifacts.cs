@@ -210,6 +210,12 @@ internal sealed class ReferenceArtifacts
             return Needs($"Choose an environment for {Names(noEnvironment)}.");
         }
 
+        string[] dotnetStages = [.. pipeline.Stages.Where(s => s.Steps.Any(t => PipelineLanguage.IsDotnetStep(t.Action))).Select(s => s.Name)];
+        if (dotnetStages.Length > 0 && PipelineLanguage.NothingUsesDotnet(_document))
+        {
+            return Needs($"Replace the .NET steps in {Names(dotnetStages)}; no component uses .NET.");
+        }
+
         bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
         if (signsIn && (_delivery.Target != DeliveryTarget.Azure || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))
         {

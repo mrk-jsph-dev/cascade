@@ -12,7 +12,8 @@
       "mappings": [
         { "semantics": "service", "mappingId": "compose-container", "label": "Compose container" },
         { "semantics": "worker", "mappingId": "compose-container", "label": "Compose container" },
-        { "semantics": "gateway", "mappingId": "compose-yarp", "label": "YARP container" },
+        { "semantics": "gateway", "mappingId": "compose-yarp", "label": "YARP container", "languages": ["dotnet"] },
+        { "semantics": "gateway", "mappingId": "compose-container", "label": "Compose container" },
         { "semantics": "broker", "mappingId": "compose-rabbitmq", "label": "RabbitMQ container" },
         { "semantics": "database:postgresql", "mappingId": "compose-postgres", "label": "PostgreSQL container" },
         { "semantics": "database:sqlserver", "mappingId": "compose-sqlserver", "label": "SQL Server container" },
@@ -30,7 +31,8 @@
       "mappings": [
         { "semantics": "service", "mappingId": "azure-container-apps", "label": "Container Apps" },
         { "semantics": "worker", "mappingId": "azure-container-apps", "label": "Container Apps" },
-        { "semantics": "gateway", "mappingId": "azure-container-apps-yarp", "label": "YARP on Container Apps" },
+        { "semantics": "gateway", "mappingId": "azure-container-apps-yarp", "label": "YARP on Container Apps", "languages": ["dotnet"] },
+        { "semantics": "gateway", "mappingId": "azure-container-apps", "label": "Container Apps" },
         { "semantics": "broker", "mappingId": "azure-service-bus", "label": "Service Bus" },
         { "semantics": "database:postgresql", "mappingId": "azure-postgresql-flexible", "label": "Azure Database for PostgreSQL Flexible Server" },
         { "semantics": "database:sqlserver", "mappingId": "azure-sql-database", "label": "Azure SQL Database" },
@@ -47,7 +49,8 @@
       "mappings": [
         { "semantics": "service", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
         { "semantics": "worker", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
-        { "semantics": "gateway", "mappingId": "aws-ecs-yarp-alb", "label": "YARP on ECS behind ALB" },
+        { "semantics": "gateway", "mappingId": "aws-ecs-yarp-alb", "label": "YARP on ECS behind ALB", "languages": ["dotnet"] },
+        { "semantics": "gateway", "mappingId": "aws-ecs-fargate", "label": "ECS on Fargate" },
         { "semantics": "broker", "mappingId": "aws-amazon-mq-rabbitmq", "label": "Amazon MQ for RabbitMQ" },
         { "semantics": "database:postgresql", "mappingId": "aws-rds-postgresql", "label": "RDS for PostgreSQL" },
         { "semantics": "database:sqlserver", "mappingId": "aws-rds-sqlserver", "label": "RDS for SQL Server" },
@@ -64,7 +67,8 @@
       "mappings": [
         { "semantics": "service", "mappingId": "gcp-cloud-run", "label": "Cloud Run service" },
         { "semantics": "worker", "mappingId": "gcp-cloud-run-worker-pool", "label": "Cloud Run worker pool" },
-        { "semantics": "gateway", "mappingId": "gcp-cloud-run-yarp", "label": "YARP on Cloud Run" },
+        { "semantics": "gateway", "mappingId": "gcp-cloud-run-yarp", "label": "YARP on Cloud Run", "languages": ["dotnet"] },
+        { "semantics": "gateway", "mappingId": "gcp-cloud-run", "label": "Cloud Run service" },
         { "semantics": "broker", "mappingId": "gcp-pubsub", "label": "Pub/Sub" },
         { "semantics": "database:postgresql", "mappingId": "gcp-cloud-sql-postgresql", "label": "Cloud SQL for PostgreSQL" },
         { "semantics": "database:sqlserver", "mappingId": "gcp-cloud-sql-sqlserver", "label": "Cloud SQL for SQL Server" },

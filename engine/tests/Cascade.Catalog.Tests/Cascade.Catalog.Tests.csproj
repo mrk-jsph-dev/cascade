@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../../packages/model/examples/*.json" LinkBase="documents/examples" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/technology/*.json" LinkBase="documents/technology" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../catalog/*.json" LinkBase="catalog" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
