@@ -60,8 +60,8 @@
     "text": "How the simulation models a system ¶ The assumptions behind simulated results: time, randomness, components, resilience and faults. ¶ A simulation in Cascade is a discrete-event model: the engine keeps a list of things that will happen (a request arrives, a database answers, a timeout fires) and processes them in time order. Results follow from the numbers in your design and scenario. They show how the parts interact, not how fast real software would run. ¶ Time and repeatability ¶ Time is virtual and counted in whole microseconds. A 60-second scenario does not take 60 seconds to run, and pausing playback freezes the virtual clock. ¶ All randomness comes from the scenario's seed. The same document, scenario, seed and engine version produce exactly the same events in every supported browser, which is what makes replaying a saved run possible. ¶ A run stops at the scenario's duration (1 second to 60 minutes) or when it reaches its event budget, whichever comes first. The default budget is 2 million events. ¶ Latencies ¶ Each latency is a distribution that the engine samples for every request: a fixed value, a uniform range, or a log-normal distribution described by its median (p50) and 99th percentile (p99). Log-normal latencies have the long tail typical of real services. ¶ Traffic ¶ Traffic sources send requests to a gateway or service with one of five patterns: constant (evenly spaced), ramp (linear change over the scenario), step (a sudden change at a set time), burst (a higher rate at the start of every period) or Poisson (random, exponentially distributed gaps around a mean rate). ¶ Components ¶ Services and workers ¶ Each replica has a fixed number of concurrent workers and a bounded waiting queue. Requests are spread across replicas in turn. A worker stays busy for the whole request, including downstream calls, retries and the waits between them. When every worker is busy and the queue is full, the request is refused with the equivalent of HTTP 503. Workers that consume messages take as many messages from the broker as they have free workers. ¶ Gateways ¶ Route requests to operations. An optional rate limit is a token bucket: it admits the configured permits per second on average, plus a burst after an idle period, and refuses the rest with the equivalent of HTTP 429. Gateways do not retry. ¶ Message brokers ¶ A queue delivers each message to one of its consumers; a topic delivers a copy to every subscribed connection. A message whose processing fails goes back to the end of the queue, and after the channel's maximum number of deliveries it moves to the dead-letter queue, or is dropped if the channel has none. A full channel either rejects new messages or drops the oldest one, as configured. ¶ Databases ¶ Reads and writes have separate latencies. Each component that uses a database has its own connection pool, sized as the pool size times that component's replicas; requests wait for a free connection. ¶ Caches ¶ A lookup hits with the cache's configured hit probability. A hit skips the operation's steps up to and including the next write to the same cache. A cache that cannot be reached is treated as a miss. ¶ External APIs ¶ Answer with their configured latency and error probability. ¶ Resilience policies ¶ Timeouts apply per attempt. Gateways and traffic sources use the connection's timeout, or 30 seconds when none is set. ¶ Retries apply to HTTP calls made by services and workers. They are not attempted after a circuit breaker refuses the call or after a missing route. Exponential backoff doubles from the initial delay up to the maximum; jitter randomizes half of each delay. ¶ Circuit breakers open when the failure ratio over a rolling window reaches the threshold and at least the minimum number of calls was made. After the break duration one trial call is let through; its result closes the breaker or opens it again. ¶ Transactional outbox: a message is stored together with the operation's database write, and a dispatcher publishes stored messages every 200 milliseconds. A failed publish stays in the outbox and is tried again. ¶ Inbox (idempotent consumer): a message counts as processed once its handler completes. Without an inbox, a redelivered message that was already processed is processed again and counted as a duplicate. ¶ Faults ¶ Crash ¶ The component stops. Its in-progress HTTP work is abandoned (callers wait until they time out), messages it was processing return to the broker, and requests waiting in its queue are lost. ¶ Latency ¶ Adds a fixed delay to a component or connection. ¶ Error rate ¶ Makes a component or connection fail with the given probability. ¶ Partition ¶ Every request or message over the connection is lost. ¶ Broker delay ¶ Adds a fixed delay to every delivery from the broker. ¶ Database slowdown ¶ Multiplies the database's read and write latency. ¶ Overlapping faults combine: added latencies add up, error rates take the highest value, and slowdown factors multiply. ¶ Failure reasons ¶ Every failed request, call or message in the event log and the run summary carries one of these reasons. ¶ error ¶ The component answered with an error, from its configured error probability or an error-rate fault. ¶ timeout ¶ No answer arrived within the timeout. ¶ unavailable ¶ The component was down (crashed), so the connection was refused. ¶ queue full, 503 ¶ Every worker was busy and the waiting queue was full. ¶ rate limited, 429 ¶ A gateway's rate limit refused the request. ¶ circuit open ¶ The caller's circuit breaker was open, so the call was not attempted. ¶ downstream failure ¶ A step of the operation failed after its retries. ¶ no route, 404 ¶ A gateway had no route to the requested operation. ¶ channel full ¶ A broker channel was full and rejects new messages. ¶ overflow ¶ A full channel discarded its oldest message to make room. ¶ network loss ¶ The network lost the request or message, from a partition or the connection's drop probability. ¶ deliveries exhausted ¶ A message failed on every allowed delivery and the channel has no dead-letter queue. ¶ What the model leaves out ¶ Web and mobile apps, functions, identity providers, object storage, CDNs, AI components (model providers and gateways, vector indexes, agents and tool servers) and custom components are described in the plan but not simulated, and neither are their connections. Cascade has no figures for an AI component's latency, cost or answer quality. Traffic sources stand in for the clients that send requests. ¶ CPU, memory, garbage collection and network bandwidth are not modelled. ¶ Replicas do not scale automatically during a run. ¶ Message ordering keys do not affect delivery order in the simulation. ¶ Metrics are collected per simulated second. Percentiles are computed from histograms with an error of at most 6.25%."
   },
   "/docs/pattern-ecommerce": {
-    "title": "E-commerce pattern guide · Cascade docs",
-    "description": "Follow an order through persistence, asynchronous payment and inventory work, and the design choices this example makes.",
+    "title": "E-commerce order system design: outbox, payment and inventory events · Cascade docs",
+    "description": "How an example order system saves an order and its event together, then handles payment and stock without holding up checkout.",
     "headings": [
       "H1  E-commerce pattern guide",
       "H2  Follow an order",
@@ -73,8 +73,8 @@
     "text": "E-commerce pattern guide ¶ Follow an order through persistence, asynchronous payment and inventory work, and the design choices this example makes. ¶ This example separates order intake from payment and stock work. Placing an order writes the order and publishes an event through a transactional outbox. Payment and inventory consume the event independently, so either path can make progress without holding the checkout request open. The web storefront and mobile app that shoppers use are described in the design but not simulated; in the Simulation Lab the Shoppers traffic source stands in for them. ¶ Follow an order ¶ The gateway sends the request to Order Service. ¶ Order Service stores the order and its outgoing event together. ¶ The broker delivers the order event to Payment Service and Inventory Service. ¶ Payment Service calls the payment provider, records the result, and publishes a completion event. ¶ Inventory Service reserves stock and records the reservation. ¶ Why the outbox is here ¶ A database write followed by a separate broker publish can leave an order saved without an event if the process stops between those actions. The outbox records both in one database transaction; a dispatcher publishes the event later. Consumers still need to tolerate redelivery, since delivery is at least once. ¶ Read and failure paths ¶ Order reads use a cache before querying the database. Payment-provider failures exercise the retry and circuit-breaker settings on the payment call. In the Simulation Lab, compare the steady-load scenario with Payment provider outage and inspect how failures propagate through the event-driven paths. ¶ What to adapt ¶ Decide when an order is considered accepted, paid, reserved, or cancelled. ¶ Define compensation and customer-visible status for partial payment or stock failure. ¶ Choose idempotency keys and business rules for repeated provider callbacks. ¶ These examples model component interactions. They do not define the business logic, which the coding agent implements from your business requirements."
   },
   "/docs/pattern-flash-sale": {
-    "title": "Flash sale pattern guide · Cascade docs",
-    "description": "Explore how rate limits, synchronous stock reservation and queued fulfilment shape a bursty checkout path.",
+    "title": "Flash sale system design: rate limits, stock reservation and queues · Cascade docs",
+    "description": "How an example flash sale limits a burst of buyers, reserves stock during checkout and queues fulfilment for later.",
     "headings": [
       "H1  Flash sale pattern guide",
       "H2  Follow a checkout",
@@ -86,8 +86,8 @@
     "text": "Flash sale pattern guide ¶ Explore how rate limits, synchronous stock reservation and queued fulfilment shape a bursty checkout path. ¶ This design puts a rate-limited gateway in front of checkout, runs the modeled inventory reservation path synchronously, then sends accepted reservations to a queue for fulfilment. It illustrates the tradeoff between giving the caller an immediate stock decision and keeping downstream work off the request path. The web storefront and the CDN that serves its pages are described in the design but not simulated; in the Simulation Lab the buyers traffic source stands in for the storefront. ¶ Follow a checkout ¶ The gateway admits requests through a token-bucket limit. ¶ Checkout calls Inventory Service. A cache hit takes the modeled fast path and skips the database write; a miss takes the database write path and then updates the cache. ¶ Checkout writes the order and publishes the reservation event through an outbox. ¶ The broker queues the event for Fulfillment Worker, which records fulfilment work. ¶ Control the burst ¶ The example gateway is configured for 2,000 permits per second with a burst of 500. Checkout has four replicas and bounded concurrency. These are starting values for exploration, not capacity recommendations. A filled gateway limit rejects requests, while full service queues can reject work deeper in the path. ¶ Cache and database behavior ¶ Inventory checks the stock cache first. A cache hit skips the modeled database write and cache update; a miss takes the modeled database write path and then updates the cache. This example illustrates request flow and does not implement stock accounting or prevent overselling. Compare metrics for the Sale opens and Inventory database slowdown scenarios. Watch request refusals, queue depth, timeouts, retries, and circuit-breaker openings; these seeded scenarios may show zero failures or breaker openings. ¶ What to adapt ¶ Choose whether the caller should wait for stock reservation or receive an accepted response first. ¶ Define reservation expiry and how abandoned or duplicate reservations are released. ¶ Tune limits and queue capacities from measured service objectives and load tests. ¶ The deterministic simulation helps compare modeled failure behavior. It does not measure production throughput or predict real capacity."
   },
   "/docs/pattern-digital-wallet": {
-    "title": "Digital wallet pattern guide · Cascade docs",
-    "description": "Trace a transfer through fraud screening and the ledger, then follow statement work through a broker.",
+    "title": "Digital wallet system design: fraud screening, ledger and events · Cascade docs",
+    "description": "How an example wallet screens a transfer for fraud, writes the ledger and its event together, and prepares statements separately.",
     "headings": [
       "H1  Digital wallet pattern guide",
       "H2  Follow a transfer",
@@ -99,8 +99,8 @@
     "text": "Digital wallet pattern guide ¶ Trace a transfer through fraud screening and the ledger, then follow statement work through a broker. ¶ A transfer first receives a synchronous fraud-screening decision. The wallet then writes the ledger entry and publishes a transfer-completed event through a transactional outbox. Statement generation consumes that event asynchronously, keeping statement work off the transfer request path. The mobile app that customers use, and the identity provider that signs them in, are described in the design but not simulated; in the Simulation Lab the customers traffic source stands in for the app. ¶ Follow a transfer ¶ The gateway routes a transfer request to Wallet Service. ¶ Wallet Service calls Fraud Screening and waits for its response. ¶ It writes the ledger and outgoing event together. ¶ The broker publishes the event to the statements topic. ¶ Statement Worker records a statement line in its database. ¶ Keep the ledger write and event aligned ¶ The outbox avoids a split outcome where the ledger commits but the broker publish is lost. The broker uses at-least-once delivery, so a real consumer must safely handle redelivery and preserve the ledger's invariants. The example does not define a complete financial ledger or settlement system. ¶ Explore failure behavior ¶ The Fraud screening crash scenario combines a crash and added latency. Observe how the synchronous dependency affects transfer completion, then compare it with the separate statement consumer path. The model does not represent regulatory checks, external settlement, or real money movement. ¶ What to adapt ¶ Define debit and credit atomicity, balance constraints, and the immutable ledger model. ¶ Specify transfer states and recovery behavior when screening is unavailable. ¶ Design idempotency and reconciliation for repeated requests and event delivery."
   },
   "/docs/pattern-notifications": {
-    "title": "Notification pattern guide · Cascade docs",
-    "description": "See how an accepted notification moves through a queue to external providers with retries and dead-letter handling.",
+    "title": "Notification system design: queues, retries and dead-letter handling · Cascade docs",
+    "description": "How an example notification system accepts requests first, then delivers email and SMS through a queue with retries.",
     "headings": [
       "H1  Notification pattern guide",
       "H2  Follow a notification",
@@ -112,8 +112,8 @@
     "text": "Notification pattern guide ¶ See how an accepted notification moves through a queue to external providers with retries and dead-letter handling. ¶ The API records a notification request and publishes an event through a transactional outbox. A delivery worker consumes the event, calls the configured email and SMS providers, and records delivery work. The broker separates fast request acceptance from slower provider calls. The configured channel route can dead-letter a message after eight deliveries. The identity provider that the gateway uses to validate calling applications' tokens is described in the design but not simulated. ¶ Follow a notification ¶ The gateway routes the request to Notification API. ¶ The API stores the request and its outgoing event together. ¶ The broker queues the event for Delivery Worker. ¶ The worker calls the email and SMS providers and records the result. ¶ Messages that keep failing are moved to the channel's dead-letter queue after the configured delivery limit. ¶ Make failure visible ¶ The SMS provider trouble scenario injects provider errors and broker delay. In the Simulation Lab, inspect retry attempts, request latency, queue depth, and dead-letter counts; this seeded run may show zero dead-lettered messages. In Events, compare the Enqueued and Consumed timestamps for the same message to see elapsed queue and delivery time, which also depends on consumer availability. The example demonstrates modeled retries and dead-letter handling, but does not define user consent, provider-specific rate limits, or delivery receipts. ¶ Provider configuration ¶ The email and SMS providers are external APIs in the example; their simulated latencies and error rates are inputs you can change. An implementation needs real provider integrations, with credentials and endpoints kept outside source control. ¶ What to adapt ¶ Choose whether email and SMS are both required or can succeed independently. ¶ Define retry eligibility, backoff, delivery expiry, and dead-letter replay procedures. ¶ Store provider responses and expose a truthful status to callers."
   },
   "/docs/pattern-support-assistant": {
-    "title": "Support assistant pattern guide · Cascade docs",
-    "description": "Follow a customer question through an AI agent, from article search to a confirmed ticket, with sources for each choice.",
+    "title": "AI support assistant design: article search, agent and tickets · Cascade docs",
+    "description": "How an example AI agent answers from help articles and opens a support ticket only after the customer confirms.",
     "headings": [
       "H1  Support assistant pattern guide",
       "H2  Follow a question",
@@ -124,8 +124,8 @@
     "text": "Support assistant pattern guide ¶ Follow a customer question through an AI agent, from article search to a confirmed ticket, with sources for each choice. ¶ An agent answers customers from your help articles. It can also open a support ticket, once the customer confirms. The template describes this design for the plan package. Cascade does not simulate it and has no figures for its latency, cost or answer quality. Every pattern and decision in it is a proposal for you to review. ¶ Follow a question ¶ Help Center sends the customer's message to Support Agent. ¶ The agent searches Article Index and sends the conversation and the articles found to Model Provider. ¶ Conversation Store keeps messages and tool calls, so a conversation can resume. ¶ If the customer confirms a ticket, the agent asks Ticket Tools, which opens it in Ticketing System. ¶ Separately, Article Indexer reads new and changed articles, splits them into parts, gets an embedding for each part and stores them in the index. ¶ Why it is built this way ¶ An agent, not a fixed pipeline. Microsoft's guide suggests considering an agent when retrieval is combined with actions. For a single search and an answer, it describes a fixed sequence (RAG solution design guide). ¶ The customer confirms first. OWASP advises human approval for high-impact actions, and only the tools and permissions an agent needs (LLM06: Excessive Agency). ¶ Permission is checked outside the model. The same page advises authorization in the systems that carry out the action, not in the model. That is why Ticket Tools checks whether the customer may open the ticket. ¶ Articles and messages are content, not instructions. Text from outside can carry hidden instructions. Keeping it apart limits their influence but does not remove the risk (LLM01: Prompt Injection). ¶ Conversations are stored. Microsoft's baseline chat architecture keeps messages and tool calls so people can resume a conversation (baseline chat architecture). ¶ What to decide ¶ How you check answers before a release. The template leaves this open. ¶ How customers are identified before a ticket is opened for them. This is open too. ¶ Which model, index and agent framework you use. The template names no products. ¶ How long conversations are kept, and who may read them."
   },
   "/docs/pattern-document-extraction": {
-    "title": "Document extraction pattern guide · Cascade docs",
-    "description": "Follow a document from upload to reviewed fields, and see why the template uses fixed steps instead of an agent.",
+    "title": "AI document extraction design: fixed steps and human review · Cascade docs",
+    "description": "How an example system extracts fields from uploaded documents with a model, checks them and lets people correct the results.",
     "headings": [
       "H1  Document extraction pattern guide",
       "H2  Follow a document",
@@ -219,9 +219,82 @@
     "title": "Glossary · Cascade docs",
     "description": "Plain-language definitions of the terms used throughout Cascade.",
     "headings": [
-      "H1  Glossary"
+      "H1  Glossary",
+      "H2 backoff Backoff",
+      "H2 broker Broker (message broker)",
+      "H2 cache Cache",
+      "H2 channel Channel",
+      "H2 circuit-breaker Circuit breaker",
+      "H2 component Component",
+      "H2 connection Connection",
+      "H2 contract Contract",
+      "H2 dead-letter-queue Dead-letter queue",
+      "H2 described-component Described component",
+      "H2 design-review Design review",
+      "H2 discrete-event-simulation Discrete-event simulation",
+      "H2 draft-connection Draft connection",
+      "H2 fault Fault",
+      "H2 gateway Gateway",
+      "H2 idempotent-consumer Idempotent consumer (inbox)",
+      "H2 latency Latency",
+      "H2 operation Operation",
+      "H2 percentile Percentile (p50, p99)",
+      "H2 plan-package Plan package",
+      "H2 practice-score Practice score",
+      "H2 queue Queue",
+      "H2 rate-limit Rate limit",
+      "H2 reference-files Reference files",
+      "H2 replay Replay",
+      "H2 replica Replica",
+      "H2 retry Retry",
+      "H2 scenario Scenario",
+      "H2 seed Seed",
+      "H2 timeout Timeout",
+      "H2 topic Topic",
+      "H2 traffic-source Traffic source",
+      "H2 transactional-outbox Transactional outbox",
+      "H2 validation-issue Validation issue",
+      "H2 virtual-time Virtual time",
+      "H2 worker Worker"
     ],
-    "ids": [],
+    "ids": [
+      "backoff",
+      "broker",
+      "cache",
+      "channel",
+      "circuit-breaker",
+      "component",
+      "connection",
+      "contract",
+      "dead-letter-queue",
+      "described-component",
+      "design-review",
+      "discrete-event-simulation",
+      "draft-connection",
+      "fault",
+      "gateway",
+      "idempotent-consumer",
+      "latency",
+      "operation",
+      "percentile",
+      "plan-package",
+      "practice-score",
+      "queue",
+      "rate-limit",
+      "reference-files",
+      "replay",
+      "replica",
+      "retry",
+      "scenario",
+      "seed",
+      "timeout",
+      "topic",
+      "traffic-source",
+      "transactional-outbox",
+      "validation-issue",
+      "virtual-time",
+      "worker"
+    ],
     "text": "Glossary ¶ Plain-language definitions of the terms used throughout Cascade. ¶ Backoff ¶ The wait between retries. Exponential backoff doubles the wait after each failed attempt, up to a maximum. ¶ Broker (message broker) ¶ A component that holds messages so that the services sending them and the services processing them can work independently and at different speeds. ¶ Cache ¶ Fast, temporary storage for data that is expensive to fetch. A hit finds the data; a miss has to fetch it from the original source. ¶ Channel ¶ A named queue or topic on a broker. ¶ Circuit breaker ¶ A guard on outgoing calls. When too many recent calls have failed it \"opens\" and refuses calls immediately for a while, instead of letting every caller wait for a struggling component. ¶ Component ¶ One box on the canvas: a gateway, service, worker, broker, database, cache, traffic source or external API, which the simulation models, or a described component. ¶ Connection ¶ A line between two components, describing how they interact: an HTTP call, publishing or consuming messages, storing data, or caching. A connection to or from a described component records, in your words, what it is used for. ¶ Contract ¶ The shape of a request, response or message: its fields and their types. ¶ Dead-letter queue ¶ Where a message goes after it has failed on every allowed delivery, so it can be inspected instead of retried forever. ¶ Described component ¶ A component the plan records but the simulation does not model: a web app, mobile app, function, identity provider, object storage, CDN, AI component (model provider, model gateway, vector index, AI agent or tool server) or custom component. Its card's tooltip and Details say it is not simulated. ¶ Design review ¶ The panel that lists the design's errors, warnings and open decisions. Errors in the design itself must be fixed before a plan package can be generated. ¶ Discrete-event simulation ¶ A simulation that jumps from one event to the next (a request arrives, a call finishes) instead of advancing a clock in small steps. ¶ Draft connection ¶ A connection between two components whose meaning is not chosen yet. It is not a typed connection, and a plan package from a design with drafts is marked as a draft. ¶ Fault ¶ A failure you inject into a scenario on purpose, such as a crash, added latency, errors or a lost connection, for a set period. ¶ Gateway ¶ The entry point that receives outside requests and routes them to services. It can limit how many requests it accepts per second. ¶ Idempotent consumer (inbox) ¶ A message handler that records which messages it has processed, so a message delivered twice is processed only once. ¶ Latency ¶ How long something takes, such as a database read or a call to another service. ¶ Operation ¶ Something a component does, triggered by an HTTP request or a message, made of steps such as calling another service, querying a database or publishing a message. ¶ Percentile (p50, p99) ¶ p50 is the median: half of the requests were faster. p99 means 99 out of 100 requests were faster; it shows the slow tail that averages hide. ¶ Plan package ¶ The ZIP that Generate plan downloads: Markdown documents, a JSON copy of the design and, for each architecture page that is not empty, an SVG diagram with a Mermaid text version, for a coding agent to plan from. It does not contain business requirements. ¶ Practice score ¶ How many of the recommended-practice checks that apply to the design it passes, shown as passed out of applicable. ¶ Queue ¶ A channel that delivers each message to exactly one of its consumers, so several workers can share the load. ¶ Rate limit ¶ A cap on how many requests are accepted per second; requests above it are refused. ¶ Reference files ¶ The optional Bicep template and GitHub Actions workflow a plan package can include when the deployment and pipeline design allows it. They are examples to adapt; Cascade does not deploy or run them. ¶ Replay ¶ Running a saved simulation again with the same document and seed. It produces exactly the same events. ¶ Replica ¶ One running copy of a service or worker. More replicas handle more load in parallel. ¶ Retry ¶ Trying a failed call again, usually after a wait (backoff). ¶ Scenario ¶ A named simulation setup: how long it runs, its seed, the traffic it sends and the faults it injects. ¶ Seed ¶ The number that determines every random choice in a run. The same seed gives the same run. ¶ Timeout ¶ How long a caller waits for an answer before giving up on an attempt. ¶ Topic ¶ A channel that delivers a copy of each message to every subscriber. ¶ Traffic source ¶ A simulation-only component that sends requests into the design. ¶ Transactional outbox ¶ Saving an outgoing message in the same database transaction as the data change, and sending it afterwards, so a change is never saved without its message or the other way round. ¶ Validation issue ¶ A finding about the design. Errors must be fixed before the affected step can run; warnings and information point out risks and recommendations. ¶ Virtual time ¶ The simulation's own clock. It is independent of real time: a run takes as long as its events take to process, not the duration the scenario covers, and pausing freezes it. ¶ Worker ¶ A component that processes messages in the background rather than answering requests."
   },
   "/docs/accessibility": {

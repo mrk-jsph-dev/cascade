@@ -15,8 +15,8 @@ const filesUnder = (dir: string, pattern: RegExp): string[] => readdirSync(`${WE
 /**
  * Every source whose text ships on a public page or in its metadata: every page and the landing
  * page's components and example, the docs registry, the template gallery and the example documents
- * it shows, the shared copy module and the site metadata. Pages and landing files are found by
- * directory, so a new one is scanned without being listed here.
+ * it shows, the shared copy module, the site metadata and the link preview picture. Pages and
+ * landing files are found by directory, so a new one is scanned without being listed here.
  */
 const PUBLIC_SOURCES = [
   ...filesUnder('app/pages/', /\.vue$/).filter(file => !file.startsWith('app/pages/dev/')),
@@ -25,6 +25,9 @@ const PUBLIC_SOURCES = [
   'app/components/brand/ArchitectureIllustration.vue',
   'app/docs/pages.ts',
   'app/docs/rules.json',
+  'app/composables/usePageSeo.ts',
+  'app/utils/structuredData.ts',
+  'scripts/social-image.html',
   'app/utils/publicCopy.ts',
   'app/utils/templates.ts',
   'app/components/project/TemplateCard.vue',

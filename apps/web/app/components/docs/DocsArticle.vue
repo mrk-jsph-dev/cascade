@@ -4,8 +4,8 @@ import { DOCS_PAGES } from '~/docs/pages'
 
 /**
  * Frame of a documentation page: site header, the side navigation, a breadcrumb and the article. Title,
- * meta description and the previous/next links come from the docs registry by the page's path,
- * so pages contain only their body. Body elements get their typography from the scoped `:deep`
+ * meta description, search breadcrumb and the previous/next links come from the docs registry by the
+ * page's path, so pages contain only their body. Body elements get their typography from the scoped `:deep`
  * rules below instead of per-element utility classes.
  */
 const props = defineProps<{ path: string }>()
@@ -20,9 +20,11 @@ const previous = computed(() => DOCS_PAGES[index.value - 1])
 const next = computed(() => DOCS_PAGES[index.value + 1])
 
 usePageSeo({
-  title: () => `${page.value.title} · Cascade docs`,
-  description: () => page.value.summary,
+  title: () => `${page.value.seo?.title ?? page.value.title} · Cascade docs`,
+  description: () => page.value.seo?.description ?? page.value.summary,
 })
+const { siteUrl } = useRuntimeConfig().public
+useStructuredData(() => (siteUrl ? docsBreadcrumb(page.value, siteUrl) : undefined))
 </script>
 
 <template>
