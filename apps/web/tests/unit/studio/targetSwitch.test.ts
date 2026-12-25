@@ -11,7 +11,7 @@ import { expectLoadable, readModelFile } from './helpers'
 const catalog = { dependencies: catalogJson, providers: providersJson } as unknown as CatalogBundle
 const targets = catalog.providers.targets
 const target = (id: string) => targets.find(t => t.id === id)!
-const [azure, aws] = [target('azure'), target('aws')]
+const [azure, aws, gcp] = [target('azure'), target('aws'), target('gcp')]
 const fixture = (name: string) => JSON.parse(readModelFile(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
 const hostingOf = (doc: CascadeDocument) => draftFrom(doc.design.delivery, doc).hosting
 const mappings = (hosting: Record<string, HostingDraft>) => Object.fromEntries(Object.entries(hosting).map(([id, i]) => [id, i.choice === PROPOSED ? `? ${i.proposal?.mappingId}` : i.choice]))
@@ -77,6 +77,34 @@ describe('switching the hosting to another cloud', () => {
     expect(unmatched).toEqual(['Mobile App'])
   })
 
+  it('suggests the Google Cloud service for each kind, and a gateway by its language', () => {
+    const doc = fixture('aws-services')
+    const { hosting, unmatched } = switchHosting(hostingOf(doc), doc, gcp, catalog)
+    expect(mappings(hosting)).toEqual({
+      'n-gateway': '? gcp-cloud-run-yarp',
+      'n-api': '? gcp-cloud-run',
+      'n-api-db': '? gcp-cloud-sql-postgresql',
+      'n-broker': '? gcp-pubsub',
+      'n-delivery': '? gcp-cloud-run-worker-pool',
+      'n-delivery-db': '? gcp-cloud-sql-sqlserver',
+      'n-cache': '? gcp-memorystore-valkey',
+      'n-web': '? firebase-hosting',
+      'n-mobile': NO_HOSTING,
+      'n-function': '? gcp-cloud-run-functions',
+      'n-files': '? google-cloud-storage',
+      'n-cdn': '? google-cloud-cdn',
+      'n-identity': '? google-identity-platform',
+      'n-agent': '? gcp-agent-runtime',
+      'n-tools': '? gcp-cloud-run',
+      'n-model-gateway': '? google-apigee',
+      'n-model': '? google-gemini-platform',
+      'n-index': '? google-vector-search',
+    })
+    expect(unmatched).toEqual(['Mobile App'])
+    const node = fixture('node-services')
+    expect(mappings(switchHosting(hostingOf(node), node, gcp, catalog).hosting)['n-gateway']).toBe('? gcp-cloud-run')
+  })
+
   it('records suggestions as proposed until they are confirmed', () => {
     const doc = fixture('delivery')
     const draft = draftFrom(doc.design.delivery, doc)
@@ -116,8 +144,18 @@ describe('switching the pipeline to another cloud', () => {
     expect(back.removed).toEqual([])
   })
 
+  it('keeps the Bicep step across two other clouds and puts it back on Azure', () => {
+    const onAws = switchSteps([stage()], [], aws, targets)
+    const onGcp = switchSteps(onAws.stages, onAws.removed, gcp, targets)
+    expect(actions(onGcp.stages)).toEqual(['checkout', 'gcp-login'])
+    expect(onGcp).toMatchObject({ swapped: true, removed: [{ stageId: 'st', index: 2 }] })
+    expect(switchSteps(onGcp.stages, onGcp.removed, azure, targets)).toMatchObject({ stages: [stage()], removed: [] })
+  })
+
   it('starts a deploy stage with the steps of its cloud, and offers only steps that work there', () => {
     expect(presetSteps('deploy', () => 'x', { target: aws }).map(s => s.action)).toEqual(['checkout', 'aws-login'])
+    expect(presetSteps('deploy', () => 'x', { target: gcp }).map(s => s.action)).toEqual(['checkout', 'gcp-login'])
+    expect([stepFits('gcp-login', aws, targets), stepFits('aws-login', gcp, targets), stepFits('gcp-login', gcp, targets)]).toEqual([false, false, true])
     expect(presetSteps('deploy', () => 'x').map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
     expect([stepFits('azure-login', aws, targets), stepFits('deploy-infrastructure', aws, targets), stepFits('aws-login', aws, targets), stepFits('run', aws, targets)]).toEqual([false, false, true, true])
     expect(stepFits('azure-login', undefined, targets)).toBe(true)

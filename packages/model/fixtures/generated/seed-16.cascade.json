@@ -586,7 +586,7 @@
           "level": "component",
           "targetId": "g16-9"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

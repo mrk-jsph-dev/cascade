@@ -176,8 +176,8 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
   of 200 MB or more, because that plan allows 250 MB.
 - Projects live in browser storage, which a browser can clear. Export backups of work you want to keep.
 - Technology choices for services, workers and gateways cover four languages: C# (on .NET), TypeScript (on Node.js),
-  Python and Java. Ready-made pipeline steps cover the same four. Deployment designs cover Azure and AWS, and the
-  infrastructure reference covers Azure only.
+  Python and Java. Ready-made pipeline steps cover the same four. Deployment designs cover Azure, AWS and
+  Google Cloud, and the infrastructure reference covers Azure only.
 
 | Limit | Value |
 |---|---|

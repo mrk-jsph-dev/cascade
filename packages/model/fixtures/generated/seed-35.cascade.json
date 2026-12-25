@@ -537,7 +537,7 @@
           "level": "component",
           "targetId": "g35-25"
         },
-        "choice": "amazon-opensearch-service",
+        "choice": "google-vector-search",
         "decision": {
           "status": "confirmed",
           "source": "user"
@@ -561,7 +561,7 @@
           "level": "component",
           "targetId": "g35-11"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

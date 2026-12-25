@@ -586,7 +586,7 @@ function apply(): void {
                 v-else
                 class="text-sm text-text-muted"
               >
-                Choose Azure or AWS as the target to plan where each component runs.
+                Choose Azure, AWS or Google Cloud as the target to plan where each component runs.
               </p>
             </div>
 

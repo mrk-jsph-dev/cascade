@@ -228,7 +228,7 @@ internal sealed class ReferenceArtifacts
             return Needs($"Replace the {label} steps in {Names(stages)}; no component uses {label}.");
         }
 
-        foreach ((PipelineAction login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws) })
+        foreach ((PipelineAction login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws), (PipelineAction.GcpLogin, DeliveryTarget.Gcp) })
         {
             bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == login));
             if (signsIn && (_delivery.Target != cloud || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))

@@ -21,6 +21,9 @@ public sealed record ProviderMapping
     /// <summary>Technology choices the service is not suggested for.</summary>
     public IReadOnlyList<string>? NotFor { get; init; }
 
+    /// <summary>Messaging options that work with a broker service; null when the catalog does not limit them.</summary>
+    public IReadOnlyList<string>? Clients { get; init; }
+
     /// <summary>The official page (HTTPS) the service was checked against.</summary>
     public string? Source { get; init; }
 
