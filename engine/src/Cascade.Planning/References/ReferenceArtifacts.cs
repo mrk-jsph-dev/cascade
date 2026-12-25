@@ -109,7 +109,7 @@ internal sealed class ReferenceArtifacts
 
         if (target != DeliveryTarget.Azure)
         {
-            return ("The infrastructure template covers Azure only.", ArtifactStatus.Unsupported, []);
+            return ($"The infrastructure template covers Azure only. {PlanDocuments.Deployment} describes your {PlanLabels.Target(target)} design.", ArtifactStatus.Unsupported, []);
         }
 
         if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)

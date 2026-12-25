@@ -12,6 +12,8 @@ const planPreview = vi.fn<(doc: CascadeDocument, references: PlanReferences) => 
 const planArchive = vi.fn<(doc: CascadeDocument, references: PlanReferences) => Promise<ArchiveBytes>>()
 vi.mock('~/engine/engineClient', () => ({ useEngineClient: () => ({ planPreview, planArchive }) }))
 
+vi.mock('~/utils/download', () => ({ downloadBytes: vi.fn(), downloadText: vi.fn() }))
+
 const DOC = { name: 'Payments', layout: { viewport: { x: 0, y: 0, zoom: 1 } } } as unknown as CascadeDocument
 
 const PREVIEW: PlanPreview = {
@@ -92,10 +94,33 @@ describe('PlanExportDialog preview failures', () => {
     checkbox.click()
     await flushPromises()
 
-    expect(planPreview).toHaveBeenLastCalledWith(DOC, { infrastructure: true, pipeline: false })
+    expect(planPreview).toHaveBeenLastCalledWith(DOC, { infrastructure: true, pipeline: false }, undefined)
     expect(document.body.querySelector('[data-testid="plan-preview-error"]')?.textContent).toContain('The file list could not be updated: Preview failed.')
     expect(document.body.textContent).toContain('PLAN-PROMPT.md')
     expect(generateButton().disabled).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('downloads the ZIP and says so when its design could not be remembered', async () => {
+    planPreview.mockResolvedValue(PREVIEW)
+    planArchive.mockResolvedValue({ bytes: new ArrayBuffer(1), sha256: 'ab12' })
+    const wrapper = await mountDialog()
+    generateButton().click()
+    // There is no database in this environment, so storing the design fails.
+    await vi.waitFor(() => expect(document.body.querySelector('[data-testid="plan-remembered"]')?.textContent).toContain('The ZIP was made, but its design was not remembered'))
+    expect(document.body.querySelector('[data-testid="plan-sha256"]')?.textContent).toContain('ab12')
+    wrapper.unmount()
+  })
+
+  it('asks for the earlier design before it prepares a change plan', async () => {
+    planPreview.mockResolvedValue(PREVIEW)
+    const wrapper = await mountDialog()
+    expect(planPreview).toHaveBeenCalledTimes(1)
+    document.body.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!.click()
+    await flushPromises()
+    expect(generateButton().disabled).toBe(true)
+    expect(document.body.textContent).toContain('Choose the earlier design first.')
+    expect(planPreview).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 

@@ -31,8 +31,8 @@ interface EngineExports {
   DrainEdgeMetrics(): Uint8Array
   Summary(): string
   Catalog(): string
-  PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): string
-  PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean): Uint8Array
+  PlanPreview(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean, earlierJson: string): string
+  PlanArchive(documentJson: string, includeInfrastructure: boolean, includePipeline: boolean, earlierJson: string): Uint8Array
   Compare(beforeJson: string, afterJson: string): string
   PageSvg(documentJson: string, pageId: string): string
   PageImagesArchive(documentJson: string): Uint8Array
@@ -202,7 +202,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 
 async function planArchive(request: Extract<EngineRequest, { type: 'plan.archive' }>): Promise<void> {
   const started = performance.now()
-  const archive = toTransferable(requireEngine().PlanArchive(request.document, request.references.infrastructure, request.references.pipeline))
+  const archive = toTransferable(requireEngine().PlanArchive(request.document, request.references.infrastructure, request.references.pipeline, request.earlier ?? ''))
   const sha256 = await sha256Hex(archive)
   post({ type: 'plan.archive', requestId: request.requestId, archive, sha256, ms: performance.now() - started }, [archive])
 }
@@ -240,7 +240,7 @@ self.addEventListener('message', async (event: MessageEvent<EngineRequest>) => {
         break
       case 'plan.preview': {
         const started = performance.now()
-        const preview = JSON.parse(requireEngine().PlanPreview(request.document, request.references.infrastructure, request.references.pipeline)) as PlanPreview
+        const preview = JSON.parse(requireEngine().PlanPreview(request.document, request.references.infrastructure, request.references.pipeline, request.earlier ?? '')) as PlanPreview
         post({ type: 'plan.preview', requestId: request.requestId, preview, ms: performance.now() - started })
         break
       }

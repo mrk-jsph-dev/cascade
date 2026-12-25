@@ -1,6 +1,8 @@
 // Types of the engine's plan package JSON. They mirror the C# records in Cascade.Planning
 // (Readiness, Package), serialized camel-case with string enums and null members omitted.
 
+import type { ComparisonArea, DesignComparison } from './comparison'
+
 export type PlanReadinessLevel = 'contradiction' | 'conceptual-draft' | 'configured' | 'planning-ready'
 
 export interface PlanOpenItem {
@@ -52,6 +54,18 @@ export interface PlanPreview {
   fileName: string
   readiness: PackageReadiness
   files: string[]
+  /** Only for a change plan. */
+  changes?: PlanChanges
+}
+
+/** What changed since the earlier design, split into what a plan covers and what it does not. */
+export interface PlanChanges {
+  since: string
+  toPlan: ComparisonArea[]
+  notDecided: ComparisonArea[]
+  layout: DesignComparison['layout']
+  /** Designer notes that may be new: the earlier design holds none to compare them with. */
+  notesNotCompared: number
 }
 
 /** A deterministic ZIP archive from the engine and its SHA-256 (lowercase hex). */

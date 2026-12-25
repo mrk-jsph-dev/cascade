@@ -125,7 +125,7 @@ test('the browser lists the same changes as the command line', async ({ page }, 
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options)
         this.addEventListener('message', (event) => {
-          if (event.data.type === 'compare') log.push(event.data.comparison)
+          if (event.data.type === 'compare') log.push(event.data)
         })
       }
 
@@ -144,13 +144,16 @@ test('the browser lists the same changes as the command line', async ({ page }, 
   await list(page).getByRole('button', { name: 'Baseline' }).click()
   await expect(dialog(page).getByText(/changed to Größer/)).toBeVisible({ timeout: 30_000 })
 
-  const log = await page.evaluate(() => (globalThis as unknown as { comparisons: Array<{ before: string, after: string }> }).comparisons)
-  const request = log.at(-2)!
+  // Opening the history can start a comparison that the click replaces, so answers are matched by request.
+  type Logged = { requestId: number, before?: string, after?: string, comparison?: unknown }
+  const log = await page.evaluate(() => (globalThis as unknown as { comparisons: Logged[] }).comparisons)
+  const request = log.findLast(entry => entry.before !== undefined)!
+  const answer = log.find(entry => entry.requestId === request.requestId && entry.comparison !== undefined)!
   const [before, after] = [info.outputPath('before.json'), info.outputPath('after.json')]
-  writeFileSync(before, request.before)
-  writeFileSync(after, request.after)
+  writeFileSync(before, request.before!)
+  writeFileSync(after, request.after!)
   const native = execFileSync('dotnet', ['run', '--project', join(REPO, 'engine/src/Cascade.Cli'), '-c', 'Release', '--', 'compare', before, after], { encoding: 'utf8', stdio: 'pipe' })
-  expect(log.at(-1)).toEqual(JSON.parse(native))
+  expect(answer.comparison).toEqual(JSON.parse(native))
 })
 
 test('versions can be named, compared with each other and deleted by keyboard', async ({ page }) => {

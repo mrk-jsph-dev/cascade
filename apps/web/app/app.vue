@@ -20,7 +20,7 @@ useSiteLinkMeta()
       <NuxtPage />
     </NuxtLayout>
     <ClientOnly>
-      <ShortcutSheet />
+      <ShortcutSheetHost />
     </ClientOnly>
     <Toaster
       position="bottom-right"
