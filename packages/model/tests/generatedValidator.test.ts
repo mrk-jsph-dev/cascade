@@ -13,7 +13,7 @@ import { readText } from './helpers'
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 
 const ROOT = join(import.meta.dirname, '..')
-const DOCUMENTS = ['examples', 'templates', 'fixtures', 'fixtures/readiness', 'fixtures/delivery', 'fixtures/release', 'fixtures/generated']
+const DOCUMENTS = ['examples', 'templates', 'fixtures', 'fixtures/readiness', 'fixtures/delivery', 'fixtures/release', 'fixtures/generated', 'fixtures/compare']
   .flatMap(folder => readdirSync(join(ROOT, folder)).filter(name => name.endsWith('.cascade.json')).map(name => `${folder}/${name}`))
 
 const SCHEMA = JSON.parse(readText('schema/cascade.schema.json')) as Json

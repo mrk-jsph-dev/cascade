@@ -5,9 +5,10 @@
 // copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
 
 import type { CatalogBundle } from './catalog'
+import type { DesignComparison } from './comparison'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 9
+export const PROTOCOL_VERSION = 10
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -145,6 +146,7 @@ export type EngineRequest
     | { type: 'catalog', requestId: number }
     | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences }
     | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences }
+    | { type: 'compare', requestId: number, before: string, after: string }
     | { type: 'page.svg', requestId: number, document: string, pageId: string }
     | { type: 'page.images', requestId: number, document: string }
 
@@ -159,6 +161,7 @@ export type EngineResponse
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
     | { type: 'plan.preview', requestId: number, preview: PlanPreview, ms: number }
     | { type: 'plan.archive', requestId: number, archive: ArrayBuffer, sha256: string, ms: number }
+    | { type: 'compare', requestId: number, comparison: DesignComparison }
     | { type: 'page.svg', requestId: number, svg: string }
     | { type: 'page.images', requestId: number, archive: ArrayBuffer, sha256: string }
     /**

@@ -71,12 +71,13 @@ test('options wait for a language, follow it, and a switch clears misfits in one
   await expect(notice).toBeVisible()
   await shot(page, info.outputPath('switch-message.png'))
   await expect(row(panel, 'data-access')).toContainText('Not chosen yet')
-  await expect(panel.getByText(/Options checked against each project's official pages on 2026-12-25/)).toBeVisible()
-  expect(await optionsOf(page, panel, 'data-access')).toEqual(['typeorm', 'kysely', 'prisma', 'drizzle'])
-
   await notice.getByRole('button', { name: 'Undo' }).click()
   await expect(row(panel, 'data-access')).toContainText('EF Core')
   await expect(row(panel, 'language-framework')).toContainText('.NET 10')
+
+  await choose(page, panel, 'language-framework', 'nodejs-26')
+  await expect(panel.getByText(/Options checked against each project's official pages on 2026-12-25/)).toBeVisible()
+  expect(await optionsOf(page, panel, 'data-access')).toEqual(['typeorm', 'kysely', 'prisma', 'drizzle'])
 })
 
 test('a Node.js gateway is never offered YARP, and its hosting follows', async ({ page }) => {

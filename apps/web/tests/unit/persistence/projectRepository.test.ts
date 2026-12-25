@@ -65,8 +65,8 @@ describe('ProjectRepository', () => {
   it('keeps autosave revisions spaced and bounded', async () => {
     const doc = blank()
     await repo.create(doc)
-    await repo.save(doc)
-    await repo.save(doc)
+    await repo.save({ ...doc, name: 'a' })
+    await repo.save({ ...doc, name: 'b' })
     expect(await repo.revisions(doc.id)).toHaveLength(1)
     for (let i = 0; i < MAX_AUTOSAVE_REVISIONS + 5; i++) {
       clock += AUTOSAVE_REVISION_INTERVAL_MS
@@ -74,7 +74,71 @@ describe('ProjectRepository', () => {
     }
     const revisions = await repo.revisions(doc.id)
     expect(revisions).toHaveLength(MAX_AUTOSAVE_REVISIONS)
-    expect(JSON.parse(revisions[0]!.text).name).toBe(`v${MAX_AUTOSAVE_REVISIONS + 4}`)
+    expect(JSON.parse(revisions[0]!.text).name).toBe(`v${MAX_AUTOSAVE_REVISIONS + 3}`)
+  })
+
+  it('keeps the state from before a break in editing, with the time it was saved', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    const names = async () => (await repo.revisions(doc.id)).map(r => JSON.parse(r.text).name as string)
+    clock += 1000
+    await repo.save({ ...doc, name: 'first edit' })
+    expect(await names()).toEqual(['Shop'])
+    clock += 60_000
+    await repo.save({ ...doc, name: 'end of day' })
+    const endOfDay = new Date(clock).toISOString()
+    expect(await names()).toEqual(['Shop'])
+    clock += 24 * 3600_000
+    await repo.save({ ...doc, name: 'next morning' })
+    expect(await names()).toEqual(['end of day', 'Shop'])
+    expect(Date.parse((await repo.versions(doc.id))[0]!.savedAt)).toBe(Date.parse(endOfDay))
+  })
+
+  it('does not keep a state twice', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.checkpoint(doc.id, 'Mine')
+    await repo.save({ ...doc, name: 'edited' })
+    expect((await repo.versions(doc.id)).map(v => v.kind)).toEqual(['checkpoint'])
+  })
+
+  it('lists versions without their text and reads one, upgraded in memory', async () => {
+    const v1 = readShared('fixtures/full.v1.cascade.json')
+    const doc = JSON.parse(readShared('fixtures/full.cascade.json')) as CascadeDocument
+    await repo.create(doc)
+    const id = (await db.revisions.add({ projectId: doc.id, kind: 'backup', label: 'Old', savedAt: '2026-12-01T00:00:00Z', schemaVersion: 1, text: v1 }))!
+    const [version] = await repo.versions(doc.id)
+    expect(version).toEqual({ id, projectId: doc.id, kind: 'backup', label: 'Old', savedAt: '2026-12-01T00:00:00Z', schemaVersion: 1, sizeBytes: new TextEncoder().encode(v1).length })
+    expect(await repo.readVersion(id)).toEqual({ ok: true, document: doc })
+    expect((await db.revisions.get(id))!.text).toBe(v1)
+  })
+
+  it('reports a damaged version and one that is gone', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    const { id } = await repo.checkpoint(doc.id, 'c')
+    await db.revisions.update(id!, { text: '{' })
+    expect(await repo.readVersion(id!)).toMatchObject({ ok: false })
+    await repo.deleteVersion(id!)
+    expect(await repo.versions(doc.id)).toEqual([])
+    await expect(repo.readVersion(id!)).rejects.toThrow(/no longer exists/)
+    await expect(repo.nameVersion(id!, 'x')).rejects.toThrow(/no longer exists/)
+  })
+
+  it('keeps an automatic version for good once it is named', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.save({ ...doc, name: 'edited' })
+    const [automatic] = await repo.versions(doc.id)
+    await repo.nameVersion(automatic!.id, ' Good one ')
+    await repo.nameVersion(automatic!.id, 'Good one')
+    for (let i = 0; i < MAX_AUTOSAVE_REVISIONS + 3; i++) {
+      clock += AUTOSAVE_REVISION_INTERVAL_MS
+      await repo.save({ ...doc, name: `v${i}` })
+    }
+    const versions = await repo.versions(doc.id)
+    expect(versions).toHaveLength(MAX_AUTOSAVE_REVISIONS + 1)
+    expect(versions.at(-1)).toMatchObject({ id: automatic!.id, kind: 'checkpoint', label: 'Good one', savedAt: automatic!.savedAt })
   })
 
   it('keeps checkpoints regardless of the autosave limit', async () => {
@@ -127,6 +191,8 @@ describe('ProjectRepository', () => {
     const doc = blank()
     await repo.create(doc)
     await repo.save({ ...doc, name: 'Good' })
+    clock += AUTOSAVE_REVISION_INTERVAL_MS
+    await repo.save({ ...doc, name: 'Later' })
     await db.documents.update(doc.id, { text: '{"format":"cascade.architecture","schemaVersion":1}' })
 
     const opened = await repo.open(doc.id)
@@ -206,6 +272,30 @@ describe('ProjectRepository', () => {
     await repo.deleteAll()
     expect(await repo.count()).toBe(0)
     expect(await db.settings.count()).toBe(1)
+  })
+
+  it.each(['save', 'checkpoint', 'backupCurrent'] as const)('changes nothing when the storage is full during %s', async (action) => {
+    const doc = blank()
+    await repo.create(doc)
+    clock += AUTOSAVE_REVISION_INTERVAL_MS
+    await repo.save({ ...doc, name: 'Second' })
+    clock += AUTOSAVE_REVISION_INTERVAL_MS
+    const stored = async () => [await db.projects.toArray(), await db.documents.toArray(), await db.revisions.toArray()]
+    const before = await stored()
+    // A save writes the document last, after the version and the project; the others only add a version.
+    const full = () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    }
+    const event = action === 'save' ? db.documents.hook('updating') : db.revisions.hook('creating')
+    event.subscribe(full)
+    const run = {
+      save: () => repo.save({ ...doc, name: 'Third' }),
+      checkpoint: () => repo.checkpoint(doc.id, 'Baseline'),
+      backupCurrent: () => repo.backupCurrent(doc.id, 'Before restoring'),
+    }[action]
+    await expect(run()).rejects.toThrow(/quota/i)
+    event.unsubscribe(full)
+    expect(await stored()).toEqual(before)
   })
 
   it('rolls back a failed save', async () => {
