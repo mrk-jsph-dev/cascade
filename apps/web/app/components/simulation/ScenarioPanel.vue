@@ -135,6 +135,14 @@ async function copySeed(): Promise<void> {
     @close="emit('close')"
   >
     <div class="flex flex-col gap-1">
+      <p
+        v-if="disabled"
+        class="pb-2 text-xs text-text-muted"
+      >
+        {{ studio.lockedElsewhere.value
+          ? 'This project is open in another tab, so its scenarios can only be changed there.'
+          : studio.narrow.value ? 'Changing scenarios needs a wider window (at least 1024 px).' : 'Editing is unavailable here.' }}
+      </p>
       <CollapsibleSection title="Scenario">
         <template #actions>
           <IconButton

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { connect, connectAsDraft, reconnect } from '~/studio/commands'
@@ -22,6 +22,10 @@ const search = ref('')
 let connectedFrom: string | null = null
 const changedEnd = computed(() => studio.reconnectEnd.value?.end)
 const editedEdge = computed(() => studio.reconnectEnd.value ? findEdge(doc.value, studio.reconnectEnd.value.edgeId) : undefined)
+let changedEdge: string | null = null
+watch(editedEdge, (edge) => {
+  if (edge) changedEdge = edge.id
+}, { immediate: true })
 const source = computed(() => (studio.connectFrom.value ? findNode(doc.value, studio.connectFrom.value) : undefined))
 const open = computed({
   get: () => source.value !== undefined || editedEdge.value !== undefined,
@@ -97,14 +101,26 @@ function chooseDraft(targetId: string): void {
 
 /**
  * After a connection is made, focus goes back to the source component on the canvas, so the next
- * key press (another C, an arrow nudge) acts from where the user started. Otherwise the dialog
- * returns focus to its opener as usual.
+ * key press (another C, an arrow nudge) acts from where the user started. Changing an end starts in
+ * the connection's popover, which is gone by then, so focus goes to the connection. Otherwise the
+ * dialog returns focus to its opener as usual.
+ *
+ * This runs when the closing animation has ended. If the user has moved on by then, for example to
+ * the new connection's popover, focus stays there: taking it back would close the popover.
  */
 function onCloseAutoFocus(event: Event): void {
-  const nodeId = connectedFrom
+  const active = globalThis.document.activeElement
+  if (active && active !== globalThis.document.body && event.target instanceof Node && !event.target.contains(active)) {
+    connectedFrom = null
+    changedEdge = null
+    event.preventDefault()
+    return
+  }
+  const target = connectedFrom ? `.vue-flow__node[data-id="${CSS.escape(connectedFrom)}"]` : changedEdge ? `.vue-flow__edge[data-id="${CSS.escape(changedEdge)}"]` : null
   connectedFrom = null
-  if (!nodeId) return
-  const element = globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"]`)
+  changedEdge = null
+  if (!target) return
+  const element = globalThis.document.querySelector<HTMLElement>(target)
   if (!element) return
   event.preventDefault()
   element.focus({ preventScroll: true })

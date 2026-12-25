@@ -25,9 +25,13 @@ const id = useId()
     :described-by="undefined"
   />
   <Tooltip v-else>
-    <TooltipTrigger as-child>
+    <!-- A disabled button takes a tap without passing it on, so the wrapper receives it instead. -->
+    <TooltipTrigger
+      as-child
+      open-on-tap
+    >
       <span
-        class="inline-flex rounded-md"
+        class="inline-flex rounded-md [&_:disabled]:pointer-events-none"
         tabindex="0"
         data-disabled-reason
       >

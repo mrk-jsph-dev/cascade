@@ -39,6 +39,7 @@ const helpId = useId()
         <Tooltip v-if="props.help">
           <!-- A 24 px target (WCAG 2.5.8) around the 14 px icon. -->
           <TooltipTrigger
+            open-on-tap
             class="grid size-6 place-items-center rounded-sm text-text-muted hover:text-text"
             :aria-label="`About ${props.label}`"
           >

@@ -25,8 +25,8 @@ export type LabFlowEdge = Edge<LabEdgeData, 'lab'>
  * A connection in the Simulation Lab. Traffic is drawn as dots moving along the path, spaced by
  * the real count of requests or messages in the displayed second: more traffic, denser dots, and
  * no dots without traffic. Failures tint the dots and the stroke. The label always states the
- * rate in text, which is what remains when motion is reduced. Draft connections are not
- * simulated: they stay dotted and say so instead of showing a rate.
+ * rate in text, which is what remains when motion is reduced. Draft connections and
+ * those of described components are not simulated: they say so instead of showing a rate.
  */
 const props = defineProps<EdgeProps<LabFlowEdge>>()
 
@@ -83,7 +83,7 @@ const breakerText = { none: '', closed: '', open: 'breaker open', halfOpen: 'bre
       data-edge-label
     >
       {{ data.label }}<span
-        v-if="data.kind === 'draft'"
+        v-if="data.kind === 'draft' || data.kind === 'uses'"
         class="text-text-muted"
       > · not simulated</span><template v-else-if="data.active">
         <span class="font-mono text-text-muted"> · {{ data.count }}/s</span>

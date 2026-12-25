@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
 import { summarizeDocument } from '@cascade/model'
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { ArchitectureTemplate } from '~/utils/templates'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -18,6 +18,13 @@ const props = defineProps<{
 }>()
 
 defineEmits<{ open: [] }>()
+
+// The gallery is prerendered, so its buttons show before the page's code runs. A click made then
+// would be lost; until the card is mounted its button is disabled, without looking different.
+const mounted = ref(false)
+onMounted(() => {
+  mounted.value = true
+})
 
 const summary = computed(() => summarizeDocument(props.template.document))
 const titleId = computed(() => `template-${props.template.id}-title`)
@@ -78,7 +85,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
         <template #default="{ describedBy }">
           <Button
             class="w-full after:absolute after:inset-0 after:content-['']"
-            :disabled="props.busy"
+            :class="{ 'disabled:opacity-100': !mounted }"
+            :disabled="props.busy || !mounted"
             :aria-describedby="describedBy"
             @click="$emit('open')"
           >

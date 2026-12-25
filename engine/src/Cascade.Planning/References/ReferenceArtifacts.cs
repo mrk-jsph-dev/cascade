@@ -23,6 +23,8 @@ internal sealed class ReferenceArtifacts
     private const string PipelineLabel = "Pipeline workflow (GitHub Actions)";
     private const string Available = "Reference to adapt; Cascade has not deployed or run it. Check it with the native tools listed in reference/README.md.";
 
+    private const string AzureOnly = "The infrastructure template covers Azure only.";
+
     private readonly CascadeDocument _document;
     private readonly Cascade.Model.Delivery _delivery;
 
@@ -46,15 +48,18 @@ internal sealed class ReferenceArtifacts
 
     public static bool IsAvailable(ArtifactStatus status) => status == ArtifactStatus.NeedsExternalValidation;
 
-    /// <summary>The readiness rows for both artifacts under <paramref name="options"/>.</summary>
-    public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options) =>
+    /// <summary>
+    /// The readiness rows for both artifacts under <paramref name="options"/>. A reason names a plan
+    /// document only when <paramref name="exportable"/>, because a blocked design has no plan documents.
+    /// </summary>
+    public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options, bool exportable = true) =>
     [
         new()
         {
             Id = InfrastructureId,
             Label = InfrastructureLabel,
             Status = InfrastructureStatus,
-            Reason = InfrastructureReason,
+            Reason = exportable || !InfrastructureReason.StartsWith(AzureOnly, StringComparison.Ordinal) ? InfrastructureReason : AzureOnly,
             Included = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus),
         },
         new()
@@ -109,7 +114,7 @@ internal sealed class ReferenceArtifacts
 
         if (target != DeliveryTarget.Azure)
         {
-            return ($"The infrastructure template covers Azure only. {PlanDocuments.Deployment} describes your {PlanLabels.Target(target)} design.", ArtifactStatus.Unsupported, []);
+            return ($"{AzureOnly} {PlanDocuments.Deployment} describes your {PlanLabels.Target(target)} design.", ArtifactStatus.Unsupported, []);
         }
 
         if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)

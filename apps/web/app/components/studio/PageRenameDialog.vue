@@ -7,7 +7,7 @@ import { Input } from '~/components/ui/input'
 
 /** Renames a page on narrow screens, where there is no tab to edit in place. */
 const props = defineProps<{ name: string }>()
-const emit = defineEmits<{ rename: [name: string] }>()
+const emit = defineEmits<{ rename: [name: string], restoreFocus: [] }>()
 const open = defineModel<boolean>('open', { required: true })
 const draft = ref(props.name)
 const renameReason = computed(() => draft.value.trim() ? undefined : 'Enter a page name.')
@@ -25,7 +25,10 @@ function save(): void {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="bg-panel sm:max-w-sm">
+    <DialogContent
+      class="bg-panel sm:max-w-sm"
+      @close-auto-focus.prevent="emit('restoreFocus')"
+    >
       <DialogHeader>
         <DialogTitle>Rename page</DialogTitle>
         <DialogDescription class="text-text-muted">

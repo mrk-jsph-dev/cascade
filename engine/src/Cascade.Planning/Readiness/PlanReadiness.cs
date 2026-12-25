@@ -117,7 +117,7 @@ public static class PlanReadiness
             Design = design,
             Exportable = exportable,
             BlockedReason = exportable ? null : "The design has blocking errors. Fix them in Design review before generating a plan.",
-            Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default),
+            Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default, exportable),
         };
     }
 

@@ -21,7 +21,10 @@
         says which connection kinds are allowed, instead of dragging between handles.
       </li>
       <li>Status is always shown as text as well as colour.</li>
-      <li>Unavailable actions stay visible, disabled, with the reason announced.</li>
+      <li>
+        Unavailable actions stay visible but disabled, and most say why. Zoom and plus or minus
+        buttons that have reached their limit do not.
+      </li>
       <li>Text meets a contrast ratio of at least 4.5:1, and form-control outlines at least 3:1.</li>
       <li>
         Animations follow your system's reduced-motion setting by default. Settings can reduce motion

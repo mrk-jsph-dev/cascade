@@ -37,15 +37,34 @@ describe('NumberStepper', () => {
     expect(current()).toBe(1)
   })
 
-  it('commits typed values on blur, snapping to the step grid and reverting invalid text', async () => {
-    const { input, current } = await mountStepper({ modelValue: 10, min: 0, max: 100, step: 5 })
-    await input().setValue('23')
-    await input().trigger('blur')
-    expect(current()).toBe(25)
+  it('commits a typed value as typed, within the bounds, and reverts invalid text', async () => {
+    const { input, current } = await mountStepper({ modelValue: 1000, min: 1, max: 5000, step: 100 })
+    for (const [typed, committed] of [['500', 500], ['42', 42], ['0', 1], ['9000', 5000], ['12.6', 13]] as const) {
+      await input().setValue(typed)
+      await input().trigger('blur')
+      expect(current()).toBe(committed)
+    }
     await input().setValue('abc')
     await input().trigger('blur')
-    expect(current()).toBe(25)
-    expect((input().element as HTMLInputElement).value).toBe('25')
+    expect(current()).toBe(13)
+    expect((input().element as HTMLInputElement).value).toBe('13')
+  })
+
+  it('keeps thousandths where the step is a fraction', async () => {
+    const { input, current } = await mountStepper({ modelValue: 0.2, min: 0, max: 100, step: 0.1 })
+    await input().trigger('keydown', { key: 'ArrowUp' })
+    expect(current()).toBe(0.3)
+    await input().setValue('0.125')
+    await input().trigger('blur')
+    expect(current()).toBe(0.125)
+  })
+
+  it('changes nothing when the field is left without typing', async () => {
+    const { input, wrapper } = await mountStepper({ modelValue: 1000, min: 1, max: 5000, step: 100 })
+    await input().trigger('focus')
+    await input().trigger('blur')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect((input().element as HTMLInputElement).value).toBe('1000')
   })
 
   it('disables the decrement button at the minimum', async () => {

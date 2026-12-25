@@ -144,6 +144,7 @@ const topFailures = computed(() => (lab.summary.value?.requests.failuresByReason
   .join(', '))
 
 const activeScenario = computed(() => doc.value?.simulation.scenarios.find(s => s.id === doc.value?.simulation.activeScenarioId))
+const sidebarButton = useTemplateRef<{ focus: () => void }>('sidebarButton')
 const settingsButton = useTemplateRef<{ $el: HTMLElement }>('settingsButton')
 const SIDEBAR_TABS = [{ id: 'results' as const, label: 'Results' }, { id: 'events' as const, label: 'Events and replay' }]
 
@@ -253,6 +254,7 @@ async function exportSummary(): Promise<void> {
           @click="exportSummary"
         />
         <IconButton
+          ref="sidebarButton"
           label="Results and events"
           :icon="PanelRight"
           controls="sim-sidebar"
@@ -450,6 +452,7 @@ async function exportSummary(): Promise<void> {
           side="right"
           :docked="docked"
           @activated="focusPanel('sim-sidebar')"
+          @restore-focus="sidebarButton?.focus()"
         >
           <div class="flex h-full min-h-0 flex-col">
             <div class="flex shrink-0 items-center gap-1 border-b border-line p-2">
