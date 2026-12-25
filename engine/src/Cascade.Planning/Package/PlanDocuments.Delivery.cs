@@ -126,6 +126,14 @@ internal sealed partial class PlanDocuments
             md.Line();
         }
 
+        // Preset build, test and audit steps run the dotnet tool, so they do nothing for other languages.
+        string[] uncovered = [.. document.Nodes.Where(n => PipelineLanguage.IsKnownOther(document, n)).Select(n => NodeName(n.Id))];
+        if (uncovered.Length > 0 && pipeline.Stages.Any(s => s.Steps.Any(t => PipelineLanguage.IsDotnetStep(t.Action))))
+        {
+            md.Heading(2, "Components the .NET steps do not cover")
+                .Paragraph($"The .NET steps do not build, test or check these: {string.Join(", ", uncovered)}. Ask how they are built and tested, and add those steps.");
+        }
+
         return md.ToString();
     }
 

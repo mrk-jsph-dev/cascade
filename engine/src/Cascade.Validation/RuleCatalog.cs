@@ -40,6 +40,7 @@ public static class RuleCatalog
         new PipelineCycleRule(),
         new DeployWithoutEnvironmentRule(),
         new ProductionWithoutApprovalRule(),
+        new TechnologyFitRule(),
         new DualWriteRule(),
         new IdempotentConsumerRule(),
         new DeadLetterRule(),

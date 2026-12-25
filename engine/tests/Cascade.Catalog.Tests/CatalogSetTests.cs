@@ -10,7 +10,8 @@ public sealed class CatalogSetTests
         CatalogSet set = CatalogSet.Embedded;
 
         Assert.Equal(set.Dependencies.CatalogVersion, set.Providers.CatalogVersion);
-        Assert.Equal("net10.0", set.Dependencies.RecommendedFramework.Id);
+        Assert.Equal("net10.0", set.Dependencies.RecommendedRuntime("dotnet").Id);
+        Assert.Equal("nodejs-26", set.Dependencies.RecommendedRuntime("node").Id);
         Assert.Contains(set.Providers.Targets, t => t.Id == "local" && t.Status == SupportStatus.Supported);
     }
 
@@ -21,7 +22,7 @@ public sealed class CatalogSetTests
 
         foreach (CatalogCategory category in catalog.Categories)
         {
-            Assert.Equal(SupportStatus.Supported, catalog.FindOption(category.DefaultOption)!.Status);
+            Assert.All(category.Defaults.Values, id => Assert.Equal(SupportStatus.Supported, catalog.FindOption(id)!.Status));
             Assert.All(catalog.Profiles, p => Assert.NotNull(p.OptionFor(category.Id)));
         }
     }
@@ -60,12 +61,44 @@ public sealed class CatalogSetTests
         };
         DependencyCatalog badDefault = embedded.Dependencies with
         {
-            Categories = [embedded.Dependencies.Categories[0] with { DefaultOption = "efcore" }, .. embedded.Dependencies.Categories.Skip(1)],
+            Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify" } }, .. embedded.Dependencies.Categories.Skip(1)],
         };
 
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(duplicateOption, embedded.Providers, embedded.Practices));
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(badDefault, embedded.Providers, embedded.Practices));
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(embedded.Dependencies, embedded.Providers with { CatalogVersion = "0.0.1" }, embedded.Practices));
+    }
+
+    [Fact]
+    public void Another_language_needs_only_catalog_entries()
+    {
+        CatalogSet embedded = CatalogSet.Embedded;
+        DependencyCatalog dependencies = embedded.Dependencies;
+        LanguageEntry language = new() { Id = "sample", Label = "Sample", Status = SupportStatus.Supported };
+        DependencyCatalog extended = dependencies with
+        {
+            Languages = [.. dependencies.Languages, language],
+            Runtimes = [.. dependencies.Runtimes, dependencies.RecommendedRuntime("node") with { Id = "sample-1", Language = "sample" }],
+            Options = [.. dependencies.Options, .. dependencies.Categories.Select(c => dependencies.FindOption(c.Defaults["node"])! with { Id = $"sample-{c.Id}", Language = "sample" })],
+            Categories = [.. dependencies.Categories.Select(c => c with { Defaults = new Dictionary<string, string>(c.Defaults) { ["sample"] = $"sample-{c.Id}" } })],
+        };
+
+        var set = new CatalogSet(extended, embedded.Providers, embedded.Practices);
+
+        Assert.Equal("sample-1", set.Dependencies.RecommendedRuntime("sample").Id);
+        CascadeDocument document = Documents.Load("ecommerce", json => json["design"]!["technologies"] = new System.Text.Json.Nodes.JsonArray(Documents.Technology("n-orders", "data-access", "sample-persistence")));
+        Assert.Equal("sample", Resolution.ComponentLanguage.Of(document, document.Nodes.Single(n => n.Id == "n-orders"), set));
+        Assert.Throws<CatalogFormatException>(() => new CatalogSet(extended with { Runtimes = dependencies.Runtimes }, embedded.Providers, embedded.Practices));
+    }
+
+    [Fact]
+    public void Support_dates_in_notes_match_the_recorded_end_of_support()
+    {
+        foreach (RuntimeEntry runtime in CatalogSet.Embedded.Dependencies.Runtimes.Where(r => r.Note.Contains("until", StringComparison.Ordinal)))
+        {
+            string date = DateOnly.Parse(runtime.SupportEnds, System.Globalization.CultureInfo.InvariantCulture).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            Assert.EndsWith($"supported until {date}.", runtime.Note, StringComparison.Ordinal);
+        }
     }
 
     [Fact]

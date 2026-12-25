@@ -683,10 +683,8 @@
           "level": "component",
           "targetId": "g39-37"
         },
-        "choice": "builtin",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       },
       {

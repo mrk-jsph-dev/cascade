@@ -15,6 +15,6 @@ public sealed record CatalogCategory
     /// <summary>Node kinds the category applies to, as document kind names.</summary>
     public required IReadOnlyList<string> AppliesTo { get; init; }
 
-    /// <summary>Option used when neither the global profile nor an override chooses one.</summary>
-    public required string DefaultOption { get; init; }
+    /// <summary>The option suggested for each supported language, by language key.</summary>
+    public required IReadOnlyDictionary<string, string> Defaults { get; init; }
 }

@@ -15,6 +15,9 @@ namespace Cascade.Catalog.Resolution;
 /// </remarks>
 public static class ProfileResolver
 {
+    /// <summary>The language profiles resolve for; the document's ecosystem setting allows only .NET.</summary>
+    private const string DotnetLanguage = "dotnet";
+
     /// <summary>Resolves profiles for the gateway, service and worker nodes, in document order.</summary>
     public static IReadOnlyList<NodeProfile> Resolve(CascadeDocument document, DependencyCatalog catalog)
     {
@@ -88,7 +91,7 @@ public static class ProfileResolver
 
         return global.LastOrDefault(o => o.Category == category.Id) is { } inherited
             ? new ResolvedOption(category.Id, inherited.Option, Provenance.Inherited)
-            : new ResolvedOption(category.Id, category.DefaultOption, Provenance.Default);
+            : new ResolvedOption(category.Id, category.Defaults[DotnetLanguage], Provenance.Default);
     }
 
     private static List<ResolvedPin> MergePins(IReadOnlyList<PackagePin> global, IReadOnlyList<PackagePin>? overrides)

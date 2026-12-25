@@ -511,7 +511,7 @@
           "level": "component",
           "targetId": "g35-11"
         },
-        "choice": "net11.0",
+        "choice": "nodejs-26",
         "decision": {
           "status": "confirmed",
           "source": "user"
@@ -524,7 +524,7 @@
           "level": "component",
           "targetId": "g35-11"
         },
-        "choice": "serilog",
+        "choice": "winston",
         "decision": {
           "status": "confirmed",
           "source": "user"
@@ -550,10 +550,8 @@
           "level": "component",
           "targetId": "g35-48"
         },
-        "choice": "serilog",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "delegated"
         }
       },
       {

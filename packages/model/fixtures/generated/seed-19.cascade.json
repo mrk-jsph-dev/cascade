@@ -484,10 +484,8 @@
           "level": "component",
           "targetId": "g19-12"
         },
-        "choice": "builtin",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       },
       {

@@ -182,10 +182,8 @@
           "level": "component",
           "targetId": "g38-20"
         },
-        "choice": "builtin",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       }
     ],

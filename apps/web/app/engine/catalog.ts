@@ -33,12 +33,14 @@ export interface CatalogCategory {
   label: string
   description: string
   appliesTo: string[]
-  defaultOption: string
+  /** Suggested option per supported language, by language id. */
+  defaults: Record<string, string>
 }
 
 export interface CatalogOption {
   id: string
   category: string
+  language: string
   label: string
   description: string
   status: SupportStatus
@@ -46,6 +48,43 @@ export interface CatalogOption {
   packages: string[]
   requires: string[]
   conflicts: string[]
+  /** Database families the option supports; absent when it does not depend on one. */
+  databases?: string[]
+  /** What the project says about the families `databases` leaves out. */
+  databasesNote?: string
+  /** The official page the option was checked against, and when. */
+  source?: string
+  verifiedOn?: string
+}
+
+export interface CatalogLanguage {
+  id: string
+  label: string
+  status: SupportStatus
+  reason?: string
+}
+
+/** A runtime release a service, worker or gateway can be written for. */
+export interface CatalogRuntime {
+  id: string
+  language: string
+  label: string
+  status: SupportStatus
+  supportEnds: string
+  note: string
+  source: string
+  verifiedOn: string
+  sdkVersion?: string
+  sdkRollForward?: string
+}
+
+/** The hosting service a target uses for one kind of component. */
+export interface HostingMapping {
+  semantics: string
+  mappingId: string
+  label: string
+  /** Languages the mapping is for; absent when it hosts any container. */
+  languages?: string[]
 }
 
 /** One choice for a described component kind, with the official page it was checked against. */
@@ -80,8 +119,8 @@ export interface TestedProfile {
 export interface DependencyCatalog {
   catalogVersion: string
   advisorySnapshotDate: string
-  targetFrameworks: Array<{ id: string, label: string, status: SupportStatus, sdkVersion: string, supportEnds: string, note: string }>
-  adapters: Array<{ id: string, label: string, status: SupportStatus, reason?: string }>
+  languages: CatalogLanguage[]
+  runtimes: CatalogRuntime[]
   categories: CatalogCategory[]
   options: CatalogOption[]
   componentChoices: ComponentChoiceGroup[]
@@ -97,7 +136,7 @@ export interface DeploymentTargetEntry {
   status: SupportStatus
   reason?: string
   requiredTransports: string[]
-  mappings: Array<{ semantics: string, mappingId: string, label: string }>
+  mappings: HostingMapping[]
 }
 
 export interface Practice {

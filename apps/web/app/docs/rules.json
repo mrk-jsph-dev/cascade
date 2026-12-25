@@ -232,6 +232,13 @@
       "rationale": "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first."
     },
     {
+      "code": "CAS-W011",
+      "title": "Technology does not fit",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A library or host made for one language cannot be used from another, and a data access library supports only some databases. The coding agent would have to guess which choice you meant."
+    },
+    {
       "code": "CAS-P001",
       "title": "Dual write",
       "scope": "practice",

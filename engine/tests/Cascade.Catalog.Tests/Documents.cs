@@ -19,6 +19,15 @@ internal static class Documents
 
     public static JsonObject Choice(string category, string option) => new() { ["category"] = category, ["option"] = option };
 
+    public static JsonObject Technology(string nodeId, string capability, string choice) => new()
+    {
+        ["id"] = $"tech-{nodeId}-{capability}",
+        ["capability"] = capability,
+        ["scope"] = new JsonObject { ["level"] = "component", ["targetId"] = nodeId },
+        ["choice"] = choice,
+        ["decision"] = new JsonObject { ["status"] = "confirmed", ["source"] = "user" },
+    };
+
     public static JsonObject Pin(string packageId, string version) => new() { ["packageId"] = packageId, ["version"] = version };
 
     public static JsonObject Override(string nodeId, JsonArray options, JsonArray? pins = null) =>

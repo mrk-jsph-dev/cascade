@@ -533,10 +533,8 @@
           "level": "component",
           "targetId": "g31-30"
         },
-        "choice": "yarp",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       },
       {

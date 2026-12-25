@@ -406,10 +406,8 @@
           "level": "component",
           "targetId": "g27-1"
         },
-        "choice": "builtin",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "unresolved"
         }
       }
     ],

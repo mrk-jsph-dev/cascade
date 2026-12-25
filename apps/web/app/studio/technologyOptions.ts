@@ -1,8 +1,10 @@
 // Which technology capabilities apply to a component and which options the verified catalog offers
-// for each. Options come only from the engine's catalog (dependency categories, target frameworks
-// and deployment targets); nothing is suggested that the catalog does not list.
+// for each. Options come only from the engine's catalog (runtimes, dependency categories and
+// deployment targets); nothing is suggested that the catalog does not list. The options of a
+// service, worker or gateway follow its language.
 import type { CapabilityGroup, CascadeDocument, Node, TechnologySelection } from '@cascade/model'
-import type { CatalogBundle, SupportStatus } from '~/engine/catalog'
+import type { CatalogBundle, CatalogOption, SupportStatus } from '~/engine/catalog'
+import { CODE_KINDS, hostingFits, languageOf } from './componentLanguage'
 import { CAPABILITY_LABEL } from './designLabels'
 
 export interface TechnologyOption {
@@ -20,8 +22,12 @@ export interface CapabilityChoices {
   options: TechnologyOption[]
   /** The option Cascade's catalog uses when nothing is chosen, shown as a hint only. */
   catalogDefault?: string
-  /** For described kinds: the date the options and their sources were last checked. */
+  /** The date the options and their sources were last checked, when the catalog records one. */
   verifiedOn?: string
+  /** The options depend on the component's language, which the design does not settle yet. */
+  needsLanguage?: boolean
+  /** Labels of catalog options left out because they are for another language, by id. */
+  otherLanguages?: ReadonlyMap<string, string>
 }
 
 /** Catalog dependency category → the design capability it chooses. */
@@ -35,8 +41,21 @@ const CATEGORY_CAPABILITY: Record<string, CapabilityGroup> = {
   cache: 'cache',
 }
 
-/** Components Cascade's .NET catalog describes code for. */
-const CODE_KINDS: ReadonlySet<Node['kind']> = new Set(['gateway', 'service', 'worker'])
+/** The oldest check date of `options`; undefined when any of them has none. */
+function oldestCheck(options: ReadonlyArray<{ verifiedOn?: string }>): string | undefined {
+  const dates = options.map(o => o.verifiedOn)
+  return dates.every(d => d !== undefined) ? dates.sort()[0] : undefined
+}
+
+const FAMILY_LABEL: Record<string, string> = { postgresql: 'PostgreSQL', sqlserver: 'SQL Server' }
+
+/** Why an option cannot be used with a database this component connects to; undefined when it can. */
+function databaseReason(option: CatalogOption, node: Node, doc: CascadeDocument | undefined): string | undefined {
+  if (!option.databases || !doc) return undefined
+  const connected = new Set(doc.edges.filter(e => e.kind === 'persistence' && e.source.nodeId === node.id).map(e => e.target.nodeId))
+  const missing = doc.nodes.flatMap(n => (n.kind === 'database' && connected.has(n.id) && !option.databases!.includes(n.spec.family) ? [n.spec.family] : []))[0]
+  return missing ? `Does not support ${FAMILY_LABEL[missing] ?? missing}. ${option.databasesNote ?? ''}`.trim() : undefined
+}
 
 function unavailable(status: SupportStatus, reason: string | undefined): string | undefined {
   if (status === 'supported' || status === 'recommended') return undefined
@@ -88,33 +107,36 @@ function relevant(capability: CapabilityGroup, node: Node, doc: CascadeDocument 
  */
 export function capabilitiesFor(node: Node, catalog: CatalogBundle, doc?: CascadeDocument): CapabilityChoices[] {
   const result: CapabilityChoices[] = []
+  const language = doc && languageOf(node, doc, catalog)
   const deps = catalog.dependencies
 
   if (CODE_KINDS.has(node.kind)) {
-    const frameworks = deps.targetFrameworks
     result.push({
       capability: 'language-framework',
       label: CAPABILITY_LABEL['language-framework'],
-      description: 'C# on .NET, from the releases in Cascade\'s catalog.',
-      options: frameworks.map(f => ({ id: f.id, label: `C# · ${f.label}`, description: f.note, disabledReason: f.status === 'blocked' ? f.note : unavailable(f.status, f.note) })),
-      catalogDefault: frameworks.find(f => f.status === 'recommended')?.id,
+      description: 'The language and runtime the component is written for. Its other options follow this choice.',
+      verifiedOn: oldestCheck(deps.runtimes),
+      options: deps.runtimes.map(r => ({ id: r.id, label: r.label, description: r.note, disabledReason: unavailable(r.status, r.note) })),
     })
   }
 
   for (const category of deps.categories) {
     const capability = CATEGORY_CAPABILITY[category.id]
     if (!capability || !category.appliesTo.includes(node.kind) || !relevant(capability, node, doc)) continue
+    const all = deps.options.filter(o => o.category === category.id)
+    const fitting = all.filter(o => o.language === language)
     result.push({
       capability,
       label: category.label,
       description: category.description,
-      options: deps.options.filter(o => o.category === category.id).map(o => ({
+      options: fitting.map(o => ({
         id: o.id,
         label: o.label,
         description: o.description,
-        disabledReason: unavailable(o.status, o.reason),
+        disabledReason: unavailable(o.status, o.reason) ?? databaseReason(o, node, doc),
       })),
-      catalogDefault: category.defaultOption,
+      otherLanguages: new Map(all.filter(o => o.language !== language).map(o => [o.id, o.label])),
+      ...(language === undefined ? { needsLanguage: true } : { catalogDefault: category.defaults[language], verifiedOn: oldestCheck(fitting) }),
     })
   }
 
@@ -132,7 +154,9 @@ export function capabilitiesFor(node: Node, catalog: CatalogBundle, doc?: Cascad
   const semantics = hostingSemantics(node)
   if (semantics) {
     const options = catalog.providers.targets.flatMap((target) => {
-      const mapping = target.mappings.find(m => m.semantics === semantics)
+      const mappings = target.mappings.filter(m => m.semantics === semantics && hostingFits(m, language))
+      // An open language says nothing about the host, so the mapping for any container describes it.
+      const mapping = (language === undefined ? mappings.find(m => !m.languages) : undefined) ?? mappings[0]
       return mapping ? [{ id: target.id, label: target.label, description: mapping.label, disabledReason: unavailable(target.status, target.reason) }] : []
     })
     if (options.length > 0) {
@@ -147,7 +171,11 @@ export function capabilitiesFor(node: Node, catalog: CatalogBundle, doc?: Cascad
 
 /** Label of a recorded choice; a value the catalog no longer lists is shown as it was stored. */
 export function choiceLabel(choices: CapabilityChoices | undefined, choice: string): string {
-  return choices?.options.find(o => o.id === choice)?.label ?? `${choice} (not in the catalog)`
+  const label = choices?.options.find(o => o.id === choice)?.label
+  if (label) return label
+  const other = choices?.otherLanguages?.get(choice)
+  if (other) return choices?.needsLanguage ? other : `${other} (for another language)`
+  return `${choice} (not in the catalog)`
 }
 
 export function selectionFor(selections: readonly TechnologySelection[], nodeId: string, capability: CapabilityGroup): TechnologySelection | undefined {
