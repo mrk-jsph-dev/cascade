@@ -267,6 +267,21 @@
       "conflicts": []
     },
     {
+      "id": "azure-service-bus-dotnet",
+      "category": "messaging",
+      "language": "dotnet",
+      "label": "Azure.Messaging.ServiceBus",
+      "description": "Microsoft's .NET client library for Azure Service Bus queues, topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": ["Azure.Messaging.ServiceBus"],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["azure-service-bus"],
+      "source": "https://learn.microsoft.com/dotnet/api/overview/azure/messaging.servicebus-readme",
+      "verifiedOn": "2026-12-25"
+    },
+    {
       "id": "google-cloud-pubsub-dotnet",
       "category": "messaging",
       "language": "dotnet",
@@ -1788,6 +1803,14 @@
       "projectUrl": "https://github.com/rabbitmq/rabbitmq-dotnet-client",
       "versions": [
         { "version": "7.3.1", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
+      ]
+    },
+    {
+      "id": "Azure.Messaging.ServiceBus",
+      "license": "MIT",
+      "projectUrl": "https://github.com/Azure/azure-sdk-for-net",
+      "versions": [
+        { "version": "7.21.0", "status": "recommended", "tfms": ["net10.0"], "requires": [], "advisories": [] }
       ]
     },
     {

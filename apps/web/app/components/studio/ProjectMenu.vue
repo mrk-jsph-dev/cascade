@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, Link, Pencil } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, History, Link, Pencil } from '@lucide/vue'
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
@@ -19,8 +19,10 @@ const props = defineProps<{
   renameReason?: string
   /** Why Duplicate and New project are unavailable, if they are. */
   copyReason?: string
+  /** Why Version history is unavailable, if it is. */
+  historyReason?: string
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], delivery: [] }>()
+const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], delivery: [], history: [] }>()
 
 const hintId = useId()
 const errorId = useId()
@@ -179,6 +181,16 @@ function onCloseAutoFocus(event: Event): void {
           @select="emit('delivery')"
         >
           <Cloud aria-hidden="true" /> Deployment and pipeline
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          :disabled="!!props.historyReason"
+          @select="emit('history')"
+        >
+          <History aria-hidden="true" />
+          <span>Version history<span
+            v-if="props.historyReason"
+            class="block text-2xs text-text-muted"
+          >{{ props.historyReason }}</span></span>
         </DropdownMenuItem>
         <DropdownMenuItem @select="emit('share')">
           <Link aria-hidden="true" /> Share link

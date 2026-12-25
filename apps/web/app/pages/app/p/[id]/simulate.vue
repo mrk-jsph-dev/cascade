@@ -578,7 +578,7 @@ async function exportSummary(): Promise<void> {
         v-else-if="state.status === 'damaged'"
         kind="error"
         title="This project could not be read"
-        description="Open it in Design to restore a valid revision or export the damaged file."
+        description="Open it in Design to restore a valid version or export the damaged file."
       >
         <template #actions>
           <Button as-child>

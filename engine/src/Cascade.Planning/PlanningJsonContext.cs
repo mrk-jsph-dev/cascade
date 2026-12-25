@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Cascade.Planning.Comparison;
 using Cascade.Planning.Package;
 using Cascade.Planning.Readiness;
 
@@ -12,4 +13,5 @@ namespace Cascade.Planning;
 [JsonSerializable(typeof(ReadinessAssessment))]
 [JsonSerializable(typeof(PackageReadiness))]
 [JsonSerializable(typeof(PlanPreview))]
+[JsonSerializable(typeof(DesignComparison))]
 public sealed partial class PlanningJsonContext : JsonSerializerContext;

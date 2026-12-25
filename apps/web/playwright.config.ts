@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import { defineConfig, devices } from '@playwright/test'
 
 // Browser tests run against the static build in .output/public, served with the generated
@@ -25,8 +26,10 @@ export default defineConfig({
   timeout: 180_000,
   // scripts/run-e2e.mjs runs the tests tagged @performance on their own, one at a time: a browser
   // running beside them would take CPU time from the frame rates and durations they measure.
-  // Ordinary tests use two workers on CI, where a browser without a GPU also draws on the CPU.
-  workers: part === 'performance' ? 1 : process.env.CI ? 2 : undefined,
+  // Ordinary tests use two workers on GitHub's runners, where a browser without a GPU also draws on
+  // the CPU, and so do screenshot comparisons in any CI environment. Other browser tests in another
+  // CI environment, such as a local container, use one worker per processor.
+  workers: part === 'performance' ? 1 : !process.env.CI ? undefined : visual || process.env.GITHUB_ACTIONS ? 2 : availableParallelism(),
   grep: part === 'performance' ? PERFORMANCE : undefined,
   grepInvert: part === 'ordinary' ? PERFORMANCE : undefined,
   reporter: [['list'], ['./tests/navigationReporter.ts']],
@@ -44,6 +47,8 @@ export default defineConfig({
     : [
         { name: 'chromium', testMatch: browserSpecs, use: { ...devices['Desktop Chrome'] } },
         { name: 'firefox', testMatch: browserSpecs, use: { ...devices['Desktop Firefox'] } },
-        { name: 'webkit', testMatch: browserSpecs, use: { ...devices['Desktop Safari'] } },
+        // With four workers on four processors and no GPU, WebKit's tests take twice as long each and
+        // some of its pages crash, so on CI it keeps two.
+        { name: 'webkit', testMatch: browserSpecs, workers: process.env.CI ? 2 : undefined, use: { ...devices['Desktop Safari'] } },
       ],
 })

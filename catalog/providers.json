@@ -35,7 +35,7 @@
         { "semantics": "worker", "mappingId": "azure-container-apps", "label": "Container Apps", "container": true },
         { "semantics": "gateway", "mappingId": "azure-container-apps-yarp", "label": "YARP on Container Apps", "languages": ["dotnet"], "container": true },
         { "semantics": "gateway", "mappingId": "azure-container-apps", "label": "Container Apps", "container": true },
-        { "semantics": "broker", "mappingId": "azure-service-bus", "label": "Service Bus" },
+        { "semantics": "broker", "mappingId": "azure-service-bus", "label": "Service Bus", "clients": ["azure-service-bus-dotnet", "azure-service-bus-js", "azure-service-bus-python", "azure-service-bus-java"] },
         { "semantics": "database:postgresql", "mappingId": "azure-postgresql-flexible", "label": "Azure Database for PostgreSQL Flexible Server" },
         { "semantics": "database:sqlserver", "mappingId": "azure-sql-database", "label": "Azure SQL Database" },
         { "semantics": "cache:redis-compatible", "mappingId": "azure-managed-redis", "label": "Azure Managed Redis" },

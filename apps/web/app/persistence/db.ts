@@ -43,7 +43,7 @@ export interface DocumentRecord {
 }
 
 /**
- * autosave: written on save, the most recent ones kept per project.
+ * autosave: the state a save replaced, the most recent ones kept per project.
  * checkpoint: named by the user, kept until deleted.
  * backup: written automatically before a migration or restore replaces the document.
  */
@@ -54,6 +54,7 @@ export interface RevisionRecord {
   projectId: string
   kind: RevisionKind
   label: string
+  /** When this state was saved (autosave), or when the revision was made. */
   savedAt: string
   schemaVersion: number
   text: string
