@@ -3,14 +3,15 @@
 // The precache list is every file of the build except the engine runtime (_framework, cached by
 // the worker on first use; its loader dotnet.js, which has no content hash, is precached so each
 // version keeps its own), pre-compressed variants (.br/.gz: the host negotiates compression for
-// the plain URL), the host configuration and the worker itself. VERSION hashes the path and content
+// the plain URL), the host configuration, the link preview picture (only other sites request it) and
+// the worker itself. VERSION hashes the path and content
 // of every listed file, so any change to the build produces a new sw.js and browsers install it.
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 const SOURCE = new URL('../service-worker/sw.js', import.meta.url)
-const EXCLUDED_FILES = new Set(['staticwebapp.config.json', 'sw.js'])
+const EXCLUDED_FILES = new Set(['staticwebapp.config.json', 'sw.js', 'social-preview.png'])
 const COMPRESSED = /\.(br|gz)$/
 const ENGINE_LOADER = '/_framework/dotnet.js'
 

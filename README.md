@@ -138,7 +138,7 @@ All settings are optional and read at build or test time.
 
 | Variable | Effect |
 |---|---|
-| `CASCADE_SITE_URL` | The site's `https` origin. Adds canonical links, `og:url` and `sitemap.xml`; without it they are left out |
+| `CASCADE_SITE_URL` | The site's `https` origin. Adds canonical links, `og:url`, the link preview image, docs breadcrumb data and `sitemap.xml`; without it they are left out |
 | `CASCADE_DEV_PAGES=1` | Includes the `/dev` pages that browser tests use. Never deploy this build |
 | `CASCADE_PRODUCTION_BUDGETS=1` | Makes `test:e2e` check the JavaScript size limits on a production build instead |
 
