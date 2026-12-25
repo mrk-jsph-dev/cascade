@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Source of public/social-preview.png, drawn by scripts/social-image.mjs. The diagram repeats the
+     landing page's example (app/landing/exampleDocument.ts); colors are the tokens of main.css. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'); font-weight: 100 900; }
+* { box-sizing: border-box; margin: 0; }
+body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #fafbf9; color: #202923; font-family: Inter; }
+.brand { position: absolute; left: 56px; top: 52px; display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 650; letter-spacing: -0.02em; }
+.brand img { width: 48px; height: 48px; }
+h1 { position: absolute; left: 56px; top: 196px; font-size: 68px; line-height: 1.04; letter-spacing: -0.035em; font-weight: 700; }
+h1 span { color: #164c36; }
+.facts { position: absolute; left: 56px; bottom: 56px; font-size: 24px; line-height: 1.4; color: #51645a; }
+.frame { position: absolute; left: 500px; top: 40px; width: 660px; height: 550px; border: 1px solid #e3e8e1; border-radius: 24px; background: #fff; }
+svg { position: absolute; inset: 0; }
+.node { position: absolute; width: 180px; height: 84px; display: grid; align-content: center; gap: 4px; padding: 0 14px; border: 1.5px solid; border-radius: 14px; }
+.node b { font-size: 17px; font-weight: 650; white-space: nowrap; color: #202923; }
+.node small { font-size: 15px; }
+.gateway { color: #56635b; background: #f2f4f2; }
+.service { color: #1f5137; background: #f4f7f4; }
+.broker { color: #86551d; background: #fdf3e3; }
+.database { color: #215a78; background: #eef5f9; }
+</style>
+</head>
+<body>
+<div class="brand"><img src="../public/icon.svg" alt="">Cascade</div>
+<h1>Map it<br>before you<br><span>vibe it.</span></h1>
+<p class="facts">Free, no account,<br>runs in your browser</p>
+<div class="frame">
+  <svg width="660" height="550" fill="none" stroke-width="2.5">
+    <defs>
+      <marker id="solid" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 9 9"><path d="M0 0 9 4.5 0 9z" fill="#7b8b81"/></marker>
+      <marker id="message" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 9 9"><path d="M0 0 9 4.5 0 9z" fill="#86551d"/></marker>
+    </defs>
+    <g stroke="#7b8b81" marker-end="url(#solid)"><path d="M208 102h32"/><path d="M330 144v66"/></g>
+    <g stroke="#86551d" stroke-dasharray="7 6"><path d="M420 102h32" marker-end="url(#message)"/><path d="M542 144v262" marker-end="url(#message)"/><path d="M542 350H346q-16 0-16 16v40" marker-end="url(#message)"/></g>
+  </svg>
+  <div class="node gateway" style="left:28px;top:60px"><b>API Gateway</b><small>Gateway</small></div>
+  <div class="node service" style="left:240px;top:60px"><b>Order Service</b><small>Service</small></div>
+  <div class="node broker" style="left:452px;top:60px"><b>Message broker</b><small>Broker</small></div>
+  <div class="node database" style="left:240px;top:210px"><b>Orders DB</b><small>Database</small></div>
+  <div class="node service" style="left:240px;top:406px"><b>Payment Service</b><small>Service</small></div>
+  <div class="node service" style="left:452px;top:406px"><b>Inventory Service</b><small>Service</small></div>
+</div>
+</body>
+</html>

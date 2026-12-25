@@ -6,9 +6,11 @@ export interface DocsPage {
   /** Route path, also the file name under app/pages/docs (`/docs/glossary` → `glossary.vue`). */
   path: string
   title: string
-  /** One sentence shown on the docs index and used as the page's meta description. */
+  /** One sentence shown on the docs index and used as the page's meta description unless `seo` replaces it. */
   summary: string
   section: DocsSection
+  /** Title and description for search results and link previews, where they should say more than the page's own heading. */
+  seo?: { title: string, description: string }
 }
 
 export type DocsSection = 'Start here' | 'Using Cascade' | 'Reference'
@@ -39,36 +41,60 @@ export const DOCS_PAGES: readonly DocsPage[] = [
     title: 'E-commerce pattern guide',
     summary: 'Follow an order through persistence, asynchronous payment and inventory work, and the design choices this example makes.',
     section: 'Using Cascade',
+    seo: {
+      title: 'E-commerce order system design: outbox, payment and inventory events',
+      description: 'How an example order system saves an order and its event together, then handles payment and stock without holding up checkout.',
+    },
   },
   {
     path: '/docs/pattern-flash-sale',
     title: 'Flash sale pattern guide',
     summary: 'Explore how rate limits, synchronous stock reservation and queued fulfilment shape a bursty checkout path.',
     section: 'Using Cascade',
+    seo: {
+      title: 'Flash sale system design: rate limits, stock reservation and queues',
+      description: 'How an example flash sale limits a burst of buyers, reserves stock during checkout and queues fulfilment for later.',
+    },
   },
   {
     path: '/docs/pattern-digital-wallet',
     title: 'Digital wallet pattern guide',
     summary: 'Trace a transfer through fraud screening and the ledger, then follow statement work through a broker.',
     section: 'Using Cascade',
+    seo: {
+      title: 'Digital wallet system design: fraud screening, ledger and events',
+      description: 'How an example wallet screens a transfer for fraud, writes the ledger and its event together, and prepares statements separately.',
+    },
   },
   {
     path: '/docs/pattern-notifications',
     title: 'Notification pattern guide',
     summary: 'See how an accepted notification moves through a queue to external providers with retries and dead-letter handling.',
     section: 'Using Cascade',
+    seo: {
+      title: 'Notification system design: queues, retries and dead-letter handling',
+      description: 'How an example notification system accepts requests first, then delivers email and SMS through a queue with retries.',
+    },
   },
   {
     path: '/docs/pattern-support-assistant',
     title: 'Support assistant pattern guide',
     summary: 'Follow a customer question through an AI agent, from article search to a confirmed ticket, with sources for each choice.',
     section: 'Using Cascade',
+    seo: {
+      title: 'AI support assistant design: article search, agent and tickets',
+      description: 'How an example AI agent answers from help articles and opens a support ticket only after the customer confirms.',
+    },
   },
   {
     path: '/docs/pattern-document-extraction',
     title: 'Document extraction pattern guide',
     summary: 'Follow a document from upload to reviewed fields, and see why the template uses fixed steps instead of an agent.',
     section: 'Using Cascade',
+    seo: {
+      title: 'AI document extraction design: fixed steps and human review',
+      description: 'How an example system extracts fields from uploaded documents with a model, checks them and lets people correct the results.',
+    },
   },
   {
     path: '/docs/supported-features',

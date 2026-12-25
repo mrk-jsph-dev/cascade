@@ -98,9 +98,16 @@ test('every docs page has one main landmark, one h1, a meta description and only
 
 test('the glossary lists terms in alphabetical order on screen', async ({ page }) => {
   await page.goto('/docs/glossary')
-  const terms = await page.getByRole('main').locator('dt').allInnerTexts()
+  const terms = await page.getByRole('main').locator('h2').allInnerTexts()
   expect(terms.length).toBeGreaterThan(20)
   expect(terms).toEqual([...terms].sort((a, b) => a.localeCompare(b, 'en')))
+})
+
+test('a link to a glossary term opens the page at that term', async ({ page }) => {
+  await page.goto('/docs/glossary#dead-letter-queue')
+  await settled(page)
+  await expect(page.getByRole('heading', { level: 2, name: 'Dead-letter queue' })).toBeInViewport()
+  await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport()
 })
 
 // /templates is included because it renders the shared SiteHeader, whose navigation is its widest content.

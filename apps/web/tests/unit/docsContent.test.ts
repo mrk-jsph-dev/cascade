@@ -62,5 +62,8 @@ describe('glossary', () => {
     expect(terms.length).toBeGreaterThan(20)
     expect(new Set(terms).size).toBe(terms.length)
     expect(terms).toEqual([...terms].sort((a, b) => a.localeCompare(b, 'en')))
+    const ids = [...source.matchAll(/, id: '([a-z0-9-]+)', definition: /g)].map(match => match[1]!)
+    expect(ids).toHaveLength(terms.length)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })

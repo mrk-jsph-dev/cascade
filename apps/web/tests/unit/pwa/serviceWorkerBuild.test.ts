@@ -25,6 +25,7 @@ const FILES: Record<string, string> = {
   '_framework/dotnet.native.wasm.br': 'compressed',
   'staticwebapp.config.json': '{}',
   'icon.svg': '<svg/>',
+  'social-preview.png': 'png',
 }
 
 let outDir: string
@@ -72,11 +73,12 @@ describe('writeServiceWorker', () => {
     expect(readFileSync(join(outDir, 'sw.js'), 'utf8')).not.toContain('__CASCADE_SW_')
   })
 
-  it('leaves out pre-compressed variants, the host configuration and the worker itself', () => {
+  it('leaves out pre-compressed variants, the host configuration, the link preview picture and the worker itself', () => {
     generator.writeServiceWorker(outDir)
     const listed = [...lists().precache, ...lists().framework]
     expect(listed.filter(path => /\.(br|gz)$/.test(path))).toEqual([])
     expect(listed).not.toContain('/staticwebapp.config.json')
+    expect(listed).not.toContain('/social-preview.png')
     expect(listed).not.toContain('/sw.js')
   })
 
