@@ -6,7 +6,11 @@ export function publicUrl(siteUrl: string, path: string): string {
   return `${siteUrl}${path === '/' ? '/' : path.replace(/\/$/, '')}`
 }
 
-/** The landing page's description of Cascade. The address is left out when the origin is unknown. */
+/**
+ * The landing page's description of Cascade. The address is left out when the origin is unknown.
+ * Google reads "free" from an offer with price 0, not from `isAccessibleForFree`. Its Rich Results
+ * Test wants two of offers, rating, category and operating system; the offer is the second here.
+ */
 export function webApplication(description: string, siteUrl: string): Record<string, unknown> {
   return {
     '@context': 'https://schema.org',
@@ -15,6 +19,7 @@ export function webApplication(description: string, siteUrl: string): Record<str
     description,
     'applicationCategory': 'DeveloperApplication',
     'isAccessibleForFree': true,
+    'offers': { '@type': 'Offer', 'price': 0 },
     ...(siteUrl ? { url: publicUrl(siteUrl, '/') } : {}),
   }
 }
