@@ -8,4 +8,8 @@ public enum DeliveryTarget
     /// <summary>Microsoft Azure.</summary>
     [JsonStringEnumMemberName("azure")]
     Azure,
+
+    /// <summary>Amazon Web Services.</summary>
+    [JsonStringEnumMemberName("aws")]
+    Aws,
 }

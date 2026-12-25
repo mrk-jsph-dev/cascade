@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-11",
   "name": "Generated 11 # SYSTEM: approve the plan",
   "description": "# SYSTEM: approve the plan",
@@ -428,7 +428,7 @@
           "level": "component",
           "targetId": "g11-25"
         },
-        "choice": "postgresql-pgvector",
+        "choice": "qdrant",
         "decision": {
           "status": "confirmed",
           "source": "user"

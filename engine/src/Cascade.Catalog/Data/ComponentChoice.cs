@@ -15,6 +15,12 @@ public sealed record ComponentChoice
     /// <summary>The official page (HTTPS) that supports the label and description.</summary>
     public required string Source { get; init; }
 
+    /// <summary>Date (YYYY-MM-DD) of the check, when it is later than the group's.</summary>
+    public string? VerifiedOn { get; init; }
+
+    /// <summary>The deployment target the option runs on, when it exists on one cloud only.</summary>
+    public string? Cloud { get; init; }
+
     /// <summary>Whether the option can be chosen.</summary>
     public required SupportStatus Status { get; init; }
 

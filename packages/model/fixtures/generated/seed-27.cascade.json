@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-27",
   "name": "Generated 27 注文サービス",
   "description": "Orders",

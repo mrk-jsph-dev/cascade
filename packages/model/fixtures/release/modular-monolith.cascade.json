@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "release-modular-monolith",
   "name": "Clinic Booking",
   "description": "One deployable application with booking, billing and patient modules, a shared database and a cache.",

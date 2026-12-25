@@ -128,7 +128,7 @@ internal sealed class TestDocument
         var doc = new JsonObject
         {
             ["format"] = "cascade.architecture",
-            ["schemaVersion"] = 4,
+            ["schemaVersion"] = 5,
             ["id"] = "01JF0000000000000000000000",
             ["name"] = "Test",
             ["description"] = "",

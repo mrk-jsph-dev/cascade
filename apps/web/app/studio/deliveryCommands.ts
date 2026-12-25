@@ -26,15 +26,35 @@ export interface HostingOption {
   label: string
   /** Whether the optional infrastructure reference can describe it. */
   inReference: boolean
+  container: boolean
+  /** Technology choices the service is not suggested for. */
+  notFor?: string[]
+  note?: string
+  source?: string
+  verifiedOn?: string
 }
 
 /** The catalog's hosting choices for `node` on `target`, matched by the component's semantics and language. */
 export function hostingOptions(node: Node, target: DeploymentTargetEntry | undefined, language?: string): HostingOption[] {
-  const semantics = hostingSemantics(node)
-  if (!semantics || !target) return []
+  // The described kinds have no variants, so the catalog keys them by kind.
+  const semantics = hostingSemantics(node) ?? node.kind
+  if (!target) return []
   return target.mappings
     .filter(mapping => mapping.semantics === semantics && hostingFits(mapping, language))
-    .map(mapping => ({ mappingId: mapping.mappingId, label: mapping.label, inReference: REFERENCE_HOSTING.includes(mapping.mappingId) }))
+    .map(({ mappingId, label, container, notFor, note, source, verifiedOn }) => ({
+      mappingId,
+      label,
+      inReference: REFERENCE_HOSTING.includes(mappingId),
+      container: container ?? false,
+      ...(notFor ? { notFor } : {}),
+      ...(note ? { note } : {}),
+      ...(source ? { source, verifiedOn } : {}),
+    }))
+}
+
+/** Ids of the hosting services that run containers; undefined without the catalog. */
+export function containerHosting(catalog: CatalogBundle | null): ReadonlySet<string> | undefined {
+  return catalog ? new Set(catalog.providers.targets.flatMap(t => t.mappings).filter(m => m.container).map(m => m.mappingId)) : undefined
 }
 
 /** Components that serve HTTP get an ingress choice; brokers, databases and caches do not. */
@@ -67,10 +87,12 @@ export function nothingUsesDotnet(doc: CascadeDocument, catalog: CatalogBundle |
 
 /**
  * The steps a new stage of `kind` starts with; a custom stage starts empty. The build, test and
- * audit presets are for .NET, so `dotnet: false` leaves them out.
+ * audit presets are for .NET, so `dotnet: false` leaves them out. A deploy stage starts with the
+ * steps of the deployment `target`, or Azure's while none is chosen.
  */
-export function presetSteps(kind: PipelineStage['kind'], newId: IdSource = createId, { dotnet = true } = {}): PipelineStep[] {
-  return PRESETS[kind].filter(action => dotnet || !DOTNET_STEPS.has(action)).map(action => ({ id: newId(), action }))
+export function presetSteps(kind: PipelineStage['kind'], newId: IdSource = createId, { dotnet = true, target }: { dotnet?: boolean, target?: DeploymentTargetEntry } = {}): PipelineStep[] {
+  const preset = kind === 'deploy' && target?.deploySteps ? target.deploySteps as PipelineStep['action'][] : PRESETS[kind]
+  return preset.filter(action => dotnet || !DOTNET_STEPS.has(action)).map(action => ({ id: newId(), action }))
 }
 
 /** Removes a stage and every reference to it from the stages that waited for it. */

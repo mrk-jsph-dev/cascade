@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-19",
   "name": "Generated 19 Payments API",
   "description": "Kundenkonto",
@@ -506,7 +506,7 @@
           "level": "component",
           "targetId": "g19-18"
         },
-        "choice": "azure-functions-dotnet-isolated",
+        "choice": "aws-lambda-dotnet10",
         "decision": {
           "status": "confirmed",
           "source": "user"

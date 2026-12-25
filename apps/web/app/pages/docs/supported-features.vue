@@ -90,19 +90,28 @@
     <h3>Deployment and pipeline</h3>
     <ul>
       <li>
-        Deployment and pipeline records where components run on Azure, the environments and the
-        GitHub Actions stages. The plan package can then include Bicep and workflow reference files
-        to adapt; Cascade does not deploy or run them.
+        Deployment and pipeline records where components run on Azure or AWS, the environments and
+        the GitHub Actions stages. The plan package can then include a workflow reference file to
+        adapt, and for Azure a Bicep one; Cascade does not deploy or run them.
       </li>
       <li>
-        It opens from the project menu. Hosting choices are Container Apps, Azure Database for
-        PostgreSQL Flexible Server, Service Bus and the other Azure services in the catalog. Each
-        choice can be decided, left open or left to the coding agent.
+        It opens from the project menu. Hosting choices are the Azure or AWS services in the
+        catalog. Each choice can be decided, left open or left to the coding agent.
+      </li>
+      <li>
+        For AWS, the catalog has a service for each kind of component except mobile apps and custom
+        components. Each one was checked on an official AWS page, and
+        <code>deployment.md</code> gives the page, the date and the limits noted there.
+      </li>
+      <li>
+        Choosing the other cloud suggests a matching service for each component. A suggestion
+        counts as decided only after you confirm it. A component without a match is named.
       </li>
       <li>
         The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
         Two optional references can be added to it: a Bicep template and a GitHub Actions workflow,
-        when every hosted service is one the template covers. They are examples to adapt:
+        when the design supports them. The template needs Azure, and every hosted service must be
+        one it covers. They are examples to adapt:
         Cascade's own tests build and lint representative examples with Bicep and actionlint, but
         Cascade has never deployed or run them. Check yours with the tools listed in their README.
       </li>
@@ -143,13 +152,17 @@
         <tr>
           <td>Serverless hosting (for example Azure Functions)</td>
           <td>
-            Not supported in Deployment and pipeline, which maps services and workers to Container Apps
-            only. A function can record Azure Functions as its hosting choice in the plan.
+            Not available for Azure in Deployment and pipeline. A function can record Azure Functions
+            as its hosting choice in the plan. For AWS, a function can run on AWS Lambda.
           </td>
         </tr>
         <tr>
-          <td>Deployment designs for AWS and Google Cloud, and pipelines on other platforms</td>
-          <td>Not available. Deployment and pipeline supports Azure and GitHub Actions only.</td>
+          <td>Deployment designs for Google Cloud, and pipelines on other platforms</td>
+          <td>Not available. Deployment and pipeline supports Azure, AWS and GitHub Actions only.</td>
+        </tr>
+        <tr>
+          <td>Infrastructure files and a ready-made deploy step for AWS</td>
+          <td>Not available. Add your own deploy command as a custom step; the plan says when one is missing.</td>
         </tr>
         <tr>
           <td>Infrastructure reference for Azure SQL Database and Azure Managed Redis</td>

@@ -4,6 +4,7 @@ import type { Delivery, DeliveryEnvironment, HostingResource, PipelineDesign, Pi
 
 export const DELIVERY_TARGET_LABEL: Record<NonNullable<Delivery['target']>, string> = {
   azure: 'Azure',
+  aws: 'AWS',
 }
 
 export const PIPELINE_PLATFORM_LABEL: Record<NonNullable<PipelineDesign['platform']>, string> = {
@@ -43,6 +44,7 @@ export const STEP_ACTION_LABEL: Record<PipelineStep['action'], string> = {
   'dotnet-test': 'Run tests (.NET)',
   'dependency-audit': 'List vulnerable packages',
   'azure-login': 'Sign in to Azure (OIDC)',
+  'aws-login': 'Sign in to AWS (OIDC)',
   'deploy-infrastructure': 'Deploy infrastructure (Bicep)',
   'run': 'Custom command',
 }

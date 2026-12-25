@@ -41,6 +41,7 @@ public static class RuleCatalog
         new DeployWithoutEnvironmentRule(),
         new ProductionWithoutApprovalRule(),
         new TechnologyFitRule(),
+        new HostingFitRule(),
         new DualWriteRule(),
         new IdempotentConsumerRule(),
         new DeadLetterRule(),

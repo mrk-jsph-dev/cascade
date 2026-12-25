@@ -107,6 +107,11 @@ internal sealed class ReferenceArtifacts
                 : "Choose Azure as the deployment target in Deployment and pipeline.");
         }
 
+        if (target != DeliveryTarget.Azure)
+        {
+            return ("The infrastructure template covers Azure only.", ArtifactStatus.Unsupported, []);
+        }
+
         if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)
         {
             return Needs("Confirm the deployment target in Deployment and pipeline.");
@@ -216,10 +221,13 @@ internal sealed class ReferenceArtifacts
             return Needs($"Replace the .NET steps in {Names(dotnetStages)}; no component uses .NET.");
         }
 
-        bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
-        if (signsIn && (_delivery.Target != DeliveryTarget.Azure || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))
+        foreach ((PipelineAction login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws) })
         {
-            return Needs($"Confirm Azure as the deployment target; {PlanLabels.StepAction(PipelineAction.AzureLogin)} uses it.");
+            bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == login));
+            if (signsIn && (_delivery.Target != cloud || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))
+            {
+                return Needs($"Confirm {PlanLabels.Target(cloud)} as the deployment target; {PlanLabels.StepAction(login)} uses it.");
+            }
         }
 
         foreach (PipelineStage stage in pipeline.Stages)
@@ -228,6 +236,11 @@ internal sealed class ReferenceArtifacts
             if (deploy < 0)
             {
                 continue;
+            }
+
+            if (_delivery.Target is { } target && target != DeliveryTarget.Azure)
+            {
+                return Needs($"Remove {PlanLabels.StepAction(PipelineAction.DeployInfrastructure)} from {stage.Name}; the template covers Azure only.");
             }
 
             if (!IsAvailable(InfrastructureStatus))

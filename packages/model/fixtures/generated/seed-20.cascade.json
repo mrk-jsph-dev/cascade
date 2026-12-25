@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-20",
   "name": "Generated 20 %%{init: {}}%%",
   "description": "注文サービス",
@@ -528,7 +528,7 @@
           "level": "component",
           "targetId": "g20-1"
         },
-        "choice": "local",
+        "choice": "azure",
         "decision": {
           "status": "confirmed",
           "source": "user"

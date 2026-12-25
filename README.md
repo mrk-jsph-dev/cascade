@@ -16,8 +16,8 @@ account and no backend, and your projects stay on your device until you export o
 - **Design review:** errors, warnings and open decisions, many with a one-step fix.
 - **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
   JSON copy of the design and an SVG diagram for each architecture page that is not empty.
-- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the design's Azure
-  hosting and pipeline support them. Cascade never deploys or runs them.
+- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the design's
+  hosting and pipeline support them. Bicep is for Azure only. Cascade never deploys or runs them.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
   replayable. They are models, not benchmarks.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
@@ -175,8 +175,8 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 - Cascade is free to use, and the site is built for the Free plan of Azure Static Web Apps. CI fails a build
   of 200 MB or more, because that plan allows 250 MB.
 - Projects live in browser storage, which a browser can clear. Export backups of work you want to keep.
-- Technology choices for services, workers and gateways cover C# on .NET and TypeScript on Node.js. Deployment references
-  cover Azure only, and the ready-made pipeline steps cover .NET only.
+- Technology choices for services, workers and gateways cover C# on .NET and TypeScript on Node.js. Deployment
+  designs cover Azure and AWS. The infrastructure reference covers Azure only, and the ready-made pipeline steps cover .NET only.
 
 | Limit | Value |
 |---|---|

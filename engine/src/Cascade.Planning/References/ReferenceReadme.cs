@@ -9,6 +9,9 @@ internal static class ReferenceReadme
     /// <summary>Validator versions that references generated from representative designs are checked with; the delivery-references workflow pins the same versions.</summary>
     public const string Validators = "Bicep CLI 0.49.2 and actionlint 1.7.12";
 
+    /// <summary>The validator for a design whose cloud has no infrastructure template.</summary>
+    private const string WorkflowValidator = "actionlint 1.7.12";
+
     /// <param name="document">The design.</param>
     /// <param name="templateParameters">Parameters of the included template; empty when it is not included.</param>
     /// <param name="pipeline">Whether the workflow is included.</param>
@@ -17,6 +20,7 @@ internal static class ReferenceReadme
     {
         bool infrastructure = templateParameters.Count > 0;
         bool signsIn = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
+        bool signsInToAws = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AwsLogin));
         var md = new M().Heading(1, "Example deployment files")
             .Paragraph($"Example deployment files for {M.Quoted(document.Name)}, to adapt to the repository and its environments. They have not been deployed or run, and contain no credentials.")
             .Heading(2, "Files");
@@ -32,7 +36,7 @@ internal static class ReferenceReadme
         }
 
         md.Line().Heading(2, "Check before use")
-            .Paragraph($"These files have not been checked. Run these first, for example with {Validators}:");
+            .Paragraph($"These files have not been checked. Run these first, for example with {(document.Design.Delivery.Target == DeliveryTarget.Aws ? WorkflowValidator : Validators)}:");
         if (infrastructure)
         {
             md.Bullet($"{M.Id("bicep build infra/main.bicep")} and {M.Id("bicep lint infra/main.bicep")}")
@@ -58,6 +62,12 @@ internal static class ReferenceReadme
             rows.Add(("AZURE_SUBSCRIPTION_ID", "Variable", "Azure subscription id."));
         }
 
+        if (signsInToAws)
+        {
+            rows.Add((WorkflowWriter.AwsRoleVariable, "Variable", "ARN of the IAM role the workflow assumes. Its trust policy should allow only this repository, and the environment or branch that deploys."));
+            rows.Add((WorkflowWriter.AwsRegionVariable, "Variable", "AWS Region to deploy to."));
+        }
+
         foreach (TemplateParameter parameter in infrastructure ? templateParameters : workflowParameters ?? [])
         {
             rows.Add((parameter.EnvironmentVariable, parameter.Secure ? "Secret" : "Variable", $"{M.Text(parameter.Description)} Template parameter {M.Id(parameter.Name)}."));
@@ -79,10 +89,18 @@ internal static class ReferenceReadme
             md.Line();
         }
 
-        md.Heading(2, "Not included")
-            .Bullet("Network isolation, firewall rules and private endpoints. The services keep their default network access until you configure it.")
-            .Bullet("Role assignments for the container apps' managed identities, and registry credentials for private images.")
-            .Bullet("Application settings, connection strings and secrets for the components.");
+        md.Heading(2, "Not included");
+        if (document.Design.Delivery.Target == DeliveryTarget.Aws)
+        {
+            md.Bullet("Infrastructure files for AWS, and the command that deploys to it unless the design has one.");
+        }
+        else
+        {
+            md.Bullet("Network isolation, firewall rules and private endpoints. The services keep their default network access until you configure it.")
+                .Bullet("Role assignments for the container apps' managed identities, and registry credentials for private images.");
+        }
+
+        md.Bullet("Application settings, connection strings and secrets for the components.");
         if (document.Nodes.Any(PlanDocuments.IsAi))
         {
             md.Bullet("The AI components of the design (model providers and gateways, vector indexes, agents and tool servers). There is no example for them here.");
@@ -95,6 +113,11 @@ internal static class ReferenceReadme
             if (signsIn)
             {
                 md.Bullet("The federated credential that lets the workflow sign in to Azure with OpenID Connect.");
+            }
+
+            if (signsInToAws)
+            {
+                md.Bullet("The IAM identity provider for GitHub, and the role and permissions the workflow needs in AWS.");
             }
         }
 

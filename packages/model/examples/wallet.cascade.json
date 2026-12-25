@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "example-wallet",
   "name": "Digital Wallet",
   "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously. The mobile app and identity provider are described for the plan; in the simulation the customers traffic source stands in for the app.",

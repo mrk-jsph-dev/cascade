@@ -152,9 +152,10 @@ test('the technology picker lists only catalog options and records the choice wi
   const picker = page.getByRole('dialog', { name: /^Hosting/ })
   await expect(picker).toBeVisible()
   await expect(picker.locator('[data-option="azure"]')).toBeEnabled()
-  const aws = picker.locator('[data-option="aws"]')
-  await expect(aws).toBeDisabled()
-  await expect(aws).toHaveAccessibleDescription(/Deployment design covers Azure only in this release\./)
+  await expect(picker.locator('[data-option="aws"]')).toBeEnabled()
+  const gcp = picker.locator('[data-option="gcp"]')
+  await expect(gcp).toBeDisabled()
+  await expect(gcp).toHaveAccessibleDescription(/Deployment design covers Azure and AWS only in this release\./)
   await expectAccessible(page, '[data-slot="popover-content"]')
 
   await page.keyboard.press('Escape')

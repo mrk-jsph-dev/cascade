@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-1",
   "name": "Generated 1 ![image](https://example.test/x.png)",
   "description": "Orders",
