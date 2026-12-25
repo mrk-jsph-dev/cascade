@@ -12,13 +12,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useCatalog } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { languageOf } from '~/studio/componentLanguage'
-import { containerHosting, hostableNodes, hostingOptions, nothingUsesDotnet, presetSteps, removeStage, setDelivery, takesIngress } from '~/studio/deliveryCommands'
+import { changeTool, containerHosting, hostableNodes, hostingOptions, needsTool, pipelineLanguages, presetSteps, removeStage, setDelivery, suggestedTool, takesIngress, toolChoices } from '~/studio/deliveryCommands'
 import {
   DELEGATED, MAX_ENVIRONMENTS, MAX_STAGES, MAX_STEPS, NO_HOSTING, PROPOSED, UNRESOLVED, dependencyCandidates, deliveryFrom, draftFrom,
   draftProblems, runsContainer, normalizeDraft, stageColumns, type DeliveryDraft,
 } from '~/studio/deliveryDraft'
 import {
-  APPROVAL_LABEL, DELIVERY_TARGET_LABEL, ENVIRONMENT_KIND_LABEL, INGRESS_LABEL, PIPELINE_PLATFORM_LABEL, STAGE_KIND_LABEL, STEP_ACTION_LABEL,
+  APPROVAL_LABEL, DELIVERY_TARGET_LABEL, ENVIRONMENT_KIND_LABEL, INGRESS_LABEL, PIPELINE_PLATFORM_LABEL, PIPELINE_TOOL_LABEL, STAGE_KIND_LABEL, STEP_ACTION_LABEL, TOOL_LANGUAGE,
+  stepLabel, type PipelineTool,
 } from '~/studio/deliveryLabels'
 import { confirmSuggestions, describeSwitch, signInCloud, stepFits, switchHosting, switchSteps, type RemovedStep } from '~/studio/targetSwitch'
 import StackedSelect from './StackedSelect.vue'
@@ -34,7 +35,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ restoreFocus: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
-const { catalog } = useCatalog()
+const { catalog, failed: catalogFailed } = useCatalog()
 const disabled = computed(() => !studio.editable.value)
 const editReason = computed(() => (disabled.value ? 'Editing is unavailable here.' : undefined))
 
@@ -66,6 +67,7 @@ watch(open, (value) => {
   stepsCloud = undefined
   leftHosting.value = {}
   removedSteps.value = []
+  pickedTool.value = undefined
   switchMessage.value = undefined
 }, { immediate: true })
 
@@ -137,7 +139,7 @@ function followCloud(): void {
     suggested: change.suggested,
     unmatched: change.unmatched,
     signInSwapped: steps.swapped,
-    removedSteps: steps.removed.filter(r => !known.has(r.step.id)).map(r => STEP_ACTION_LABEL[r.step.action]),
+    removedSteps: steps.removed.filter(r => !known.has(r.step.id)).map(r => stepLabel(r.step)),
   })
 }
 
@@ -277,25 +279,44 @@ const candidates = computed(() => (selectedStage.value ? dependencyCandidates(dr
 const stageKindOptions = Object.entries(STAGE_KIND_LABEL).map(([value, label]) => ({ value, label }))
 const stepOptions = computed(() => Object.entries(STEP_ACTION_LABEL)
   .filter(([value]) => stepFits(value as PipelineStep['action'], cloudEntry.value, catalog.value?.providers.targets ?? []))
-  .map(([value, label]) => ({ value, label })))
+  // The other .NET steps name .NET; this one needs it beside the check the other languages share.
+  .map(([value, label]) => ({ value, label: value === 'dependency-audit' ? `${label} (.NET)` : label })))
+const languages = computed(() => pipelineLanguages(doc.value, catalog.value))
+const toolOptions = computed(() => toolChoices(languages.value).map(value => ({ value, label: `${TOOL_LANGUAGE[value].label} · ${PIPELINE_TOOL_LABEL[value]}` })))
 /** A deploy stage for a cloud without a ready-made deploy step needs the user's own command. */
 const needsDeployCommand = computed(() => selectedStage.value?.kind === 'deploy' && cloudEntry.value?.deploySteps !== undefined
   && !cloudEntry.value.deploySteps.some(s => s.startsWith('deploy-')) && !selectedStage.value.steps.some(s => s.action === 'run'))
 const newStageKind = ref<PipelineStage['kind']>('build')
 const newStepAction = ref<PipelineStep['action']>('checkout')
+/** The tool picked for the next step; until one is picked, the one this stage or the pipeline uses. */
+const pickedTool = ref<PipelineTool>()
+const newStepTool = computed<string>({
+  get: () => pickedTool.value ?? suggestedTool(languages.value, [...(selectedStage.value ? [selectedStage.value] : []), ...draft.stages]),
+  set: (value) => { pickedTool.value = value as PipelineTool },
+})
 const environmentOptions = computed(() => [
   { value: NO_HOSTING, label: 'No environment' },
   ...draft.environments.map(e => ({ value: e.id, label: e.name.trim() || ENVIRONMENT_KIND_LABEL[e.kind] })),
 ])
 
+/**
+ * A new stage's steps follow the components' languages and the cloud, which only the catalog can
+ * tell. A custom stage starts empty, so it does not need the catalog.
+ */
+const addStageReason = computed(() => editReason.value
+  ?? (draft.stages.length >= MAX_STAGES ? `Use at most ${MAX_STAGES} stages.` : undefined)
+  ?? (catalog.value || newStageKind.value === 'custom'
+    ? undefined
+    : catalogFailed.value ? 'The technology catalog did not load. Reload the page to try again.' : 'Loading the technology catalog.'))
+
 function addStage(): void {
-  if (draft.stages.length >= MAX_STAGES) return
+  if (addStageReason.value) return
   const last = draft.stages.at(-1)
   const base = STAGE_KIND_LABEL[newStageKind.value]
   const taken = new Set(draft.stages.map(s => s.name.toLowerCase()))
   let name = base
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`
-  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value, createId, { dotnet: !nothingUsesDotnet(doc.value, catalog.value), target: cloudEntry.value }) }
+  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value, createId, { languages: languages.value, stages: draft.stages, target: cloudEntry.value }) }
   draft.stages.push(stage)
   selectedStageId.value = stage.id
 }
@@ -320,7 +341,12 @@ function setStageEnvironment(stage: PipelineStage, value: string): void {
 
 function addStep(stage: PipelineStage): void {
   if (stage.steps.length >= MAX_STEPS) return
-  stage.steps.push(newStepAction.value === 'run' ? { id: createId(), action: 'run', command: '' } : { id: createId(), action: newStepAction.value })
+  const action = newStepAction.value
+  stage.steps.push({ id: createId(), action, ...(action === 'run' ? { command: '' } : {}), ...(needsTool(action) ? { tool: newStepTool.value as PipelineTool } : {}) })
+}
+
+function setTool(stage: PipelineStage, step: PipelineStep, value: string): void {
+  stage.steps = changeTool(stage.steps, step.id, value as PipelineTool)
 }
 
 function moveStep(stage: PipelineStage, index: number, by: -1 | 1): void {
@@ -744,13 +770,13 @@ function apply(): void {
                   </div>
                   <DisabledReason
                     v-slot="{ describedBy }"
-                    :reason="editReason ?? (draft.stages.length >= MAX_STAGES ? `Use at most ${MAX_STAGES} stages.` : undefined)"
+                    :reason="addStageReason"
                   >
                     <Button
                       variant="outline"
                       size="sm"
                       class="h-9"
-                      :disabled="disabled || draft.stages.length >= MAX_STAGES"
+                      :disabled="!!addStageReason"
                       :aria-describedby="describedBy"
                       data-testid="add-stage"
                       @click="addStage"
@@ -929,29 +955,37 @@ function apply(): void {
                       class="grid min-w-0 gap-2 rounded-lg border border-line bg-panel p-2"
                     >
                       <div class="flex min-w-0 items-center gap-1">
-                        <span class="min-w-0 flex-1 text-sm text-text [overflow-wrap:anywhere]">{{ STEP_ACTION_LABEL[step.action] }}</span>
+                        <span class="min-w-0 flex-1 text-sm text-text [overflow-wrap:anywhere]">{{ stepLabel(step) }}</span>
                         <IconButton
-                          :label="`Move ${STEP_ACTION_LABEL[step.action]} up`"
+                          :label="`Move ${stepLabel(step)} up`"
                           :icon="ArrowUp"
                           size="icon-sm"
                           :disabled-reason="editReason ?? (index === 0 ? 'Already first.' : undefined)"
                           @click="moveStep(selectedStage, index, -1)"
                         />
                         <IconButton
-                          :label="`Move ${STEP_ACTION_LABEL[step.action]} down`"
+                          :label="`Move ${stepLabel(step)} down`"
                           :icon="ArrowDown"
                           size="icon-sm"
                           :disabled-reason="editReason ?? (index === selectedStage.steps.length - 1 ? 'Already last.' : undefined)"
                           @click="moveStep(selectedStage, index, 1)"
                         />
                         <IconButton
-                          :label="`Remove ${STEP_ACTION_LABEL[step.action]}`"
+                          :label="`Remove ${stepLabel(step)}`"
                           :icon="Trash2"
                           size="icon-sm"
                           :disabled-reason="editReason"
                           @click="selectedStage.steps = selectedStage.steps.filter(s => s.id !== step.id)"
                         />
                       </div>
+                      <StackedSelect
+                        v-if="step.tool"
+                        :model-value="step.tool"
+                        label="Tool"
+                        :options="toolOptions"
+                        :disabled="disabled"
+                        @update:model-value="setTool(selectedStage, step, $event)"
+                      />
                       <div
                         v-if="step.action === 'run'"
                         class="grid min-w-0 gap-1"
@@ -983,11 +1017,22 @@ function apply(): void {
                     No steps yet.
                   </p>
                   <div class="flex flex-wrap items-end gap-2">
-                    <div class="min-w-0 flex-1">
+                    <div class="min-w-36 flex-1">
                       <StackedSelect
                         v-model="newStepAction"
                         label="New step"
                         :options="stepOptions"
+                        :disabled="disabled"
+                      />
+                    </div>
+                    <div
+                      v-if="needsTool(newStepAction)"
+                      class="min-w-36 flex-1"
+                    >
+                      <StackedSelect
+                        v-model="newStepTool"
+                        label="Tool"
+                        :options="toolOptions"
                         :disabled="disabled"
                       />
                     </div>

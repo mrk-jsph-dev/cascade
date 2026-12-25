@@ -1,3 +1,4 @@
+using Cascade.Planning.Labels;
 using Cascade.Planning.Package;
 using M = Cascade.Planning.Package.MarkdownText;
 
@@ -49,6 +50,11 @@ internal static class ReferenceReadme
         }
 
         md.Line();
+        if (pipeline)
+        {
+            WriteExpectations(md, document.Design.Delivery.Pipeline);
+        }
+
         var rows = new List<(string Variable, string Source, string Description)>();
         if (pipeline && workflowParameters is not null)
         {
@@ -122,5 +128,26 @@ internal static class ReferenceReadme
         }
 
         return md.ToString();
+    }
+
+    // The shared steps run a tool's usual commands, which work only when the repository is laid out for them.
+    private static void WriteExpectations(M md, PipelineDesign pipeline)
+    {
+        ILookup<PipelineTool, PipelineAction> used = pipeline.Stages.SelectMany(s => s.Steps)
+            .Where(t => t.Tool is not null && PipelineLanguage.NeedsTool(t.Action))
+            .ToLookup(t => t.Tool!.Value, t => t.Action);
+        if (used.Count == 0)
+        {
+            return;
+        }
+
+        md.Heading(2, "What the build steps expect")
+            .Paragraph("The commands run in the repository's root folder. For a project in another folder, set the working directory of its steps.");
+        foreach (IGrouping<PipelineTool, PipelineAction> tool in used.OrderBy(g => g.Key))
+        {
+            md.Bullet($"{PipelineLanguage.Label(PipelineLanguage.Of(tool.Key))} with {PlanLabels.Tool(tool.Key)}: {string.Join(" ", ToolCommands.Expectations(tool.Key, tool.ToHashSet()))}");
+        }
+
+        md.Line();
     }
 }

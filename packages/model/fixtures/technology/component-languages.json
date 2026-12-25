@@ -322,6 +322,121 @@
       "misfits": [
         "Order Service has choices for .NET, Node.js and Python, but no language is chosen."
       ]
+    },
+    {
+      "name": "a Java runtime with fitting choices",
+      "node": "n-orders",
+      "databaseFamily": "sqlserver",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "java-25"
+        },
+        {
+          "capability": "api-communication",
+          "choice": "spring-boot"
+        },
+        {
+          "capability": "data-access",
+          "choice": "spring-data-jpa"
+        }
+      ],
+      "language": "java",
+      "misfits": []
+    },
+    {
+      "name": "no runtime, but a Java option",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "quarkus"
+        }
+      ],
+      "language": "java",
+      "misfits": []
+    },
+    {
+      "name": "EF Core on a Java component",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "java-25"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        }
+      ],
+      "language": "java",
+      "misfits": [
+        "EF Core is for .NET, but Order Service uses Java."
+      ]
+    },
+    {
+      "name": "jOOQ with SQL Server",
+      "node": "n-orders",
+      "databaseFamily": "sqlserver",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "java-25"
+        },
+        {
+          "capability": "data-access",
+          "choice": "jooq"
+        }
+      ],
+      "language": "java",
+      "misfits": [
+        "jOOQ 3 does not support SQL Server, which Order Service connects to. jOOQ's support matrix lists SQL Server for its commercial editions only."
+      ]
+    },
+    {
+      "name": "YARP hosting for a Java gateway",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "java-25"
+        }
+      ],
+      "hosting": "azure-container-apps-yarp",
+      "language": "java",
+      "misfits": [
+        "YARP on Container Apps is for .NET, but API Gateway uses Java."
+      ]
+    },
+    {
+      "name": "options of four languages and no runtime",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "fastify"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        },
+        {
+          "capability": "validation",
+          "choice": "pydantic"
+        },
+        {
+          "capability": "observability",
+          "choice": "logback"
+        }
+      ],
+      "language": null,
+      "misfits": [
+        "Order Service has choices for .NET, Node.js, Java and Python, but no language is chosen."
+      ]
     }
   ]
 }

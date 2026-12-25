@@ -113,6 +113,8 @@ const DESIGNS = [
   ...SEEDS.map(seed => ({ seed, file: join(GENERATED, `${seed}.cascade.json`) })),
   { seed: 'node-services', file: join(REPO, 'packages/model/fixtures/readiness/node-services.cascade.json') },
   { seed: 'python-services', file: join(REPO, 'packages/model/fixtures/readiness/python-services.cascade.json') },
+  { seed: 'java-services', file: join(REPO, 'packages/model/fixtures/readiness/java-services.cascade.json') },
+  { seed: 'shared-steps', file: join(REPO, 'packages/model/fixtures/readiness/shared-steps.cascade.json') },
   { seed: 'ai-assistant', file: join(REPO, 'packages/model/fixtures/readiness/ai-assistant.cascade.json') },
 ]
 

@@ -25,6 +25,22 @@ public enum PipelineAction
     [JsonStringEnumMemberName("dependency-audit")]
     DependencyAudit,
 
+    /// <summary>Installs the language runtime a <see cref="PipelineTool"/> needs.</summary>
+    [JsonStringEnumMemberName("setup-runtime")]
+    SetupRuntime,
+
+    /// <summary>Installs the dependencies and builds with a <see cref="PipelineTool"/>.</summary>
+    [JsonStringEnumMemberName("build")]
+    Build,
+
+    /// <summary>Runs the tests with a <see cref="PipelineTool"/>.</summary>
+    [JsonStringEnumMemberName("test")]
+    Test,
+
+    /// <summary>Checks a <see cref="PipelineTool"/>'s dependencies for known vulnerabilities.</summary>
+    [JsonStringEnumMemberName("audit")]
+    Audit,
+
     /// <summary>Signs in to Azure with OpenID Connect.</summary>
     [JsonStringEnumMemberName("azure-login")]
     AzureLogin,

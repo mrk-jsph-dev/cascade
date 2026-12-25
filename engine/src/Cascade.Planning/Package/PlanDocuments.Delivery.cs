@@ -172,7 +172,7 @@ internal sealed partial class PlanDocuments
                 for (int i = 0; i < stage.Steps.Count; i++)
                 {
                     PipelineStep step = stage.Steps[i];
-                    string label = step.Name is { } name ? $"{M.Text(name)} ({PlanLabels.StepAction(step.Action)})" : PlanLabels.StepAction(step.Action);
+                    string label = step.Name is { } name ? $"{M.Text(name)} ({PlanLabels.Step(step.Action, step.Tool)})" : PlanLabels.Step(step.Action, step.Tool);
                     string command = step.Action == PipelineAction.Run && step.Command is { } c ? $": {M.Text(c)} (the designer's command; not verified)" : string.Empty;
                     md.Line(Invariant($"  {i + 1}. {label}{command}"));
                 }
@@ -190,16 +190,46 @@ internal sealed partial class PlanDocuments
                 .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to AWS, and add that step.");
         }
 
-        // Preset build, test and audit steps run the dotnet tool, so they do nothing for other languages.
-        string[] uncovered = [.. document.Nodes.Where(n => PipelineLanguage.IsKnownOther(document, n)).Select(n => NodeName(n.Id))];
-        if (uncovered.Length > 0 && pipeline.Stages.Any(s => s.Steps.Any(t => PipelineLanguage.IsDotnetStep(t.Action))))
+        // A ready-made step runs one language's tools, so it does nothing for components in another.
+        string[] uncovered = [.. PipelineLanguage.Uncovered(document).Select(n => NodeName(n.Id))];
+        if (uncovered.Length > 0)
         {
-            md.Heading(2, "Components the .NET steps do not cover")
-                .Paragraph($"The .NET steps do not build, test or check these: {string.Join(", ", uncovered)}. Ask how they are built and tested, and add those steps.");
+            string languages = Series([.. PipelineLanguage.InPipeline(document).Select(PipelineLanguage.Label)]);
+            md.Heading(2, $"Components the {languages} steps do not cover")
+                .Paragraph($"The {languages} steps do not build, test or check these: {string.Join(", ", uncovered)}. Ask how they are built and tested, and add those steps.");
         }
 
+        WriteRuntimeVersions(md);
         return md.ToString();
     }
+
+    // One setup step installs one version per language, which some components may not have recorded.
+    private void WriteRuntimeVersions(M md)
+    {
+        string[] installed = [.. DeliveryDesign.Pipeline.Stages.SelectMany(s => s.Steps)
+            .Where(t => t.Action == PipelineAction.SetupRuntime).Select(PipelineLanguage.Of).OfType<string>().Distinct(StringComparer.Ordinal)];
+        foreach (string language in installed)
+        {
+            IReadOnlyList<(RuntimeEntry Runtime, IReadOnlyList<Node> Nodes)> recorded = PipelineLanguage.Recorded(document, language);
+            if (recorded.Count < 2)
+            {
+                continue;
+            }
+
+            md.Heading(2, $"More than one {PipelineLanguage.Label(language)} version")
+                .Paragraph($"The setup step is for {recorded[0].Runtime.Label}, the newest version recorded. Ask whether the other components move to it or need their own steps.");
+            foreach ((RuntimeEntry runtime, IReadOnlyList<Node> nodes) in recorded)
+            {
+                md.Bullet($"{runtime.Label}: {string.Join(", ", nodes.Select(n => NodeName(n.Id)))}");
+            }
+
+            md.Line();
+        }
+    }
+
+    // "A", "A and B", or "A, B and C".
+    private static string Series(IReadOnlyList<string> items) =>
+        items.Count == 1 ? items[0] : $"{string.Join(", ", items.SkipLast(1))} and {items[^1]}";
 
     private string StageName(string id) =>
         DeliveryDesign.Pipeline.Stages.FirstOrDefault(s => s.Id == id) is { } stage ? M.Text(stage.Name) : "a stage that is no longer in the design";

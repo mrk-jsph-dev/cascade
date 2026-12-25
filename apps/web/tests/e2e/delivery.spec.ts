@@ -116,6 +116,83 @@ test('the pipeline flow adds a stage after the last one and only offers acyclic 
   await expectAccessible(page)
 })
 
+const readiness = (name: string) => JSON.parse(readFileSync(join(REPO, `packages/model/fixtures/readiness/${name}.cascade.json`), 'utf8')) as ReturnType<typeof fixture>
+
+async function pick(page: Page, scope: Locator, label: string, option: string): Promise<void> {
+  await scope.getByRole('combobox', { name: label, exact: true }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
+for (const width of [1440, 850, 320] as const) {
+  test(`stages get the steps of the design's languages and their tool can be changed at ${width} px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 })
+    await importDocument(page, readiness('java-services'))
+    await openDelivery(page)
+    await delivery(page).getByRole('tab', { name: 'Pipeline' }).click()
+    await delivery(page).getByTestId('add-stage').click()
+    const stage = delivery(page).getByRole('complementary')
+    await expect(stage.getByRole('heading', { name: 'Build 2' })).toBeVisible()
+    const steps = stage.getByRole('region', { name: 'Steps' }).getByRole('listitem')
+    await expect(steps).toHaveCount(3)
+    await expect(steps.nth(1)).toContainText('Set up runtime (Java, Maven)')
+    await expect(steps.nth(2)).toContainText('Build (Java, Maven)')
+
+    // The setup step follows the build step's tool, or the job would lack that tool.
+    await pick(page, steps.nth(2), 'Tool', 'Java · Gradle')
+    await expect(steps.nth(1)).toContainText('Set up runtime (Java, Gradle)')
+    await expect(steps.nth(2)).toContainText('Build (Java, Gradle)')
+
+    await pick(page, stage, 'New step', 'Check dependencies')
+    const add = stage.getByRole('button', { name: 'Add', exact: true })
+    await expect(add).toBeEnabled()
+    await add.click()
+    await expect(steps.nth(3)).toContainText('Check dependencies (Java, Gradle)')
+    await steps.nth(3).scrollIntoViewIfNeeded()
+    await settle(page)
+    await page.screenshot({ path: info.outputPath(`shared-steps-${width}.png`) })
+    await expectNoOverflow(page, delivery(page))
+    await expectAccessible(page)
+    await delivery(page).getByTestId('delivery-apply').click()
+    await expect(delivery(page)).toBeHidden()
+
+    await openDelivery(page)
+    await delivery(page).getByRole('tab', { name: 'Pipeline' }).click()
+    await delivery(page).getByRole('button', { name: /^Build 2/ }).click()
+    await expect(steps.nth(2)).toContainText('Build (Java, Gradle)')
+  })
+}
+
+test('without the catalog, only a custom stage can be added, and the reason is given', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // The engine's worker fails to start. WebKit does not let a test block requests made inside a worker.
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(_url: string | URL, options?: WorkerOptions) { super('/missing-worker.js', options) }
+    }
+  })
+  await importDocument(page, readiness('java-services'))
+  await openDelivery(page)
+  await delivery(page).getByRole('tab', { name: 'Pipeline' }).click()
+  const add = delivery(page).getByTestId('add-stage')
+  await expect(add).toHaveAccessibleDescription('The technology catalog did not load. Reload the page to try again.', { timeout: 60_000 })
+  await expect(add).toBeDisabled()
+  await pick(page, delivery(page), 'New stage', 'Custom')
+  await add.click()
+  await expect(delivery(page).getByRole('complementary').getByRole('heading', { name: 'Custom' })).toBeVisible()
+})
+
+test('a design without a recorded language still starts with the .NET steps', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await importDocument(page, fixture())
+  await openDelivery(page)
+  await delivery(page).getByRole('tab', { name: 'Pipeline' }).click()
+  await delivery(page).getByTestId('add-stage').click()
+  const stage = delivery(page).getByRole('complementary')
+  await expect(stage.getByRole('region', { name: 'Steps' }).getByRole('listitem')).toContainText(['Check out code', 'Set up .NET', 'Build (.NET)'])
+  await stage.getByRole('combobox', { name: 'New step', exact: true }).click()
+  await expect(page.getByRole('option', { name: 'List vulnerable packages (.NET)', exact: true })).toBeVisible()
+})
+
 test('the export includes the opted-in references, byte-identical to the CLI', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 900 })

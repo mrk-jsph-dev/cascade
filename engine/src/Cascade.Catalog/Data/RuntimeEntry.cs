@@ -1,6 +1,6 @@
 namespace Cascade.Catalog.Data;
 
-/// <summary>A runtime release a component can be written for, such as .NET 10, Node.js 26 or Python 3.15.</summary>
+/// <summary>A runtime release a component can be written for, such as .NET 10, Node.js 26, Python 3.15 or Java 25.</summary>
 public sealed record RuntimeEntry
 {
     /// <summary>Stable identifier, stored as the design's language and framework choice.</summary>
@@ -26,6 +26,9 @@ public sealed record RuntimeEntry
 
     /// <summary>Date (YYYY-MM-DD) the entry was last checked against <see cref="Source"/>.</summary>
     public required string VerifiedOn { get; init; }
+
+    /// <summary>The version a pipeline's setup step installs; every language except .NET has one.</summary>
+    public string? SetupVersion { get; init; }
 
     /// <summary>.NET only: SDK version for global.json.</summary>
     public string? SdkVersion { get; init; }

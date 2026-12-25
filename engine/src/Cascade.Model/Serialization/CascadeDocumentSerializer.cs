@@ -124,6 +124,7 @@ public static class CascadeDocumentSerializer
         options.Converters.Add(new JsonStringEnumConverter<IngressExposure>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelineAction>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelinePlatform>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<PipelineTool>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelineStageKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerDelivery>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerOrdering>(namingPolicy: null, allowIntegerValues: false));

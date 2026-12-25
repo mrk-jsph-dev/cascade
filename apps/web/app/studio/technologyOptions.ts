@@ -116,7 +116,8 @@ export function capabilitiesFor(node: Node, catalog: CatalogBundle, doc?: Cascad
       label: CAPABILITY_LABEL['language-framework'],
       description: 'The language and runtime the component is written for. Its other options follow this choice.',
       verifiedOn: oldestCheck(deps.runtimes),
-      options: deps.runtimes.map(r => ({ id: r.id, label: r.label, description: r.note, disabledReason: unavailable(r.status, r.note) })),
+      // Each language's recommended version comes first, so every language shows before older versions.
+      options: [...deps.runtimes.filter(r => r.status === 'recommended'), ...deps.runtimes.filter(r => r.status !== 'recommended')].map(r => ({ id: r.id, label: r.label, description: r.note, disabledReason: unavailable(r.status, r.note) })),
     })
   }
 
