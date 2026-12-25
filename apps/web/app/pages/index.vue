@@ -19,10 +19,9 @@ import {
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
 
-usePageSeo({
-  title: 'Cascade: map your software architecture and generate a technical plan',
-  description: 'Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.',
-})
+const description = 'Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.'
+usePageSeo({ title: 'Cascade: map your software architecture and generate a technical plan', description })
+useStructuredData(webApplication(description, useRuntimeConfig().public.siteUrl))
 // `?` lists the current page's shortcuts; this page has none, so the sheet stays closed here.
 definePageMeta({ shortcutSheet: false })
 
