@@ -4,6 +4,7 @@
 // have requests in flight. At most one simulation runs at a time: starting one cancels the other.
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
 import type { CatalogBundle } from './catalog'
+import type { DesignComparison } from './comparison'
 import { NO_REFERENCES, type ArchiveBytes, type PlanPreview, type PlanReferences } from './plan'
 import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type SimulationSummary, type SliceStatus, type ValidationReport } from './protocol'
 
@@ -121,6 +122,11 @@ class EngineClient {
     return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), references }))
   }
 
+  /** What differs between two versions of a design. */
+  compare(before: CascadeDocument, after: CascadeDocument): Promise<DesignComparison> {
+    return this.request<DesignComparison>(requestId => ({ type: 'compare', requestId, before: serializeDocument(before), after: serializeDocument(after) }))
+  }
+
   /** One page drawn as an SVG, by the same renderer as the plan package's diagrams. */
   pageSvg(doc: CascadeDocument, pageId: string): Promise<string> {
     return this.request<string>(requestId => ({ type: 'page.svg', requestId, document: serializeDocument(doc), pageId }))
@@ -234,6 +240,9 @@ class EngineClient {
         break
       case 'plan.archive':
         this.settle(message.requestId, { bytes: message.archive, sha256: message.sha256 } satisfies ArchiveBytes)
+        break
+      case 'compare':
+        this.settle(message.requestId, message.comparison)
         break
       case 'page.svg':
         this.settle(message.requestId, message.svg)

@@ -21,9 +21,9 @@ const REMINDER_SNOOZE_KEY: keyof Settings = 'backupReminderSnooze'
 export const MAX_BACKUP_REVISIONS = 10
 
 /**
- * Minimum time between autosave revisions. Saves happen after every pause in editing, so keeping a
- * revision per save would make the ring cover only seconds; spacing them makes 20 revisions span
- * well over an hour of work.
+ * Minimum age of the newest autosave revision before another is added. Saves happen after every
+ * pause in editing, so keeping a revision per save would make the ring cover only seconds; spacing
+ * them makes 20 revisions span well over an hour of work.
  */
 export const AUTOSAVE_REVISION_INTERVAL_MS = 5 * 60_000
 
@@ -34,6 +34,17 @@ export type OpenResult
     | { status: 'missing' }
     /** The stored document failed validation; `recoverable` is the newest revision that passes. */
     | { status: 'damaged', error: ImportError, recoverable: RevisionRecord | null }
+
+/** A stored revision as the version list shows it: everything but the document text. */
+export type VersionSummary = Omit<RevisionRecord, 'id' | 'text'> & {
+  id: number
+  /** UTF-8 size of the document text. */
+  sizeBytes: number
+}
+
+export type VersionDocument
+  = | { ok: true, document: CascadeDocument }
+    | { ok: false, error: ImportError }
 
 export type ImportProjectResult
   = | { ok: true, project: ProjectRecord, migratedFrom: number | null, idChanged: boolean }
@@ -105,6 +116,10 @@ function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
 export function suffixedName(name: string, suffix: string): string {
   const room = MAX_NAME_LENGTH - suffix.length
   return `${name.length > room ? `${name.slice(0, room - 1).trimEnd()}…` : name}${suffix}`
+}
+
+function versionName(label: string): string {
+  return label.trim().slice(0, MAX_NAME_LENGTH).trimEnd() || 'Saved version'
 }
 
 export class ProjectRepository {
@@ -184,8 +199,9 @@ export class ProjectRepository {
 
   /**
    * Saves `document` as the project's current version. `document.updatedAt` is stored as given;
-   * callers set it when the content changes. An autosave revision is added when the newest one is
-   * older than AUTOSAVE_REVISION_INTERVAL_MS.
+   * callers set it when the content changes. The version it replaces becomes an autosave revision
+   * when the newest one is older than AUTOSAVE_REVISION_INTERVAL_MS, so the last state before a
+   * break in editing is kept however long the break was.
    */
   async save(document: CascadeDocument): Promise<ProjectRecord> {
     return this.write(document, { autosave: true })
@@ -197,21 +213,65 @@ export class ProjectRepository {
     const project = await this.db.projects.get(projectId)
     if (!record || !project) throw new Error(`Project ${projectId} does not exist.`)
     const revision: RevisionRecord = {
-      projectId, kind: 'checkpoint', label: label.trim().slice(0, MAX_NAME_LENGTH) || 'Checkpoint',
+      projectId, kind: 'checkpoint', label: versionName(label),
       savedAt: timestamp(this.now()), schemaVersion: project.schemaVersion, text: record.text,
     }
     revision.id = await this.db.revisions.add(revision)
     return revision
   }
 
-  /** Revisions of a project, newest first. */
+  /**
+   * The project's revisions without their text, most recent state first. An autosave revision
+   * carries the time its state was saved, which is earlier than when the revision was added.
+   */
+  async versions(projectId: string): Promise<VersionSummary[]> {
+    const versions: VersionSummary[] = []
+    await this.db.revisions.where('projectId').equals(projectId).each(({ text, ...revision }) => {
+      versions.push({ ...revision, id: revision.id!, sizeBytes: utf8Length(text) })
+    })
+    return versions.sort((a, b) => b.savedAt.localeCompare(a.savedAt) || b.id - a.id)
+  }
+
+  /** One revision's document, validated like an import and upgraded in memory; nothing is written. */
+  async readVersion(revisionId: number): Promise<VersionDocument> {
+    const revision = await this.db.revisions.get(revisionId)
+    if (!revision) throw new Error('This version no longer exists.')
+    const result = await importDocument(revision.text)
+    return result.ok ? { ok: true, document: result.document } : result
+  }
+
+  /** Names a revision. It becomes a checkpoint, so an automatic one is no longer pruned. */
+  async nameVersion(revisionId: number, label: string): Promise<void> {
+    const updated = await this.db.revisions.update(revisionId, { kind: 'checkpoint', label: versionName(label) })
+    // Dexie reports 0 for a missing record and for one that already had these values.
+    if (updated === 0 && !(await this.db.revisions.get(revisionId))) throw new Error('This version no longer exists.')
+  }
+
+  async deleteVersion(revisionId: number): Promise<void> {
+    await this.db.revisions.delete(revisionId)
+  }
+
+  /** Keeps the stored document as a backup revision, before an open project is replaced by a restore. */
+  async backupCurrent(projectId: string, label: string): Promise<void> {
+    const { projects, documents, revisions } = this.db
+    await this.db.transaction('rw', [projects, documents, revisions], async () => {
+      const [project, record] = await Promise.all([projects.get(projectId), documents.get(projectId)])
+      if (!project || !record) throw new Error(`Project ${projectId} does not exist.`)
+      await revisions.add({ projectId, kind: 'backup', label, savedAt: timestamp(this.now()), schemaVersion: project.schemaVersion, text: record.text })
+      await this.prune(projectId, 'backup', MAX_BACKUP_REVISIONS)
+    })
+  }
+
+  /** Revisions of a project, last added first. */
   async revisions(projectId: string): Promise<RevisionRecord[]> {
     const revisions = await this.db.revisions.where('projectId').equals(projectId).toArray()
     return revisions.sort((a, b) => (b.id ?? 0) - (a.id ?? 0))
   }
 
   /**
-   * Replaces the current document with a revision. The current text is kept as a backup revision
+   * Replaces the stored document with a revision, for a project that cannot be opened. An open
+   * project is restored through its document store instead (see studio/versionHistory), because its
+   * next autosave would overwrite what this writes. The current text is kept as a backup revision
    * first (when it exists), so a restore can itself be undone.
    */
   async restore(revisionId: number): Promise<{ ok: true, document: CascadeDocument } | { ok: false, error: ImportError }> {
@@ -402,17 +462,23 @@ export class ProjectRepository {
         await revisions.add({ projectId: project.id, kind: 'backup', savedAt, ...options.backup })
         await this.prune(project.id, 'backup', MAX_BACKUP_REVISIONS)
       }
+      if (options.autosave) {
+        const replaced = await documents.get(project.id)
+        if (replaced && replaced.text !== text && await this.autosaveDue(project.id, replaced.text)) {
+          await revisions.add({ projectId: project.id, kind: 'autosave', label: 'Autosave', savedAt: replaced.savedAt, schemaVersion: existing.schemaVersion, text: replaced.text })
+          await this.prune(project.id, 'autosave', MAX_AUTOSAVE_REVISIONS)
+        }
+      }
       await projects.put(project)
       await documents.put({ projectId: project.id, text, savedAt })
-      if (options.autosave && await this.autosaveDue(project.id)) {
-        await revisions.add({ projectId: project.id, kind: 'autosave', label: 'Autosave', savedAt, schemaVersion: project.schemaVersion, text })
-        await this.prune(project.id, 'autosave', MAX_AUTOSAVE_REVISIONS)
-      }
     })
     return project
   }
 
-  private async autosaveDue(projectId: string): Promise<boolean> {
+  /** Whether `text`, about to be replaced, should be kept: not just after another one, nor twice. */
+  private async autosaveDue(projectId: string, text: string): Promise<boolean> {
+    const latest = await this.db.revisions.where('projectId').equals(projectId).last()
+    if (latest?.text === text) return false
     const newest = await this.db.revisions.where('[projectId+kind]').equals([projectId, 'autosave']).last()
     return !newest || this.now().getTime() - Date.parse(newest.savedAt) >= AUTOSAVE_REVISION_INTERVAL_MS
   }

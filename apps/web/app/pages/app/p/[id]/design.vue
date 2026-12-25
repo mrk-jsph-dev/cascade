@@ -34,6 +34,7 @@ const ConnectionPopover = lazyDialog('The connection editor', () => import('~/co
 const DeliveryDialog = lazyDialog('Deployment and pipeline', () => import('~/components/studio/DeliveryDialog.vue'))
 const PlanExportDialog = lazyDialog('Generate plan', () => import('~/components/studio/PlanExportDialog.vue'))
 const ShareDialog = lazyDialog('Share link', () => import('~/components/studio/ShareDialog.vue'))
+const VersionHistoryDialog = lazyDialog('Version history', () => import('~/components/studio/VersionHistoryDialog.vue'))
 const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
 
 const route = useRoute()
@@ -481,6 +482,16 @@ function openShare(): void {
   shareMounted.value = true
   shareOpen.value = true
 }
+
+// Version history opens the same way. A restored design can lie elsewhere on the canvas, so it is
+// fitted into view.
+const historyOpen = ref(false)
+const historyMounted = ref(false)
+function openHistory(): void {
+  historyMounted.value = true
+  historyOpen.value = true
+}
+const historyReason = computed(() => studio.draft.value ? DRAFT_REASON : doc.value ? undefined : 'Available once the project is open.')
 
 const reviewOpen = computed(() => rightPanel.value === 'validation')
 const readiness = computed(() => doc.value
@@ -1107,12 +1118,14 @@ async function exportProject(): Promise<void> {
           :name="doc?.name ?? 'Project'"
           :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
           :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
+          :history-reason="historyReason"
           @rename="renameProject"
           @projects="navigateTo('/app')"
           @create="navigateTo('/app/sketch')"
           @duplicate="duplicateProject"
           @export="exportProject"
           @share="openShare"
+          @history="openHistory"
           @delivery="openDelivery"
         >
           <DropdownMenuSeparator />
@@ -1726,15 +1739,15 @@ async function exportProject(): Promise<void> {
         kind="error"
         title="This project could not be read"
         :description="state.recoverable
-          ? `The saved document is damaged (${state.error.message}) A valid revision from ${new Date(state.recoverable.savedAt).toLocaleString()} is available.`
-          : `The saved document is damaged (${state.error.message}) No valid revision is available.`"
+          ? `The saved document is damaged (${state.error.message}) A valid version from ${new Date(state.recoverable.savedAt).toLocaleString()} is available.`
+          : `The saved document is damaged (${state.error.message}) No valid version is available.`"
       >
         <template #actions>
           <Button
             v-if="state.recoverable"
             @click="studio.restore(state.recoverable).then(studio.load)"
           >
-            Restore that revision
+            Restore that version
           </Button>
           <Button
             variant="outline"
@@ -1748,6 +1761,12 @@ async function exportProject(): Promise<void> {
     <DeliveryDialog
       v-if="doc && deliveryMounted"
       v-model:open="deliveryOpen"
+      @restore-focus="restoreMenuFocus"
+    />
+    <VersionHistoryDialog
+      v-if="doc && historyMounted"
+      v-model:open="historyOpen"
+      @restored="nextTick(() => canvas?.fitView())"
       @restore-focus="restoreMenuFocus"
     />
     <ShareDialog

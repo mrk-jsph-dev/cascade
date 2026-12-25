@@ -58,12 +58,6 @@ test('every row offers Python options only, and a switch from .NET or Node.js is
   await choose(page, panel, 'language-framework', 'python-3.15')
   const notice = page.locator('[data-sonner-toast]', { hasText: 'Cleared EF Core: not for this language.' })
   await expect(notice).toBeVisible()
-  await expect(panel.getByText(/Options checked against each project's official pages on 2026-12-25/)).toBeVisible()
-  expect(await optionsOf(page, panel, 'api-communication')).toEqual(['fastapi', 'django-rest-framework', 'flask'])
-  expect(await optionsOf(page, panel, 'data-access')).toEqual(['sqlalchemy', 'django-orm', 'psycopg'])
-  expect(await optionsOf(page, panel, 'validation')).toEqual(['pydantic', 'marshmallow', 'drf-serializers'])
-  expect(await optionsOf(page, panel, 'observability')).toEqual(['structlog', 'python-logging'])
-  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['pika', 'aio-pika', 'azure-service-bus-python', 'google-cloud-pubsub-python'])
   await notice.getByRole('button', { name: 'Undo' }).click()
   await expect(row(panel, 'language-framework')).toContainText('.NET 10')
   await expect(row(panel, 'data-access')).toContainText('EF Core')
@@ -73,6 +67,13 @@ test('every row offers Python options only, and a switch from .NET or Node.js is
   await choose(page, panel, 'language-framework', 'python-3.14')
   await expect(page.locator('[data-sonner-toast]', { hasText: 'Cleared TypeORM 1: not for this language.' })).toBeVisible()
   await expect(row(panel, 'language-framework')).toContainText('Python 3.14')
+
+  await expect(panel.getByText(/Options checked against each project's official pages on 2026-12-25/)).toBeVisible()
+  expect(await optionsOf(page, panel, 'api-communication')).toEqual(['fastapi', 'django-rest-framework', 'flask'])
+  expect(await optionsOf(page, panel, 'data-access')).toEqual(['sqlalchemy', 'django-orm', 'psycopg'])
+  expect(await optionsOf(page, panel, 'validation')).toEqual(['pydantic', 'marshmallow', 'drf-serializers'])
+  expect(await optionsOf(page, panel, 'observability')).toEqual(['structlog', 'python-logging'])
+  expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['pika', 'aio-pika', 'azure-service-bus-python', 'google-cloud-pubsub-python'])
 })
 
 test('a Python gateway runs as a plain container and is offered aiohttp only', async ({ page }) => {

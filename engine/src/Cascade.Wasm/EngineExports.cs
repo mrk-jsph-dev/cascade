@@ -8,6 +8,7 @@ using Cascade.Catalog;
 using Cascade.Model;
 using Cascade.Model.Serialization;
 using Cascade.Planning;
+using Cascade.Planning.Comparison;
 using Cascade.Planning.Package;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
@@ -223,6 +224,18 @@ public static partial class EngineExports
         PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
         return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document, options));
     }
+
+    /// <summary>
+    /// Compares two versions of a design and returns the <see cref="DesignComparison"/> as camel-case
+    /// JSON: the same text as <c>cascade compare</c> for the same documents.
+    /// </summary>
+    /// <param name="beforeJson">The older version, a current-version document as serialized by the web app.</param>
+    /// <param name="afterJson">The newer version.</param>
+    [JSExport]
+    public static string Compare(string beforeJson, string afterJson) =>
+        JsonSerializer.Serialize(
+            DesignComparer.Compare(CascadeDocumentSerializer.Deserialize(beforeJson), CascadeDocumentSerializer.Deserialize(afterJson)),
+            PlanningJsonContext.Default.DesignComparison);
 
     /// <summary>Draws one page of a document as a static SVG, as the plan package draws its diagrams.</summary>
     /// <param name="documentJson">A current-version document, as serialized by the web app.</param>

@@ -7,6 +7,7 @@ import type { ProjectRecord } from '~/persistence/db'
 import type { Command } from '~/studio/commands'
 import { DocumentStore, sameContent } from '~/studio/documentStore'
 import { pageOf } from '~/studio/documentEdits'
+import { restoreVersion as restoreInto, type RestoreOutcome } from '~/studio/versionHistory'
 import { registerSession, releaseSession, retainSession, type StudioSession } from '~/studio/sessions'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 import { useLayoutTier } from './useLayoutTier'
@@ -229,6 +230,23 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     }
   }
 
+  /**
+   * Replaces the open design with an earlier version, as one undoable edit. What was selected or
+   * being edited may not exist in it, so that is cleared.
+   */
+  async function restoreVersion(version: CascadeDocument, name: string): Promise<RestoreOutcome> {
+    if (!store.value) return { ok: false, reason: 'The project is not open.' }
+    const { repository } = await loadProjectStorage(versions)
+    const outcome = await restoreInto(version, name, { store: store.value, repository, flush })
+    if (outcome.ok && outcome.changed) {
+      selection.value = EMPTY_SELECTION
+      connectFrom.value = null
+      reconnectEnd.value = null
+      connectionEditor.value = null
+    }
+    return outcome
+  }
+
   // Pending edits are written when the tab is hidden (the last moment a page reliably runs code on
   // mobile browsers) and when the page is being unloaded.
   useEventListener(globalThis.document, 'visibilitychange', () => {
@@ -269,6 +287,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     select,
     focus,
     flush,
+    restoreVersion,
     validation,
   }
 }
