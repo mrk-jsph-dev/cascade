@@ -5,9 +5,9 @@
   "languages": [
     { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
     { "id": "node", "label": "Node.js", "status": "supported", "reason": null },
-    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." },
-    { "id": "python", "label": "Python", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." },
-    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." }
+    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET, Node.js and Python only in this release." },
+    { "id": "python", "label": "Python", "status": "supported", "reason": null },
+    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET, Node.js and Python only in this release." }
   ],
   "runtimes": [
     {
@@ -53,6 +53,26 @@
       "note": "Long-term support release in its maintenance phase, supported until 30 April 2028.",
       "source": "https://nodejs.org/en/about/previous-releases",
       "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "python-3.15",
+      "language": "python",
+      "label": "Python 3.15",
+      "status": "recommended",
+      "supportEnds": "2031-10",
+      "note": "Bug fixes until about October 2028, then security fixes only; supported until October 2031.",
+      "source": "https://devguide.python.org/versions/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "python-3.14",
+      "language": "python",
+      "label": "Python 3.14",
+      "status": "supported",
+      "supportEnds": "2030-10",
+      "note": "Bug fixes until about October 2027, then security fixes only; supported until October 2030.",
+      "source": "https://devguide.python.org/versions/",
+      "verifiedOn": "2026-12-25"
     }
   ],
   "categories": [
@@ -61,49 +81,49 @@
       "label": "API style",
       "description": "How HTTP operations become endpoints.",
       "appliesTo": ["service"],
-      "defaults": { "dotnet": "minimal-apis", "node": "fastify" }
+      "defaults": { "dotnet": "minimal-apis", "node": "fastify", "python": "fastapi" }
     },
     {
       "id": "persistence",
       "label": "Data access",
       "description": "How operations read and write their databases.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "efcore", "node": "typeorm" }
+      "defaults": { "dotnet": "efcore", "node": "typeorm", "python": "sqlalchemy" }
     },
     {
       "id": "validation",
       "label": "Request validation",
       "description": "How request bodies are checked before an operation runs.",
       "appliesTo": ["service"],
-      "defaults": { "dotnet": "data-annotations", "node": "ajv" }
+      "defaults": { "dotnet": "data-annotations", "node": "ajv", "python": "pydantic" }
     },
     {
       "id": "logging",
       "label": "Logging",
       "description": "Structured logging provider.",
       "appliesTo": ["gateway", "service", "worker"],
-      "defaults": { "dotnet": "builtin", "node": "pino" }
+      "defaults": { "dotnet": "builtin", "node": "pino", "python": "structlog" }
     },
     {
       "id": "messaging",
       "label": "Messaging",
       "description": "Broker client used by publishers and consumers.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "rabbitmq", "node": "amqplib" }
+      "defaults": { "dotnet": "rabbitmq", "node": "amqplib", "python": "pika" }
     },
     {
       "id": "cache",
       "label": "Cache client",
       "description": "Client for Redis-compatible caches.",
       "appliesTo": ["service", "worker"],
-      "defaults": { "dotnet": "redis", "node": "node-redis" }
+      "defaults": { "dotnet": "redis", "node": "node-redis", "python": "redis-py" }
     },
     {
       "id": "gateway",
       "label": "Gateway",
       "description": "Reverse proxy that routes HTTP edges from the gateway.",
       "appliesTo": ["gateway"],
-      "defaults": { "dotnet": "yarp", "node": "fastify-http-proxy" }
+      "defaults": { "dotnet": "yarp", "node": "fastify-http-proxy", "python": "aiohttp" }
     }
   ],
   "options": [
@@ -487,6 +507,250 @@
       "requires": [],
       "conflicts": [],
       "source": "https://github.com/chimurai/http-proxy-middleware",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "fastapi",
+      "category": "api",
+      "language": "python",
+      "label": "FastAPI",
+      "description": "A web framework for APIs built on type hints and OpenAPI. It checks requests with Pydantic. Its releases are still below 1.0.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://fastapi.tiangolo.com/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "django-rest-framework",
+      "category": "api",
+      "language": "python",
+      "label": "Django REST framework 3",
+      "description": "A toolkit for building web APIs on the Django web framework.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.django-rest-framework.org/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "flask",
+      "category": "api",
+      "language": "python",
+      "label": "Flask 3",
+      "description": "A lightweight web framework for WSGI applications.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://flask.palletsprojects.com/en/stable/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "sqlalchemy",
+      "category": "persistence",
+      "language": "python",
+      "label": "SQLAlchemy 2",
+      "description": "A SQL toolkit and object-relational mapper. Migrations come from Alembic, a separate tool.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql", "sqlserver"],
+      "source": "https://docs.sqlalchemy.org/en/21/dialects/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "django-orm",
+      "category": "persistence",
+      "language": "python",
+      "label": "Django ORM",
+      "description": "The models and migrations built into the Django web framework.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql"],
+      "databasesNote": "Django's documentation lists SQL Server only as a third-party backend.",
+      "source": "https://docs.djangoproject.com/en/stable/ref/databases/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "psycopg",
+      "category": "persistence",
+      "language": "python",
+      "label": "Psycopg 3",
+      "description": "A PostgreSQL driver for SQL you write yourself, not an object-relational mapper.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql"],
+      "databasesNote": "It is a driver for PostgreSQL only.",
+      "source": "https://www.psycopg.org/psycopg3/docs/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "pydantic",
+      "category": "validation",
+      "language": "python",
+      "label": "Pydantic 2",
+      "description": "Validates data against models written with Python type hints. FastAPI uses it for request bodies.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://docs.pydantic.dev/latest/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "marshmallow",
+      "category": "validation",
+      "language": "python",
+      "label": "marshmallow 4",
+      "description": "Schemas that validate input and convert objects to and from basic Python types. It does not depend on a web framework.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://marshmallow.readthedocs.io/en/stable/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "drf-serializers",
+      "category": "validation",
+      "language": "python",
+      "label": "Django REST framework serializers",
+      "description": "Serializer classes that validate incoming data, part of Django REST framework.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.django-rest-framework.org/api-guide/serializers/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "structlog",
+      "category": "logging",
+      "language": "python",
+      "label": "structlog",
+      "description": "A structured logging library that can write JSON lines and wrap the standard library's loggers.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.structlog.org/en/stable/getting-started.html",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "python-logging",
+      "category": "logging",
+      "language": "python",
+      "label": "Standard library logging",
+      "description": "Python's built-in logging module. JSON output needs a formatter you add.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://docs.python.org/3/library/logging.html",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "pika",
+      "category": "messaging",
+      "language": "python",
+      "label": "Pika 1 (RabbitMQ)",
+      "description": "A client for RabbitMQ over AMQP 0-9-1. The RabbitMQ team recommends it for Python.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://www.rabbitmq.com/tutorials/tutorial-one-python",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "aio-pika",
+      "category": "messaging",
+      "language": "python",
+      "label": "aio-pika 10 (RabbitMQ)",
+      "description": "A client for RabbitMQ in asyncio applications.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://docs.aio-pika.com/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "azure-service-bus-python",
+      "category": "messaging",
+      "language": "python",
+      "label": "Azure Service Bus client 7",
+      "description": "Microsoft's Python client library for Azure Service Bus queues, topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "brokers": ["azure-service-bus"],
+      "source": "https://learn.microsoft.com/python/api/overview/azure/servicebus-readme",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "redis-py",
+      "category": "cache",
+      "language": "python",
+      "label": "redis-py 8",
+      "description": "The client Redis recommends for most uses in Python.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://redis.io/docs/latest/develop/clients/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "valkey-glide-python",
+      "category": "cache",
+      "language": "python",
+      "label": "Valkey GLIDE 2",
+      "description": "The official Valkey client, for Valkey and Redis OSS.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/valkey-io/valkey-glide",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "aiohttp",
+      "category": "gateway",
+      "language": "python",
+      "label": "aiohttp 3",
+      "description": "An HTTP server and client for asyncio, not a ready-made proxy: your team writes the code that forwards requests.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://docs.aiohttp.org/en/stable/",
       "verifiedOn": "2026-12-25"
     }
   ],

@@ -31,7 +31,7 @@ public static class TechnologyFit
             string? language = ComponentLanguage.Of(document, node, catalog);
             if (language is null && ComponentLanguage.Implied(document, node, catalog) is { Count: > 1 } several)
             {
-                misfits.Add(new(n, null, null, $"{name} has choices for {string.Join(" and ", several.Select(l => Label(l, catalog)))}, but no language is chosen."));
+                misfits.Add(new(n, null, null, $"{name} has choices for {List([.. several.Select(l => Label(l, catalog))])}, but no language is chosen."));
             }
 
             for (int t = 0; t < document.Design.Technologies.Count; t++)
@@ -70,6 +70,9 @@ public static class TechnologyFit
 
     private static string WrongLanguage(string choice, string choiceLanguage, string name, string language, CatalogSet catalog) =>
         $"{choice} is for {Label(choiceLanguage, catalog)}, but {name} uses {Label(language, catalog)}.";
+
+    /// <summary>"A and B", or "A, B and C".</summary>
+    private static string List(IReadOnlyList<string> labels) => $"{string.Join(", ", labels.SkipLast(1))} and {labels[^1]}";
 
     private static string Label(string language, CatalogSet catalog) => catalog.Dependencies.FindLanguage(language)?.Label ?? language;
 

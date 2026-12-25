@@ -72,6 +72,7 @@ export interface CatalogRuntime {
   language: string
   label: string
   status: SupportStatus
+  /** YYYY-MM-DD, or YYYY-MM when the publisher names only the month. */
   supportEnds: string
   note: string
   source: string
