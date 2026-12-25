@@ -1923,7 +1923,7 @@
     },
     "PipelineStep": {
       "title": "PipelineStep",
-      "description": "A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run.",
+      "description": "A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "action"],
@@ -1931,7 +1931,11 @@
         "id": { "$ref": "#/$defs/Id" },
         "action": {
           "type": "string",
-          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "azure-login", "aws-login", "deploy-infrastructure", "run"]
+          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "setup-runtime", "build", "test", "audit", "azure-login", "aws-login", "deploy-infrastructure", "run"]
+        },
+        "tool": {
+          "type": "string",
+          "enum": ["npm", "pnpm", "pip", "uv", "maven", "gradle"]
         },
         "name": { "$ref": "#/$defs/DisplayName" },
         "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }

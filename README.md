@@ -175,8 +175,9 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 - Cascade is free to use, and the site is built for the Free plan of Azure Static Web Apps. CI fails a build
   of 200 MB or more, because that plan allows 250 MB.
 - Projects live in browser storage, which a browser can clear. Export backups of work you want to keep.
-- Technology choices for services, workers and gateways cover C# on .NET, TypeScript on Node.js and Python. Deployment
-  designs cover Azure and AWS. The infrastructure reference covers Azure only, and the ready-made pipeline steps cover .NET only.
+- Technology choices for services, workers and gateways cover four languages: C# (on .NET), TypeScript (on Node.js),
+  Python and Java. Ready-made pipeline steps cover the same four. Deployment designs cover Azure and AWS, and the
+  infrastructure reference covers Azure only.
 
 | Limit | Value |
 |---|---|

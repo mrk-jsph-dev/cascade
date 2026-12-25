@@ -59,18 +59,20 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
             }
 
             yaml.Append("    steps:\n");
+            // Every job starts on a clean machine, so each installs a tool's dependencies once.
+            var installed = new HashSet<PipelineTool>();
             foreach (PipelineStep step in stage.Steps)
             {
-                WriteStep(yaml, step);
+                WriteStep(yaml, step, installed);
             }
         }
 
         return yaml.ToString();
     }
 
-    private void WriteStep(StringBuilder yaml, PipelineStep step)
+    private void WriteStep(StringBuilder yaml, PipelineStep step, HashSet<PipelineTool> installed)
     {
-        yaml.Append("      - name: ").Append(Escape.YamlString(step.Name ?? PlanLabels.StepAction(step.Action))).Append('\n');
+        yaml.Append("      - name: ").Append(Escape.YamlString(step.Name ?? PlanLabels.Step(step.Action, step.Tool))).Append('\n');
         switch (step.Action)
         {
             case PipelineAction.Checkout:
@@ -89,6 +91,14 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 break;
             case PipelineAction.DependencyAudit:
                 yaml.Append("        run: dotnet package list --vulnerable --include-transitive\n");
+                break;
+            case PipelineAction.SetupRuntime:
+                WriteSetup(yaml, ToolOf(step));
+                break;
+            case PipelineAction.Build:
+            case PipelineAction.Test:
+            case PipelineAction.Audit:
+                WriteRun(yaml, ToolCommands.For(step.Action, ToolOf(step), installed));
                 break;
             case PipelineAction.AzureLogin:
                 yaml.Append("        uses: ").Append(QualifiedHosting.AzureLoginAction).Append('\n')
@@ -121,6 +131,44 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 break;
             default:
                 throw new InvalidOperationException($"Unexpected pipeline action {step.Action}.");
+        }
+    }
+
+    // The workflow is available only when each of these steps names its tool.
+    private static PipelineTool ToolOf(PipelineStep step) => step.Tool ?? throw new InvalidOperationException($"Pipeline action {step.Action} has no build tool.");
+
+    private void WriteSetup(StringBuilder yaml, PipelineTool tool)
+    {
+        string version = PipelineLanguage.SetupRuntime(document, PipelineLanguage.Of(tool)).SetupVersion
+            ?? throw new InvalidOperationException($"The catalog has no version to set up for {tool}.");
+        (string action, string[] inputs) = tool switch
+        {
+            PipelineTool.Npm => (QualifiedHosting.SetupNodeAction, [$"node-version: \"{version}\"", "package-manager-cache: false"]),
+            PipelineTool.Pnpm => (QualifiedHosting.SetupPnpmAction, [$"runtime: node@{version}", "install: false"]),
+            PipelineTool.Pip => (QualifiedHosting.SetupPythonAction, [$"python-version: \"{version}\""]),
+            PipelineTool.Uv => (QualifiedHosting.SetupUvAction, [$"python-version: \"{version}\"", "enable-cache: false"]),
+            PipelineTool.Maven or PipelineTool.Gradle => (QualifiedHosting.SetupJavaAction, new[] { $"distribution: {QualifiedHosting.JavaDistribution}", $"java-version: \"{version}\"" }),
+            _ => throw new InvalidOperationException($"Unexpected build tool {tool}."),
+        };
+        yaml.Append("        uses: ").Append(action).Append("\n        with:\n");
+        foreach (string input in inputs)
+        {
+            yaml.Append("          ").Append(input).Append('\n');
+        }
+    }
+
+    private static void WriteRun(StringBuilder yaml, IReadOnlyList<string> commands)
+    {
+        if (commands.Count == 1)
+        {
+            yaml.Append("        run: ").Append(commands[0]).Append('\n');
+            return;
+        }
+
+        yaml.Append("        run: |\n");
+        foreach (string command in commands)
+        {
+            yaml.Append("          ").Append(command).Append('\n');
         }
     }
 

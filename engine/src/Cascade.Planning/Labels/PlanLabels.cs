@@ -1,3 +1,5 @@
+using Cascade.Planning.References;
+
 namespace Cascade.Planning.Labels;
 
 /// <summary>
@@ -190,10 +192,48 @@ public static class PlanLabels
         PipelineAction.DotnetBuild => "Build (.NET)",
         PipelineAction.DotnetTest => "Run tests (.NET)",
         PipelineAction.DependencyAudit => "List vulnerable packages",
+        PipelineAction.SetupRuntime => "Set up runtime",
+        PipelineAction.Build => "Build",
+        PipelineAction.Test => "Run tests",
+        PipelineAction.Audit => "Check dependencies",
         PipelineAction.AzureLogin => "Sign in to Azure (OIDC)",
         PipelineAction.AwsLogin => "Sign in to AWS (OIDC)",
         PipelineAction.DeployInfrastructure => "Deploy infrastructure (Bicep)",
         PipelineAction.Run => "Custom command",
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
+
+    /// <summary>Build tool, as its project writes the name.</summary>
+    public static string Tool(PipelineTool tool) => tool switch
+    {
+        PipelineTool.Npm => "npm",
+        PipelineTool.Pnpm => "pnpm",
+        PipelineTool.Pip => "pip",
+        PipelineTool.Uv => "uv",
+        PipelineTool.Maven => "Maven",
+        PipelineTool.Gradle => "Gradle",
+        _ => throw new ArgumentOutOfRangeException(nameof(tool)),
+    };
+
+    /// <summary>
+    /// A step with its language and tool, such as "Run tests (Java, Maven)". Python has nothing to
+    /// compile, so its build step is named for what it does.
+    /// </summary>
+    public static string Step(PipelineAction action, PipelineTool? tool)
+    {
+        // A document edited by hand can carry a tool on a step that has none; the tool is ignored there.
+        if (tool is not { } used || !PipelineLanguage.NeedsTool(action))
+        {
+            return StepAction(action);
+        }
+
+        (string language, bool compiles) = used switch
+        {
+            PipelineTool.Npm or PipelineTool.Pnpm => ("Node.js", true),
+            PipelineTool.Pip or PipelineTool.Uv => ("Python", false),
+            _ => ("Java", true),
+        };
+        string name = action == PipelineAction.Build && !compiles ? "Install dependencies" : StepAction(action);
+        return $"{name} ({language}, {Tool(used)})";
+    }
 }

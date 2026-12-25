@@ -65,6 +65,7 @@ test('every row offers Python options only, and a switch from .NET or Node.js is
   expect(await optionsOf(page, panel, 'observability')).toEqual(['structlog', 'python-logging'])
   expect(await optionsOf(page, panel, 'async-messaging')).toEqual(['pika', 'aio-pika', 'azure-service-bus-python'])
   await notice.getByRole('button', { name: 'Undo' }).click()
+  await expect(row(panel, 'language-framework')).toContainText('.NET 10')
   await expect(row(panel, 'data-access')).toContainText('EF Core')
 
   await choose(page, panel, 'language-framework', 'nodejs-26')

@@ -33,11 +33,16 @@ public static class ComponentLanguage
     }
 
     /// <summary>The catalog runtime recorded for the component, or null.</summary>
-    internal static RuntimeEntry? RecordedRuntime(CascadeDocument document, Node node, DependencyCatalog catalog) =>
-        Selections(document, node)
+    public static RuntimeEntry? RecordedRuntime(CascadeDocument document, Node node, DependencyCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return Selections(document, node)
             .Where(t => t.Capability == CapabilityGroup.LanguageFramework && t.Choice is not null)
             .Select(t => catalog.FindRuntime(t.Choice!))
             .FirstOrDefault(r => r is not null);
+    }
 
     /// <summary>Languages the component's options and hosting are for, in catalog order.</summary>
     internal static IReadOnlyList<string> Implied(CascadeDocument document, Node node, CatalogSet catalog)

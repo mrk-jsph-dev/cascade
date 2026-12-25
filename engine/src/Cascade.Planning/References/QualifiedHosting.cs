@@ -28,12 +28,24 @@ internal static class QualifiedHosting
 
     public const string CheckoutAction = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1";
     public const string SetupDotnetAction = "actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0";
+    public const string SetupNodeAction = "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0";
+    public const string SetupPnpmAction = "pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0";
+    public const string SetupPythonAction = "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0";
+    public const string SetupUvAction = "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2";
+    public const string SetupJavaAction = "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0";
+
+    /// <summary>OSV-Scanner's own image, by digest. Its GitHub action asks not to be used directly as a step.</summary>
+    public const string OsvScannerImage = "ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612";
+
     public const string AzureLoginAction = "azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1";
 
     public const string AwsLoginAction = "aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3";
 
     /// <summary>The SDK band the setup step installs; Cascade's .NET catalog targets .NET 10.</summary>
     public const string DotnetVersion = "10.0.x";
+
+    /// <summary>The JDK vendor the Java setup step installs; the catalog's Java support dates are for its builds.</summary>
+    public const string JavaDistribution = "corretto";
 
     private static readonly Dictionary<string, HostingKind> Kinds = new(StringComparer.Ordinal)
     {
