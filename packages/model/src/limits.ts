@@ -3,7 +3,7 @@
 // without loading the code that enforces it.
 
 /** Current document schema version. Older versions are migrated on open and import. */
-export const CURRENT_SCHEMA_VERSION = 4
+export const CURRENT_SCHEMA_VERSION = 5
 
 /** Value of the `format` field that identifies a Cascade document. */
 export const DOCUMENT_FORMAT = 'cascade.architecture'

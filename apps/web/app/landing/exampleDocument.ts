@@ -7,7 +7,7 @@ import type { CascadeDocument } from '@cascade/model'
 
 export const EXAMPLE_DOCUMENT: CascadeDocument = {
   format: 'cascade.architecture',
-  schemaVersion: 4,
+  schemaVersion: 5,
   id: 'landing-example',
   name: 'Order processing',
   description: 'Illustrative example',

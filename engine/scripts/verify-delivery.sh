@@ -3,6 +3,7 @@
 # delivery-references workflow does:
 #   plan --include infrastructure,pipeline → bicep build → bicep lint (strict rules) →
 #   bicep build-params (placeholder values) → actionlint.
+# The template covers Azure only, so the AWS design gets the workflow check alone.
 #
 #   engine/scripts/verify-delivery.sh <work-dir>
 #
@@ -18,6 +19,7 @@ expected_bicep="0.49.2"
 designs=(
   "$repo/packages/model/fixtures/readiness/delivery.cascade.json"
   "$repo/packages/model/fixtures/readiness/node-services.cascade.json"
+  "$repo/packages/model/fixtures/readiness/aws-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
   "$repo/packages/model/fixtures/delivery/edge-names.cascade.json"
 )
@@ -64,21 +66,26 @@ for design in "${designs[@]}"; do
   step "plan $name"
   "${cli[@]}" plan "$design" --out "$out" --include infrastructure,pipeline
   reference=$(find "$out" -mindepth 2 -maxdepth 2 -type d -name reference | head -n 1)
-  infra="$reference/infra"
-  printf '%s\n' "$config" > "$infra/bicepconfig.json"
+  if [ -d "$reference/infra" ]; then
+    infra="$reference/infra"
+    printf '%s\n' "$config" > "$infra/bicepconfig.json"
 
-  step "bicep build ($name)"
-  "$bicep" build "$infra/main.bicep" --stdout > /dev/null
+    step "bicep build ($name)"
+    "$bicep" build "$infra/main.bicep" --stdout > /dev/null
 
-  step "bicep lint ($name)"
-  "$bicep" lint "$infra/main.bicep"
+    step "bicep lint ($name)"
+    "$bicep" lint "$infra/main.bicep"
 
-  step "bicep build-params ($name)"
-  variables=()
-  while IFS= read -r variable; do
-    variables+=("$variable=$(placeholder "$variable")")
-  done < <(grep -o "readEnvironmentVariable('[A-Z0-9_]*')" "$infra/main.bicepparam" | sed -E "s/readEnvironmentVariable\('(.*)'\)/\1/")
-  env "${variables[@]}" "$bicep" build-params "$infra/main.bicepparam" --stdout > /dev/null
+    step "bicep build-params ($name)"
+    variables=()
+    while IFS= read -r variable; do
+      variables+=("$variable=$(placeholder "$variable")")
+    done < <(grep -o "readEnvironmentVariable('[A-Z0-9_]*')" "$infra/main.bicepparam" | sed -E "s/readEnvironmentVariable\('(.*)'\)/\1/")
+    env "${variables[@]}" "$bicep" build-params "$infra/main.bicepparam" --stdout > /dev/null
+  elif [ "$name" != aws-services ]; then
+    echo "error: $name has no infrastructure template; only the AWS design may leave it out." >&2
+    exit 1
+  fi
 
   step "actionlint ($name)"
   if command -v actionlint > /dev/null; then

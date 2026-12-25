@@ -90,6 +90,13 @@ internal static class Violations
             [{"id":"t-a","capability":"language-framework","scope":{"level":"component","targetId":"n-orders"},"choice":"nodejs-26","decision":{"status":"confirmed","source":"user"}},
              {"id":"t-b","capability":"data-access","scope":{"level":"component","targetId":"n-orders"},"choice":"efcore","decision":{"status":"confirmed","source":"user"}}]
             """)),
+        ["CAS-W012"] = () => Examples.Ecommerce_(d =>
+        {
+            JsonNode delivery = d["design"]!["delivery"]!;
+            delivery["target"] = "aws";
+            delivery["targetDecision"] = JsonNode.Parse("""{"status":"confirmed","source":"user"}""");
+            delivery["resources"] = JsonNode.Parse("""[{"nodeId":"n-orders","mappingId":"azure-container-apps","decision":{"status":"confirmed","source":"user"}}]""");
+        }),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 
         // Practice

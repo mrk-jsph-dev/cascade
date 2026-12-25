@@ -11,7 +11,7 @@ describe('readRunDocument', () => {
   it('migrates a run stored with a version 1 document to the current version without changing what it simulated', () => {
     const v1 = readShared('fixtures/full.v1.cascade.json')
     const doc = readRunDocument(v1)
-    expect(doc.schemaVersion).toBe(4)
+    expect(doc.schemaVersion).toBe(5)
     expect(serializeDocument(doc)).toBe(readShared('fixtures/full.cascade.json'))
     const old = JSON.parse(v1) as Record<string, unknown>
     expect(doc.nodes).toEqual(old.nodes)

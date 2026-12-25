@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Cascade.Catalog;
 using Cascade.Model.Serialization;
 using Cascade.Planning.Package;
 
@@ -138,13 +139,19 @@ public sealed partial class GeneratedDesignTests
         }
     }
 
-    // Links are relative to the linking file's folder, as Markdown viewers resolve them.
+    // Links are relative to the linking file's folder, as Markdown viewers resolve them. The only web
+    // pages linked are the sources the provider catalog records for hosting services.
     private static void AssertLinksResolve(PlanFile file, HashSet<string> paths)
     {
         int slash = file.Path.LastIndexOf('/');
         string folder = slash < 0 ? string.Empty : file.Path[..(slash + 1)];
         foreach (Match link in MarkdownLink().Matches(file.Content))
         {
+            if (file.Path == "deployment.md" && CatalogSet.Embedded.Providers.Targets.SelectMany(t => t.Mappings).Any(m => m.Source == link.Groups[1].Value))
+            {
+                continue;
+            }
+
             Assert.True(paths.Contains(folder + link.Groups[1].Value), $"{file.Path} links to missing {link.Groups[1].Value}");
         }
     }

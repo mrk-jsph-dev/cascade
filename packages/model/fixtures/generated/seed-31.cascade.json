@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-31",
   "name": "Generated 31 <script>alert(1)</script>",
   "description": "Pipe | and \\ backslash",

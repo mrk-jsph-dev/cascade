@@ -30,6 +30,6 @@ internal static class TechnologyChoiceText
             return (option.Label, option.Source, option.VerifiedOn);
         }
 
-        return catalog.Dependencies.FindComponentChoice(choice) is var (group, entry) ? (entry.Label, entry.Source, group.VerifiedOn) : null;
+        return catalog.Dependencies.FindComponentChoice(choice) is var (group, entry) ? (entry.Label, entry.Source, entry.VerifiedOn ?? group.VerifiedOn) : null;
     }
 }

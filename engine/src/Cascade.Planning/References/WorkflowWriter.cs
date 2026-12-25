@@ -8,7 +8,7 @@ namespace Cascade.Planning.References;
 /// Writes the GitHub Actions reference workflow: one job per stage, in document order, with
 /// <c>needs</c> from the stage dependencies and the stage's environment. It runs only on manual
 /// dispatch, because Cascade does not know the repository's branches. Actions are pinned to the
-/// commits <see cref="QualifiedHosting"/> lists, and only jobs that sign in to Azure get
+/// commits <see cref="QualifiedHosting"/> lists, and only jobs that sign in to a cloud get
 /// <c>id-token: write</c>.
 /// </summary>
 internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<TemplateParameter> templateParameters)
@@ -18,6 +18,12 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
 
     /// <summary>Repository variables azure/login reads for OpenID Connect sign-in.</summary>
     public static readonly IReadOnlyList<string> LoginVariables = ["AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID"];
+
+    /// <summary>Repository variables configure-aws-credentials reads for OpenID Connect sign-in.</summary>
+    public const string AwsRoleVariable = "AWS_ROLE_TO_ASSUME";
+
+    /// <inheritdoc cref="AwsRoleVariable"/>
+    public const string AwsRegionVariable = "AWS_REGION";
 
     public string Write()
     {
@@ -47,7 +53,7 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 yaml.Append("    environment: ").Append(Escape.YamlString(environment.Name)).Append('\n');
             }
 
-            if (stage.Steps.Any(s => s.Action == PipelineAction.AzureLogin))
+            if (stage.Steps.Any(s => s.Action is PipelineAction.AzureLogin or PipelineAction.AwsLogin))
             {
                 yaml.Append("    permissions:\n      contents: read\n      id-token: write\n");
             }
@@ -90,6 +96,12 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                     .Append("          client-id: ${{ vars.AZURE_CLIENT_ID }}\n")
                     .Append("          tenant-id: ${{ vars.AZURE_TENANT_ID }}\n")
                     .Append("          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}\n");
+                break;
+            case PipelineAction.AwsLogin:
+                yaml.Append("        uses: ").Append(QualifiedHosting.AwsLoginAction).Append('\n')
+                    .Append("        with:\n")
+                    .Append("          role-to-assume: ${{ vars.").Append(AwsRoleVariable).Append(" }}\n")
+                    .Append("          aws-region: ${{ vars.").Append(AwsRegionVariable).Append(" }}\n");
                 break;
             case PipelineAction.DeployInfrastructure:
                 yaml.Append("        run: az deployment group create --resource-group \"$").Append(ResourceGroupVariable)

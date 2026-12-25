@@ -246,7 +246,7 @@ test('a project file from schema version 1 opens, and one from a future version 
   const download = page.waitForEvent('download')
   await fromMore(page, 'Export project')
   const saved = JSON.parse(readFileSync(await (await download).path(), 'utf8')) as { schemaVersion: number }
-  expect(saved.schemaVersion).toBe(4)
+  expect(saved.schemaVersion).toBe(5)
 })
 
 for (const { name, count, record, guide } of [

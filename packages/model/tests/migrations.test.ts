@@ -64,10 +64,10 @@ describe('migrateDocument', () => {
   it('upgrades version 3 by moving the layout into one Overview page and nothing else', () => {
     const v3 = JSON.parse(readText('fixtures/full.v3.cascade.json')) as Record<string, unknown>
     const before = structuredClone(v3)
-    const result = migrateDocument(v3)
+    const result = migrateDocument(v3, MIGRATIONS.slice(0, 4))
     expect(result).toMatchObject({ fromVersion: 3, toVersion: 4 })
-    // Byte-identical to the current fixture, so pages sits where layout was (schema order).
-    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
+    // Byte-identical to the version 4 fixture, so pages sits where layout was (schema order).
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.v4.cascade.json'))
     const doc = result.document as CascadeDocument
     expect(doc.pages).toEqual([{ id: 'overview', name: 'Overview', kind: 'architecture', layout: before.layout, annotations: [] }])
     const { pages: _pages, schemaVersion: _version, ...rest } = doc
@@ -80,15 +80,23 @@ describe('migrateDocument', () => {
   it('round-trips a migrated version 3 document through serialization unchanged', () => {
     const migrated = migrateDocument(JSON.parse(readText('fixtures/full.v3.cascade.json'))).document as CascadeDocument
     const again = migrateDocument(JSON.parse(serializeDocument(migrated)))
-    expect(again).toMatchObject({ fromVersion: 4, toVersion: 4 })
+    expect(again).toMatchObject({ fromVersion: 5, toVersion: 5 })
     expect(again.document).toEqual(migrated)
   })
 
   it('carries a version 3 layout that is not an object into the page for the schema validator', () => {
-    expect(migrateDocument({ schemaVersion: 3, layout: 'nonsense' }).document).toEqual({
+    expect(migrateDocument({ schemaVersion: 3, layout: 'nonsense' }, MIGRATIONS.slice(0, 4)).document).toEqual({
       schemaVersion: 4,
       pages: [{ id: 'overview', name: 'Overview', kind: 'architecture', layout: 'nonsense', annotations: [] }],
     })
+  })
+
+  it('upgrades version 4 by changing the version number and nothing else', () => {
+    const text = readText('fixtures/full.v4.cascade.json')
+    const result = migrateDocument(JSON.parse(text))
+    expect(result).toMatchObject({ fromVersion: 4, toVersion: 5 })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(text.replace('"schemaVersion": 4,', '"schemaVersion": 5,'))
+    expect(readText('fixtures/full.cascade.json')).toBe(serializeDocument(result.document as CascadeDocument))
   })
 
   it('upgrades version 0 through every step to the current version', () => {
@@ -100,7 +108,7 @@ describe('migrateDocument', () => {
 
   it('leaves current documents unchanged', () => {
     const doc = readDocument('fixtures/full.cascade.json')
-    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 4, toVersion: 4 })
+    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 5, toVersion: 5 })
   })
 
   it('places keys missing from the node list after the known ones, sorted', () => {
@@ -119,7 +127,7 @@ describe('migrateDocument', () => {
   })
 
   it.each([
-    [5, /newer version of Cascade/],
+    [6, /newer version of Cascade/],
     [-1, /Unknown schema version/],
     [0.5, /Unknown schema version/],
     ['1', /Unknown schema version/],

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-2",
   "name": "Generated 2 %%{init: {}}%%",
   "description": "Kundenkonto",

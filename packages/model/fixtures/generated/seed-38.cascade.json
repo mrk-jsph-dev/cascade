@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-38",
   "name": "Generated 38 A\"] --> B[\"x",
   "description": "*bold* _em_ ~~gone~~",
@@ -169,7 +169,7 @@
           "level": "component",
           "targetId": "g38-12"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

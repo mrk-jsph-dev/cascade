@@ -12,20 +12,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useCatalog } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { languageOf } from '~/studio/componentLanguage'
-import { hostableNodes, hostingOptions, nothingUsesDotnet, presetSteps, removeStage, setDelivery, takesIngress } from '~/studio/deliveryCommands'
+import { containerHosting, hostableNodes, hostingOptions, nothingUsesDotnet, presetSteps, removeStage, setDelivery, takesIngress } from '~/studio/deliveryCommands'
 import {
   DELEGATED, MAX_ENVIRONMENTS, MAX_STAGES, MAX_STEPS, NO_HOSTING, PROPOSED, UNRESOLVED, dependencyCandidates, deliveryFrom, draftFrom,
-  draftProblems, isContainerApp, normalizeDraft, stageColumns, type DeliveryDraft,
+  draftProblems, runsContainer, normalizeDraft, stageColumns, type DeliveryDraft,
 } from '~/studio/deliveryDraft'
 import {
   APPROVAL_LABEL, DELIVERY_TARGET_LABEL, ENVIRONMENT_KIND_LABEL, INGRESS_LABEL, PIPELINE_PLATFORM_LABEL, STAGE_KIND_LABEL, STEP_ACTION_LABEL,
 } from '~/studio/deliveryLabels'
+import { confirmSuggestions, describeSwitch, signInCloud, stepFits, switchHosting, switchSteps, type RemovedStep } from '~/studio/targetSwitch'
 import StackedSelect from './StackedSelect.vue'
 
 /**
  * Where each component runs and how changes reach each environment. Deployment groups the
- * components by where they are hosted (Container Apps share one environment; the managed services
- * sit beside it); Pipeline shows the stages as a flow, each column waiting for the ones before it.
+ * components by where they are hosted (containers share one group; the managed services sit beside
+ * it); Pipeline shows the stages as a flow, each column waiting for the ones before it.
  * Edits stay in the dialog until "Use design" applies them as one undoable command; Back discards
  * them. Every label wraps or truncates with its full text in a tooltip and the accessible name.
  */
@@ -42,6 +43,16 @@ const tab = ref<'deployment' | 'pipeline'>('deployment')
 const selectedNodeId = ref<string | null>(null)
 const selectedStageId = ref<string | null>(null)
 const showProblems = ref(false)
+/** Stands for no cloud in the two records below: a design whose target was open when the dialog opened. */
+const NO_CLOUD = ''
+/** The cloud the hosting entries are for, which stays known while the target is left open. */
+const hostingCloud = ref<string>(NO_CLOUD)
+/** Hosting as it was when each cloud was last left, so switching back restores it. */
+const leftHosting = ref<Record<string, DeliveryDraft['hosting']>>({})
+const removedSteps = ref<RemovedStep[]>([])
+/** The cloud the pipeline signed in to before the first switch away from an open target. */
+let stepsCloud: string | undefined
+const switchMessage = ref<string>()
 
 // Each opening starts from the saved design.
 watch(open, (value) => {
@@ -51,9 +62,14 @@ watch(open, (value) => {
   selectedNodeId.value = null
   selectedStageId.value = draft.stages[0]?.id ?? null
   showProblems.value = false
+  hostingCloud.value = doc.value.design.delivery.target ?? NO_CLOUD
+  stepsCloud = undefined
+  leftHosting.value = {}
+  removedSteps.value = []
+  switchMessage.value = undefined
 }, { immediate: true })
 
-const azure = computed(() => catalog.value?.providers.targets.find(t => t.id === 'azure'))
+const containers = computed(() => containerHosting(catalog.value))
 const nodes = computed(() => hostableNodes(doc.value))
 const nodeById = computed(() => new Map(nodes.value.map(n => [n.id, n])))
 
@@ -64,7 +80,7 @@ const openOptions = [
 ]
 
 const targetOptions = computed(() => [
-  { value: 'azure', label: DELIVERY_TARGET_LABEL.azure },
+  ...Object.entries(DELIVERY_TARGET_LABEL).map(([value, label]) => ({ value, label })),
   ...(draft.targetProposal ? [{ value: PROPOSED, label: `Proposed: ${draft.targetProposal.target ? DELIVERY_TARGET_LABEL[draft.targetProposal.target] : 'none'} (not confirmed)` }] : []),
   ...openOptions,
 ])
@@ -73,7 +89,67 @@ const platformOptions = computed(() => [
   ...(draft.platformProposal ? [{ value: PROPOSED, label: `Proposed: ${draft.platformProposal.platform ? PIPELINE_PLATFORM_LABEL[draft.platformProposal.platform] : 'none'} (not confirmed)` }] : []),
   ...openOptions,
 ])
-const targetIsAzure = computed(() => draft.target === 'azure' || (draft.target === PROPOSED && draft.targetProposal?.target === 'azure'))
+/** The chosen or proposed cloud; undefined while the target is open. */
+const cloud = computed(() => {
+  const id = draft.target === PROPOSED ? draft.targetProposal?.target : draft.target
+  return id && Object.hasOwn(DELIVERY_TARGET_LABEL, id) ? id as keyof typeof DELIVERY_TARGET_LABEL : undefined
+})
+const cloudLabel = computed(() => (cloud.value ? DELIVERY_TARGET_LABEL[cloud.value] : ''))
+const cloudEntry = computed(() => catalog.value?.providers.targets.find(t => t.id === cloud.value))
+
+function chooseTarget(value: string): void {
+  draft.target = value
+  switchMessage.value = undefined
+  followCloud()
+}
+
+/** Undoes the first choice of a cloud when the target is opened again. */
+function reopenTarget(): void {
+  const before = leftHosting.value[NO_CLOUD]
+  if (cloud.value || !before || !catalog.value) return
+  leftHosting.value[hostingCloud.value] = draft.hosting
+  draft.hosting = before
+  hostingCloud.value = NO_CLOUD
+  const { targets } = catalog.value.providers
+  const original = targets.find(t => t.id === stepsCloud)
+  if (!original) return
+  const steps = switchSteps(draft.stages, removedSteps.value, original, targets)
+  draft.stages = steps.stages
+  removedSteps.value = steps.removed
+}
+
+/** Moves hosting and pipeline steps to the chosen cloud, unless they are for it already. */
+function followCloud(): void {
+  const target = cloudEntry.value
+  if (!target) return reopenTarget()
+  if (!catalog.value || target.id === hostingCloud.value) return
+  if (hostingCloud.value === NO_CLOUD) stepsCloud = signInCloud(draft.stages, catalog.value.providers.targets)
+  leftHosting.value[hostingCloud.value] = draft.hosting
+  const before = leftHosting.value[target.id]
+  const change = before ? { hosting: before, suggested: [], unmatched: [] } : switchHosting(draft.hosting, doc.value, target, catalog.value)
+  const known = new Set(removedSteps.value.map(r => r.step.id))
+  const steps = switchSteps(draft.stages, removedSteps.value, target, catalog.value.providers.targets)
+  draft.hosting = change.hosting
+  draft.stages = steps.stages
+  removedSteps.value = steps.removed
+  hostingCloud.value = target.id
+  switchMessage.value = describeSwitch(target, {
+    suggested: change.suggested,
+    unmatched: change.unmatched,
+    signInSwapped: steps.swapped,
+    removedSteps: steps.removed.filter(r => !known.has(r.step.id)).map(r => STEP_ACTION_LABEL[r.step.action]),
+  })
+}
+
+// The catalog loads with the engine, which can take longer than choosing a target does.
+watch(catalog, followCloud)
+
+const suggestionCount = computed(() => Object.values(draft.hosting).filter(i => i.choice === PROPOSED && i.proposal?.mappingId).length)
+
+function confirmAll(): void {
+  draft.hosting = confirmSuggestions(draft.hosting)
+  switchMessage.value = 'All suggestions confirmed.'
+}
 
 // ---- Deployment
 
@@ -89,7 +165,11 @@ const isMapping = (choice: string) => ![PROPOSED, UNRESOLVED, DELEGATED, NO_HOST
 const languageFor = (node: Node) => (catalog.value ? languageOf(node, doc.value, catalog.value) : undefined)
 
 function mappingLabel(node: Node, mappingId: string): string {
-  return hostingOptions(node, azure.value).find(o => o.mappingId === mappingId)?.label ?? `${mappingId} (not in the catalog)`
+  const label = hostingOptions(node, cloudEntry.value).find(o => o.mappingId === mappingId)?.label
+  if (label) return label
+  const owner = catalog.value?.providers.targets.find(t => t.mappings.some(m => m.mappingId === mappingId))
+  if (!owner || owner.id === cloud.value) return `${mappingId} (not in the catalog)`
+  return `${owner.mappings.find(m => m.mappingId === mappingId)!.label} (for ${owner.label})`
 }
 
 function hostingSummary(node: Node): string {
@@ -103,7 +183,7 @@ function hostingSummary(node: Node): string {
 
 function hostingDetail(node: Node): string | undefined {
   const item = draft.hosting[node.id]
-  if (!item || !isContainerApp(item.choice)) return undefined
+  if (!item || !runsContainer(node, item.choice, containers.value)) return undefined
   const parts: string[] = []
   if (item.minReplicas.trim() !== '' && item.maxReplicas.trim() !== '') parts.push(`${item.minReplicas}–${item.maxReplicas} replicas`)
   if (takesIngress(node)) parts.push(INGRESS_LABEL[item.ingress])
@@ -111,28 +191,28 @@ function hostingDetail(node: Node): string | undefined {
 }
 
 const groups = computed(() => {
-  const containerApps: Node[] = []
+  const containerNodes: Node[] = []
   const managed: Node[] = []
   const open: Node[] = []
   for (const node of nodes.value) {
     const mapping = effectiveMapping(node.id)
-    if (mapping && isContainerApp(mapping)) containerApps.push(node)
+    if (mapping && runsContainer(node, mapping, containers.value)) containerNodes.push(node)
     else if (mapping) managed.push(node)
     else open.push(node)
   }
-  return { containerApps, managed, open }
+  return { containerNodes, managed, open }
 })
 
 const selectedNode = computed(() => (selectedNodeId.value ? nodeById.value.get(selectedNodeId.value) : undefined))
 const selectedHosting = computed(() => (selectedNode.value ? draft.hosting[selectedNode.value.id] : undefined))
-const selectedOptions = computed(() => (selectedNode.value ? hostingOptions(selectedNode.value, azure.value, languageFor(selectedNode.value)) : []))
+const selectedOptions = computed(() => (selectedNode.value ? hostingOptions(selectedNode.value, cloudEntry.value, languageFor(selectedNode.value)) : []))
 /** A stored choice the options leave out (made for another language, or unknown), kept selectable until it is changed. */
 const unlisted = computed(() => {
   const node = selectedNode.value
   const choice = selectedHosting.value?.choice
   // Without the catalog nothing is known about the choice yet.
-  if (!node || !azure.value || !choice || !isMapping(choice) || selectedOptions.value.some(o => o.mappingId === choice)) return undefined
-  const known = hostingOptions(node, azure.value).some(o => o.mappingId === choice)
+  if (!node || !cloudEntry.value || !choice || !isMapping(choice) || selectedOptions.value.some(o => o.mappingId === choice)) return undefined
+  const known = hostingOptions(node, cloudEntry.value).some(o => o.mappingId === choice)
   return { value: choice, label: known ? `${mappingLabel(node, choice)} (for another language)` : mappingLabel(node, choice) }
 })
 const hostingSelectOptions = computed(() => {
@@ -153,10 +233,22 @@ const referenceNote = computed(() => {
   if (!node) return undefined
   const mapping = effectiveMapping(node.id)
   if (!mapping) return undefined
-  return selectedOptions.value.find(o => o.mappingId === mapping)?.inReference
+  const option = selectedOptions.value.find(o => o.mappingId === mapping)
+  if (option?.note) return option.note
+  return option?.inReference
     ? 'The optional infrastructure reference can describe this choice.'
     : 'Recorded in the plan. The optional infrastructure reference does not cover this service.'
 })
+
+const serviceSource = computed(() => {
+  const mapping = selectedNode.value && effectiveMapping(selectedNode.value.id)
+  const option = selectedOptions.value.find(o => o.mappingId === mapping)
+  return option?.source ? { href: option.source, checked: option.verifiedOn } : undefined
+})
+/** Why there is nothing to choose for the selected component. */
+const noMatch = computed(() => (selectedNode.value && cloudEntry.value && hostingOptions(selectedNode.value, cloudEntry.value).length === 0
+  ? `Cascade's catalog has no ${cloudLabel.value} service for this component.`
+  : undefined))
 
 // ---- Environments
 
@@ -183,7 +275,12 @@ const columns = computed(() => stageColumns(draft.stages))
 const selectedStage = computed(() => draft.stages.find(s => s.id === selectedStageId.value))
 const candidates = computed(() => (selectedStage.value ? dependencyCandidates(draft.stages, selectedStage.value.id) : []))
 const stageKindOptions = Object.entries(STAGE_KIND_LABEL).map(([value, label]) => ({ value, label }))
-const stepOptions = Object.entries(STEP_ACTION_LABEL).map(([value, label]) => ({ value, label }))
+const stepOptions = computed(() => Object.entries(STEP_ACTION_LABEL)
+  .filter(([value]) => stepFits(value as PipelineStep['action'], cloudEntry.value, catalog.value?.providers.targets ?? []))
+  .map(([value, label]) => ({ value, label })))
+/** A deploy stage for a cloud without a ready-made deploy step needs the user's own command. */
+const needsDeployCommand = computed(() => selectedStage.value?.kind === 'deploy' && cloudEntry.value?.deploySteps !== undefined
+  && !cloudEntry.value.deploySteps.some(s => s.startsWith('deploy-')) && !selectedStage.value.steps.some(s => s.action === 'run'))
 const newStageKind = ref<PipelineStage['kind']>('build')
 const newStepAction = ref<PipelineStep['action']>('checkout')
 const environmentOptions = computed(() => [
@@ -198,7 +295,7 @@ function addStage(): void {
   const taken = new Set(draft.stages.map(s => s.name.toLowerCase()))
   let name = base
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`
-  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value, createId, { dotnet: !nothingUsesDotnet(doc.value, catalog.value) }) }
+  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value, createId, { dotnet: !nothingUsesDotnet(doc.value, catalog.value), target: cloudEntry.value }) }
   draft.stages.push(stage)
   selectedStageId.value = stage.id
 }
@@ -244,7 +341,7 @@ const stageName = (id: string) => draft.stages.find(s => s.id === id)?.name ?? i
 
 // ---- Apply
 
-const problems = computed(() => draftProblems(draft))
+const problems = computed(() => draftProblems(draft, doc.value, containers.value))
 const problemFor = (key: string) => (showProblems.value ? problems.value.find(p => p.key === key)?.message : undefined)
 const problemSummary = computed(() => (showProblems.value && problems.value.length > 0
   ? `Fix ${problems.value.length === 1 ? 'the highlighted field' : `${problems.value.length} highlighted fields`} to use this design.`
@@ -261,7 +358,7 @@ function apply(): void {
     return
   }
   normalizeDraft(draft)
-  if (studio.execute(setDelivery(deliveryFrom(draft, doc.value)))) open.value = false
+  if (studio.execute(setDelivery(deliveryFrom(draft, doc.value, containers.value)))) open.value = false
 }
 </script>
 
@@ -307,30 +404,54 @@ function apply(): void {
             <div class="grid min-w-0 content-start gap-5">
               <div class="max-w-xs">
                 <StackedSelect
-                  v-model="draft.target"
+                  :model-value="draft.target"
                   label="Deployment target"
                   :options="targetOptions"
                   :disabled="disabled"
+                  @update:model-value="chooseTarget"
                 />
               </div>
 
-              <template v-if="targetIsAzure">
+              <div
+                v-if="cloud"
+                class="flex min-w-0 flex-wrap items-center gap-3 empty:hidden"
+              >
+                <p
+                  role="status"
+                  class="min-w-0 text-sm text-text empty:hidden [overflow-wrap:anywhere]"
+                  data-testid="target-switch-message"
+                >
+                  {{ switchMessage }}
+                </p>
+                <Button
+                  v-if="suggestionCount > 0"
+                  variant="outline"
+                  size="sm"
+                  :disabled="disabled"
+                  data-testid="confirm-suggestions"
+                  @click="confirmAll"
+                >
+                  <Check aria-hidden="true" /> {{ suggestionCount === 1 ? 'Confirm the suggestion' : `Confirm all ${suggestionCount} suggestions` }}
+                </Button>
+              </div>
+
+              <template v-if="cloud">
                 <section
                   class="grid min-w-0 gap-3 rounded-xl border border-mint/40 bg-mint/5 p-4"
-                  aria-labelledby="delivery-aca"
+                  aria-labelledby="delivery-containers"
                 >
                   <h3
-                    id="delivery-aca"
+                    id="delivery-containers"
                     class="text-sm font-semibold text-text"
                   >
-                    Azure · Container Apps environment
+                    {{ cloudLabel }}{{ cloudEntry?.containerGroup ? ` · ${cloudEntry.containerGroup}` : '' }}
                   </h3>
                   <ul
-                    v-if="groups.containerApps.length > 0"
+                    v-if="groups.containerNodes.length > 0"
                     class="grid gap-3 sm:grid-cols-2"
                   >
                     <li
-                      v-for="node in groups.containerApps"
+                      v-for="node in groups.containerNodes"
                       :key="node.id"
                       class="min-w-0"
                     >
@@ -357,7 +478,7 @@ function apply(): void {
                     v-else
                     class="text-sm text-text-muted"
                   >
-                    No component runs on Container Apps yet.
+                    No component runs in a container here yet.
                   </p>
                 </section>
 
@@ -439,7 +560,7 @@ function apply(): void {
                 v-else
                 class="text-sm text-text-muted"
               >
-                Choose Azure as the target to plan where each component runs. Other clouds are not available yet.
+                Choose Azure or AWS as the target to plan where each component runs.
               </p>
             </div>
 
@@ -447,7 +568,7 @@ function apply(): void {
               class="grid min-w-0 content-start gap-4 rounded-xl border border-line bg-elevated/40 p-4"
               aria-labelledby="delivery-hosting-title"
             >
-              <template v-if="targetIsAzure && selectedNode && selectedHosting">
+              <template v-if="cloud && selectedNode && selectedHosting">
                 <h3
                   id="delivery-hosting-title"
                   class="text-base font-semibold text-text [overflow-wrap:anywhere]"
@@ -467,9 +588,21 @@ function apply(): void {
                   <Info
                     class="mt-0.5 size-3.5 shrink-0"
                     aria-hidden="true"
-                  /><span class="min-w-0">{{ referenceNote }}</span>
+                  /><span class="min-w-0">{{ referenceNote }} <a
+                    v-if="serviceSource"
+                    :href="serviceSource.href"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline underline-offset-2"
+                  >Source, checked {{ serviceSource.checked }}</a></span>
                 </p>
-                <template v-if="isContainerApp(selectedHosting.choice)">
+                <p
+                  v-if="noMatch"
+                  class="text-xs text-text-muted"
+                >
+                  {{ noMatch }}
+                </p>
+                <template v-if="runsContainer(selectedNode, selectedHosting.choice, containers)">
                   <StackedSelect
                     v-if="takesIngress(selectedNode)"
                     v-model="selectedHosting.ingress"
@@ -523,7 +656,7 @@ function apply(): void {
                   Hosting
                 </h3>
                 <p class="text-sm text-text-muted">
-                  {{ targetIsAzure ? 'Select a component to choose where it runs.' : 'Hosting choices appear once the target is Azure.' }}
+                  {{ cloud ? 'Select a component to choose where it runs.' : 'Hosting choices appear once a target is chosen.' }}
                 </p>
               </template>
             </aside>
@@ -875,6 +1008,12 @@ function apply(): void {
                     </DisabledReason>
                   </div>
                 </section>
+                <p
+                  v-if="needsDeployCommand"
+                  class="text-xs text-text-muted"
+                >
+                  Add your {{ cloudLabel }} deploy command as a custom step. Cascade does not provide one.
+                </p>
                 <p
                   v-if="selectedStage.dependsOn.length > 0"
                   class="text-xs text-text-muted [overflow-wrap:anywhere]"

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "ai-assistant",
   "name": "Support Assistant",
   "description": "Answers customer questions from the help articles and can open a support ticket.",

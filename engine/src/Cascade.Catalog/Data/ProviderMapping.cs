@@ -14,4 +14,19 @@ public sealed record ProviderMapping
 
     /// <summary>Languages the mapping is for; null when it hosts any container.</summary>
     public IReadOnlyList<string>? Languages { get; init; }
+
+    /// <summary>Whether the service runs the component's container, so replica bounds and ingress apply.</summary>
+    public bool Container { get; init; }
+
+    /// <summary>Technology choices the service is not suggested for.</summary>
+    public IReadOnlyList<string>? NotFor { get; init; }
+
+    /// <summary>The official page (HTTPS) the service was checked against.</summary>
+    public string? Source { get; init; }
+
+    /// <summary>Date (YYYY-MM-DD) of that check.</summary>
+    public string? VerifiedOn { get; init; }
+
+    /// <summary>Status and limits worth knowing before choosing the service.</summary>
+    public string? Note { get; init; }
 }

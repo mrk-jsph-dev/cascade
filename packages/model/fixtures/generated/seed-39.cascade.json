@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-39",
   "name": "Generated 39 Payments API",
   "description": "%%{init: {}}%%",
@@ -670,7 +670,7 @@
           "level": "component",
           "targetId": "g39-4"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

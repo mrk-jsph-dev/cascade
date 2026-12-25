@@ -158,8 +158,14 @@ const v3ToV4: Migration = (document) => {
   return result
 }
 
+/**
+ * Version 5 lets a delivery design target AWS and sign in to it. Every version-4 document is already
+ * a valid version-5 one, so only the number changes.
+ */
+const v4ToV5: Migration = document => ({ ...document, schemaVersion: 5 })
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws
