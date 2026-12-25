@@ -11,7 +11,8 @@ import { Label } from '~/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useCatalog } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { hostableNodes, hostingOptions, presetSteps, removeStage, setDelivery, takesIngress } from '~/studio/deliveryCommands'
+import { languageOf } from '~/studio/componentLanguage'
+import { hostableNodes, hostingOptions, nothingUsesDotnet, presetSteps, removeStage, setDelivery, takesIngress } from '~/studio/deliveryCommands'
 import {
   DELEGATED, MAX_ENVIRONMENTS, MAX_STAGES, MAX_STEPS, NO_HOSTING, PROPOSED, UNRESOLVED, dependencyCandidates, deliveryFrom, draftFrom,
   draftProblems, isContainerApp, normalizeDraft, stageColumns, type DeliveryDraft,
@@ -84,6 +85,9 @@ function effectiveMapping(nodeId: string): string | undefined {
   return item.choice === NO_HOSTING || item.choice === UNRESOLVED || item.choice === DELEGATED ? undefined : item.choice
 }
 
+const isMapping = (choice: string) => ![PROPOSED, UNRESOLVED, DELEGATED, NO_HOSTING].includes(choice)
+const languageFor = (node: Node) => (catalog.value ? languageOf(node, doc.value, catalog.value) : undefined)
+
 function mappingLabel(node: Node, mappingId: string): string {
   return hostingOptions(node, azure.value).find(o => o.mappingId === mappingId)?.label ?? `${mappingId} (not in the catalog)`
 }
@@ -121,7 +125,16 @@ const groups = computed(() => {
 
 const selectedNode = computed(() => (selectedNodeId.value ? nodeById.value.get(selectedNodeId.value) : undefined))
 const selectedHosting = computed(() => (selectedNode.value ? draft.hosting[selectedNode.value.id] : undefined))
-const selectedOptions = computed(() => (selectedNode.value ? hostingOptions(selectedNode.value, azure.value) : []))
+const selectedOptions = computed(() => (selectedNode.value ? hostingOptions(selectedNode.value, azure.value, languageFor(selectedNode.value)) : []))
+/** A stored choice the options leave out (made for another language, or unknown), kept selectable until it is changed. */
+const unlisted = computed(() => {
+  const node = selectedNode.value
+  const choice = selectedHosting.value?.choice
+  // Without the catalog nothing is known about the choice yet.
+  if (!node || !azure.value || !choice || !isMapping(choice) || selectedOptions.value.some(o => o.mappingId === choice)) return undefined
+  const known = hostingOptions(node, azure.value).some(o => o.mappingId === choice)
+  return { value: choice, label: known ? `${mappingLabel(node, choice)} (for another language)` : mappingLabel(node, choice) }
+})
 const hostingSelectOptions = computed(() => {
   const node = selectedNode.value
   const item = selectedHosting.value
@@ -129,6 +142,7 @@ const hostingSelectOptions = computed(() => {
   const proposed = item.proposal
   return [
     ...selectedOptions.value.map(o => ({ value: o.mappingId, label: o.label })),
+    ...(unlisted.value ? [unlisted.value] : []),
     ...(proposed ? [{ value: PROPOSED, label: `Proposed: ${proposed.mappingId ? mappingLabel(node, proposed.mappingId) : 'open'} (not confirmed)` }] : []),
     ...openOptions,
     { value: NO_HOSTING, label: 'No hosting recorded' },
@@ -184,7 +198,7 @@ function addStage(): void {
   const taken = new Set(draft.stages.map(s => s.name.toLowerCase()))
   let name = base
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`
-  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value) }
+  const stage: PipelineStage = { id: createId(), name, kind: newStageKind.value, dependsOn: last ? [last.id] : [], steps: presetSteps(newStageKind.value, createId, { dotnet: !nothingUsesDotnet(doc.value, catalog.value) }) }
   draft.stages.push(stage)
   selectedStageId.value = stage.id
 }

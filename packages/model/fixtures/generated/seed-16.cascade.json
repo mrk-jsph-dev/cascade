@@ -599,10 +599,8 @@
           "level": "component",
           "targetId": "g16-12"
         },
-        "choice": "serilog",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "delegated"
         }
       },
       {

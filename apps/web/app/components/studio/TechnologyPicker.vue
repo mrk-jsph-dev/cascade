@@ -25,7 +25,16 @@ const options = computed(() => {
 
 <template>
   <div class="grid gap-3">
-    <div class="relative">
+    <p
+      v-if="props.choices.needsLanguage"
+      class="rounded-md bg-elevated px-3 py-2 text-sm text-text"
+    >
+      Choose a language and framework first. The options here depend on it.
+    </p>
+    <div
+      v-else
+      class="relative"
+    >
       <Search
         class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"
         aria-hidden="true"
@@ -39,6 +48,7 @@ const options = computed(() => {
       />
     </div>
     <ul
+      v-if="!props.choices.needsLanguage"
       :id="listId"
       class="grid max-h-72 gap-1 overflow-y-auto"
       :aria-label="`${props.choices.label} options`"
@@ -115,7 +125,10 @@ const options = computed(() => {
         Clear
       </Button>
     </div>
-    <p class="text-xs text-text-muted">
+    <p
+      v-if="!props.choices.needsLanguage"
+      class="text-xs text-text-muted"
+    >
       Options come from Cascade's verified catalog. Compare supported capabilities and constraints before choosing.
     </p>
   </div>

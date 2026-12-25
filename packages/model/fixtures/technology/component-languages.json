@@ -1,0 +1,194 @@
+{
+  "description": "Expected language and misfits of one component of the e-commerce example. Checked by the engine and the web app.",
+  "cases": [
+    {
+      "name": "nothing recorded",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [],
+      "language": null,
+      "misfits": []
+    },
+    {
+      "name": "a .NET runtime",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "net11.0"
+        }
+      ],
+      "language": "dotnet",
+      "misfits": []
+    },
+    {
+      "name": "a Node.js runtime with fitting choices",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "nodejs-26"
+        },
+        {
+          "capability": "api-communication",
+          "choice": "fastify"
+        },
+        {
+          "capability": "data-access",
+          "choice": "prisma"
+        },
+        {
+          "capability": "hosting",
+          "choice": "azure"
+        }
+      ],
+      "language": "node",
+      "misfits": []
+    },
+    {
+      "name": "no runtime, but a .NET option",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        }
+      ],
+      "language": "dotnet",
+      "misfits": []
+    },
+    {
+      "name": "no runtime, but a Node.js option",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "nestjs"
+        }
+      ],
+      "language": "node",
+      "misfits": []
+    },
+    {
+      "name": "a gateway hosted with YARP",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [],
+      "hosting": "azure-container-apps-yarp",
+      "language": "dotnet",
+      "misfits": []
+    },
+    {
+      "name": "free text the catalog does not list",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": ".NET"
+        },
+        {
+          "capability": "data-access",
+          "choice": "Marten"
+        }
+      ],
+      "language": null,
+      "misfits": []
+    },
+    {
+      "name": "options of two languages and no runtime",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "api-communication",
+          "choice": "fastify"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        }
+      ],
+      "language": null,
+      "misfits": [
+        "Order Service has choices for .NET and Node.js, but no language is chosen."
+      ]
+    },
+    {
+      "name": "a .NET option on a Node.js component",
+      "node": "n-orders",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "nodejs-26"
+        },
+        {
+          "capability": "data-access",
+          "choice": "efcore"
+        }
+      ],
+      "language": "node",
+      "misfits": [
+        "EF Core is for .NET, but Order Service uses Node.js."
+      ]
+    },
+    {
+      "name": "an option without support for the connected database",
+      "node": "n-orders",
+      "databaseFamily": "sqlserver",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "nodejs-24"
+        },
+        {
+          "capability": "data-access",
+          "choice": "prisma"
+        }
+      ],
+      "language": "node",
+      "misfits": [
+        "Prisma ORM 8 does not support SQL Server, which Order Service connects to. Its documentation points to Prisma ORM 7 for SQL Server."
+      ]
+    },
+    {
+      "name": "YARP hosting for a Node.js gateway",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "nodejs-26"
+        }
+      ],
+      "hosting": "azure-container-apps-yarp",
+      "language": "node",
+      "misfits": [
+        "YARP on Container Apps is for .NET, but API Gateway uses Node.js."
+      ]
+    },
+    {
+      "name": "plain container hosting for a Node.js gateway",
+      "node": "n-gateway",
+      "databaseFamily": "postgresql",
+      "choices": [
+        {
+          "capability": "language-framework",
+          "choice": "nodejs-26"
+        },
+        {
+          "capability": "api-communication",
+          "choice": "fastify-http-proxy"
+        }
+      ],
+      "hosting": "azure-container-apps",
+      "language": "node",
+      "misfits": []
+    }
+  ]
+}

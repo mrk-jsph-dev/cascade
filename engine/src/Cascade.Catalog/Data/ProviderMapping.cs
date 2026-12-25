@@ -11,4 +11,7 @@ public sealed record ProviderMapping
 
     /// <summary>Display name of the hosting service.</summary>
     public required string Label { get; init; }
+
+    /// <summary>Languages the mapping is for; null when it hosts any container.</summary>
+    public IReadOnlyList<string>? Languages { get; init; }
 }

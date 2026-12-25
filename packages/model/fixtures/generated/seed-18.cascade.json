@@ -598,10 +598,8 @@
           "level": "component",
           "targetId": "g18-8"
         },
-        "choice": "serilog",
         "decision": {
-          "status": "confirmed",
-          "source": "user"
+          "status": "delegated"
         }
       },
       {

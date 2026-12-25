@@ -3,8 +3,9 @@
 // rejects a draft that breaks the schema or the integrity rules (dangling stage or environment
 // references, a mapping without a confirmed or proposed decision, and so on).
 import { createId, type CascadeDocument, type Delivery, type HostingResource, type Node, type PipelineStage, type PipelineStep } from '@cascade/model'
-import type { DeploymentTargetEntry } from '~/engine/catalog'
+import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
 import type { Command, IdSource } from './commands'
+import { CODE_KINDS, hostingFits, languageOf } from './componentLanguage'
 import { REFERENCE_HOSTING } from './deliveryLabels'
 import { hostingSemantics } from './technologyOptions'
 
@@ -27,12 +28,12 @@ export interface HostingOption {
   inReference: boolean
 }
 
-/** The catalog's hosting choices for `node` on `target`, matched by the component's semantics. */
-export function hostingOptions(node: Node, target: DeploymentTargetEntry | undefined): HostingOption[] {
+/** The catalog's hosting choices for `node` on `target`, matched by the component's semantics and language. */
+export function hostingOptions(node: Node, target: DeploymentTargetEntry | undefined, language?: string): HostingOption[] {
   const semantics = hostingSemantics(node)
   if (!semantics || !target) return []
   return target.mappings
-    .filter(mapping => mapping.semantics === semantics)
+    .filter(mapping => mapping.semantics === semantics && hostingFits(mapping, language))
     .map(mapping => ({ mappingId: mapping.mappingId, label: mapping.label, inReference: REFERENCE_HOSTING.includes(mapping.mappingId) }))
 }
 
@@ -55,9 +56,21 @@ const PRESETS: Record<PipelineStage['kind'], PipelineStep['action'][]> = {
   custom: [],
 }
 
-/** The steps a new stage of `kind` starts with; a custom stage starts empty. */
-export function presetSteps(kind: PipelineStage['kind'], newId: IdSource = createId): PipelineStep[] {
-  return PRESETS[kind].map(action => ({ id: newId(), action }))
+const DOTNET_STEPS: ReadonlySet<PipelineStep['action']> = new Set(['setup-dotnet', 'dotnet-build', 'dotnet-test', 'dependency-audit'])
+
+/** Whether every service, worker and gateway has a known language and none is .NET. */
+export function nothingUsesDotnet(doc: CascadeDocument, catalog: CatalogBundle | null): boolean {
+  if (!catalog) return false
+  const languages = doc.nodes.filter(n => CODE_KINDS.has(n.kind)).map(n => languageOf(n, doc, catalog))
+  return languages.length > 0 && languages.every(l => l !== undefined && l !== 'dotnet')
+}
+
+/**
+ * The steps a new stage of `kind` starts with; a custom stage starts empty. The build, test and
+ * audit presets are for .NET, so `dotnet: false` leaves them out.
+ */
+export function presetSteps(kind: PipelineStage['kind'], newId: IdSource = createId, { dotnet = true } = {}): PipelineStep[] {
+  return PRESETS[kind].filter(action => dotnet || !DOTNET_STEPS.has(action)).map(action => ({ id: newId(), action }))
 }
 
 /** Removes a stage and every reference to it from the stages that waited for it. */

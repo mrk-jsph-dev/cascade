@@ -2,32 +2,58 @@
   "$schema": "./schema/catalog.schema.json",
   "catalogVersion": "1.0.0",
   "advisorySnapshotDate": "2026-12-24",
-  "targetFrameworks": [
+  "languages": [
+    { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
+    { "id": "node", "label": "Node.js", "status": "supported", "reason": null },
+    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." },
+    { "id": "python", "label": "Python", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." },
+    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET and Node.js only in this release." }
+  ],
+  "runtimes": [
     {
       "id": "net10.0",
-      "label": ".NET 10 (LTS)",
+      "language": "dotnet",
+      "label": "C# · .NET 10 (LTS)",
       "status": "recommended",
-      "sdkVersion": "10.0.100",
-      "sdkRollForward": "latestFeature",
       "supportEnds": "2028-11-14",
-      "note": "Long-term support release."
+      "note": "Long-term support release.",
+      "source": "https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core",
+      "verifiedOn": "2026-12-25",
+      "sdkVersion": "10.0.100",
+      "sdkRollForward": "latestFeature"
     },
     {
       "id": "net11.0",
-      "label": ".NET 11 (STS)",
+      "language": "dotnet",
+      "label": "C# · .NET 11 (STS)",
       "status": "supported",
-      "sdkVersion": "11.0.100",
-      "sdkRollForward": "latestFeature",
       "supportEnds": "2028-11-14",
-      "note": "Standard-term support release."
+      "note": "Standard-term support release.",
+      "source": "https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core",
+      "verifiedOn": "2026-12-25",
+      "sdkVersion": "11.0.100",
+      "sdkRollForward": "latestFeature"
+    },
+    {
+      "id": "nodejs-26",
+      "language": "node",
+      "label": "TypeScript · Node.js 26 (LTS)",
+      "status": "recommended",
+      "supportEnds": "2029-04-30",
+      "note": "Long-term support release, supported until 30 April 2029.",
+      "source": "https://nodejs.org/en/about/previous-releases",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "nodejs-24",
+      "language": "node",
+      "label": "TypeScript · Node.js 24 (LTS)",
+      "status": "supported",
+      "supportEnds": "2028-04-30",
+      "note": "Long-term support release in its maintenance phase, supported until 30 April 2028.",
+      "source": "https://nodejs.org/en/about/previous-releases",
+      "verifiedOn": "2026-12-25"
     }
-  ],
-  "adapters": [
-    { "id": "dotnet", "label": ".NET", "status": "supported", "reason": null },
-    { "id": "java", "label": "Java", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
-    { "id": "node", "label": "Node.js", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
-    { "id": "python", "label": "Python", "status": "roadmap", "reason": "The catalog covers .NET only in this release." },
-    { "id": "go", "label": "Go", "status": "roadmap", "reason": "The catalog covers .NET only in this release." }
   ],
   "categories": [
     {
@@ -35,55 +61,56 @@
       "label": "API style",
       "description": "How HTTP operations become endpoints.",
       "appliesTo": ["service"],
-      "defaultOption": "minimal-apis"
+      "defaults": { "dotnet": "minimal-apis", "node": "fastify" }
     },
     {
       "id": "persistence",
       "label": "Data access",
       "description": "How operations read and write their databases.",
       "appliesTo": ["service", "worker"],
-      "defaultOption": "efcore"
+      "defaults": { "dotnet": "efcore", "node": "typeorm" }
     },
     {
       "id": "validation",
       "label": "Request validation",
       "description": "How request bodies are checked before an operation runs.",
       "appliesTo": ["service"],
-      "defaultOption": "data-annotations"
+      "defaults": { "dotnet": "data-annotations", "node": "ajv" }
     },
     {
       "id": "logging",
       "label": "Logging",
       "description": "Structured logging provider.",
       "appliesTo": ["gateway", "service", "worker"],
-      "defaultOption": "builtin"
+      "defaults": { "dotnet": "builtin", "node": "pino" }
     },
     {
       "id": "messaging",
       "label": "Messaging",
       "description": "Broker client used by publishers and consumers.",
       "appliesTo": ["service", "worker"],
-      "defaultOption": "rabbitmq"
+      "defaults": { "dotnet": "rabbitmq", "node": "amqplib" }
     },
     {
       "id": "cache",
       "label": "Cache client",
       "description": "Client for Redis-compatible caches.",
       "appliesTo": ["service", "worker"],
-      "defaultOption": "redis"
+      "defaults": { "dotnet": "redis", "node": "node-redis" }
     },
     {
       "id": "gateway",
       "label": "Gateway",
       "description": "Reverse proxy that routes HTTP edges from the gateway.",
       "appliesTo": ["gateway"],
-      "defaultOption": "yarp"
+      "defaults": { "dotnet": "yarp", "node": "fastify-http-proxy" }
     }
   ],
   "options": [
     {
       "id": "minimal-apis",
       "category": "api",
+      "language": "dotnet",
       "label": "Minimal APIs",
       "description": "Route handlers with typed results and endpoint groups.",
       "status": "supported",
@@ -95,6 +122,7 @@
     {
       "id": "controllers",
       "category": "api",
+      "language": "dotnet",
       "label": "Controllers",
       "description": "[ApiController] classes with attribute routing.",
       "status": "supported",
@@ -106,6 +134,7 @@
     {
       "id": "efcore",
       "category": "persistence",
+      "language": "dotnet",
       "label": "EF Core",
       "description": "DbContext per database with versioned migrations applied by a migration job.",
       "status": "supported",
@@ -122,6 +151,7 @@
     {
       "id": "dapper",
       "category": "persistence",
+      "language": "dotnet",
       "label": "Dapper",
       "description": "Parameterized SQL with versioned scripts applied by a migration job.",
       "status": "supported",
@@ -133,6 +163,7 @@
     {
       "id": "data-annotations",
       "category": "validation",
+      "language": "dotnet",
       "label": "Data annotations",
       "description": "Built-in validation from [Required] and related attributes.",
       "status": "supported",
@@ -144,6 +175,7 @@
     {
       "id": "fluentvalidation",
       "category": "validation",
+      "language": "dotnet",
       "label": "FluentValidation",
       "description": "Validator classes per request contract.",
       "status": "supported",
@@ -155,6 +187,7 @@
     {
       "id": "builtin",
       "category": "logging",
+      "language": "dotnet",
       "label": "Built-in ILogger",
       "description": "Console logging with JSON output and OpenTelemetry export when enabled.",
       "status": "supported",
@@ -166,6 +199,7 @@
     {
       "id": "serilog",
       "category": "logging",
+      "language": "dotnet",
       "label": "Serilog",
       "description": "Serilog with compact JSON console output, configured from appsettings.",
       "status": "supported",
@@ -177,6 +211,7 @@
     {
       "id": "rabbitmq",
       "category": "messaging",
+      "language": "dotnet",
       "label": "RabbitMQ.Client",
       "description": "Async channel API with publisher confirms and quorum queues.",
       "status": "supported",
@@ -188,6 +223,7 @@
     {
       "id": "redis",
       "category": "cache",
+      "language": "dotnet",
       "label": "StackExchange.Redis",
       "description": "IDistributedCache backed by a Redis-compatible server.",
       "status": "supported",
@@ -199,6 +235,7 @@
     {
       "id": "yarp",
       "category": "gateway",
+      "language": "dotnet",
       "label": "YARP",
       "description": "Reverse proxy whose routes follow the gateway's HTTP edges.",
       "status": "supported",
@@ -206,6 +243,250 @@
       "packages": ["Yarp.ReverseProxy"],
       "requires": [],
       "conflicts": []
+    },
+    {
+      "id": "fastify",
+      "category": "api",
+      "language": "node",
+      "label": "Fastify 5",
+      "description": "A web framework with plugins, hooks and validation of requests against JSON Schema.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://fastify.dev/docs/latest/Reference/LTS/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "nestjs",
+      "category": "api",
+      "language": "node",
+      "label": "NestJS 12",
+      "description": "A framework of modules, controllers and providers, written in TypeScript. It runs on an HTTP server framework such as Express or Fastify.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://docs.nestjs.com/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "express",
+      "category": "api",
+      "language": "node",
+      "label": "Express 5",
+      "description": "A minimal web framework built from routes and middleware.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://expressjs.com/en/support/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "typeorm",
+      "category": "persistence",
+      "language": "node",
+      "label": "TypeORM 1",
+      "description": "An object-relational mapper with entities, repositories and migrations.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql", "sqlserver"],
+      "source": "https://typeorm.io/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "kysely",
+      "category": "persistence",
+      "language": "node",
+      "label": "Kysely",
+      "description": "A type-safe SQL query builder for TypeScript, not an object-relational mapper. Its releases are still below 1.0.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql", "sqlserver"],
+      "source": "https://kysely.dev/docs/dialects",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "prisma",
+      "category": "persistence",
+      "language": "node",
+      "label": "Prisma ORM 8",
+      "description": "An object-relational mapper that works from a data model you define.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql"],
+      "databasesNote": "Its documentation points to Prisma ORM 7 for SQL Server.",
+      "source": "https://www.prisma.io/docs/orm/supported-databases",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "drizzle",
+      "category": "persistence",
+      "language": "node",
+      "label": "Drizzle ORM",
+      "description": "An object-relational mapper with schemas and SQL-like queries written in TypeScript.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "databases": ["postgresql"],
+      "databasesNote": "Its SQL Server guide installs a release candidate.",
+      "source": "https://orm.drizzle.team/docs/mssql/get-started-mssql",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "ajv",
+      "category": "validation",
+      "language": "node",
+      "label": "Ajv 8",
+      "description": "Validates data against JSON Schema. Fastify uses it for route validation.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://ajv.js.org/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "zod",
+      "category": "validation",
+      "language": "node",
+      "label": "Zod 4",
+      "description": "Schemas written in TypeScript, with static types inferred from them.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://zod.dev/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "pino",
+      "category": "logging",
+      "language": "node",
+      "label": "Pino 10",
+      "description": "A logger that writes JSON lines.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/pinojs/pino",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "winston",
+      "category": "logging",
+      "language": "node",
+      "label": "Winston 3",
+      "description": "A logger with configurable formats and several outputs, called transports.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/winstonjs/winston",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "amqplib",
+      "category": "messaging",
+      "language": "node",
+      "label": "amqplib 2 (RabbitMQ)",
+      "description": "A client for RabbitMQ over AMQP 0-9-1. It does not implement AMQP 1.0.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/amqp-node/amqplib",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "azure-service-bus-js",
+      "category": "messaging",
+      "language": "node",
+      "label": "Azure Service Bus client 7",
+      "description": "Microsoft's JavaScript client library for Azure Service Bus queues, topics and subscriptions.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://learn.microsoft.com/javascript/api/overview/azure/service-bus-readme",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "node-redis",
+      "category": "cache",
+      "language": "node",
+      "label": "node-redis 6",
+      "description": "The client Redis recommends for Node.js.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://redis.io/docs/latest/develop/clients/nodejs/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "valkey-glide",
+      "category": "cache",
+      "language": "node",
+      "label": "Valkey GLIDE 2",
+      "description": "The official Valkey client, for Valkey and Redis OSS.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://valkey.io/valkey-glide/node/",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "fastify-http-proxy",
+      "category": "gateway",
+      "language": "node",
+      "label": "@fastify/http-proxy 11",
+      "description": "A Fastify plugin that forwards requests with a given prefix to another server.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/fastify/fastify-http-proxy",
+      "verifiedOn": "2026-12-25"
+    },
+    {
+      "id": "http-proxy-middleware",
+      "category": "gateway",
+      "language": "node",
+      "label": "http-proxy-middleware 4",
+      "description": "Proxy middleware for Express and other Node.js servers.",
+      "status": "supported",
+      "reason": null,
+      "packages": [],
+      "requires": [],
+      "conflicts": [],
+      "source": "https://github.com/chimurai/http-proxy-middleware",
+      "verifiedOn": "2026-12-25"
     }
   ],
   "componentChoices": [

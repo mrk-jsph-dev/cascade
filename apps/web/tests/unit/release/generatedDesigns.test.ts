@@ -6,6 +6,7 @@ import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle } from '~/engine/catalog'
 import { addNode, connect, connectAsDraft, deleteElements, groupNodes, renameNode, setDraftIntent, setStyle, setUsesDescription, updateDocumentInfo, type Command } from '~/studio/commands'
+import { chooseRuntime, CODE_KINDS } from '~/studio/componentLanguage'
 import { resolveNewConnection } from '~/studio/connectionIntent'
 import { addQualityRequirement, setPattern, setTechnology, type UserDecision } from '~/studio/designCommands'
 import { addDecision, relatedOptions, removeDecision, supersedeDecision, updateDecision, type DecisionInput } from '~/studio/decisions'
@@ -83,7 +84,8 @@ function generate(seed: number): CascadeDocument {
         const capability = pick(capabilities)
         const options = capability.options.filter(o => !o.disabledReason)
         const value = next() < 0.6 && options.length > 0 ? { choice: pick(options).id } : pick(['unresolved', 'delegated'] as const)
-        run(setTechnology({ level: 'component', targetId: node.id }, capability.capability, value, newId))
+        const runtime = capability.capability === 'language-framework' && typeof value === 'object' && CODE_KINDS.has(node.kind)
+        run(runtime ? chooseRuntime(node.id, value.choice, catalog, newId) : setTechnology({ level: 'component', targetId: node.id }, capability.capability, value, newId))
       }
     }
     else if (roll < 0.64) {
