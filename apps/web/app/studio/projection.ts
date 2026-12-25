@@ -315,7 +315,10 @@ export function projectNodes(input: ProjectionInput): FlowNode[] {
     const group = doc.groups.find(g => g.id === bounds.groupId)
     if (!group) continue
     const id = `${GROUP_NODE_PREFIX}${group.id}`
-    const linkPageName = group.linkPageId === undefined ? undefined : pageNames.get(group.linkPageId)
+    // A group can be on several pages, its own link's target included, where the link would do nothing.
+    // A view that shows no particular page cannot follow a link either.
+    const followable = group.linkPageId !== undefined && input.pageId !== undefined && group.linkPageId !== page?.id
+    const linkPageName = followable ? pageNames.get(group.linkPageId!) : undefined
     result.push(carry<GroupFlowNode>({
       id,
       type: 'archGroup',

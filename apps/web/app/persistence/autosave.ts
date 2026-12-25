@@ -3,7 +3,8 @@
 // Edits call schedule(); the save runs after DEBOUNCE_MS without further edits, so a burst of
 // changes becomes one write. Saves never overlap: a schedule() during a save marks the document
 // dirty and another save follows. flush() saves immediately and resolves when nothing is pending;
-// the page calls it when it is hidden or unloaded.
+// the page calls it when it is hidden or unloaded. A page that is going away may not live until the
+// save ends, so it also calls keepCopy(), which stores the unsaved document synchronously.
 import type { CascadeDocument } from '@cascade/model'
 import { isQuotaError } from './errors'
 
@@ -21,12 +22,15 @@ export interface AutosaveStatus {
 export interface AutosaveOptions {
   save: (document: CascadeDocument) => Promise<unknown>
   onStatus: (status: AutosaveStatus) => void
+  /** Synchronous copy of the unsaved document; `write` returns whether it was stored. */
+  copy?: { write: (document: CascadeDocument) => boolean, clear: () => void }
   debounceMs?: number
   now?: () => Date
 }
 
 export class AutosaveController {
   private pending: CascadeDocument | null = null
+  private writing: CascadeDocument | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private running: Promise<void> | null = null
   private status: AutosaveStatus = { state: 'saved', savedAt: null, error: null }
@@ -60,6 +64,17 @@ export class AutosaveController {
     }
   }
 
+  /** The newest document that is not known to be stored: waiting to be saved, or being saved now. */
+  get unsaved(): CascadeDocument | null {
+    return this.pending ?? this.writing
+  }
+
+  /** Copies the unsaved document synchronously. False when there is one and it could not be copied. */
+  keepCopy(): boolean {
+    const document = this.unsaved
+    return !document || (this.options.copy?.write(document) ?? false)
+  }
+
   /** Stops the timer without saving. */
   dispose(): void {
     if (this.timer !== null) clearTimeout(this.timer)
@@ -71,20 +86,24 @@ export class AutosaveController {
     const document = this.pending
     if (!document) return Promise.resolve()
     this.pending = null
+    this.writing = document
     this.update({ state: 'saving' })
     this.running = this.options.save(document).then(
       () => {
         this.running = null
+        this.writing = null
         if (this.pending) {
           this.update({ state: 'unsaved' })
           if (this.timer === null) return this.run()
         }
         else {
+          this.options.copy?.clear()
           this.update({ state: 'saved', savedAt: (this.options.now ?? (() => new Date()))(), error: null })
         }
       },
       (error: unknown) => {
         this.running = null
+        this.writing = null
         // The unsaved document stays in memory so nothing is lost; the next edit or flush retries.
         this.pending ??= document
         this.update({

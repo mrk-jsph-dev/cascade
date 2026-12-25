@@ -6,6 +6,7 @@ import type { ProjectRecord } from '~/persistence/db'
 import { isQuotaError, isStorageUnavailable } from '~/persistence/errors'
 import { clearLocalData, countOpenProjects } from '~/persistence/localData'
 import type { ProjectUsage, RestoreResult } from '~/persistence/projectRepository'
+import { clearAllRecoveryCopies, clearRecoveryCopy } from '~/persistence/recovery'
 import { estimateStorage, type StorageEstimateSummary } from '~/persistence/quota'
 import { downloadText } from '~/utils/download'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
@@ -229,6 +230,7 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
   function remove(project: ProjectRecord) {
     return run('delete the project', async () => {
       await (await storage()).repository.delete(project.id)
+      clearRecoveryCopy(project.id)
       toast.success(`Deleted “${project.name}”.`)
     })
   }
@@ -236,6 +238,7 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
   function removeAll() {
     return run('delete all projects', async () => {
       await (await storage()).repository.deleteAll()
+      clearAllRecoveryCopies()
       toast.success('Deleted all projects.')
     })
   }

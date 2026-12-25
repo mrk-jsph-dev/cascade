@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Browser, type Page } from './test'
+import { expect, test, type BrowserContext, type Page } from './test'
 import { fromMore, importDocument, settled } from './helpers'
 
 // Share links from the Project menu to a saved copy in another browser, against the static build.
@@ -41,8 +41,8 @@ function content(doc: Json): Json {
   return rest
 }
 
-async function visitor(browser: Browser): Promise<Page> {
-  return (await browser.newContext({ baseURL: 'http://localhost:4173' })).newPage()
+async function visitor(newVisitor: () => Promise<BrowserContext>): Promise<Page> {
+  return (await newVisitor()).newPage()
 }
 
 async function expectNoProjects(page: Page): Promise<void> {
@@ -50,7 +50,7 @@ async function expectNoProjects(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'No projects yet.' })).toBeVisible()
 }
 
-test('a shared design opens in another browser and is stored only when a copy is saved', async ({ page, browser }) => {
+test('a shared design opens in another browser and is stored only when a copy is saved', async ({ page, newVisitor }) => {
   await openTemplate(page)
   const link = await shareLink(page)
   expect(link.length).toBeLessThan(8000)
@@ -58,7 +58,7 @@ test('a shared design opens in another browser and is stored only when a copy is
   await expect(page.getByTestId('project-menu')).toBeFocused()
   const original = await exported(page)
 
-  const guest = await visitor(browser)
+  const guest = await visitor(newVisitor)
   const requests: string[] = []
   const errors: string[] = []
   guest.on('request', request => requests.push(`${request.url()} ${JSON.stringify(request.headers())} ${request.postData() ?? ''}`))
@@ -177,10 +177,10 @@ test('text in a shared design is shown as text', async ({ page }) => {
   expect(await page.evaluate(() => (globalThis as unknown as { pwned?: number }).pwned)).toBeUndefined()
 })
 
-test('without browser storage the preview shows and saving says why it cannot', async ({ page, browser }) => {
+test('without browser storage the preview shows and saving says why it cannot', async ({ page, newVisitor }) => {
   await openTemplate(page)
   const link = await shareLink(page)
-  const guest = await visitor(browser)
+  const guest = await visitor(newVisitor)
   await guest.addInitScript(() => {
     IDBFactory.prototype.open = () => {
       throw new DOMException('Site data is blocked.', 'SecurityError')

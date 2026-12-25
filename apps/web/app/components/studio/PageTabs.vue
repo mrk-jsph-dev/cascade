@@ -28,6 +28,8 @@ const activeId = computed(() => studio.pageId.value)
 const editReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
 const addReason = computed(() => editReason.value ?? (pages.value.length >= MAX_PAGES ? `A project can have at most ${MAX_PAGES} pages.` : undefined))
 
+const deleteReason = computed(() => editReason.value ?? (pages.value.length === 1 ? 'A project keeps at least one page.' : undefined))
+
 const tabs = ref<HTMLElement[]>([])
 
 /**
@@ -189,6 +191,11 @@ function startRenameCompact(): void {
   renameDialog.value = true
 }
 
+/** The menu entry that opened the dialog is gone by then, so focus goes to the menu's button. */
+function focusPageMenu(): void {
+  globalThis.document.querySelector<HTMLElement>('[data-testid="page-menu"]')?.focus()
+}
+
 function saveCompactName(name: string): void {
   const page = activePage.value
   if (page && name && name !== page.name && studio.execute(renamePage(page.id, name))) emit('announce', `Renamed page to ${name}.`)
@@ -245,33 +252,43 @@ function saveCompactName(name: string): void {
         :disabled="!!addReason"
         @select="add('architecture')"
       >
-        <LayoutGrid aria-hidden="true" /> Add page
+        <LayoutGrid aria-hidden="true" /> <MenuItemText :reason="addReason">
+          Add page
+        </MenuItemText>
       </DropdownMenuItem>
       <DropdownMenuItem
         :disabled="!!addReason"
         @select="add('planning')"
       >
-        <FileText aria-hidden="true" /> Add planning page
+        <FileText aria-hidden="true" /> <MenuItemText :reason="addReason">
+          Add planning page
+        </MenuItemText>
       </DropdownMenuItem>
       <template v-if="activePage">
         <DropdownMenuItem
           :disabled="!!editReason"
           @select="startRenameCompact"
         >
-          <Pencil aria-hidden="true" /> Rename page…
+          <Pencil aria-hidden="true" /> <MenuItemText :reason="editReason">
+            Rename page…
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!addReason"
           @select="duplicate(activePage.id)"
         >
-          <Copy aria-hidden="true" /> Duplicate page
+          <Copy aria-hidden="true" /> <MenuItemText :reason="addReason">
+            Duplicate page
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
-          :disabled="!!editReason || pages.length === 1"
+          :disabled="!!deleteReason"
           @select="remove(activePage.id)"
         >
-          <Trash2 aria-hidden="true" /> Delete page
+          <Trash2 aria-hidden="true" /> <MenuItemText :reason="deleteReason">
+            Delete page
+          </MenuItemText>
         </DropdownMenuItem>
       </template>
     </DropdownMenuContent>
@@ -360,33 +377,43 @@ function saveCompactName(name: string): void {
           :disabled="!!editReason"
           @select="startRename(activePage.id)"
         >
-          <Pencil aria-hidden="true" /> Rename
+          <Pencil aria-hidden="true" /> <MenuItemText :reason="editReason">
+            Rename
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!addReason"
           @select="duplicate(activePage.id)"
         >
-          <Copy aria-hidden="true" /> Duplicate
+          <Copy aria-hidden="true" /> <MenuItemText :reason="addReason">
+            Duplicate
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!editReason || pages[0]?.id === activePage.id"
           @select="move(activePage.id, -1)"
         >
-          <MoveLeft aria-hidden="true" /> Move left
+          <MoveLeft aria-hidden="true" /> <MenuItemText :reason="editReason ?? (pages[0]?.id === activePage.id ? 'This is the first page.' : undefined)">
+            Move left
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!editReason || pages.at(-1)?.id === activePage.id"
           @select="move(activePage.id, 1)"
         >
-          <MoveRight aria-hidden="true" /> Move right
+          <MoveRight aria-hidden="true" /> <MenuItemText :reason="editReason ?? (pages.at(-1)?.id === activePage.id ? 'This is the last page.' : undefined)">
+            Move right
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
-          :disabled="!!editReason || pages.length === 1"
+          :disabled="!!deleteReason"
           @select="remove(activePage.id)"
         >
-          <Trash2 aria-hidden="true" /> Delete page
+          <Trash2 aria-hidden="true" /> <MenuItemText :reason="deleteReason">
+            Delete page
+          </MenuItemText>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -425,6 +452,7 @@ function saveCompactName(name: string): void {
     v-if="props.compact && renameMounted"
     v-model:open="renameDialog"
     :name="activePage?.name ?? ''"
+    @restore-focus="focusPageMenu"
     @rename="saveCompactName"
   />
 </template>

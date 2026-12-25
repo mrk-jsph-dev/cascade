@@ -238,3 +238,20 @@ test('the Simulation Lab has no WCAG 2.2 AA violations', async ({ page }) => {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)).toEqual([])
 })
+
+test('the zoom buttons reach the level they show, one whole step at a time', async ({ page }) => {
+  await page.goto('/templates')
+  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page).toHaveURL(/\/design$/)
+  await page.goto(page.url().replace(/design$/, 'simulate'))
+  const level = page.getByRole('button', { name: /^Zoom \d+%/ })
+  const scale = () => page.locator('.vue-flow__viewport').evaluate(pane => Math.round(new DOMMatrix(getComputedStyle(pane).transform).a * 100))
+  await level.click()
+  await expect(level).toHaveText('100%')
+  await expect.poll(scale).toBe(100)
+  for (const [button, percent] of [['Zoom out', 90], ['Zoom out', 80], ['Zoom in', 90]] as const) {
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await expect.poll(scale).toBe(percent)
+    await expect(level).toHaveText(`${percent}%`)
+  }
+})

@@ -2,7 +2,7 @@
 import { type Component, ref, shallowRef, watch } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Kbd } from '~/components/ui/kbd'
-import { formatKeys, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcutList } from '~/composables/useShortcuts'
+import { formatKeys, restoreShortcutSheetFocus, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcutList } from '~/composables/useShortcuts'
 
 /**
  * Lists every currently registered shortcut, grouped. Opened with `?` or a page's Help button.
@@ -45,6 +45,7 @@ watch(() => open.value && view.value === 'all', shown => shown && !reference.val
       tabindex="-1"
       class="max-w-lg border-line-strong bg-panel focus-visible:outline-none"
       @open-auto-focus="focusSheet"
+      @close-auto-focus="restoreShortcutSheetFocus"
     >
       <DialogHeader>
         <DialogTitle>Keyboard shortcuts</DialogTitle>

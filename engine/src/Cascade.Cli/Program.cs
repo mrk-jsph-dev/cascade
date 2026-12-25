@@ -48,6 +48,12 @@ catch (Exception ex) when (ex is DocumentFormatException or SimulationSetupExcep
     Console.Error.WriteLine($"error: {ex.Message}");
     return 1;
 }
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+{
+    // A path that does not exist, is a folder, or may not be read or written.
+    Console.Error.WriteLine($"error: {ex.Message}");
+    return 1;
+}
 catch (ArgumentException ex)
 {
     Console.Error.WriteLine($"error: {ex.Message}");

@@ -1475,6 +1475,7 @@ const menuOpen = computed({
     if (!open) menu.value = undefined
   },
 })
+const menuReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
 const menuNode = computed(() => (menu.value ? findNode(doc.value, menu.value.nodeId) : undefined))
 let menuAction: (() => void) | undefined
 /** A key combination as the menu shows it: ⌘D on Apple platforms, Ctrl+D elsewhere. */
@@ -1688,19 +1689,25 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
           :disabled="!studio.editable.value"
           @select="chooseFromMenu(() => emit('action', 'rename'))"
         >
-          <Pencil aria-hidden="true" /> Rename <DropdownMenuShortcut>{{ keyLabel('f2') }}</DropdownMenuShortcut>
+          <Pencil aria-hidden="true" /> <MenuItemText :reason="menuReason">
+            Rename
+          </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('f2') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!studio.editable.value"
           @select="chooseFromMenu(() => emit('action', 'connect'))"
         >
-          <Cable aria-hidden="true" /> Connect… <DropdownMenuShortcut>{{ keyLabel('c') }}</DropdownMenuShortcut>
+          <Cable aria-hidden="true" /> <MenuItemText :reason="menuReason">
+            Connect…
+          </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('c') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!technologyUnavailableReason(menuNode)"
           @select="chooseFromMenu(() => emit('action', 'technology'))"
         >
-          <Cpu aria-hidden="true" /> Technology
+          <Cpu aria-hidden="true" /> <MenuItemText :reason="technologyUnavailableReason(menuNode)">
+            Technology
+          </MenuItemText>
         </DropdownMenuItem>
         <DropdownMenuItem @select="chooseFromMenu(() => emit('action', 'requirements'))">
           <ListChecks aria-hidden="true" /> Requirements
@@ -1713,20 +1720,26 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
           :disabled="!studio.editable.value"
           @select="chooseFromMenu(() => emit('action', 'duplicate'))"
         >
-          <Copy aria-hidden="true" /> Duplicate <DropdownMenuShortcut>{{ keyLabel('mod+d') }}</DropdownMenuShortcut>
+          <Copy aria-hidden="true" /> <MenuItemText :reason="menuReason">
+            Duplicate
+          </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('mod+d') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!studio.editable.value"
           @select="chooseFromMenu(() => emit('action', 'group'))"
         >
-          <Group aria-hidden="true" /> Group <DropdownMenuShortcut>{{ keyLabel('mod+g') }}</DropdownMenuShortcut>
+          <Group aria-hidden="true" /> <MenuItemText :reason="menuReason">
+            Group
+          </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('mod+g') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
           variant="destructive"
           :disabled="!studio.editable.value"
           @select="chooseFromMenu(() => emit('action', 'delete'))"
         >
-          <Trash2 aria-hidden="true" /> Delete <DropdownMenuShortcut>{{ keyLabel('delete') }}</DropdownMenuShortcut>
+          <Trash2 aria-hidden="true" /> <MenuItemText :reason="menuReason">
+            Delete
+          </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('delete') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

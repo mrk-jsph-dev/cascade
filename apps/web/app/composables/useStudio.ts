@@ -1,9 +1,10 @@
 import { createBlankDocument, loadDocumentSchemaValidator, timestamp, type CascadeDocument } from '@cascade/model'
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, inject, onBeforeUnmount, provide, shallowRef, watch, type ComputedRef, type InjectionKey } from 'vue'
 import { toast } from 'vue-sonner'
 import { AutosaveController, type AutosaveStatus } from '~/persistence/autosave'
 import type { ProjectRecord } from '~/persistence/db'
+import { clearRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type RecoveryResult } from '~/persistence/recovery'
 import type { Command } from '~/studio/commands'
 import { DocumentStore, sameContent } from '~/studio/documentStore'
 import { pageOf } from '~/studio/documentEdits'
@@ -34,9 +35,10 @@ export interface RevealRequest {
 /**
  * Everything the design studio's panels share: the open document's store, autosave, selection,
  * live validation and whether editing is allowed. Created once by the page and provided to its
- * descendants (see useStudioContext).
+ * descendants (see useStudioContext). `hasOtherCopy` tells that the user already exported the open
+ * document, so leaving with a failed save needs no question.
  */
-export function useStudio(projectId: string, options: { sketch?: boolean, compactEditing?: boolean } = {}) {
+export function useStudio(projectId: string, options: { sketch?: boolean, compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
   const versions = useVersions()
   const open = useOpenProject(projectId)
   const tier = useLayoutTier()
@@ -105,23 +107,37 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
       && (state.status === 'missing' || state.status === 'unavailable')
     if (state.status !== 'ready' && !canSketch) return
 
-    const initial = state.status === 'ready'
+    // Edits a previous visit could not finish saving. While another tab edits the project, the copy is that tab's.
+    const recovery: RecoveryResult = lockedElsewhere.value || state.status === 'unavailable'
+      ? { action: 'none' }
+      : await readRecoveryCopy(projectId, state.status === 'ready' ? state.document : null)
+    if (disposed) return
+
+    const opened = state.status === 'ready'
       ? state.document
       : createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
+    const initial = recovery.action === 'apply' ? recovery.document : opened
     let project: ProjectRecord | undefined = state.status === 'ready' ? state.project : undefined
     const status = localStatus
+    // Save times the database may hold when the page is next opened: the last one known to be
+    // stored, and the one a running save is writing.
+    let stored = opened.updatedAt
+    let writing = stored
     const controller = new AutosaveController({
       save: async (doc) => {
-        const storage = await loadProjectStorage(versions)
         const current = { ...doc, updatedAt: timestamp(new Date()) }
+        writing = current.updatedAt
+        const storage = await loadProjectStorage(versions)
         if (project) {
           await storage.repository.save(current)
+          stored = current.updatedAt
           created.markSaved(doc, current.updatedAt)
           return
         }
 
         const saved = await storage.repository.create(current)
         project = saved
+        stored = current.updatedAt
         created.markSaved(doc, current.updatedAt)
         void storage.ensurePersistence().catch(() => {})
         if (disposed) return
@@ -129,6 +145,14 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
         if (disposed) return
         session.value = registerSession(projectId, { store: created, autosave: controller, project: saved, saveStatus: status })
         draft.value = false
+      },
+      copy: {
+        // There is one copy per project. One this version cannot read is never replaced or removed;
+        // the browser then asks before unsaved edits are left behind.
+        write: doc => recovery.action !== 'newer' && writeRecoveryCopy(doc, [stored, writing]),
+        clear: () => {
+          if (recovery.action !== 'newer') clearRecoveryCopy(projectId)
+        },
       },
       onStatus: (next) => {
         status.value = next
@@ -157,6 +181,25 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
       created.readOnly.value = !canEdit.value
       store.value = created
       autosave = controller
+    }
+    if (recovery.action === 'apply') {
+      controller.schedule(initial)
+      void flush()
+    }
+    else if (recovery.action === 'keep') {
+      await keepRecovered(recovery.document)
+    }
+  }
+
+  /** Adds unsaved edits that must not replace a newer stored project to its version history. */
+  async function keepRecovered(recovered: CascadeDocument): Promise<void> {
+    try {
+      await (await loadProjectStorage(versions)).repository.keepAsBackup(recovered, 'Unsaved changes')
+      clearRecoveryCopy(projectId)
+      toast.info('Unsaved changes from an earlier visit are kept in Version history.', { duration: 10_000 })
+    }
+    catch {
+      // The copy stays, so the next visit tries again.
     }
   }
 
@@ -247,12 +290,32 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     return outcome
   }
 
+  /** Starts saving and copies what is unsaved, for a page that may stop at any moment. */
+  function saveBeforeLeaving(): boolean {
+    void flush()
+    return autosave?.keepCopy() ?? true
+  }
+
   // Pending edits are written when the tab is hidden (the last moment a page reliably runs code on
-  // mobile browsers) and when the page is being unloaded.
+  // mobile browsers) and when the page is being unloaded. Text still being typed is included on
+  // touch devices, where a hidden page may be stopped without another event. With a mouse, hiding
+  // usually means switching tabs, which must not end what is being typed.
+  const touch = useMediaQuery('(pointer: coarse)')
   useEventListener(globalThis.document, 'visibilitychange', () => {
-    if (globalThis.document.visibilityState === 'hidden') void flush()
+    if (globalThis.document.visibilityState !== 'hidden') return
+    if (touch.value) commitFocusedField()
+    saveBeforeLeaving()
   })
-  useEventListener(globalThis.window, 'pagehide', () => void flush())
+  useEventListener(globalThis.window, 'pagehide', () => {
+    commitFocusedField()
+    saveBeforeLeaving()
+  })
+  useEventListener(globalThis.window, 'beforeunload', (event: BeforeUnloadEvent) => {
+    commitFocusedField()
+    const failed = saveStatus.value.state === 'error'
+    const copied = saveBeforeLeaving()
+    if ((failed || !copied) && !options.hasOtherCopy?.()) event.preventDefault()
+  })
   onBeforeUnmount(() => {
     disposed = true
     if (session.value) releaseSession(projectId, session.value)
@@ -290,6 +353,18 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     restoreVersion,
     validation,
   }
+}
+
+/**
+ * Makes text that is still being typed an edit. Fields commit on `change`, which the browser fires
+ * when an edited field loses focus, but not when the page goes away. Focus returns to the field, in
+ * case the user decides to stay.
+ */
+function commitFocusedField(): void {
+  const field = globalThis.document.activeElement
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
+  field.blur()
+  field.focus({ preventScroll: true })
 }
 
 export type Studio = ReturnType<typeof useStudio>

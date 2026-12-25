@@ -1,4 +1,4 @@
-import { expect, test as base, type Page, type Response } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type BrowserContextOptions, type Page, type Response } from '@playwright/test'
 import { NAVIGATION_REPEATED } from './annotations'
 
 export * from '@playwright/test'
@@ -51,19 +51,37 @@ function repeatUnanswered(page: Page): void {
 const CODE_ERROR = /\b(?:ReferenceError|TypeError)\b/
 const FAILED_DOWNLOAD = /Failed to fetch|Load failed|Importing a module script (?:failed|is canceled)|error loading dynamically imported module|NetworkError when attempting/
 
-export const test = base.extend({
+/** Collects the code errors of a context's pages into `codeErrors`. */
+function watch(context: BrowserContext, codeErrors: string[]): void {
+  context.on('page', repeatUnanswered)
+  context.on('console', (message) => {
+    const text = message.text()
+    if (message.type() === 'error' && CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(text)
+  })
+  context.on('weberror', (error) => {
+    const text = String(error.error())
+    if (CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(`uncaught: ${text}`)
+  })
+}
+
+export const test = base.extend<{ newVisitor: (options?: BrowserContextOptions) => Promise<BrowserContext> }>({
   context: async ({ context }, use) => {
     const codeErrors: string[] = []
-    context.on('page', repeatUnanswered)
-    context.on('console', (message) => {
-      const text = message.text()
-      if (message.type() === 'error' && CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(text)
-    })
-    context.on('weberror', (error) => {
-      const text = String(error.error())
-      if (CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(`uncaught: ${text}`)
-    })
+    watch(context, codeErrors)
     await use(context)
     expect(codeErrors, 'code errors in the app').toEqual([])
+  },
+  /** Opens a separate browser profile, watched for code errors like the test's own. */
+  newVisitor: async ({ browser, baseURL }, use) => {
+    const codeErrors: string[] = []
+    const contexts: BrowserContext[] = []
+    await use(async (options) => {
+      const context = await browser.newContext({ baseURL, ...options })
+      watch(context, codeErrors)
+      contexts.push(context)
+      return context
+    })
+    await Promise.all(contexts.map(context => context.close()))
+    expect(codeErrors, 'code errors in the app, for another visitor').toEqual([])
   },
 })

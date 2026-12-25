@@ -1,7 +1,7 @@
 // Removing everything Cascade keeps in this browser, and detecting when that is unsafe.
 //
 // Cascade stores projects, revisions, runs and settings in IndexedDB, and per-device display
-// preferences in localStorage: keys under `cascade:` written by Cascade itself, and panel sizes,
+// preferences and copies of unsaved edits in localStorage: keys under `cascade:` written by Cascade itself, and panel sizes,
 // which reka-ui's SplitterGroup saves under `reka:<autoSaveId>` (reka-ui 2.x, utils/storage.js);
 // every autoSaveId Cascade uses starts with `cascade:`.
 import type { CascadeDatabase } from './db'

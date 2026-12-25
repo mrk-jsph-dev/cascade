@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from './test'
 import { settled } from './helpers'
 
@@ -48,9 +49,20 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await plan.getByRole('radio', { name: 'Only what changed' }).check()
   await expect(plan.getByTestId('plan-changes')).toContainText('There is nothing to plan.')
   await page.keyboard.press('Escape')
+  await expect(plan).toBeHidden()
+  await page.getByTestId('project-name').click()
+  await page.getByTestId('project-name-input').fill('Offline Wallet')
+  await page.keyboard.press('Enter')
+  await page.getByTestId('generate-plan').click()
+  await plan.getByRole('radio', { name: 'Only what changed' }).check()
+  await expect(plan.getByTestId('plan-file-name')).toHaveText('offline-wallet-change-plan.zip')
+  const zip = page.waitForEvent('download')
+  await plan.getByRole('button', { name: 'Generate ZIP' }).click()
+  expect(readFileSync((await (await zip).path())!).subarray(0, 2).toString()).toBe('PK')
+  await page.keyboard.press('Escape')
 
   await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet · Simulation' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Offline Wallet · Simulation' })).toBeVisible()
   const runButton = page.getByRole('button', { name: 'Run simulation' }).first()
   await expect(runButton).toBeEnabled({ timeout: 30_000 })
   await runButton.click()
@@ -62,7 +74,7 @@ test('the site works offline after one visit, including the engine', async ({ pa
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   }
   await page.goto(projectUrl)
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Offline Wallet' })).toBeVisible()
   expect(foreign).toEqual([])
 })
 

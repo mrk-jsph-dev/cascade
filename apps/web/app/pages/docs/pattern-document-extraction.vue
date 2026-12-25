@@ -37,18 +37,18 @@
         <strong>Model output is checked before it is saved.</strong> OWASP advises validating a model's
         responses before other systems use them
         (<a
-          href="https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/"
+          href="https://genai.owasp.org/llm2026/llm102026-improper-output-handling/"
           rel="noopener"
-        >LLM05: Improper Output Handling</a>). The check covers the form of the fields, not whether the
+        >LLM10:2026 Improper Output Handling</a>). The check covers the form of the fields, not whether the
         values are right, so people still review them.
       </li>
       <li>
         <strong>Document text is content, not instructions.</strong> A document can carry hidden
         instructions for the model
         (<a
-          href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/"
+          href="https://genai.owasp.org/llm2026/llm012026-prompt-injection/"
           rel="noopener"
-        >LLM01: Prompt Injection</a>).
+        >LLM01:2026 Prompt Injection</a>).
       </li>
     </ul>
 

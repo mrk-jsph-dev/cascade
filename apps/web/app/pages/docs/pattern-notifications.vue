@@ -39,7 +39,11 @@
     <ul>
       <li>Choose whether email and SMS are both required or can succeed independently.</li>
       <li>Define retry eligibility, backoff, delivery expiry, and dead-letter replay procedures.</li>
-      <li>Store provider responses and expose a truthful status to callers.</li>
+      <li>
+        Store provider responses and expose a truthful status to callers. In this example the worker
+        records results in Delivery DB, but the API answers status requests from Notifications DB, so
+        decide how a result reaches the API.
+      </li>
     </ul>
   </DocsArticle>
 </template>

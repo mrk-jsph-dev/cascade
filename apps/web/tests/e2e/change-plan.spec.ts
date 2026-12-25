@@ -139,6 +139,17 @@ test('a file of the previous schema version adds no changes of its own, and anot
   await expect(generate(page)).toBeEnabled()
 })
 
+test('notes are said to be uncomparable when the earlier design holds none', async ({ page }) => {
+  const pages = structuredClone(AFTER.pages) as Array<{ annotations?: unknown[] }>
+  pages[0]!.annotations = [{ id: 'n-1', shape: 'note', text: 'Ask legal about retention.', x: 0, y: 0, width: 200, height: 100, includeInPlan: true }]
+  await importDocument(page, { ...AFTER, pages })
+  await openDialog(page)
+  await onlyChanges(page)
+  await chooseFile(page, JSON.stringify(BEFORE))
+  await expect(changes(page)).toContainText('1 designer note in this plan may be new. The earlier design holds no notes to compare with.')
+  await expect(generate(page)).toBeEnabled()
+})
+
 test('a named version can be the starting point', async ({ page }) => {
   await importDocument(page, BEFORE)
   await fromMore(page, 'Version history')
