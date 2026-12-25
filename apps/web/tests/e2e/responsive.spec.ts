@@ -51,8 +51,9 @@ async function layoutProblems(page: Page): Promise<Problems> {
         return el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis'
       })
       .map(describe)
-    // Floating canvas controls: each island and the build rail, pairwise.
-    const floats = [...document.querySelectorAll('.canvas-chrome .island, .canvas-chrome [role="toolbar"]')]
+    // Floating canvas controls: each island, the build rail, the flow's attribution and the hints
+    // of an empty canvas, pairwise.
+    const floats = [...document.querySelectorAll('.canvas-chrome .island, .canvas-chrome [role="toolbar"], .vue-flow__attribution, .welcome-note')]
       .filter(el => visible(el) && !el.parentElement?.closest('.island, [role="toolbar"]'))
     const rects = floats.map(el => el.getBoundingClientRect())
     const overlapping: string[] = []
@@ -142,6 +143,8 @@ for (const viewport of VIEWPORTS) {
     test('a sketch with open issues and three pages', async ({ page }) => {
       // A Service and a Database, unconnected: the review reports issues, so it shows a count.
       await page.goto('/app/sketch')
+      await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
+      await test.step('empty', () => expectClean(page))
       // The library is a side panel on wide screens and a drawer below; its Add buttons place
       // at a free spot in the view either way.
       await openLibrary(page)
@@ -156,12 +159,7 @@ for (const viewport of VIEWPORTS) {
         const addPage = page.getByRole('button', { name: 'Add page' })
         if (await addPage.count()) {
           const item = page.getByRole('menuitem', { name: kind === 'architecture' ? 'Architecture page' : 'Planning page' })
-          // The button moves while the page added before is laid out, so a click right after it can
-          // press the button and release beside it, which opens nothing.
-          await expect(async () => {
-            await addPage.click()
-            await expect(item).toBeVisible({ timeout: 2_000 })
-          }).toPass()
+          await addPage.click()
           await item.click()
         }
         else {

@@ -124,6 +124,31 @@ function remove(id: string): void {
   toast(message, { action: { label: 'Undo', onClick: () => void studio.travel('undo') } })
 }
 
+// --- Add page menu -----------------------------------------------------------------------------
+const addMenu = ref(false)
+let openedByPress = false
+
+/**
+ * The menu opens when a mouse button goes down, not on the click. The strip is still being laid out
+ * just after a page was added, so the button can move between press and release; the browser then
+ * sends the click to a shared ancestor and the button never sees it. Cancelling the event keeps the
+ * following mousedown from moving focus back out of the menu. Touch and keyboard keep the trigger's
+ * own handling.
+ */
+function onAddPress(event: PointerEvent): void {
+  openedByPress = false
+  if (event.pointerType !== 'mouse' || event.button !== 0 || event.ctrlKey || addReason.value || addMenu.value) return
+  event.preventDefault()
+  openedByPress = true
+  addMenu.value = true
+}
+
+/** The click that ends that press must not reach the trigger, which would close the menu again. */
+function onAddClick(event: MouseEvent): void {
+  if (openedByPress && event.detail > 0) event.stopPropagation()
+  openedByPress = false
+}
+
 // --- Drag to reorder ---------------------------------------------------------------------------
 const PAGE_DRAG_TYPE = 'application/x-cascade-page'
 const dropBefore = shallowRef<number | null>(null)
@@ -365,15 +390,21 @@ function saveCompactName(name: string): void {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <DropdownMenu>
-      <DropdownMenuTrigger as-child>
-        <IconButton
-          label="Add page"
-          :icon="Plus"
-          size="icon-sm"
-          :disabled-reason="addReason"
-        />
-      </DropdownMenuTrigger>
+    <DropdownMenu v-model:open="addMenu">
+      <span
+        class="contents"
+        @pointerdown.capture="onAddPress"
+        @click.capture="onAddClick"
+      >
+        <DropdownMenuTrigger as-child>
+          <IconButton
+            label="Add page"
+            :icon="Plus"
+            size="icon-sm"
+            :disabled-reason="addReason"
+          />
+        </DropdownMenuTrigger>
+      </span>
       <DropdownMenuContent
         align="center"
         side="top"

@@ -10,6 +10,12 @@
     <h3>Projects</h3>
     <ul>
       <li>Projects saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>
+        Share links: a link that contains the whole design, for links up to 8,000 characters. Whoever
+        opens it sees a preview and can save their own copy. Cascade does not upload the design,
+        and a link cannot be withdrawn or updated after you send it. Larger designs can be sent as
+        an exported file.
+      </li>
       <li>Offline use after the first visit, including Design review and simulation once a project has been opened.</li>
       <li>
         A backup of every project in one file, or several when there are more than 500 projects or

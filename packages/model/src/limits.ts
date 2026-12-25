@@ -11,6 +11,12 @@ export const DOCUMENT_FORMAT = 'cascade.architecture'
 /** Largest accepted import, in bytes of UTF-8 text. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
+/**
+ * Longest share link offered for copying, in characters with the site address. Browsers accept far
+ * longer ones, but a chat or mail app may cut a long link, and a cut link cannot be opened.
+ */
+export const MAX_SHARE_LINK_CHARS = 8000
+
 /** Largest accepted backup file, in bytes of UTF-8 text. */
 export const MAX_BACKUP_BYTES = 64 * 1024 * 1024
 

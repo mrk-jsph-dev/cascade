@@ -33,6 +33,7 @@ const ConnectDialog = lazyDialog('The connection list', () => import('~/componen
 const ConnectionPopover = lazyDialog('The connection editor', () => import('~/components/studio/ConnectionPopover.vue'))
 const DeliveryDialog = lazyDialog('Deployment and pipeline', () => import('~/components/studio/DeliveryDialog.vue'))
 const PlanExportDialog = lazyDialog('Generate plan', () => import('~/components/studio/PlanExportDialog.vue'))
+const ShareDialog = lazyDialog('Share link', () => import('~/components/studio/ShareDialog.vue'))
 const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
 
 const route = useRoute()
@@ -185,10 +186,13 @@ const currentRight = ref<Exclude<Panel, 'components'>>('inspector')
  * uncommitted input across toggles.
  */
 const detailsMounted = ref(false)
+/** The inspector brings the select, tab and switch controls, so opening another tab leaves it out. */
+const inspectorMounted = ref(false)
 watch(rightPanel, (panel) => {
   if (panel) {
     currentRight.value = panel
     detailsMounted.value = true
+    if (panel === 'inspector') inspectorMounted.value = true
   }
 })
 const panelId = (panel: Panel) => panel === 'components' ? 'design-library' : 'design-details'
@@ -465,8 +469,17 @@ function openDelivery(): void {
   deliveryMounted.value = true
   deliveryOpen.value = true
 }
-function restoreDeliveryFocus(): void {
+function restoreMenuFocus(): void {
   globalThis.document.querySelector<HTMLElement>('[data-testid="project-menu"]')?.focus()
+}
+
+// Share link opens from the project menu too, with the same focus return and lazy mounting. It
+// reads the live document, so it includes edits that are still being saved.
+const shareOpen = ref(false)
+const shareMounted = ref(false)
+function openShare(): void {
+  shareMounted.value = true
+  shareOpen.value = true
 }
 
 const reviewOpen = computed(() => rightPanel.value === 'validation')
@@ -1099,6 +1112,7 @@ async function exportProject(): Promise<void> {
           @create="navigateTo('/app/sketch')"
           @duplicate="duplicateProject"
           @export="exportProject"
+          @share="openShare"
           @delivery="openDelivery"
         >
           <DropdownMenuSeparator />
@@ -1629,35 +1643,37 @@ async function exportProject(): Promise<void> {
                 aria-labelledby="sidebar-tab-inspector"
                 class="h-full min-h-0"
               >
-                <LazyNodeInspector
-                  v-if="selectedNode"
-                  :key="renameRevision"
-                  v-model:tab="nodeTab"
-                  :node="selectedNode"
-                  @close="closePanel('inspector')"
-                />
-                <LazyAnnotationInspector
-                  v-else-if="selectedAnnotation"
-                  :key="selectedAnnotation.id"
-                  :annotation="selectedAnnotation"
-                  @close="closePanel('inspector')"
-                />
-                <LazyEdgeInspector
-                  v-else-if="selectedEdge"
-                  :edge="selectedEdge"
-                  @close="closePanel('inspector')"
-                />
-                <LazySelectionInspector
-                  v-else-if="multiple"
-                  :selection="selection"
-                  @close="closePanel('inspector')"
-                />
-                <LazyDocumentInspector
-                  v-else
-                  :key="inspectorTab ?? 'overview'"
-                  :tab="inspectorTab"
-                  @close="closePanel('inspector')"
-                />
+                <template v-if="inspectorMounted">
+                  <LazyNodeInspector
+                    v-if="selectedNode"
+                    :key="renameRevision"
+                    v-model:tab="nodeTab"
+                    :node="selectedNode"
+                    @close="closePanel('inspector')"
+                  />
+                  <LazyAnnotationInspector
+                    v-else-if="selectedAnnotation"
+                    :key="selectedAnnotation.id"
+                    :annotation="selectedAnnotation"
+                    @close="closePanel('inspector')"
+                  />
+                  <LazyEdgeInspector
+                    v-else-if="selectedEdge"
+                    :edge="selectedEdge"
+                    @close="closePanel('inspector')"
+                  />
+                  <LazySelectionInspector
+                    v-else-if="multiple"
+                    :selection="selection"
+                    @close="closePanel('inspector')"
+                  />
+                  <LazyDocumentInspector
+                    v-else
+                    :key="inspectorTab ?? 'overview'"
+                    :tab="inspectorTab"
+                    @close="closePanel('inspector')"
+                  />
+                </template>
               </div>
             </div>
           </div>
@@ -1732,7 +1748,14 @@ async function exportProject(): Promise<void> {
     <DeliveryDialog
       v-if="doc && deliveryMounted"
       v-model:open="deliveryOpen"
-      @restore-focus="restoreDeliveryFocus"
+      @restore-focus="restoreMenuFocus"
+    />
+    <ShareDialog
+      v-if="studio.document.value && shareMounted"
+      v-model:open="shareOpen"
+      :doc="studio.document.value"
+      @export="exportProject"
+      @restore-focus="restoreMenuFocus"
     />
     <PlanExportDialog
       v-if="studio.exportDocument.value && planMounted"

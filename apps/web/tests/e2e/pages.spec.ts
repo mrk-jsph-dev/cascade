@@ -256,6 +256,41 @@ for (const width of [320, 850, 1440]) {
   })
 }
 
+test('Add page opens on a press even when the button moves before the release', async ({ page }) => {
+  await open(page)
+  const add = page.getByRole('button', { name: 'Add page', exact: true })
+  const menu = page.getByRole('menu')
+  const box = (await add.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  // Moves the strip as a late layout change does, so the release lands beside the button.
+  await page.getByTestId('page-tabs').evaluate((island) => {
+    island.style.translate = '-120px 0'
+  })
+  await page.mouse.up()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(add).toBeFocused()
+  await page.getByTestId('page-tabs').evaluate(island => island.style.removeProperty('translate'))
+
+  // An ordinary click opens it and leaves it open, and so does the keyboard.
+  await add.click()
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Two pages added one right after the other, with no wait between them.
+  for (const kind of ['Architecture page', 'Planning page']) {
+    await add.click()
+    await page.getByRole('menuitem', { name: kind }).click()
+  }
+  await expect(tablist(page).getByRole('tab')).toHaveCount(5)
+})
+
 test('image export of one page and of every page equals the native CLI byte for byte', async ({ page }) => {
   test.setTimeout(240_000)
   const doc = await open(page)

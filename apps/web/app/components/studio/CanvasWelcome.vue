@@ -47,7 +47,7 @@ async function onFileChange(event: Event): Promise<void> {
     </p>
     <p
       v-if="!props.compact"
-      class="welcome-note absolute right-5 bottom-[74px]"
+      class="welcome-note absolute right-5 bottom-[100px]"
       aria-hidden="true"
     >
       Shortcuts and help ↓

@@ -131,4 +131,50 @@ test.describe('touch', () => {
     await drag({ x: name.x + name.width / 2, y: name.y + name.height / 2 }, 120)
     await expect.poll(position).not.toBe(placed)
   })
+
+  test('drawing with a finger leaves the shapes already on the canvas where they are', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'CDP touch input is Chromium-only')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/app/sketch')
+    await expect(page.locator('.vue-flow__pane')).toBeVisible()
+    const cdp = await page.context().newCDPSession(page)
+    const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Array<{ x: number, y: number }>) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ ...p, id })) })
+    const draw = async (tool: RegExp, from: { x: number, y: number }, to: { x: number, y: number }) => {
+      await page.getByRole('button', { name: 'Sketch tools' }).tap()
+      await page.getByRole('menuitem', { name: tool }).tap()
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await touch('touchStart', [from])
+      for (let step = 1; step <= 8; step++) await touch('touchMove', [{ x: from.x + ((to.x - from.x) * step) / 8, y: from.y + ((to.y - from.y) * step) / 8 }])
+      // The finger rests before lifting. After a release at speed, Chromium on Linux drops the click
+      // of a tap that follows within about half a second.
+      await page.waitForTimeout(150)
+      await touch('touchEnd', [])
+    }
+    const shapes = page.locator('.vue-flow__node-annotation:not(:has([data-shape="arrow"]))')
+    const boxes = () => shapes.evaluateAll(all => all.map((el) => {
+      const { x, y } = el.getBoundingClientRect()
+      return [Math.round(x), Math.round(y)]
+    }).sort((a, b) => a[1]! - b[1]!))
+
+    for (const [index, y] of [220, 400].entries()) {
+      await draw(/^Rectangle/, { x: 120, y }, { x: 260, y: y + 70 })
+      await expect(shapes).toHaveCount(index + 1)
+      await expect(shapes.locator('textarea')).toBeFocused()
+      await page.keyboard.insertText(`Box ${y}`)
+      await touch('touchStart', [{ x: 340, y: 340 }])
+      await touch('touchEnd', [])
+      await expect(shapes.locator('textarea')).toHaveCount(0)
+    }
+    await expect.poll(boxes).toEqual([[120, 220], [120, 400]])
+
+    // An arrow starts on a selected shape and ends on the other: neither moves, and both ends attach.
+    await touch('touchStart', [{ x: 190, y: 255 }])
+    await touch('touchEnd', [])
+    await expect(page.locator('.vue-flow__node-annotation.selected')).toHaveCount(1)
+    await draw(/^Arrow/, { x: 190, y: 255 }, { x: 190, y: 435 })
+    await expect(page.locator('.vue-flow__node-annotation [data-shape="arrow"]')).toHaveCount(1)
+    await expect(page.getByText('Arrow attached at both ends.')).toBeAttached()
+    expect(await boxes()).toEqual([[120, 220], [120, 400]])
+  })
 })
