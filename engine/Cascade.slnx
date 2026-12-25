@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Cascade.Catalog.Tests/Cascade.Catalog.Tests.csproj" />
+    <Project Path="tests/Cascade.Cli.Tests/Cascade.Cli.Tests.csproj" />
     <Project Path="tests/Cascade.Model.Tests/Cascade.Model.Tests.csproj" />
     <Project Path="tests/Cascade.Packaging.Tests/Cascade.Packaging.Tests.csproj" />
     <Project Path="tests/Cascade.Planning.Tests/Cascade.Planning.Tests.csproj" />

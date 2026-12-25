@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CANVAS_WIDE_QUERY } from '~/utils/canvasLayout'
-import { useEventListener, useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
+import { useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Percent, Play, Redo2, Scan, Settings, Settings2, Undo2, ZoomIn, ZoomOut } from '@lucide/vue'
 import { exportFileName, serializeDocument, type NodeKind } from '@cascade/model'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
@@ -14,7 +14,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
-import { shortcutSheetOpen } from '~/composables/useShortcuts'
+import { openShortcutSheet } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
 import { addNode, deleteElements, groupNodes, nextFreePosition, updateDocumentInfo } from '~/studio/commands'
 import type { DrawTool } from '~/studio/pageCommands'
@@ -42,7 +42,7 @@ const router = useRouter()
 const projectId = String(route.params.id)
 const versions = useVersions()
 const sketch = route.query.sketch === '1' && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(projectId)
-const studio = useStudio(projectId, { sketch, compactEditing: true })
+const studio = useStudio(projectId, { sketch, compactEditing: true, hasOtherCopy: () => !unsavedSinceExport() })
 provideStudio(studio)
 const { state, store, document: doc, selection, editable } = studio
 const tier = useLayoutTier()
@@ -72,9 +72,6 @@ onBeforeRouteLeave(async (to) => {
     },
   })
   return false
-})
-useEventListener(globalThis.window, 'beforeunload', (event: BeforeUnloadEvent) => {
-  if (studio.saveStatus.value.state === 'error' && unsavedSinceExport()) event.preventDefault()
 })
 
 function removeSketchQuery() {
@@ -1150,7 +1147,7 @@ async function exportProject(): Promise<void> {
               <Settings aria-hidden="true" /> Settings
             </NuxtLink>
           </DropdownMenuItem>
-          <DropdownMenuItem @select="shortcutSheetOpen = true">
+          <DropdownMenuItem @select="openShortcutSheet('page', restoreMenuFocus)">
             <CircleHelp aria-hidden="true" /> Keyboard shortcuts
           </DropdownMenuItem>
         </ProjectMenu>
@@ -1465,7 +1462,10 @@ async function exportProject(): Promise<void> {
                       :disabled="!fullscreen.isSupported.value"
                       @select="fullscreen.toggle"
                     >
-                      <Maximize aria-hidden="true" /> {{ fullscreen.isFullscreen.value ? 'Exit full screen' : 'Enter full screen' }}
+                      <Maximize aria-hidden="true" />
+                      <MenuItemText :reason="fullscreen.isSupported.value ? undefined : 'This browser cannot show pages in full screen.'">
+                        {{ fullscreen.isFullscreen.value ? 'Exit full screen' : 'Enter full screen' }}
+                      </MenuItemText>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -1550,7 +1550,7 @@ async function exportProject(): Promise<void> {
                 label="Help and shortcuts"
                 :icon="CircleHelp"
                 shortcut="?"
-                @click="shortcutSheetOpen = true"
+                @click="openShortcutSheet()"
               />
             </div>
           </div>

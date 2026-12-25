@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './test'
-import { showView, tools } from './helpers'
+import { fromMore, showView, tools } from './helpers'
 
 const header = (page: Page): Locator => page.getByRole('banner')
 const projectMenu = (page: Page): Locator => page.getByTestId('project-menu')
@@ -240,3 +240,25 @@ for (const width of [1440, 850]) {
     }
   })
 }
+
+test('Keyboard shortcuts opened from the project menu returns focus to the menu, and shows this page again', async ({ page }) => {
+  await page.goto('/templates')
+  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  // The second time the sheet is already downloaded and opens while the menu closes.
+  for (let time = 0; time < 2; time++) {
+    await fromMore(page, 'Keyboard shortcuts')
+    await expect(sheet.getByRole('button', { name: 'This page' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(sheet).toBeFocused()
+    await sheet.getByRole('button', { name: 'All pages' }).click()
+    await page.keyboard.press('Escape')
+    await expect(sheet).toBeHidden()
+    await expect(page.getByTestId('project-menu')).toBeFocused()
+  }
+  // Opened by its key, it returns focus to where the reader was.
+  await page.getByTestId('project-name').focus()
+  await page.keyboard.press('Shift+?')
+  await expect(sheet).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('project-name')).toBeFocused()
+})

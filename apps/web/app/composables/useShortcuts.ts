@@ -149,10 +149,24 @@ export const shortcutSheetOpen = ref(false)
 /** What the sheet lists: the shortcuts registered on this page, or the whole catalog. */
 export const shortcutSheetView = ref<'page' | 'all'>('page')
 
-/** Opens the shortcut sheet at `view`. */
-export function openShortcutSheet(view: 'page' | 'all' = 'page'): void {
+let returnSheetFocus: (() => void) | undefined
+
+/**
+ * Opens the shortcut sheet at `view`. Closing it returns focus to what had it before, except when
+ * `returnFocus` is given: a menu entry that opened the sheet is gone by then.
+ */
+export function openShortcutSheet(view: 'page' | 'all' = 'page', returnFocus?: () => void): void {
   shortcutSheetView.value = view
+  returnSheetFocus = returnFocus
   shortcutSheetOpen.value = true
+}
+
+/** Handles the sheet's focus return for an opener that asked for it. */
+export function restoreShortcutSheetFocus(event: Event): void {
+  if (!returnSheetFocus) return
+  event.preventDefault()
+  returnSheetFocus()
+  returnSheetFocus = undefined
 }
 
 /**

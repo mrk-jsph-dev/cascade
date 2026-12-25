@@ -5,9 +5,10 @@ import { ref, watch } from 'vue'
 /**
  * Numeric input with decrement/increment buttons, exposed as an ARIA spinbutton.
  *
- * Typing is free-form and committed on blur or Enter: the text is parsed, clamped to
- * [min, max], snapped to the step grid anchored at `min`, and the field re-renders the committed
- * value (invalid text reverts). Arrow Up/Down change by one step, Page Up/Down by ten, and
+ * Typing is free-form and committed on blur or Enter: the text is parsed and clamped to [min, max],
+ * and the field re-renders the committed value (invalid text reverts). A typed value is kept as
+ * typed: `step` sets only how far the buttons and keys move, and whether fractions are allowed.
+ * Leaving the field without typing commits nothing. Arrow Up/Down change by one step, Page Up/Down by ten, and
  * Home/End jump to the bounds. The ± buttons are excluded from the tab order because the same
  * actions are available from the keyboard on the field itself.
  */
@@ -28,13 +29,12 @@ watch(model, (value) => {
   text.value = String(value)
 })
 
-const decimals = (props.step.toString().split('.')[1] ?? '').length
+/** Whole steps take whole numbers; fractional ones take thousandths, the finest unit stored. */
+const decimals = Number.isInteger(props.step) ? 0 : 3
 
 function normalize(value: number): number {
-  const anchor = Number.isFinite(props.min) ? props.min : 0
-  const snapped = anchor + Math.round((value - anchor) / props.step) * props.step
-  const clamped = Math.min(props.max, Math.max(props.min, snapped))
-  return Number(clamped.toFixed(decimals))
+  // Rounding also removes floating-point drift from repeated fractional steps.
+  return Math.min(props.max, Math.max(props.min, Number(value.toFixed(decimals))))
 }
 
 function commit(value: number): void {
@@ -44,6 +44,7 @@ function commit(value: number): void {
 }
 
 function commitText(): void {
+  if (text.value === String(model.value)) return
   const parsed = Number(text.value.trim())
   if (text.value.trim() === '' || !Number.isFinite(parsed)) text.value = String(model.value)
   else commit(parsed)

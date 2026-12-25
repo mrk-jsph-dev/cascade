@@ -162,7 +162,7 @@ Pull requests skip the browser tests to stay fast, so run them locally before ch
 
 ## Deployment and operations
 
-The site is set up for Azure Static Web Apps. It has not been released yet.
+The site runs on Azure Static Web Apps at <https://cascadeit.dev>. To release a new version:
 
 1. Raise the version in `apps/web/package.json` and merge it to `main`.
 2. Run the `ci-cd` workflow on `main`.
@@ -211,6 +211,7 @@ Newer versions open projects from older ones. An older version refuses a file fr
 
 ## Security
 
+- Report problems in the [issue tracker](https://github.com/mrk-jsph-dev/cascade/issues).
 - Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 - The Content Security Policy allows no third-party origins, and inline scripts only by hash.
 - Imported files are treated as data and never executed.

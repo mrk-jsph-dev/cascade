@@ -272,7 +272,9 @@ function openLibrary(): void {
               :is="entry.icon"
               aria-hidden="true"
             />
-            {{ entry.label }}
+            <MenuItemText :reason="drawReason(entry.tool)">
+              {{ entry.label }}
+            </MenuItemText>
             <DropdownMenuShortcut v-if="entry.key">
               {{ keysOf(entry.key) }}
             </DropdownMenuShortcut>

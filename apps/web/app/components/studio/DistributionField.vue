@@ -5,14 +5,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~
 
 /**
  * Edits a latency distribution. Values are stored as integer microseconds and edited in
- * milliseconds (0.1 ms steps). Changing the type keeps the typical latency: a fixed value becomes
+ * milliseconds, in 0.1 ms steps or typed to the microsecond. Changing the type keeps the typical latency: a fixed value becomes
  * the median of a log-normal and the midpoint of a uniform range.
  */
 const props = defineProps<{ isDefault?: boolean, label: string, value: Distribution, disabled?: boolean, help?: string }>()
 const emit = defineEmits<{ commit: [value: Distribution] }>()
 
 const MAX_US = 3_600_000_000
-const toMs = (us: number) => Math.round(us / 100) / 10
+const MAX_MS = MAX_US / 1000
+const toMs = (us: number) => us / 1000
 const toUs = (ms: number) => Math.min(MAX_US, Math.max(0, Math.round(ms * 1000)))
 
 const typical = computed(() => {
@@ -93,6 +94,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
             :id="id"
             v-model="fixedValue"
             :min="0"
+            :max="MAX_MS"
             :step="0.1"
           />
         </template>
@@ -108,6 +110,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
             :id="id"
             v-model="min"
             :min="0"
+            :max="MAX_MS"
             :step="0.1"
           />
         </template>
@@ -121,6 +124,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
             :id="id"
             v-model="max"
             :min="0"
+            :max="MAX_MS"
             :step="0.1"
           />
         </template>
@@ -136,6 +140,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
             :id="id"
             v-model="p50"
             :min="0.1"
+            :max="MAX_MS"
             :step="0.1"
           />
         </template>
@@ -149,6 +154,7 @@ const p99 = field('p99Us', ms => ({ ...(props.value as Extract<Distribution, { t
             :id="id"
             v-model="p99"
             :min="0.1"
+            :max="MAX_MS"
             :step="0.1"
           />
         </template>
