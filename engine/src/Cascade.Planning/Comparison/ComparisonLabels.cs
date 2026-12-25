@@ -19,6 +19,13 @@ internal static class ComparisonLabels
 
     private static readonly HashSet<string> Positions = new(StringComparer.Ordinal) { "x", "y", "width", "height", "points", "start", "end" };
 
+    // Settings that only shape the simulation or the drawing. No plan document states them.
+    private static readonly HashSet<string> Modeling = new(StringComparer.Ordinal)
+    {
+        "sim", "resilience", "replicas", "concurrency", "queueCapacity", "rateLimit", "permitsPerSecond", "burst", "poolSize", "ttlMs",
+        "capacity", "overflow", "maxDeliveries", "icon", "linkPageId",
+    };
+
     private static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
         // An empty label adds nothing to the labels of the values inside it.
@@ -224,6 +231,9 @@ internal static class ComparisonLabels
     };
 
     public static bool IsIgnored(string property) => Ignored.Contains(property);
+
+    /// <summary>Whether the property, with everything inside it, is a modeling setting and not a decision of the plan.</summary>
+    public static bool IsModeling(string property) => Modeling.Contains(property);
 
     public static bool IsStyle(string owner, string property) =>
         Styles.Contains(property) && owner is "nodes" or "groups" or "annotations";

@@ -150,7 +150,11 @@ public static class DesignComparer
             string? orderOf = null)
         {
             name ??= (_, item) => Json.Name(item);
-            Matched matched = Matched.By("id", [.. Json.Items(At(before, path))], [.. Json.Items(At(after, path))]);
+            JsonObject[] older = [.. Json.Items(At(before, path))];
+            JsonObject[] newer = [.. Json.Items(At(after, path))];
+            string? letter = path switch { "nodes" => "C", "edges" => "L", "design.applications" => "A", "design.decisions" => "D", _ => null };
+            string? Reference(JsonObject[] list, JsonObject item) => letter is null ? null : FormattableString.Invariant($"{letter}{Array.IndexOf(list, item) + 1}");
+            Matched matched = Matched.By("id", older, newer);
             var items = new List<ComparisonItem>();
             foreach ((JsonObject? was, JsonObject now) in matched.Current)
             {
@@ -163,11 +167,11 @@ public static class DesignComparer
 
                 if (was is null || values.Count > 0)
                 {
-                    items.Add(new ComparisonItem { Change = was is null ? ChangeKind.Added : ChangeKind.Changed, Type = type(now), Name = name(_after, now), Values = values });
+                    items.Add(new ComparisonItem { Change = was is null ? ChangeKind.Added : ChangeKind.Changed, Type = type(now), Name = name(_after, now), Values = values, Reference = Reference(newer, now) });
                 }
             }
 
-            items.AddRange(matched.Removed.Select(gone => new ComparisonItem { Change = ChangeKind.Removed, Type = type(gone), Name = name(_before, gone), Values = [] }));
+            items.AddRange(matched.Removed.Select(gone => new ComparisonItem { Change = ChangeKind.Removed, Type = type(gone), Name = name(_before, gone), Values = [], Reference = Reference(older, gone) }));
             if (!matched.SameOrder && orderOf is null)
             {
                 _values.CountReordered();

@@ -25,8 +25,8 @@
       <li>
         Version history, from the project menu: save the current design as a named version, see what
         changed between two versions, and restore one as a single step you can undo. Cascade also
-        keeps up to 20 automatic versions while you edit, at least five minutes apart. History stays in this
-        browser and is not part of exports, share links or backups.
+        keeps up to 20 automatic versions while you edit, at least five minutes apart, and the designs of the
+        last 10 plans you generated. History stays in this browser and is not part of exports, share links or backups.
       </li>
       <li>A starter template, two AI designs that are not simulated (a support assistant and document extraction), and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
       <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
@@ -88,6 +88,14 @@
         each architecture page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
         you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
+      </li>
+      <li>
+        A change plan covers only what changed since an earlier design: a plan you generated in this
+        browser, a version you named, or the <code>architecture.json</code> of an earlier plan. It holds
+        the whole updated plan, a list of the changes in <code>CHANGES.md</code> and a prompt that asks
+        the agent to plan the change, not a rebuild. Simulation and modeling settings, pages and layout are
+        listed apart, as nothing to build. Notes cannot be compared with an <code>architecture.json</code>,
+        which leaves them out.
       </li>
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
       <li>The package includes <code>AGENTS-SNIPPET.md</code>, a section to copy into an agent instructions file such as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Cascade never creates or changes that file.</li>

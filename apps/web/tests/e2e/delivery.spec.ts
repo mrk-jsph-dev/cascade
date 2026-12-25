@@ -193,6 +193,30 @@ test('a design without a recorded language still starts with the .NET steps', as
   await expect(page.getByRole('option', { name: 'List vulnerable packages (.NET)', exact: true })).toBeVisible()
 })
 
+for (const width of [1440, 320]) {
+  test(`the plan export says what covers AWS and opens the deployment design at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await importDocument(page, JSON.parse(readFileSync(join(REPO, 'packages/model/fixtures/readiness/aws-services.cascade.json'), 'utf8')))
+    const opener = page.getByRole('button', { name: 'Generate plan', exact: true })
+    await opener.click()
+    await expect(plan(page).getByTestId('plan-artifact-infrastructure')).toContainText('The infrastructure template covers Azure only. deployment.md describes your AWS design.', { timeout: 60_000 })
+    await expect(plan(page).getByRole('list', { name: 'Technical plan' })).toContainText('deployment.md')
+    const button = plan(page).getByRole('button', { name: 'Open Deployment and pipeline' })
+    await button.scrollIntoViewIfNeeded()
+    await expectAccessible(page)
+    await expectNoOverflow(page, plan(page))
+    await page.screenshot({ path: `test-results/plan-artifacts-${width}.png` })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(plan(page)).toBeHidden()
+    await expect(delivery(page).getByRole('combobox', { name: 'Deployment target' })).toHaveText('AWS')
+    await expect.poll(() => delivery(page).evaluate(element => element.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(delivery(page)).toBeHidden()
+    await expect(opener).toBeFocused()
+  })
+}
+
 test('the export includes the opted-in references, byte-identical to the CLI', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 900 })

@@ -34,6 +34,7 @@ const KIND: Record<RevisionKind, string> = {
   checkpoint: 'Saved by you',
   autosave: 'Automatic',
   backup: 'Before a restore or upgrade',
+  plan: 'Plan generated',
 }
 const CURRENT = 'current'
 
@@ -390,8 +391,8 @@ async function select(id: number): Promise<void> {
             </ul>
             <p class="border-t border-line px-6 py-3 text-xs text-text-muted md:px-4">
               Versions stay in this browser and are not part of exports or backups. Cascade keeps the
-              newest 20 automatic ones and the newest 10 from before a restore or upgrade. Those you save
-              or name stay until you delete them.
+              newest 20 automatic ones, the newest 10 from before a restore or upgrade and the designs of
+              the newest 10 plans you generated. Those you save or name stay until you delete them.
             </p>
           </template>
         </div>

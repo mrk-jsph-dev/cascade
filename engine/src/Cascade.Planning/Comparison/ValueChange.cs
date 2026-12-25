@@ -14,4 +14,10 @@ public sealed record ValueChange
 
     /// <summary>The newer value; null when it was removed, or when there is nothing to show.</summary>
     public string? After { get; init; }
+
+    /// <summary>
+    /// Whether it is a modeling setting, such as a replica count or a timeout, which a plan does not
+    /// treat as a decision. Internal, so it is not serialized.
+    /// </summary>
+    internal bool Modeling { get; init; }
 }

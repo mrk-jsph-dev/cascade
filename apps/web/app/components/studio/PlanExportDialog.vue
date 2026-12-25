@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
 import { Download, FileCode, FileJson, FileText, Info, LoaderCircle, Package } from '@lucide/vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import DisabledReason from '~/components/common/DisabledReason.vue'
 import StatusBadge, { type StatusKind } from '~/components/common/StatusBadge.vue'
+import PlanSince from './PlanSince.vue'
+import VersionChanges from './VersionChanges.vue'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
+import { loadProjectStorage, useVersions } from '~/composables/useProjectStorage'
+import { storageErrorMessage } from '~/composables/useWorkspace'
 import { useEngineClient } from '~/engine/engineClient'
 import { artifactAvailable, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type ReferenceArtifact } from '~/engine/plan'
 import { downloadBytes, downloadText } from '~/utils/download'
@@ -16,6 +20,9 @@ import { downloadBytes, downloadText } from '~/utils/download'
  * exactly what the ZIP contains, byte-identical to `cascade plan` for the same document. Optional
  * reference artifacts are shown with their own readiness. One the engine can emit for this design
  * is an opt-in checkbox, off by default; the others stay disabled with the engine's reason.
+ *
+ * A change plan is the same package plus what changed since an earlier design. The design of every
+ * generated package is remembered in this browser, so a later change plan can start from it.
  */
 const props = defineProps<{
   doc: CascadeDocument
@@ -24,13 +31,17 @@ const props = defineProps<{
    * document as saved: the project exported afterwards is then the same document.
    */
   settle?: () => Promise<unknown>
+  /** The project is open for editing in another tab, so nothing may be stored for it here. */
+  lockedElsewhere?: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ restoreFocus: [] }>()
+const emit = defineEmits<{ restoreFocus: [], openDelivery: [] }>()
 const engine = useEngineClient()
+const provenance = useVersions()
 
 const preview = ref<PlanPreview | null>(null)
-const loading = ref(false)
+/** Pending saves are being finished before the first preview. */
+const settling = ref(false)
 const building = ref(false)
 /** Why the archive could not be built. */
 const error = ref<string | null>(null)
@@ -38,13 +49,23 @@ const error = ref<string | null>(null)
 const previewError = ref<string | null>(null)
 const sha256 = ref<string | null>(null)
 const references = ref<PlanReferences>({ infrastructure: false, pipeline: false })
+const scope = ref<'all' | 'changes'>('all')
+const scopeName = useId()
+/** The design a change plan starts from; null until one is chosen. */
+const earlier = shallowRef<CascadeDocument | null>(null)
+/** Whether the exported design was remembered, or why not; null before an export. */
+const remembered = ref<string | null>(null)
 // Only the latest preview request may update the dialog, so quick toggling cannot show a stale list.
 let previewRequest = 0
+
+const waitsForChoice = computed(() => scope.value === 'changes' && !earlier.value)
+const loading = computed(() => settling.value || (!preview.value && !previewError.value && !waitsForChoice.value))
+const since = (): CascadeDocument | undefined => scope.value === 'changes' ? earlier.value ?? undefined : undefined
 
 async function refreshPreview(): Promise<void> {
   const request = ++previewRequest
   try {
-    const next = await engine.planPreview(props.doc, { ...references.value })
+    const next = await engine.planPreview(props.doc, { ...references.value }, since())
     if (request !== previewRequest) return
     preview.value = next
     previewError.value = null
@@ -62,21 +83,53 @@ watch(open, async (value) => {
   previewError.value = null
   sha256.value = null
   references.value = { infrastructure: false, pipeline: false }
-  loading.value = true
+  remembered.value = null
+  scope.value = 'all'
+  earlier.value = null
+  settling.value = true
   try {
     await props.settle?.()
     // A save updates `doc` in the parent; the new value arrives with its next render.
     await nextTick()
-    await refreshPreview()
   }
   finally {
-    loading.value = false
+    settling.value = false
   }
+  if (!waitsForChoice.value) await refreshPreview()
 }, { immediate: true })
+
+// Another scope or starting point is another package, so the earlier one is cleared at once.
+watch([scope, earlier], async () => {
+  if (!open.value || settling.value) return
+  previewRequest++
+  preview.value = null
+  previewError.value = null
+  error.value = null
+  sha256.value = null
+  remembered.value = null
+  if (!waitsForChoice.value) await refreshPreview()
+})
+function chooseScope(value: 'all' | 'changes'): void {
+  earlier.value = null
+  scope.value = value
+}
+
+/** Keeps the exported design for a later change plan. A failure never takes back the download. */
+async function remember(doc: CascadeDocument, label: string): Promise<string> {
+  if (props.lockedElsewhere) return 'This design was not remembered for a later change plan, because the project is open in another tab.'
+  try {
+    await (await loadProjectStorage(provenance)).repository.recordPlan(doc, label)
+    return 'This design is remembered in this browser. Later, you can generate a plan of only what changed since.'
+  }
+  catch (cause) {
+    return `The ZIP was made, but its design was not remembered for a later change plan. ${storageErrorMessage('store it', cause)}`
+  }
+}
 
 function setReference(artifact: ReferenceArtifact, value: boolean): void {
   references.value = { ...references.value, [artifact.id]: value }
   sha256.value = null
+  remembered.value = null
   void refreshPreview()
 }
 
@@ -88,6 +141,11 @@ const BADGE: Record<PlanReadinessLevel, { status: StatusKind, label: string }> =
 }
 
 const readiness = computed(() => preview.value?.readiness)
+const changes = computed(() => preview.value?.changes)
+/** The design is fine, but nothing changed that a plan covers. */
+const nothingToPlan = computed(() => !!changes.value && !readiness.value?.exportable && readiness.value?.design.level !== 'contradiction')
+const NO_LAYOUT = { moved: 0, restyled: 0, reordered: 0 }
+const hasOther = computed(() => !!changes.value && (changes.value.notDecided.length > 0 || Object.values(changes.value.layout).some(count => count > 0)))
 const badge = computed(() => readiness.value ? BADGE[readiness.value.design.level] : undefined)
 const summary = computed(() => {
   const design = readiness.value?.design
@@ -111,10 +169,17 @@ async function generate(): Promise<void> {
   if (!preview.value || building.value) return
   building.value = true
   error.value = null
+  const doc = props.doc
+  const { fileName } = preview.value
+  const request = previewRequest
+  const label = scope.value === 'changes' ? 'Change plan' : 'Full plan'
   try {
-    const archive = await engine.planArchive(props.doc, { ...references.value })
-    sha256.value = archive.sha256
-    downloadBytes(preview.value.fileName, archive.bytes, 'application/zip')
+    const archive = await engine.planArchive(doc, { ...references.value }, since())
+    downloadBytes(fileName, archive.bytes, 'application/zip')
+    // The dialog may show another package by now; the results belong to the one that was built.
+    if (request === previewRequest) sha256.value = archive.sha256
+    const outcome = await remember(doc, label)
+    if (request === previewRequest) remembered.value = outcome
   }
   catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -133,6 +198,7 @@ function exportArchitecture(): void {
 }
 
 const generateReason = computed(() => {
+  if (waitsForChoice.value) return 'Choose the earlier design first.'
   if (!preview.value) return previewError.value ? `The package could not be prepared: ${previewError.value}` : 'The package is still being prepared.'
   // The listed files would no longer match the archive the toggles ask for.
   if (previewError.value) return `The file list could not be updated: ${previewError.value}`
@@ -160,6 +226,37 @@ const generateReason = computed(() => {
       </DialogHeader>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <fieldset class="mb-5">
+          <legend class="text-sm font-semibold text-text">
+            Plan for
+          </legend>
+          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
+            <label class="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                class="size-4 accent-mint"
+                :name="scopeName"
+                :checked="scope === 'all'"
+                @change="chooseScope('all')"
+              > The whole system
+            </label>
+            <label class="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                class="size-4 accent-mint"
+                :name="scopeName"
+                :checked="scope === 'changes'"
+                @change="chooseScope('changes')"
+              > Only what changed
+            </label>
+          </div>
+        </fieldset>
+        <PlanSince
+          v-if="scope === 'changes'"
+          v-model:earlier="earlier"
+          class="mb-5"
+          :project-id="props.doc.id"
+        />
         <p
           v-if="loading"
           role="status"
@@ -191,8 +288,50 @@ const generateReason = computed(() => {
             >{{ summary }}</span>
           </div>
 
+          <section
+            v-if="changes"
+            class="mt-5"
+            aria-labelledby="plan-changes-title"
+            data-testid="plan-changes"
+          >
+            <h3
+              id="plan-changes-title"
+              class="text-sm font-semibold text-text"
+            >
+              What changed
+            </h3>
+            <p
+              v-if="nothingToPlan"
+              role="status"
+              class="mt-2 text-sm text-text"
+            >
+              {{ readiness.blockedReason }}
+            </p>
+            <template v-else>
+              <VersionChanges
+                class="mt-3"
+                :comparison="{ identical: false, areas: changes.toPlan, layout: NO_LAYOUT }"
+              />
+              <p
+                v-if="changes.notesNotCompared > 0"
+                class="mt-3 text-sm text-text"
+              >
+                {{ changes.notesNotCompared }} designer {{ changes.notesNotCompared === 1 ? 'note' : 'notes' }} in this plan may be new. The earlier design holds no notes to compare with.
+              </p>
+            </template>
+            <template v-if="hasOther">
+              <h4 class="mt-5 text-sm font-semibold text-text">
+                Nothing to build
+              </h4>
+              <p class="mt-1 mb-3 text-xs text-text-muted">
+                These differ too, but they are modeling settings or part of the drawing. The plan tells the agent not to plan work for them.
+              </p>
+              <VersionChanges :comparison="{ identical: false, areas: changes.notDecided, layout: changes.layout }" />
+            </template>
+          </section>
+
           <div
-            v-if="!readiness.exportable"
+            v-if="!readiness.exportable && !nothingToPlan"
             role="alert"
             class="mt-4 rounded-lg border border-failure/40 bg-failure/5 p-4 text-sm text-text"
           >
@@ -210,7 +349,7 @@ const generateReason = computed(() => {
             </Button>
           </div>
 
-          <template v-else>
+          <template v-else-if="readiness.exportable">
             <p
               class="mt-4 truncate rounded-lg border border-control-border bg-elevated/60 px-4 py-3 font-mono text-sm text-text"
               data-testid="plan-file-name"
@@ -311,6 +450,15 @@ const generateReason = computed(() => {
                     </DisabledReason>
                   </li>
                 </ul>
+                <Button
+                  v-if="!readiness.artifacts.every(artifactAvailable)"
+                  variant="outline"
+                  size="sm"
+                  class="mt-1"
+                  @click="emit('openDelivery')"
+                >
+                  Open Deployment and pipeline
+                </Button>
                 <div class="mt-4 flex gap-3 rounded-lg bg-mint/10 p-4 text-sm text-text">
                   <Info
                     class="mt-0.5 size-4 shrink-0 text-mint"
@@ -355,8 +503,19 @@ const generateReason = computed(() => {
       </div>
 
       <DialogFooter class="flex flex-row flex-wrap items-center gap-3 border-t border-line px-6 py-4 sm:justify-between">
-        <p class="mr-auto text-sm text-text-muted">
-          No account or API key required
+        <!-- After an export the footer says whether its design was remembered: the list above can be long. -->
+        <p
+          class="mr-auto min-w-0 text-sm text-text-muted sm:flex-1"
+          role="status"
+        >
+          <span
+            v-if="remembered"
+            class="text-text wrap-anywhere"
+            data-testid="plan-remembered"
+          >{{ remembered }}</span>
+          <template v-else>
+            No account or API key required
+          </template>
         </p>
         <Button
           variant="outline"

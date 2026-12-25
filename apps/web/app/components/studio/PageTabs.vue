@@ -402,6 +402,7 @@ function saveCompactName(name: string): void {
             :icon="Plus"
             size="icon-sm"
             :disabled-reason="addReason"
+            :hide-tooltip="addMenu"
           />
         </DropdownMenuTrigger>
       </span>

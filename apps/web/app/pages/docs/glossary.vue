@@ -6,6 +6,7 @@ const TERMS: ReadonlyArray<{ term: string, id: string, definition: string }> = [
   { term: 'Backoff', id: 'backoff', definition: 'The wait between retries. Exponential backoff doubles the wait after each failed attempt, up to a maximum.' },
   { term: 'Broker (message broker)', id: 'broker', definition: 'A component that holds messages so that the services sending them and the services processing them can work independently and at different speeds.' },
   { term: 'Cache', id: 'cache', definition: 'Fast, temporary storage for data that is expensive to fetch. A hit finds the data; a miss has to fetch it from the original source.' },
+  { term: 'Change plan', id: 'change-plan', definition: 'A plan package for a design that changed after an earlier plan. It adds a list of what was added, removed and changed, and asks the coding agent to plan only that.' },
   { term: 'Channel', id: 'channel', definition: 'A named queue or topic on a broker.' },
   { term: 'Circuit breaker', id: 'circuit-breaker', definition: 'A guard on outgoing calls. When too many recent calls have failed it "opens" and refuses calls immediately for a while, instead of letting every caller wait for a struggling component.' },
   { term: 'Component', id: 'component', definition: 'One box on the canvas: a gateway, service, worker, broker, database, cache, traffic source or external API, which the simulation models, or a described component.' },

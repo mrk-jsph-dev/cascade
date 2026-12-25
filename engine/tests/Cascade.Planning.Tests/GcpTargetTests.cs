@@ -62,7 +62,8 @@ public sealed class GcpTargetTests
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("gcp-services"), Both);
 
         Assert.Equal(ArtifactStatus.Unsupported, package.Readiness.Artifacts[0].Status);
-        Assert.Equal("The infrastructure template covers Azure only.", package.Readiness.Artifacts[0].Reason);
+        Assert.Equal("The infrastructure template covers Azure only. deployment.md describes your Google Cloud design.", package.Readiness.Artifacts[0].Reason);
+        Assert.Contains(package.Files, f => f.Path.EndsWith("deployment.md", StringComparison.Ordinal));
         Assert.True(package.Readiness.Artifacts[1].Included);
         string workflow = Content(package, "reference/github-workflows/delivery.yml");
         Assert.Contains("uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0", workflow, StringComparison.Ordinal);

@@ -13,4 +13,7 @@ public sealed record PlanPreview
 
     /// <summary>Paths of the files the archive will contain, relative to its root, in reading order.</summary>
     public required IReadOnlyList<string> Files { get; init; }
+
+    /// <summary>What changed since the earlier design, for a change plan; null for a full plan.</summary>
+    public PlanChanges? Changes { get; init; }
 }

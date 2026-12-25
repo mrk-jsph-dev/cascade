@@ -256,6 +256,49 @@ for (const width of [320, 850, 1440]) {
   })
 }
 
+test('Escape closes the Add page menu after a long press, and the tooltip stays away', async ({ page }) => {
+  await open(page)
+  const add = page.getByRole('button', { name: 'Add page', exact: true })
+  const menu = page.getByRole('menu')
+  await add.hover()
+  await page.mouse.down()
+  await expect(menu).toBeFocused()
+  // Longer than the tooltip waits before it opens.
+  await page.waitForTimeout(1_000)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await page.mouse.up()
+
+  // The tooltip is back for the next hover.
+  await page.mouse.move(700, 400)
+  await add.hover()
+  await expect(page.getByRole('tooltip', { name: 'Add page' })).toHaveCount(1)
+})
+
+test('Escape closes a tooltip on the Design page and still clears the selection', async ({ page }) => {
+  await open(page)
+  const tooltip = page.getByRole('tooltip')
+  const card = page.locator('.vue-flow__node-arch').first()
+  await card.click()
+  await expect(card).toHaveClass(/selected/)
+  const options = page.getByRole('button', { name: 'View options' })
+  await options.hover()
+  await expect(tooltip).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(tooltip).toHaveCount(0)
+  await expect(card).not.toHaveClass(/selected/)
+
+  // The reason of a disabled action, reached with the keyboard.
+  await page.mouse.move(700, 400)
+  await options.focus()
+  await page.keyboard.press('Tab')
+  for (let i = 0; i < 6 && await tooltip.filter({ hasText: 'Nothing to' }).count() === 0; i++) await page.keyboard.press('Tab')
+  await expect(tooltip.filter({ hasText: 'Nothing to' })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(tooltip).toHaveCount(0)
+})
+
 test('Add page opens on a press even when the button moves before the release', async ({ page }) => {
   await open(page)
   const add = page.getByRole('button', { name: 'Add page', exact: true })

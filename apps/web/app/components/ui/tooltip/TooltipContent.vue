@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { TooltipContentEmits, TooltipContentProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-import { reactiveOmit } from '@vueuse/core'
+import { reactiveOmit, useEventListener } from '@vueuse/core'
 import { cn } from '~/lib/utils'
-import { TooltipContent, TooltipPortal, useForwardPropsEmits } from 'reka-ui'
+import { injectTooltipRootContext, TooltipContent, TooltipPortal, useForwardPropsEmits } from 'reka-ui'
 
 defineOptions({
   inheritAttrs: false,
@@ -17,6 +17,13 @@ const emits = defineEmits<TooltipContentEmits>()
 
 const delegatedProps = reactiveOmit(props, 'class')
 const forwarded = useForwardPropsEmits(delegatedProps, emits)
+
+// The tooltip's own Escape handling listens in the bubble phase, which a page shortcut on Escape can
+// stop. Listening in the capture phase closes the tooltip and leaves the key to whatever else uses it.
+const tooltip = injectTooltipRootContext()
+useEventListener(() => (tooltip.open.value ? window : undefined), 'keydown', (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && !event.isComposing) tooltip.onClose()
+}, { capture: true })
 </script>
 
 <template>

@@ -8,7 +8,7 @@ import type { CatalogBundle } from './catalog'
 import type { DesignComparison } from './comparison'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 10
+export const PROTOCOL_VERSION = 11
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -144,8 +144,9 @@ export type EngineRequest
     | { type: 'ack', runId: number, seq: number }
     | { type: 'cancel', runId: number }
     | { type: 'catalog', requestId: number }
-    | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences }
-    | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences }
+    /** `earlier` is the design a change plan starts from; without it the plan is for the whole system. */
+    | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences, earlier?: string }
+    | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences, earlier?: string }
     | { type: 'compare', requestId: number, before: string, after: string }
     | { type: 'page.svg', requestId: number, document: string, pageId: string }
     | { type: 'page.images', requestId: number, document: string }

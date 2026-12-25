@@ -40,6 +40,15 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await page.getByRole('button', { name: /^Design review/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
 
+  // A plan and a change plan are made from what the browser already has.
+  await page.getByTestId('generate-plan').click()
+  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+  await plan.getByRole('button', { name: 'Generate ZIP' }).click()
+  await expect(plan.getByTestId('plan-remembered')).toHaveText(/This design is remembered/, { timeout: 30_000 })
+  await plan.getByRole('radio', { name: 'Only what changed' }).check()
+  await expect(plan.getByTestId('plan-changes')).toContainText('There is nothing to plan.')
+  await page.keyboard.press('Escape')
+
   await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet · Simulation' })).toBeVisible()
   const runButton = page.getByRole('button', { name: 'Run simulation' }).first()
