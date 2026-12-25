@@ -541,7 +541,7 @@
           "level": "component",
           "targetId": "g20-53"
         },
-        "choice": "net11.0",
+        "choice": "nodejs-26",
         "decision": {
           "status": "confirmed",
           "source": "user"

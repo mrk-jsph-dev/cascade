@@ -12,6 +12,7 @@ public sealed class CatalogSetTests
         Assert.Equal(set.Dependencies.CatalogVersion, set.Providers.CatalogVersion);
         Assert.Equal("net10.0", set.Dependencies.RecommendedRuntime("dotnet").Id);
         Assert.Equal("nodejs-26", set.Dependencies.RecommendedRuntime("node").Id);
+        Assert.Equal("python-3.15", set.Dependencies.RecommendedRuntime("python").Id);
         Assert.Contains(set.Providers.Targets, t => t.Id == "local" && t.Status == SupportStatus.Supported);
     }
 
@@ -61,7 +62,7 @@ public sealed class CatalogSetTests
         };
         DependencyCatalog badDefault = embedded.Dependencies with
         {
-            Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify" } }, .. embedded.Dependencies.Categories.Skip(1)],
+            Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify", ["python"] = "fastapi" } }, .. embedded.Dependencies.Categories.Skip(1)],
         };
 
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(duplicateOption, embedded.Providers, embedded.Practices));
@@ -91,12 +92,34 @@ public sealed class CatalogSetTests
         Assert.Throws<CatalogFormatException>(() => new CatalogSet(extended with { Runtimes = dependencies.Runtimes }, embedded.Providers, embedded.Practices));
     }
 
+    [Theory]
+    [InlineData("2031-10-31", true)]
+    [InlineData("2031-10", true)]
+    [InlineData("2031", false)]
+    [InlineData("2031-13", false)]
+    [InlineData("October 2031", false)]
+    public void Support_ends_on_a_day_or_in_a_month(string supportEnds, bool valid)
+    {
+        CatalogSet embedded = CatalogSet.Embedded;
+        DependencyCatalog dependencies = embedded.Dependencies with
+        {
+            Runtimes = [.. embedded.Dependencies.Runtimes.Select(r => r.Id == "python-3.15" ? r with { SupportEnds = supportEnds } : r)],
+        };
+
+        Exception? error = Record.Exception(() => new CatalogSet(dependencies, embedded.Providers, embedded.Practices));
+
+        Assert.Equal(valid, error is null);
+        Assert.True(valid || error is CatalogFormatException);
+    }
+
     [Fact]
     public void Support_dates_in_notes_match_the_recorded_end_of_support()
     {
         foreach (RuntimeEntry runtime in CatalogSet.Embedded.Dependencies.Runtimes.Where(r => r.Note.Contains("until", StringComparison.Ordinal)))
         {
-            string date = DateOnly.Parse(runtime.SupportEnds, System.Globalization.CultureInfo.InvariantCulture).ToString("d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            bool monthOnly = runtime.SupportEnds.Length == "yyyy-MM".Length;
+            string date = DateOnly.ParseExact(runtime.SupportEnds, monthOnly ? "yyyy-MM" : "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                .ToString(monthOnly ? "MMMM yyyy" : "d MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
             Assert.EndsWith($"supported until {date}.", runtime.Note, StringComparison.Ordinal);
         }
     }
