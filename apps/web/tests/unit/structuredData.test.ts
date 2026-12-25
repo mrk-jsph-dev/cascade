@@ -13,8 +13,8 @@ describe('structured data', () => {
 
   it('describes the application without claims the page does not make', () => {
     const known = webApplication('What it does.', ORIGIN)
-    expect(known).toMatchObject({ '@type': 'WebApplication', 'name': 'Cascade', 'description': 'What it does.', 'url': 'https://example.test/' })
-    expect(Object.keys(known).filter(key => /rating|review|offers|interaction/i.test(key))).toEqual([])
+    expect(known).toMatchObject({ '@type': 'WebApplication', 'name': 'Cascade', 'description': 'What it does.', 'url': 'https://example.test/', 'offers': { '@type': 'Offer', 'price': 0 } })
+    expect(Object.keys(known).filter(key => /rating|review|interaction/i.test(key))).toEqual([])
     expect(webApplication('What it does.', '')).not.toHaveProperty('url')
   })
 
