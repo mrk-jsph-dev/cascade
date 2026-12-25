@@ -101,7 +101,7 @@
     <ul>
       <li>
         Projects are saved in this browser's storage. They leave your device only when you export
-        them as a file.
+        them as a file or send someone a share link.
       </li>
       <li>
         Plan generation and simulation run on your device in WebAssembly. There is no server, no

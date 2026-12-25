@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, Pencil } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, Link, Pencil } from '@lucide/vue'
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
@@ -20,7 +20,7 @@ const props = defineProps<{
   /** Why Duplicate and New project are unavailable, if they are. */
   copyReason?: string
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], delivery: [] }>()
+const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], delivery: [] }>()
 
 const hintId = useId()
 const errorId = useId()
@@ -179,6 +179,9 @@ function onCloseAutoFocus(event: Event): void {
           @select="emit('delivery')"
         >
           <Cloud aria-hidden="true" /> Deployment and pipeline
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="emit('share')">
+          <Link aria-hidden="true" /> Share link
         </DropdownMenuItem>
         <DropdownMenuItem @select="emit('export')">
           <Download aria-hidden="true" /> Export project

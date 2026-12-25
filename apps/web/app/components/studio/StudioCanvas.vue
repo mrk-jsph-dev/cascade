@@ -920,6 +920,13 @@ useEventListener(root, 'click', (event) => {
   event.stopPropagation()
 }, { capture: true })
 
+// A finger's press also sends touchstart, which the flow's own dragging listens to and which taking
+// the pointer event does not cancel (a mouse press has no such second path). The pointer event comes
+// first, so by now a press taken for placing, drawing or an arrow end has set the swallow.
+useEventListener(root, 'touchstart', (event) => {
+  if (swallowClick) event.stopPropagation()
+}, { capture: true, passive: true })
+
 // Placement listeners come after the reset above, so the swallow they set survives it.
 useEventListener(root, 'pointermove', (event: PointerEvent) => {
   lastPointer = { clientX: event.clientX, clientY: event.clientY }
@@ -1534,6 +1541,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       :snap-grid="[10, 10]"
       color-mode="light"
       attribution-position="bottom-right"
+      role="region"
       aria-label="Architecture canvas"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"

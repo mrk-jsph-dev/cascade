@@ -354,7 +354,7 @@ function toggle(name: DrawerName) {
                 class="mt-0.5 size-4 shrink-0 text-mint"
                 aria-hidden="true"
               />
-              <span><strong class="text-text">Your projects stay local.</strong> They are saved in this browser's storage and leave your device only when you export them.</span>
+              <span><strong class="text-text">Your projects stay local.</strong> They are saved in this browser's storage and leave your device only when you export or share them.</span>
             </li>
           </ul>
         </section>

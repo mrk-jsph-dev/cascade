@@ -48,8 +48,9 @@ test('cold landing fits the production JavaScript budget', async ({ page }) => {
 
 // The Design route may use 425,000 gzip bytes. The test holds it to 415,000, so at least 10 KB stays
 // free for the next feature; a change that needs more has to load something else on demand first.
-// The route loads document validation, the page tabs and the drawing tools; panels, dialogs, shapes
-// and notes, the component picker and the PNG rasterizer load on first use and are not counted.
+// The route loads document validation, the page tabs and the drawing tools; the inspector and the other
+// panels, dialogs, shapes and notes, the component picker and the PNG rasterizer load on first use and
+// are not counted, except Design review, which the measurement opens.
 test('opening a saved Design project fits the production JavaScript budget', async ({ page, context }) => {
   await page.goto('/templates')
   const name = 'Digital Wallet'
