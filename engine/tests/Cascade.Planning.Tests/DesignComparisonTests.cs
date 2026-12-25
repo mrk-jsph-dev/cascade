@@ -228,14 +228,14 @@ public sealed class DesignComparisonTests
         Assert.Equal(document.Edges.Select(Labels.PlanLabels.EdgeKind), tree["edges"]!.AsArray().Select(e => ComparisonLabels.EdgeKind(e!["kind"]!.GetValue<string>())));
     }
 
-    private static IEnumerable<string> Files() =>
+    internal static IEnumerable<string> Files() =>
         ((string[])["fixtures/compare", "fixtures/model", "fixtures/readiness", "fixtures/release", "fixtures/generated", "examples", "templates"])
             .SelectMany(folder => Directory.GetFiles(Path.Combine(Root, folder), "*.cascade.json").Order(StringComparer.Ordinal))
             .Append(Path.Combine(Root, "fixtures", "annotations.cascade.json"));
 
-    private static CascadeDocument Load(string path) => CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, path)));
+    internal static CascadeDocument Load(string path) => CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, path)));
 
-    private static JsonObject Tree(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+    internal static JsonObject Tree(string path) => JsonNode.Parse(File.ReadAllText(path))!.AsObject();
 
     private static int Count(DesignComparison comparison, ChangeKind change) => comparison.Areas.Sum(a => a.Items.Count(i => i.Change == change));
 
@@ -251,7 +251,7 @@ public sealed class DesignComparisonTests
     private static string Word(ChangeKind change) => change switch { ChangeKind.Added => "added", ChangeKind.Removed => "removed", _ => "changed" };
 
     // Every value with the property that holds it and the property its object is in.
-    private static IEnumerable<(string Key, string Pointer)> Leaves(JsonNode? node, string owner, string pointer) => node switch
+    internal static IEnumerable<(string Key, string Pointer)> Leaves(JsonNode? node, string owner, string pointer) => node switch
     {
         JsonObject o => o.SelectMany(p => p.Value is JsonObject or JsonArray
             ? Leaves(p.Value, p.Key, $"{pointer}/{p.Key}")
@@ -260,7 +260,7 @@ public sealed class DesignComparisonTests
         _ => [],
     };
 
-    private static void Change(JsonObject document, string pointer)
+    internal static void Change(JsonObject document, string pointer)
     {
         string[] path = pointer.Split('/')[1..];
         JsonNode parent = path[..^1].Aggregate((JsonNode)document, (node, step) => node is JsonArray a ? a[int.Parse(step, CultureInfo.InvariantCulture)]! : node[step]!);

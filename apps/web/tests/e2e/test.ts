@@ -1,4 +1,4 @@
-import { test as base, type Page, type Response } from '@playwright/test'
+import { expect, test as base, type Page, type Response } from '@playwright/test'
 import { NAVIGATION_REPEATED } from './annotations'
 
 export * from '@playwright/test'
@@ -45,9 +45,25 @@ function repeatUnanswered(page: Page): void {
   page.reload = guard(page.reload.bind(page))
 }
 
+// A production build of Vue logs an error thrown by a watcher or a hook and carries on, where a
+// development build replaces the page with it. These names mark a mistake in the code. Browsers also
+// use TypeError for a download that failed or that leaving the page canceled, each in its own words.
+const CODE_ERROR = /\b(?:ReferenceError|TypeError)\b/
+const FAILED_DOWNLOAD = /Failed to fetch|Load failed|Importing a module script (?:failed|is canceled)|error loading dynamically imported module|NetworkError when attempting/
+
 export const test = base.extend({
   context: async ({ context }, use) => {
+    const codeErrors: string[] = []
     context.on('page', repeatUnanswered)
+    context.on('console', (message) => {
+      const text = message.text()
+      if (message.type() === 'error' && CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(text)
+    })
+    context.on('weberror', (error) => {
+      const text = String(error.error())
+      if (CODE_ERROR.test(text) && !FAILED_DOWNLOAD.test(text)) codeErrors.push(`uncaught: ${text}`)
+    })
     await use(context)
+    expect(codeErrors, 'code errors in the app').toEqual([])
   },
 })

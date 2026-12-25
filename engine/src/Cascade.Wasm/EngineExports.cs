@@ -201,29 +201,23 @@ public static partial class EngineExports
     /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
     /// <param name="includeInfrastructure">Include the infrastructure reference when it is available.</param>
     /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
+    /// <param name="earlierJson">The earlier design, for a change plan; empty for a full plan.</param>
     [JSExport]
-    public static string PlanPreview(string documentJson, bool includeInfrastructure, bool includePipeline)
-    {
-        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
-        return JsonSerializer.Serialize(PlanPackageBuilder.Preview(PlanPackageBuilder.Build(document, options)), PlanningJsonContext.Default.PlanPreview);
-    }
+    public static string PlanPreview(string documentJson, bool includeInfrastructure, bool includePipeline, string earlierJson) =>
+        JsonSerializer.Serialize(PlanPackageBuilder.Preview(Plan(documentJson, includeInfrastructure, includePipeline, earlierJson)), PlanningJsonContext.Default.PlanPreview);
 
     /// <summary>
     /// Builds the plan package's deterministic ZIP archive: byte-identical to
-    /// <c>cascade plan --out file.zip</c> for the same document.
+    /// <c>cascade plan --out file.zip</c> for the same documents.
     /// </summary>
     /// <exception cref="InvalidOperationException">The design has blocking errors.</exception>
     /// <param name="documentJson">A current-version document, as serialized by the web app.</param>
     /// <param name="includeInfrastructure">Include the infrastructure reference when it is available.</param>
     /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
+    /// <param name="earlierJson">The earlier design, for a change plan; empty for a full plan.</param>
     [JSExport]
-    public static byte[] PlanArchive(string documentJson, bool includeInfrastructure, bool includePipeline)
-    {
-        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
-        return PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document, options));
-    }
+    public static byte[] PlanArchive(string documentJson, bool includeInfrastructure, bool includePipeline, string earlierJson) =>
+        PlanPackageBuilder.CreateArchive(Plan(documentJson, includeInfrastructure, includePipeline, earlierJson));
 
     /// <summary>
     /// Compares two versions of a design and returns the <see cref="DesignComparison"/> as camel-case
@@ -249,6 +243,15 @@ public static partial class EngineExports
     [JSExport]
     public static byte[] PageImagesArchive(string documentJson) =>
         PageImages.Archive(CascadeDocumentSerializer.Deserialize(documentJson));
+
+    private static PlanPackage Plan(string documentJson, bool includeInfrastructure, bool includePipeline, string earlierJson)
+    {
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
+        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline };
+        return earlierJson.Length == 0
+            ? PlanPackageBuilder.Build(document, options)
+            : PlanPackageBuilder.BuildChange(CascadeDocumentSerializer.Deserialize(earlierJson), document, options);
+    }
 
     private static long PendingOutputBytes(ISimulationRun run) =>
         run is SimulationRun simulation ? simulation.PendingOutputBytes : (long)run.Log.PendingCount * EventLog.RecordSize;

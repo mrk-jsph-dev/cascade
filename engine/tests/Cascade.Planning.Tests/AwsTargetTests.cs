@@ -42,7 +42,8 @@ public sealed class AwsTargetTests
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("aws-services"), Both);
 
         Assert.Equal(ArtifactStatus.Unsupported, package.Readiness.Artifacts[0].Status);
-        Assert.Equal("The infrastructure template covers Azure only.", package.Readiness.Artifacts[0].Reason);
+        Assert.Equal("The infrastructure template covers Azure only. deployment.md describes your AWS design.", package.Readiness.Artifacts[0].Reason);
+        Assert.Contains(package.Files, f => f.Path.EndsWith("deployment.md", StringComparison.Ordinal));
         Assert.True(package.Readiness.Artifacts[1].Included);
         string workflow = Content(package, "reference/github-workflows/delivery.yml");
         Assert.Contains("uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3", workflow, StringComparison.Ordinal);

@@ -10,7 +10,8 @@ document.
 | Adds a feature and breaks nothing | MINOR | 1.4.2 → 1.5.0 |
 | Fixes a bug or a security issue only | PATCH | 1.4.2 → 1.4.3 |
 
-Before 1.0.0, any release may change things (semantic versioning item 4).
+From 1.0.0, every later 1.x version opens projects, backups and share links made by 1.0.0 or later. Plan
+package file names and references keep their meaning.
 
 ## Making a release
 

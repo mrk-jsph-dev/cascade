@@ -20,6 +20,9 @@ const REMINDER_SNOOZE_KEY: keyof Settings = 'backupReminderSnooze'
 /** Automatic backups (before migrations and restores) kept per project. */
 export const MAX_BACKUP_REVISIONS = 10
 
+/** Designs of generated plans kept per project. */
+export const MAX_PLAN_REVISIONS = 10
+
 /**
  * Minimum age of the newest autosave revision before another is added. Saves happen after every
  * pause in editing, so keeping a revision per save would make the ring cover only seconds; spacing
@@ -259,6 +262,26 @@ export class ProjectRepository {
       if (!project || !record) throw new Error(`Project ${projectId} does not exist.`)
       await revisions.add({ projectId, kind: 'backup', label, savedAt: timestamp(this.now()), schemaVersion: project.schemaVersion, text: record.text })
       await this.prune(projectId, 'backup', MAX_BACKUP_REVISIONS)
+    })
+  }
+
+  /**
+   * Keeps the design a plan package was generated from. Generating from the same document again only
+   * updates the time, so repeated exports do not push out the designs of earlier plans.
+   */
+  async recordPlan(document: CascadeDocument, label: string): Promise<void> {
+    const text = serializeDocument(document)
+    const savedAt = timestamp(this.now())
+    const { projects, revisions } = this.db
+    await this.db.transaction('rw', [projects, revisions], async () => {
+      if (!(await projects.get(document.id))) throw new Error('The project is not saved in this browser yet.')
+      const latest = await revisions.where('[projectId+kind]').equals([document.id, 'plan']).last()
+      if (latest?.text === text) {
+        await revisions.update(latest.id!, { savedAt, label })
+        return
+      }
+      await revisions.add({ projectId: document.id, kind: 'plan', label, savedAt, schemaVersion: document.schemaVersion, text })
+      await this.prune(document.id, 'plan', MAX_PLAN_REVISIONS)
     })
   }
 

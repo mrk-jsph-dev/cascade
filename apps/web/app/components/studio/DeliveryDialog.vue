@@ -54,8 +54,10 @@ const removedSteps = ref<RemovedStep[]>([])
 /** The cloud the pipeline signed in to before the first switch away from an open target. */
 let stepsCloud: string | undefined
 const switchMessage = ref<string>()
+/** The tool picked for the next step; until one is picked, the one this stage or the pipeline uses. */
+const pickedTool = ref<PipelineTool>()
 
-// Each opening starts from the saved design.
+// Each opening starts from the saved design. This runs during setup, so all it resets is declared above.
 watch(open, (value) => {
   if (!value) return
   Object.assign(draft, draftFrom(doc.value.design.delivery, doc.value))
@@ -288,8 +290,6 @@ const needsDeployCommand = computed(() => selectedStage.value?.kind === 'deploy'
   && !cloudEntry.value.deploySteps.some(s => s.startsWith('deploy-')) && !selectedStage.value.steps.some(s => s.action === 'run'))
 const newStageKind = ref<PipelineStage['kind']>('build')
 const newStepAction = ref<PipelineStep['action']>('checkout')
-/** The tool picked for the next step; until one is picked, the one this stage or the pipeline uses. */
-const pickedTool = ref<PipelineTool>()
 const newStepTool = computed<string>({
   get: () => pickedTool.value ?? suggestedTool(languages.value, [...(selectedStage.value ? [selectedStage.value] : []), ...draft.stages]),
   set: (value) => { pickedTool.value = value as PipelineTool },

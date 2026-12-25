@@ -112,14 +112,17 @@ class EngineClient {
     return this.catalogRequest
   }
 
-  /** Archive name, readiness and file list of the plan package for `doc`, with the optional `references` it asks for. */
-  planPreview(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES): Promise<PlanPreview> {
-    return this.request<PlanPreview>(requestId => ({ type: 'plan.preview', requestId, document: serializeDocument(doc), references }))
+  /**
+   * Archive name, readiness and file list of the plan package for `doc`, with the optional `references` it asks for.
+   * With `earlier` it is a change plan: the same package plus what changed since that design.
+   */
+  planPreview(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES, earlier?: CascadeDocument): Promise<PlanPreview> {
+    return this.request<PlanPreview>(requestId => ({ type: 'plan.preview', requestId, document: serializeDocument(doc), references, earlier: earlier && serializeDocument(earlier) }))
   }
 
-  /** The plan package's deterministic ZIP archive. Rejects when the design has blocking errors. */
-  planArchive(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES): Promise<ArchiveBytes> {
-    return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), references }))
+  /** The plan package's deterministic ZIP archive. Rejects when the design has blocking errors or, for a change plan, nothing to plan. */
+  planArchive(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES, earlier?: CascadeDocument): Promise<ArchiveBytes> {
+    return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), references, earlier: earlier && serializeDocument(earlier) }))
   }
 
   /** What differs between two versions of a design. */

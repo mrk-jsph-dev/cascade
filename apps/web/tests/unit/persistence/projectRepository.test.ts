@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBlankDocument, serializeDocument, type CascadeDocument } from '@cascade/model'
 import { openDatabase, type CascadeDatabase } from '~/persistence/db'
 import {
-  AUTOSAVE_REVISION_INTERVAL_MS, MAX_AUTOSAVE_REVISIONS, MAX_BACKUP_REVISIONS, ProjectRepository, suffixedName,
+  AUTOSAVE_REVISION_INTERVAL_MS, MAX_AUTOSAVE_REVISIONS, MAX_BACKUP_REVISIONS, MAX_PLAN_REVISIONS, ProjectRepository, suffixedName,
 } from '~/persistence/projectRepository'
 
 const require = createRequire(import.meta.url)
@@ -206,6 +206,43 @@ describe('ProjectRepository', () => {
     expect(await repo.open(doc.id)).toMatchObject({ status: 'ok', document: { name: 'Good' } })
     const backups = (await repo.revisions(doc.id)).filter(r => r.kind === 'backup')
     expect(backups[0]!.text).toContain('"schemaVersion":1}')
+  })
+
+  it('remembers the design of each generated plan, up to a limit, and keeps other versions', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.checkpoint(doc.id, 'Mine')
+    for (let i = 0; i < MAX_PLAN_REVISIONS + 3; i++) {
+      clock += 1000
+      await repo.recordPlan({ ...doc, description: `v${i}` }, 'Full plan')
+    }
+    const versions = await repo.versions(doc.id)
+    const plans = versions.filter(v => v.kind === 'plan')
+    expect(plans).toHaveLength(MAX_PLAN_REVISIONS)
+    expect(versions.filter(v => v.kind === 'checkpoint')).toHaveLength(1)
+    const newest = await repo.readVersion(plans[0]!.id)
+    expect(newest.ok && newest.document.description).toBe(`v${MAX_PLAN_REVISIONS + 2}`)
+  })
+
+  it('updates the time instead of remembering the same design twice in a row', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.recordPlan(doc, 'Full plan')
+    clock += 60_000
+    await repo.recordPlan(doc, 'Change plan')
+    const versions = await repo.versions(doc.id)
+    expect(versions).toHaveLength(1)
+    expect(versions[0]).toMatchObject({ kind: 'plan', label: 'Change plan', savedAt: new Date(clock).toISOString() })
+  })
+
+  it('refuses to remember a design whose project is not stored, and leaves nothing behind', async () => {
+    const doc = blank()
+    await expect(repo.recordPlan(doc, 'Full plan')).rejects.toThrow(/not saved/)
+    expect(await db.revisions.count()).toBe(0)
+    await repo.create(doc)
+    await repo.recordPlan(doc, 'Full plan')
+    await repo.delete(doc.id)
+    expect(await db.revisions.count()).toBe(0)
   })
 
   it('bounds the number of backups', async () => {

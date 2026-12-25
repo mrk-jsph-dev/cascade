@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Component, type ComponentPublicInstance, useTemplateRef } from 'vue'
+import { type Component, type ComponentPublicInstance, ref, useTemplateRef, watch } from 'vue'
 import { Button, type ButtonVariants } from '~/components/ui/button'
 import { Kbd } from '~/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip'
@@ -13,7 +13,8 @@ import { formatKeys, toAriaKeyShortcuts } from '~/composables/useShortcuts'
  * `to` makes it a link to that route (rendered as an anchor, so it is announced as a link, and
  * marked current on that route); a disabled one renders as a disabled button, since anchors
  * cannot be disabled.
- * `tooltipSide` places the tooltip, such as to the right of a vertical toolbar.
+ * `tooltipSide` places the tooltip, such as to the right of a vertical toolbar. `hideTooltip` keeps
+ * it closed while what the button opened is showing.
  * `focus()` is exposed so callers can return focus here after the region it controls closes.
  */
 const props = withDefaults(defineProps<{
@@ -28,9 +29,18 @@ const props = withDefaults(defineProps<{
   size?: 'icon' | 'icon-sm' | 'icon-xs' | 'icon-lg'
   to?: string
   tooltipSide?: 'top' | 'right' | 'bottom' | 'left'
+  hideTooltip?: boolean
 }>(), { tooltipSide: undefined, variant: 'ghost', size: 'icon', shortcut: undefined, disabledReason: undefined, pressed: undefined, expanded: undefined, controls: undefined, to: undefined })
 
 defineEmits<{ click: [event: MouseEvent] }>()
+
+// A tooltip waits before it opens, and pressing the button does not end that wait. One that opened
+// over a menu would take the Escape key meant for the menu.
+const tooltipOpen = ref(false)
+function setTooltip(open: boolean): void {
+  tooltipOpen.value = open && !props.hideTooltip
+}
+watch(() => props.hideTooltip, hide => hide && setTooltip(false))
 
 const button = useTemplateRef<ComponentPublicInstance>('button')
 defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focus() })
@@ -39,7 +49,11 @@ defineExpose({ focus: () => (button.value?.$el as HTMLElement | undefined)?.focu
 <template>
   <DisabledReason :reason="props.disabledReason">
     <template #default="{ describedBy }">
-      <Tooltip :disabled="!!props.disabledReason">
+      <Tooltip
+        :open="tooltipOpen"
+        :disabled="!!props.disabledReason"
+        @update:open="setTooltip"
+      >
         <TooltipTrigger as-child>
           <Button
             v-if="props.to && !props.disabledReason"
