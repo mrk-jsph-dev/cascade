@@ -91,7 +91,8 @@
     "uses": "Uses"
   },
   "deliveryTarget": {
-    "azure": "Azure"
+    "azure": "Azure",
+    "aws": "AWS"
   },
   "pipelinePlatform": {
     "github-actions": "GitHub Actions"
@@ -125,6 +126,7 @@
     "dotnet-test": "Run tests (.NET)",
     "dependency-audit": "List vulnerable packages",
     "azure-login": "Sign in to Azure (OIDC)",
+    "aws-login": "Sign in to AWS (OIDC)",
     "deploy-infrastructure": "Deploy infrastructure (Bicep)",
     "run": "Custom command"
   },

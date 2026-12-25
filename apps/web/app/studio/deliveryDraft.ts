@@ -6,6 +6,7 @@ import type {
   CascadeDocument, Decision, Delivery, DeliveryEnvironment, HostingResource, Node, PipelineStage,
 } from '@cascade/model'
 import { displayName, statement } from './fieldRules'
+import { DELIVERY_TARGET_LABEL } from './deliveryLabels'
 import { defaultIngress, hostableNodes, takesIngress } from './deliveryCommands'
 
 /**
@@ -89,17 +90,21 @@ function openDecision(choice: string): Decision {
 
 const isOpen = (choice: string) => choice === UNRESOLVED || choice === DELEGATED
 
-/** Whether a hosting choice runs on Container Apps, which takes scaling and ingress settings. */
-export function isContainerApp(choice: string): boolean {
-  return choice === 'azure-container-apps' || choice === 'azure-container-apps-yarp'
+/**
+ * Whether a component's hosting choice runs its container, which takes scaling and ingress settings.
+ * Without the catalog's list, the components that run code are the ones hosted that way.
+ */
+export function runsContainer(node: Node | undefined, choice: string, containers: ReadonlySet<string> | undefined): boolean {
+  if (choice === NO_HOSTING || choice === PROPOSED || isOpen(choice)) return false
+  return containers ? containers.has(choice) : node !== undefined && takesIngress(node)
 }
 
-function toResource(node: Node, item: HostingDraft): HostingResource | undefined {
+function toResource(node: Node, item: HostingDraft, containers: ReadonlySet<string> | undefined): HostingResource | undefined {
   if (item.choice === NO_HOSTING) return undefined
   if (item.choice === PROPOSED && item.proposal) return copy(item.proposal)
   if (isOpen(item.choice) || item.choice === PROPOSED) return { nodeId: node.id, decision: openDecision(item.choice) }
   const resource: HostingResource = { nodeId: node.id, mappingId: item.choice, decision: userDecision('confirmed') }
-  if (isContainerApp(item.choice)) {
+  if (runsContainer(node, item.choice, containers)) {
     if (item.minReplicas.trim() !== '' && item.maxReplicas.trim() !== '') {
       resource.scaling = { minReplicas: Number(item.minReplicas), maxReplicas: Number(item.maxReplicas) }
     }
@@ -110,9 +115,10 @@ function toResource(node: Node, item: HostingDraft): HostingResource | undefined
 
 /**
  * The delivery design the draft describes: stored entries keep their order and new ones follow in
- * canvas order. Components removed from the canvas are left out.
+ * canvas order. Components removed from the canvas are left out. `containers` lists the hosting
+ * services that run containers (containerHosting).
  */
-export function deliveryFrom(draft: DeliveryDraft, doc: CascadeDocument): Delivery {
+export function deliveryFrom(draft: DeliveryDraft, doc: CascadeDocument, containers?: ReadonlySet<string>): Delivery {
   const rank = new Map(draft.order.map((id, i) => [id, i]))
   const ordered = hostableNodes(doc)
     .map((node, i) => ({ node, key: rank.get(node.id) ?? draft.order.length + i }))
@@ -120,7 +126,7 @@ export function deliveryFrom(draft: DeliveryDraft, doc: CascadeDocument): Delive
     .map(entry => entry.node)
   const resources = ordered.flatMap((node) => {
     const item = draft.hosting[node.id]
-    const resource = item ? toResource(node, item) : undefined
+    const resource = item ? toResource(node, item, containers) : undefined
     return resource ? [resource] : []
   })
   const delivery: Delivery = {
@@ -133,8 +139,8 @@ export function deliveryFrom(draft: DeliveryDraft, doc: CascadeDocument): Delive
     delivery.targetDecision = draft.targetProposal.decision
     if (draft.targetProposal.target) delivery.target = draft.targetProposal.target
   }
-  else if (draft.target === 'azure') {
-    delivery.target = 'azure'
+  else if (Object.hasOwn(DELIVERY_TARGET_LABEL, draft.target)) {
+    delivery.target = draft.target as NonNullable<Delivery['target']>
     delivery.targetDecision = userDecision('confirmed')
   }
   else delivery.targetDecision = openDecision(draft.target)
@@ -170,7 +176,7 @@ function replicaProblem(item: HostingDraft): string | null {
 }
 
 /** Everything that would stop the draft from being applied, with the field it belongs to. */
-export function draftProblems(draft: DeliveryDraft): DraftProblem[] {
+export function draftProblems(draft: DeliveryDraft, doc: CascadeDocument, containers?: ReadonlySet<string>): DraftProblem[] {
   const problems: DraftProblem[] = []
   const names = new Set<string>()
   for (const env of draft.environments) {
@@ -178,8 +184,9 @@ export function draftProblems(draft: DeliveryDraft): DraftProblem[] {
     if (message) problems.push({ key: `env:${env.id}:name`, message })
     names.add(env.name.trim().toLowerCase())
   }
+  const nodes = new Map(doc.nodes.map(n => [n.id, n]))
   for (const item of Object.values(draft.hosting)) {
-    if (!isContainerApp(item.choice)) continue
+    if (!runsContainer(nodes.get(item.nodeId), item.choice, containers)) continue
     const message = replicaProblem(item)
     if (message) problems.push({ key: `hosting:${item.nodeId}:replicas`, message })
   }

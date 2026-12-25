@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "release-distributed",
   "name": "Marketplace Services",
   "description": "A gateway in front of independently deployed catalog, order and payment services, each with its own database, sharing events through a broker.",

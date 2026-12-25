@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "01JFDELIVERY00000000000000-node",
   "name": "Node.js notifications",
   "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",

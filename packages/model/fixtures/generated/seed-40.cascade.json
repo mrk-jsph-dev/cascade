@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-40",
   "name": "Generated 40 ![image](https://example.test/x.png)",
   "description": "Pipe | and \\ backslash",

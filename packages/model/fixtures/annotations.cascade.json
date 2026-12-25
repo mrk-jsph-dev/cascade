@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "fixture-full",
   "name": "Annotated design",
   "description": "Every annotation shape, with an arrow attached to a component and a shape.",

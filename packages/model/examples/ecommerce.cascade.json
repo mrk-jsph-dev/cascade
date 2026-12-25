@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "example-ecommerce",
   "name": "E-commerce Platform",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox. The web storefront and mobile app are described for the plan; in the simulation the Shoppers traffic source stands in for them.",

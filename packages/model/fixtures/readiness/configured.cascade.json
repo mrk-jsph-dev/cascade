@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "fixture-full",
   "name": "Design",
   "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",

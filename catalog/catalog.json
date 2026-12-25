@@ -429,6 +429,7 @@
       "packages": [],
       "requires": [],
       "conflicts": [],
+      "brokers": ["azure-service-bus"],
       "source": "https://learn.microsoft.com/javascript/api/overview/azure/service-bus-readme",
       "verifiedOn": "2026-12-25"
     },
@@ -552,6 +553,25 @@
           "label": "Azure Static Web Apps",
           "description": "Hosting for static front ends, with global distribution and built-in GitHub Actions deployment.",
           "source": "https://learn.microsoft.com/azure/static-web-apps/overview",
+          "cloud": "azure",
+          "status": "supported"
+        },
+        {
+          "id": "aws-amplify",
+          "label": "AWS Amplify",
+          "description": "Builds, hosts and scales web apps on AWS, and detects their framework.",
+          "source": "https://docs.aws.amazon.com/amplify/latest/userguide/welcome.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-s3-cloudfront",
+          "label": "Amazon S3 with CloudFront",
+          "description": "Static files in an S3 bucket, delivered by the CloudFront content delivery network.",
+          "source": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
           "status": "supported"
         }
       ]
@@ -618,6 +638,34 @@
           "label": "C# · .NET 10 (isolated worker)",
           "description": "Azure Functions runs .NET 10 only in the isolated worker model; the in-process model does not support .NET 10.",
           "source": "https://learn.microsoft.com/azure/azure-functions/dotnet-isolated-process-guide",
+          "cloud": "azure",
+          "status": "supported"
+        },
+        {
+          "id": "aws-lambda-dotnet10",
+          "label": "C# · .NET 10 (AWS Lambda)",
+          "description": "The managed .NET 10 runtime of AWS Lambda.",
+          "source": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
+          "status": "supported"
+        },
+        {
+          "id": "aws-lambda-nodejs26",
+          "label": "TypeScript · Node.js 26 (AWS Lambda)",
+          "description": "The managed Node.js 26 runtime of AWS Lambda. TypeScript is compiled to JavaScript before deployment.",
+          "source": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
+          "status": "supported"
+        },
+        {
+          "id": "aws-lambda-nodejs24",
+          "label": "TypeScript · Node.js 24 (AWS Lambda)",
+          "description": "The managed Node.js 24 runtime of AWS Lambda. TypeScript is compiled to JavaScript before deployment.",
+          "source": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
           "status": "supported"
         }
       ]
@@ -637,6 +685,16 @@
           "label": "Azure Functions (Flex Consumption)",
           "description": "Event-driven serverless hosting that scales with demand.",
           "source": "https://learn.microsoft.com/azure/azure-functions/flex-consumption-plan",
+          "cloud": "azure",
+          "status": "supported"
+        },
+        {
+          "id": "aws-lambda",
+          "label": "AWS Lambda",
+          "description": "Runs functions on demand, for up to 30 minutes each.",
+          "source": "https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html",
+          "verifiedOn": "2026-12-25",
+          "cloud": "aws",
           "status": "supported"
         }
       ]
@@ -884,6 +942,14 @@
           "label": "Amazon OpenSearch Service",
           "description": "The managed OpenSearch service on AWS, with k-nearest neighbor search.",
           "source": "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/knn.html",
+          "status": "supported"
+        },
+        {
+          "id": "amazon-s3-vectors",
+          "label": "Amazon S3 Vectors",
+          "description": "Vector storage and similarity search in Amazon S3.",
+          "source": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors.html",
+          "verifiedOn": "2026-12-25",
           "status": "supported"
         }
       ]

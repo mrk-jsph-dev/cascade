@@ -34,7 +34,7 @@ describe('share links', () => {
 
   it('migrates a document saved with an older schema', async () => {
     const result = await decodeShareLink(pack(readText('fixtures/full.v1.cascade.json')))
-    expect(result.ok && result.document.schemaVersion).toBe(4)
+    expect(result.ok && result.document.schemaVersion).toBe(5)
   })
 
   it('reports a link without a design', async () => {

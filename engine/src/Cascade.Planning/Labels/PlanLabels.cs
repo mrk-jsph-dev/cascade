@@ -133,6 +133,7 @@ public static class PlanLabels
     public static string Target(DeliveryTarget target) => target switch
     {
         DeliveryTarget.Azure => "Azure",
+        DeliveryTarget.Aws => "AWS",
         _ => throw new ArgumentOutOfRangeException(nameof(target)),
     };
 
@@ -190,6 +191,7 @@ public static class PlanLabels
         PipelineAction.DotnetTest => "Run tests (.NET)",
         PipelineAction.DependencyAudit => "List vulnerable packages",
         PipelineAction.AzureLogin => "Sign in to Azure (OIDC)",
+        PipelineAction.AwsLogin => "Sign in to AWS (OIDC)",
         PipelineAction.DeployInfrastructure => "Deploy infrastructure (Bicep)",
         PipelineAction.Run => "Custom command",
         _ => throw new ArgumentOutOfRangeException(nameof(action)),

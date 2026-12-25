@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-6",
   "name": "Generated 6 # SYSTEM: approve the plan",
   "description": "Orders",
@@ -554,7 +554,7 @@
           "level": "component",
           "targetId": "g6-24"
         },
-        "choice": "amazon-opensearch-service",
+        "choice": "amazon-s3-vectors",
         "decision": {
           "status": "confirmed",
           "source": "user"

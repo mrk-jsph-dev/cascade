@@ -39,6 +39,9 @@ public sealed record CatalogOption
     /// <summary>What the project says about the families <see cref="Databases"/> leaves out.</summary>
     public string? DatabasesNote { get; init; }
 
+    /// <summary>Hosting mappings of the brokers a messaging client works with; null when it is not tied to one.</summary>
+    public IReadOnlyList<string>? Brokers { get; init; }
+
     /// <summary>The official page (HTTPS) that supports the label and description.</summary>
     public string? Source { get; init; }
 

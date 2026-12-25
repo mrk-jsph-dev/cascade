@@ -15,9 +15,23 @@ public sealed record DeploymentTargetEntry
     /// <summary>Why the target cannot be selected, when it cannot.</summary>
     public string? Reason { get; init; }
 
+    /// <summary>Heading for the components that run as containers; null when the target has no delivery design.</summary>
+    public string? ContainerGroup { get; init; }
+
+    /// <summary>Steps a new deploy stage starts with, as the document stores them.</summary>
+    public IReadOnlyList<string>? DeploySteps { get; init; }
+
     /// <summary>Messaging transports the code adapter must support for this target.</summary>
     public required IReadOnlyList<string> RequiredTransports { get; init; }
 
     /// <summary>Default hosting service per node semantics.</summary>
     public required IReadOnlyList<ProviderMapping> Mappings { get; init; }
+
+    /// <summary>Whether every mapping names the page it was checked against.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsSourced => Mappings.All(m => m.Source is not null);
+
+    /// <summary>The mapping with this id for a component with <paramref name="semantics"/>, or null.</summary>
+    public ProviderMapping? Find(string semantics, string mappingId) =>
+        Mappings.FirstOrDefault(m => m.MappingId == mappingId && m.Semantics == semantics);
 }

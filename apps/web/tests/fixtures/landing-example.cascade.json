@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "landing-example",
   "name": "Order processing",
   "description": "Illustrative example",

@@ -78,8 +78,8 @@ describe('hosting options', () => {
   it('lists the catalog mappings for the component and marks those the reference covers', () => {
     const doc = example('ecommerce')
     const node = (id: string) => doc.nodes.find(n => n.id === id)!
-    expect(hostingOptions(node('n-orders'), azure)).toEqual([{ mappingId: 'azure-container-apps', label: 'Container Apps', inReference: true }])
-    expect(hostingOptions(node('n-orders-cache'), azure)).toEqual([{ mappingId: 'azure-managed-redis', label: 'Azure Managed Redis', inReference: false }])
+    expect(hostingOptions(node('n-orders'), azure)).toEqual([{ mappingId: 'azure-container-apps', label: 'Container Apps', inReference: true, container: true }])
+    expect(hostingOptions(node('n-orders-cache'), azure)).toEqual([{ mappingId: 'azure-managed-redis', label: 'Azure Managed Redis', inReference: false, container: false }])
     expect(hostingOptions(node('n-orders'), undefined)).toEqual([])
   })
 

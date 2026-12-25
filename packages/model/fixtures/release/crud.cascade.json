@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "release-crud",
   "name": "Task Tracker",
   "description": "A web app that creates, reads, updates and deletes tasks through one API backed by a database.",

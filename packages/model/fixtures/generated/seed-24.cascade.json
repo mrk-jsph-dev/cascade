@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-24",
   "name": "Generated 24 Kundenkonto",
   "description": "Tab\tand trailing space ",
@@ -231,7 +231,7 @@
           "level": "component",
           "targetId": "g24-16"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

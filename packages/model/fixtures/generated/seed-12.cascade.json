@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "generated-12",
   "name": "Generated 12 Inventory",
   "description": "Payments API",
@@ -461,7 +461,7 @@
           "level": "component",
           "targetId": "g12-7"
         },
-        "choice": "local",
+        "choice": "azure",
         "decision": {
           "status": "confirmed",
           "source": "user"
@@ -474,7 +474,7 @@
           "level": "component",
           "targetId": "g12-1"
         },
-        "choice": "azure",
+        "choice": "aws",
         "decision": {
           "status": "confirmed",
           "source": "user"

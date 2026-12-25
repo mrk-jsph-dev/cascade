@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cascade.local/schema/cascade.architecture.v4.json",
+  "$id": "https://cascade.local/schema/cascade.architecture.v5.json",
   "title": "CascadeDocument",
-  "description": "A Cascade architecture document, schema version 4. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
+  "description": "A Cascade architecture document, schema version 5. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "pages", "simulation", "implementation", "design"],
   "properties": {
     "format": { "const": "cascade.architecture" },
-    "schemaVersion": { "const": 4 },
+    "schemaVersion": { "const": 5 },
     "id": { "$ref": "#/$defs/Id" },
     "name": { "$ref": "#/$defs/DisplayName" },
     "description": { "$ref": "#/$defs/Description" },
@@ -1845,7 +1845,7 @@
       "additionalProperties": false,
       "required": ["targetDecision", "environments", "resources", "pipeline"],
       "properties": {
-        "target": { "type": "string", "enum": ["azure"] },
+        "target": { "type": "string", "enum": ["azure", "aws"] },
         "targetDecision": { "$ref": "#/$defs/Decision" },
         "environments": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/DeliveryEnvironment" } },
         "resources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/HostingResource" } },
@@ -1931,7 +1931,7 @@
         "id": { "$ref": "#/$defs/Id" },
         "action": {
           "type": "string",
-          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "azure-login", "deploy-infrastructure", "run"]
+          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "azure-login", "aws-login", "deploy-infrastructure", "run"]
         },
         "name": { "$ref": "#/$defs/DisplayName" },
         "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }
