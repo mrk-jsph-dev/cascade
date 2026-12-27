@@ -1,10 +1,13 @@
 # Verifies the optional delivery references the plan export can include: for representative
 # designs, the Bicep template builds and passes strict lint, its parameter file builds with
 # placeholder values, and the GitHub Actions workflow passes actionlint
-# (engine/scripts/verify-delivery.sh). Nothing is deployed and no Azure credentials are used.
+# (engine/scripts/verify-delivery.sh). The Terraform files pass their checks with Terraform and
+# OpenTofu against mocked providers (engine/scripts/verify-terraform.sh). Nothing is deployed, and
+# neither job has cloud credentials or permission to request any.
 #
 # Pull requests run it through ci-reusable whenever the engine changes (workflow_call). It also
-# runs weekly, because Bicep's API-version lint rule depends on the date, and on demand.
+# runs weekly, because Bicep's API-version lint rule depends on the date and new provider versions
+# may no longer accept the Terraform files, and on demand.
 name: delivery-references
 
 on:
@@ -43,3 +46,53 @@ jobs:
         run: dotnet build engine/src/Cascade.Cli -c Release
       - name: Render and check the references
         run: engine/scripts/verify-delivery.sh "$RUNNER_TEMP/delivery"
+
+  terraform:
+    name: Terraform references
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TERRAFORM_VERSION: "1.17.3"
+      TERRAFORM_SHA256: "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
+      TOFU_VERSION: "1.13.13"
+      TOFU_SHA256: "fd5382d25a14f19fd03c6190407bd1e940492b81cbf72c00a6d0743a0eba7068"
+      TFLINT_VERSION: "0.66.0"
+      TFLINT_SHA256: "22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Install the pinned tools
+        run: |
+          install_tool() {
+            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$1.zip" "$2"
+            echo "$3  $RUNNER_TEMP/$1.zip" | sha256sum --check --strict
+            unzip -q -o "$RUNNER_TEMP/$1.zip" "$1" -d "$RUNNER_TEMP/tools"
+          }
+          install_tool terraform "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" "$TERRAFORM_SHA256"
+          install_tool tofu "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip" "$TOFU_SHA256"
+          install_tool tflint "https://github.com/terraform-linters/tflint/releases/download/v${TFLINT_VERSION}/tflint_linux_amd64.zip" "$TFLINT_SHA256"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/plugins"
+      # Terraform checks each cached plugin against the committed lock files before using it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/plugins
+          key: terraform-providers-${{ hashFiles('engine/scripts/terraform/*.lock.hcl') }}
+      - name: Build the CLI
+        run: dotnet build engine/src/Cascade.Cli -c Release
+      - name: Render and check the Terraform files
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.temp }}/plugins
+          # Only raises the rate limit for downloading TFLint's rule sets.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: engine/scripts/verify-terraform.sh "$RUNNER_TEMP/terraform"
+      - name: Try the newest providers the files allow
+        if: github.event_name == 'schedule'
+        env:
+          NEWEST_PROVIDERS: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: engine/scripts/verify-terraform.sh "$RUNNER_TEMP/terraform-newest"

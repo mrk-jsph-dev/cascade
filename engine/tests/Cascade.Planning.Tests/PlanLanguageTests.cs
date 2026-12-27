@@ -18,7 +18,7 @@ public sealed class PlanLanguageTests
     public static TheoryData<string> Documents()
     {
         var data = new TheoryData<string>();
-        foreach (string folder in new[] { "templates", "examples", Path.Combine("fixtures", "readiness"), Path.Combine("fixtures", "generated") })
+        foreach (string folder in new[] { "templates", "examples", Path.Combine("fixtures", "readiness"), Path.Combine("fixtures", "delivery"), Path.Combine("fixtures", "generated") })
         {
             foreach (string file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, folder), "*.cascade.json").Order(StringComparer.Ordinal))
             {
@@ -37,7 +37,7 @@ public sealed class PlanLanguageTests
         string[] ids = [.. Ids(JsonNode.Parse(text)).Distinct(StringComparer.Ordinal).Where(id => !PlainWords.Contains(id))];
         PlanPackage package = PlanPackageBuilder.Build(
             CascadeDocumentSerializer.Deserialize(text),
-            new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true });
+            new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true, IncludeTerraform = true });
 
         foreach (PlanFile file in package.Files.Where(f => f.Path != "architecture.json"))
         {

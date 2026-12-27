@@ -1,5 +1,6 @@
 import { createBlankDocument, createPage, serializeDocument, type CascadeDocument, type Edge, type Node } from '@cascade/model'
 import { decodeEventBatch } from '~/engine/decodeEventBatch'
+import { NO_REFERENCES } from '~/engine/plan'
 import type { BatchFormat, EngineRequest, EngineResponse, PipelineBenchmarkScenario } from '~/engine/protocol'
 import { createEdge, createNode } from '~/studio/nodeDefaults'
 import type { DocumentMeasurement, EngineBenchmarkResults, RunMeasurement } from '~/types/benchmarks'
@@ -157,7 +158,7 @@ export function useEngineBenchmark() {
       const validation = await validated
       const previewId = requestId++
       const previewed = waitFor<'plan.preview'>((m): m is ResponseOf<'plan.preview'> => m.type === 'plan.preview' && m.requestId === previewId)
-      send({ type: 'plan.preview', requestId: previewId, document, references: { infrastructure: false, pipeline: false } })
+      send({ type: 'plan.preview', requestId: previewId, document, references: { ...NO_REFERENCES } })
       const preview = await previewed
       measurements.push({ scale, nodes: doc.nodes.length, edges: doc.edges.length, pages: doc.pages.length, validateMs: Math.round(validation.ms), planPreviewMs: Math.round(preview.ms) })
     }

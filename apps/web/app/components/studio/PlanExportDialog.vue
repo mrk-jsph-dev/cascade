@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { loadProjectStorage, useVersions } from '~/composables/useProjectStorage'
 import { storageErrorMessage } from '~/composables/useWorkspace'
 import { useEngineClient } from '~/engine/engineClient'
-import { artifactAvailable, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type ReferenceArtifact } from '~/engine/plan'
+import { artifactAvailable, NO_REFERENCES, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type ReferenceArtifact } from '~/engine/plan'
 import { downloadBytes, downloadText } from '~/utils/download'
 
 /**
@@ -50,7 +50,7 @@ const error = ref<string | null>(null)
 /** Why the file list could not be prepared, or updated after a reference was toggled. */
 const previewError = ref<string | null>(null)
 const sha256 = ref<string | null>(null)
-const references = ref<PlanReferences>({ infrastructure: false, pipeline: false })
+const references = ref<PlanReferences>({ ...NO_REFERENCES })
 const scope = ref<'all' | 'changes'>('all')
 const scopeName = useId()
 /** The design a change plan starts from; null until one is chosen. */
@@ -84,7 +84,7 @@ watch(open, async (value) => {
   error.value = null
   previewError.value = null
   sha256.value = null
-  references.value = { infrastructure: false, pipeline: false }
+  references.value = { ...NO_REFERENCES }
   remembered.value = null
   scope.value = 'all'
   earlier.value = null

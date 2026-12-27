@@ -3,7 +3,7 @@
     <p>
       Cascade checks what it can check automatically: the design's consistency, known anti-patterns,
       and which decisions are still open. For the optional reference files, Cascade's own CI checks
-      the files it exports for representative designs with the Bicep CLI and actionlint.
+      the files it exports for representative designs with the Bicep CLI, actionlint, Terraform and OpenTofu.
       Everything else needs a person.
       <strong>Cascade does not replace engineering review.</strong>
     </p>
@@ -20,7 +20,9 @@
       <li>
         <strong>Reference checks</strong> run in Cascade's CI, not in your browser: for
         representative designs, the Bicep template must build and pass strict lint, its parameter
-        file must build, and the workflow must pass actionlint. The files exported for your own
+        file must build, and the workflow must pass actionlint. The Terraform files must pass
+        formatting, validation and a plan against a simulated cloud, with Terraform and with
+        OpenTofu. No cloud is contacted, so this does not prove that a deployment works. The files exported for your own
         design are not checked. Their README lists the commands to run first.
       </li>
     </ul>

@@ -16,10 +16,10 @@ export const CONNECTION_RULE_SENTENCE = 'Typed connections follow allowed combin
 
 /**
  * Cloud and pipeline design and the optional references. The Bicep template covers only the
- * qualified hosting set (Container Apps, Service Bus, PostgreSQL Flexible Server) and the workflow
- * only GitHub Actions; Cascade's CI checks representative output, never the user's own files.
+ * qualified hosting set (Container Apps, Service Bus, PostgreSQL Flexible Server), the Terraform files
+ * the core services of each cloud, and the workflow only GitHub Actions; Cascade's CI checks representative output, never the user's own files.
  */
-export const DELIVERY_SENTENCE = 'A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include a workflow reference file to adapt, and for Azure a Bicep one; Cascade does not deploy or run them.'
+export const DELIVERY_SENTENCE = 'A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include reference files to adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.'
 
 /** Simulation outputs come from user-entered parameters, never from running real software. */
 export const SIMULATION_SENTENCE = 'Simulation is an optional model: its results follow from the latencies, error rates and capacities you enter, and they are not measurements of real software.'

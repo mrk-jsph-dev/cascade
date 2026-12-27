@@ -18,7 +18,7 @@ const edges = (page: Page) => page.locator('.vue-flow__edge')
 
 async function startCloud(page: Page, cloud?: string): Promise<void> {
   await page.goto('/app')
-  await page.getByRole('button', { name: 'Choose what the new project starts with' }).click()
+  await page.getByRole('button', { name: 'New project' }).click()
   await page.getByRole('menuitem', { name: /^Cloud/ }).click()
   await expect(page.getByTestId('cloud-empty')).toBeVisible()
   if (cloud) await page.getByTestId('cloud-empty').getByRole('button', { name: cloud, exact: true }).click()
@@ -220,6 +220,29 @@ test.describe('starting from an architecture', () => {
     ;({ doc } = await exported(page))
     expect(serving('n-delivery')[0].nodeIds).toEqual(['n-delivery'])
   })
+})
+
+test('the cloud stays in view and can be changed at every size, and the change can be undone', async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [850, 800], [320, 640]] as const) {
+    await page.setViewportSize({ width, height })
+    await startCloud(page, 'AWS')
+    const switcher = page.getByTestId('cloud-switcher')
+    await expect(switcher).toHaveAccessibleName('Main cloud: AWS')
+    // Beside the header, clear of the welcome, and without moving the page.
+    const [box, header] = [(await switcher.boundingBox())!, (await page.getByTestId('project-menu').boundingBox())!]
+    expect(header.y).toBeGreaterThanOrEqual(0)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThan(120)
+    await switcher.click()
+    await expect(page.getByRole('menuitemradio', { name: 'AWS', exact: true })).toBeChecked()
+    await page.getByRole('menuitemradio', { name: 'Google Cloud', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Design for Google Cloud' })).toBeVisible()
+    await expect(switcher).toHaveAccessibleName('Main cloud: Google Cloud')
+    await expect(switcher).toBeFocused()
+    await page.getByRole('button', { name: 'Undo', exact: true }).last().click()
+    await expect(switcher).toHaveAccessibleName('Main cloud: AWS')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
 })
 
 test('an environment records what differs, for one service', async ({ page }) => {
