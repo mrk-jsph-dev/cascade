@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { ChevronDown, Cloud, Layers } from '@lucide/vue'
+import { ChevronDown, Plus } from '@lucide/vue'
 import { nextTick, onMounted, ref } from 'vue'
+import NewProjectItems from '~/components/project/NewProjectItems.vue'
 import { Button } from '~/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 
 /**
- * What a new project starts with. The Projects page downloads it on the first press of its arrow
- * button; it then takes that button's place (`ready`) and opens, so one press is enough.
+ * The New project button with its choices. The Projects page downloads it on the first press of its
+ * own New project button; it then takes that button's place (`ready`) and opens, so one press is enough.
  */
 const emit = defineEmits<{ ready: [] }>()
 const open = ref(false)
@@ -20,11 +21,9 @@ onMounted(async () => {
 <template>
   <DropdownMenu v-model:open="open">
     <DropdownMenuTrigger as-child>
-      <Button
-        size="lg"
-        class="ml-px rounded-l-none px-2.5"
-        aria-label="Choose what the new project starts with"
-      >
+      <Button size="lg">
+        <Plus aria-hidden="true" />
+        New project
         <ChevronDown aria-hidden="true" />
       </Button>
     </DropdownMenuTrigger>
@@ -32,14 +31,7 @@ onMounted(async () => {
       align="end"
       class="w-72"
     >
-      <DropdownMenuItem @select="navigateTo('/app/sketch')">
-        <Layers aria-hidden="true" />
-        <span>Architecture<span class="block text-xs text-text-muted">Services, databases and how they connect</span></span>
-      </DropdownMenuItem>
-      <DropdownMenuItem @select="navigateTo('/app/sketch?start=cloud')">
-        <Cloud aria-hidden="true" />
-        <span>Cloud<span class="block text-xs text-text-muted">The cloud services it runs on</span></span>
-      </DropdownMenuItem>
+      <NewProjectItems />
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

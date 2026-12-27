@@ -6,22 +6,28 @@ namespace Cascade.Planning.References;
 
 /// <summary>
 /// Decides whether the optional reference artifacts can be emitted for a design, and writes them.
-/// An artifact is available only for a configuration the qualified set covers completely; anything
-/// else is reported with the reason instead of emitting a partial or guessed file.
+/// The Bicep template and the workflow are available only for a configuration the qualified set covers
+/// completely; anything else is reported with the reason instead of emitting a partial or guessed file.
+/// The Terraform files may cover part of a design, and the README lists the rest.
 /// </summary>
 internal sealed class ReferenceArtifacts
 {
     public const string InfrastructureId = "infrastructure";
     public const string PipelineId = "pipeline";
+    public const string TerraformId = "terraform";
     public const string Directory = "reference";
     public const string TemplatePath = Directory + "/infra/main.bicep";
     public const string ParametersPath = Directory + "/infra/main.bicepparam";
     public const string WorkflowPath = Directory + "/github-workflows/delivery.yml";
+    public const string TerraformDirectory = Directory + "/terraform";
     public const string ReadmePath = Directory + "/README.md";
 
     private const string InfrastructureLabel = "Infrastructure template (Bicep)";
     private const string PipelineLabel = "Pipeline workflow (GitHub Actions)";
-    private const string Available = "Reference to adapt; Cascade has not deployed or run it. Check it with the native tools listed in reference/README.md.";
+    private const string TerraformLabel = "Infrastructure files (Terraform)";
+
+    /// <summary>What is said about an artifact that can be included.</summary>
+    public const string Available = "Reference to adapt; Cascade has not deployed or run it. Check it with the native tools listed in reference/README.md.";
 
     private const string AzureOnly = "The infrastructure template covers Azure only.";
 
@@ -34,6 +40,7 @@ internal sealed class ReferenceArtifacts
         _delivery = document.Design.Delivery;
         (InfrastructureReason, InfrastructureStatus, Hosted) = AssessInfrastructure();
         (PipelineReason, PipelineStatus) = AssessPipeline();
+        Terraform = TerraformAssessment.Of(document);
     }
 
     public IReadOnlyList<HostedComponent> Hosted { get; }
@@ -46,10 +53,12 @@ internal sealed class ReferenceArtifacts
 
     public string PipelineReason { get; }
 
+    public TerraformAssessment Terraform { get; }
+
     public static bool IsAvailable(ArtifactStatus status) => status == ArtifactStatus.NeedsExternalValidation;
 
     /// <summary>
-    /// The readiness rows for both artifacts under <paramref name="options"/>. A reason names a plan
+    /// The readiness row of each artifact under <paramref name="options"/>. A reason names a plan
     /// document only when <paramref name="exportable"/>, because a blocked design has no plan documents.
     /// </summary>
     public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options, bool exportable = true) =>
@@ -70,6 +79,14 @@ internal sealed class ReferenceArtifacts
             Reason = PipelineReason,
             Included = options.IncludePipeline && IsAvailable(PipelineStatus),
         },
+        new()
+        {
+            Id = TerraformId,
+            Label = TerraformLabel,
+            Status = Terraform.Status,
+            Reason = Terraform.Reason,
+            Included = options.IncludeTerraform && IsAvailable(Terraform.Status),
+        },
     ];
 
     /// <summary>The reference files the package carries under <paramref name="options"/>, in reading order.</summary>
@@ -77,7 +94,10 @@ internal sealed class ReferenceArtifacts
     {
         bool infrastructure = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus);
         bool pipeline = options.IncludePipeline && IsAvailable(PipelineStatus);
-        if (!infrastructure && !pipeline)
+        TerraformFiles? terraform = options.IncludeTerraform && IsAvailable(Terraform.Status)
+            ? TerraformWriter.For(_delivery.Target!.Value, _document, Terraform.Components, Terraform.LeftOut).Write()
+            : null;
+        if (!infrastructure && !pipeline && terraform is null)
         {
             return [];
         }
@@ -86,7 +106,7 @@ internal sealed class ReferenceArtifacts
         var files = new List<PlanFile>();
         IReadOnlyList<TemplateParameter> parameters = template?.Parameters ?? [];
         bool deploysInfrastructure = _delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.DeployInfrastructure));
-        files.Add(new PlanFile { Path = ReadmePath, Content = ReferenceReadme.Write(_document, infrastructure ? parameters : [], pipeline, pipeline && deploysInfrastructure ? parameters : null) });
+        files.Add(new PlanFile { Path = ReadmePath, Content = ReferenceReadme.Write(_document, infrastructure ? parameters : [], pipeline, pipeline && deploysInfrastructure ? parameters : null, terraform) });
         if (infrastructure && template is not null)
         {
             files.Add(new PlanFile { Path = TemplatePath, Content = template.Main });
@@ -98,7 +118,7 @@ internal sealed class ReferenceArtifacts
             files.Add(new PlanFile { Path = WorkflowPath, Content = new WorkflowWriter(_document, deploysInfrastructure ? parameters : []).Write() });
         }
 
-        return files;
+        return [.. files, .. terraform?.Files ?? []];
     }
 
     private (string Reason, ArtifactStatus Status, IReadOnlyList<HostedComponent> Hosted) AssessInfrastructure()
@@ -308,7 +328,7 @@ internal sealed class ReferenceArtifacts
     }
 
     /// <summary>"A", "A and B", "A, B and C", or the first three and how many more.</summary>
-    private static string Names(IReadOnlyList<string> names) => names.Count switch
+    internal static string Names(IReadOnlyList<string> names) => names.Count switch
     {
         1 => names[0],
         2 => $"{names[0]} and {names[1]}",

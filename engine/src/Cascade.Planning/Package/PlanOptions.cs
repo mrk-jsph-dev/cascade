@@ -11,4 +11,7 @@ public sealed record PlanOptions
 
     /// <summary>Include the pipeline reference workflow when it is available for the design.</summary>
     public bool IncludePipeline { get; init; }
+
+    /// <summary>Include the Terraform reference files when they are available for the design.</summary>
+    public bool IncludeTerraform { get; init; }
 }

@@ -18,7 +18,7 @@ using Cascade.Validation;
 //   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
-//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline] [--since <earlier.cascade.json>]
+//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]
 //   cascade compare <before.cascade.json> <after.cascade.json>
 //   cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]
 //   cascade rules [--out file.json]
@@ -185,18 +185,23 @@ static int PageImagesOf(string path, CliOptions options)
     return 0;
 }
 
-// "--include infrastructure,pipeline" asks for the optional reference artifacts; each is included only
+// "--include infrastructure,pipeline,terraform" asks for the optional reference artifacts; each is included only
 // when it is available for the design, exactly as in the browser's export dialog.
 static PlanOptions PlanOptionsFrom(string? include)
 {
     string[] parts = include?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
-    string? unknown = parts.FirstOrDefault(p => p is not ("infrastructure" or "pipeline"));
+    string? unknown = parts.FirstOrDefault(p => p is not ("infrastructure" or "pipeline" or "terraform"));
     if (unknown is not null)
     {
-        throw new UsageException($"--include takes infrastructure and/or pipeline, got '{unknown}'");
+        throw new UsageException($"--include takes infrastructure, pipeline and/or terraform, got '{unknown}'");
     }
 
-    return new PlanOptions { IncludeInfrastructure = parts.Contains("infrastructure"), IncludePipeline = parts.Contains("pipeline") };
+    return new PlanOptions
+    {
+        IncludeInfrastructure = parts.Contains("infrastructure"),
+        IncludePipeline = parts.Contains("pipeline"),
+        IncludeTerraform = parts.Contains("terraform"),
+    };
 }
 
 // Descriptors of every validation code; the web app's rule reference is this
@@ -223,7 +228,7 @@ static int Usage()
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
-        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline] [--since <earlier.cascade.json>]\n" +
+        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]\n" +
         "       cascade compare <before.cascade.json> <after.cascade.json>\n" +
         "       cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]\n" +
         "       cascade rules [--out file.json]");

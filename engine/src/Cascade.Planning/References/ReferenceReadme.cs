@@ -10,6 +10,8 @@ internal static class ReferenceReadme
     /// <summary>Validator versions that references generated from representative designs are checked with; the delivery-references workflow pins the same versions.</summary>
     public const string Validators = "Bicep CLI 0.49.2 and actionlint 1.7.12";
 
+    private const string BicepValidator = "Bicep CLI 0.49.2";
+
     /// <summary>The validator for a design whose cloud has no infrastructure template.</summary>
     private const string WorkflowValidator = "actionlint 1.7.12";
 
@@ -17,7 +19,8 @@ internal static class ReferenceReadme
     /// <param name="templateParameters">Parameters of the included template; empty when it is not included.</param>
     /// <param name="pipeline">Whether the workflow is included.</param>
     /// <param name="workflowParameters">Template parameters the workflow's deploy step passes, or null when it has no deploy step.</param>
-    public static string Write(CascadeDocument document, IReadOnlyList<TemplateParameter> templateParameters, bool pipeline, IReadOnlyList<TemplateParameter>? workflowParameters)
+    /// <param name="terraform">The included Terraform files, or null.</param>
+    public static string Write(CascadeDocument document, IReadOnlyList<TemplateParameter> templateParameters, bool pipeline, IReadOnlyList<TemplateParameter>? workflowParameters, TerraformFiles? terraform = null)
     {
         bool infrastructure = templateParameters.Count > 0;
         bool signsIn = pipeline && document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.AzureLogin));
@@ -38,8 +41,16 @@ internal static class ReferenceReadme
             md.Bullet($"{M.Id("github-workflows/delivery.yml")}: one job per pipeline stage. Copy it to {M.Id(".github/workflows/delivery.yml")}.");
         }
 
+        if (terraform is not null)
+        {
+            md.Bullet($"{M.Id("terraform/")}: Terraform files for the components with confirmed hosting that they cover. Copy the folder to {M.Id("terraform/")} in the repository.");
+        }
+
+        string validators = terraform is null ? ownDeployCommand ? WorkflowValidator : Validators
+            : infrastructure ? $"{(pipeline ? Validators : BicepValidator)}, and {QualifiedTerraform.Validators}"
+            : pipeline ? $"{WorkflowValidator}, and {QualifiedTerraform.Validators}" : QualifiedTerraform.Validators;
         md.Line().Heading(2, "Check before use")
-            .Paragraph($"These files have not been checked. Run these first, for example with {(ownDeployCommand ? WorkflowValidator : Validators)}:");
+            .Paragraph($"These files have not been checked. Run these first, for example with {validators}:");
         if (infrastructure)
         {
             md.Bullet($"{M.Id("bicep build infra/main.bicep")} and {M.Id("bicep lint infra/main.bicep")}")
@@ -49,6 +60,11 @@ internal static class ReferenceReadme
         if (pipeline)
         {
             md.Bullet(M.Id("actionlint .github/workflows/delivery.yml"));
+        }
+
+        if (terraform is not null)
+        {
+            md.Bullet($"In the {M.Id("terraform/")} folder: {M.Id("terraform init -backend=false")}, then {M.Id("terraform validate")}. Neither needs a cloud sign-in.");
         }
 
         md.Line();
@@ -103,8 +119,25 @@ internal static class ReferenceReadme
             md.Line();
         }
 
+        if (terraform is not null)
+        {
+            TerraformReadme.Write(md, terraform, infrastructure, pipeline);
+        }
+
         md.Heading(2, "Not included");
-        if (ownDeployCommand)
+        if (terraform is not null)
+        {
+            md.Bullet("Networks, DNS names, certificates, container registries and images. The Terraform files take the existing ones as values.");
+        }
+
+        if (ownDeployCommand && terraform is not null)
+        {
+            if (pipeline)
+            {
+                md.Bullet($"The command that deploys to {PlanLabels.Target(document.Design.Delivery.Target!.Value)}, unless the design has one.");
+            }
+        }
+        else if (ownDeployCommand)
         {
             md.Bullet($"Infrastructure files for {PlanLabels.Target(document.Design.Delivery.Target!.Value)}, and the command that deploys to it unless the design has one.");
         }
