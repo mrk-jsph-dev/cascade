@@ -23,7 +23,7 @@ internal sealed class TechnologyFitRule() : ValidationRule(
             string path = misfit switch
             {
                 { TechnologyIndex: { } t } => Invariant($"/design/technologies/{t}/choice"),
-                { ResourceIndex: { } r } => Invariant($"/design/delivery/resources/{r}/mappingId"),
+                { ServiceIndex: { } s } => Invariant($"/design/delivery/services/{s}/mappingId"),
                 _ => ValidationContext.NodePath(misfit.NodeIndex),
             };
             report.AddForNode(misfit.Message, context.Document.Nodes[misfit.NodeIndex].Id, path);

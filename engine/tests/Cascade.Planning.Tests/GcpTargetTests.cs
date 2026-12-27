@@ -14,7 +14,7 @@ public sealed class GcpTargetTests
     private static JsonObject Delivery(JsonObject json) => json["design"]!["delivery"]!.AsObject();
 
     private static void Host(JsonObject json, string nodeId, string mappingId) =>
-        Delivery(json)["resources"]!.AsArray().First(r => (string?)r!["nodeId"] == nodeId)!["mappingId"] = mappingId;
+        Delivery(json)["services"]!.AsArray().First(r => (string?)r!["id"] == nodeId)!["mappingId"] = mappingId;
 
     private static void Choose(JsonObject json, string old, string choice)
     {

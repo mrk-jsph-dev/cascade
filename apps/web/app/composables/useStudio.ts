@@ -1,4 +1,4 @@
-import { createBlankDocument, loadDocumentSchemaValidator, timestamp, type CascadeDocument } from '@cascade/model'
+import { createBlankDocument, createId, createPage, loadDocumentSchemaValidator, timestamp, type CascadeDocument } from '@cascade/model'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, inject, onBeforeUnmount, provide, shallowRef, watch, type ComputedRef, type InjectionKey } from 'vue'
 import { toast } from 'vue-sonner'
@@ -21,6 +21,12 @@ export interface StudioSelection {
   groupId?: string
   /** Annotations selected on the open page. */
   annotationIds?: readonly string[]
+  /**
+   * Cloud services and their connections, on a cloud page. Kept apart from `nodeIds` and `edgeIds`,
+   * because a service can have the id of the component it runs.
+   */
+  serviceIds?: readonly string[]
+  connectionIds?: readonly string[]
 }
 
 export const EMPTY_SELECTION: StudioSelection = { nodeIds: [], edgeIds: [] }
@@ -29,6 +35,7 @@ export const EMPTY_SELECTION: StudioSelection = { nodeIds: [], edgeIds: [] }
 export interface RevealRequest {
   nodeId?: string
   edgeId?: string
+  serviceId?: string
   seq: number
 }
 
@@ -38,7 +45,7 @@ export interface RevealRequest {
  * descendants (see useStudioContext). `hasOtherCopy` tells that the user already exported the open
  * document, so leaving with a failed save needs no question.
  */
-export function useStudio(projectId: string, options: { sketch?: boolean, compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
+export function useStudio(projectId: string, options: { sketch?: boolean, startPage?: 'architecture' | 'cloud', compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
   const versions = useVersions()
   const open = useOpenProject(projectId)
   const tier = useLayoutTier()
@@ -69,6 +76,8 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   const page = computed(() => (document.value ? pageOf(document.value, requestedPageId.value) : undefined))
   const pageId = computed(() => page.value?.id)
   const reveal = shallowRef<RevealRequest | null>(null)
+  /** Counts the edits that ask the canvas to show the whole page, such as many cards added at once. */
+  const fitRequests = ref(0)
   /** Component whose connect dialog is open (keyboard alternative to dragging a connection). */
   const connectFrom = shallowRef<string | null>(null)
   const reconnectEnd = shallowRef<{ edgeId: string, end: 'source' | 'target' } | null>(null)
@@ -85,6 +94,12 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   watch(editable, (value) => {
     if (store.value) store.value.readOnly.value = !value
   })
+
+  /** A new project: an empty architecture page, or an empty cloud page when it starts with the cloud. */
+  function blankDocument(): CascadeDocument {
+    const blank = createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
+    return options.startPage === 'cloud' ? { ...blank, pages: [createPage(createId(), 'Cloud', 'cloud')] } : blank
+  }
 
   async function load(): Promise<void> {
     if (session.value) {
@@ -115,7 +130,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
 
     const opened = state.status === 'ready'
       ? state.document
-      : createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
+      : blankDocument()
     const initial = recovery.action === 'apply' ? recovery.document : opened
     let project: ProjectRecord | undefined = state.status === 'ready' ? state.project : undefined
     const status = localStatus
@@ -242,12 +257,21 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
   }
 
   /**
-   * Selects a component or connection and asks the canvas to bring it into view. When the page
+   * Selects a component, connection or cloud service and asks the canvas to bring it into view. When the page
    * shown does not show it, the first page that does is opened first (findings and overlays cover
    * the whole model, not one page).
    */
-  function focus(target: { nodeId?: string, edgeId?: string }): void {
+  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string }): void {
     const current = document.value
+    if (target.serviceId) {
+      const { serviceId } = target
+      const shown = (p: { layout: { services?: ReadonlyArray<{ serviceId: string }> } }) => !!p.layout.services?.some(s => s.serviceId === serviceId)
+      const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)
+      if (other) showPage(other.id)
+      selection.value = { nodeIds: [], edgeIds: [], serviceIds: [serviceId] }
+      reveal.value = { serviceId, seq: (reveal.value?.seq ?? 0) + 1 }
+      return
+    }
     if (current) {
       const edge = target.edgeId ? current.edges.find(e => e.id === target.edgeId) : undefined
       const ends = target.nodeId ? [target.nodeId] : edge ? [edge.source.nodeId, edge.target.nodeId] : []
@@ -336,6 +360,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, compac
     saveStatus,
     selection,
     reveal,
+    fitRequests,
     connectFrom,
     reconnectEnd,
     connectionEditor,

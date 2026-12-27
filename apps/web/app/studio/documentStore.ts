@@ -7,7 +7,7 @@ import type { CascadeDocument, DocumentSchemaValidator } from '@cascade/model'
 import { shallowRef, type ShallowRef } from 'vue'
 import { routeArrows } from './arrowRouting'
 import { CommandError, type Command } from './commands'
-import { PlanningPageError } from './documentEdits'
+import { ComponentPageError } from './documentEdits'
 import { CommandHistory } from './history'
 
 export type ExecuteResult = { ok: true } | { ok: false, reason: string }
@@ -59,7 +59,7 @@ export class DocumentStore {
       after = routeArrows(command.apply(before))
     }
     catch (error) {
-      if (error instanceof CommandError || error instanceof PlanningPageError) return { ok: false, reason: error.message }
+      if (error instanceof CommandError || error instanceof ComponentPageError) return { ok: false, reason: error.message }
       throw error
     }
     if (after === before) return { ok: true }

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "generated-28",
   "name": "Generated 28 Δεδομένα",
   "description": "A\"] --> B[\"x",
@@ -796,7 +796,8 @@
         "status": "unresolved"
       },
       "environments": [],
-      "resources": [],
+      "services": [],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

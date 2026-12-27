@@ -37,7 +37,7 @@
       </li>
       <li>
         <strong>Generate plan.</strong> Generate plan downloads a ZIP with Markdown documents, a
-        JSON copy of the design and, for each architecture page that is not empty, an SVG diagram
+        JSON copy of the design and, for each architecture or cloud page that is not empty, an SVG diagram
         with a Mermaid text version.
         The set of documents depends on what you have specified, and a design with blocking errors
         cannot be exported as a plan. Business requirements are not included; supply them separately.
@@ -61,11 +61,11 @@
         dead-letter queues respond the way they are configured.
       </li>
       <li>
-        <strong>Deployment and pipeline.</strong> Deployment and pipeline records where components
-        run on Azure, AWS or Google Cloud, the environments and the GitHub Actions stages. The plan package can
-        then include a workflow reference file to adapt, and for Azure a Bicep one; Cascade does
-        not deploy or run them.
-        It opens from the project menu, and the package describes the design in
+        <strong>Cloud design and Pipeline.</strong> A cloud page records the services a system runs
+        on, for Azure, AWS or Google Cloud, and how they connect. Pipeline records the environments and the GitHub Actions
+        stages. The plan package can then include a workflow reference file to adapt, and for Azure
+        a Bicep one; Cascade does not deploy or run them.
+        Both open from the project menu, a cloud design does not need an architecture, and the package describes them in
         <code>deployment.md</code> and <code>pipeline.md</code>.
       </li>
     </ul>

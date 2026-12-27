@@ -26,6 +26,9 @@ const model = computed({
     if (value !== undefined && value !== props.value) emit('commit', value)
   },
 })
+// The select keeps an option's text from when it was mounted, so a label that changes later (the
+// catalog arrives, something is renamed) has to be given to the trigger directly.
+const shown = computed(() => props.options.find(o => o.value === props.value)?.label)
 </script>
 
 <template>
@@ -44,7 +47,11 @@ const model = computed({
           class="w-full"
           :aria-describedby="describedBy"
         >
-          <SelectValue :placeholder="props.placeholder ?? 'Choose…'" />
+          <SelectValue :placeholder="props.placeholder ?? 'Choose…'">
+            <template v-if="shown">
+              {{ shown }}
+            </template>
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem

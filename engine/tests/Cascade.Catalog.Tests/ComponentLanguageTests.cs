@@ -28,9 +28,11 @@ public sealed class ComponentLanguageTests
             {
                 json["design"]!["delivery"]!["target"] = "azure";
                 json["design"]!["delivery"]!["targetDecision"] = new JsonObject { ["status"] = "confirmed", ["source"] = "user" };
-                json["design"]!["delivery"]!["resources"] = new JsonArray(new JsonObject
+                json["design"]!["delivery"]!["services"] = new JsonArray(new JsonObject
                 {
-                    ["nodeId"] = nodeId,
+                    ["id"] = nodeId,
+                    ["nodeIds"] = new JsonArray(nodeId),
+                    ["environments"] = new JsonArray(),
                     ["mappingId"] = hosting,
                     ["decision"] = new JsonObject { ["status"] = "confirmed", ["source"] = "user" },
                 });

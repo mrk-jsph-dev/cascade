@@ -140,10 +140,15 @@ internal static class ArchitectureSvg
         svg.Append(Invariant($"  <text x=\"{center.X:0.##}\" y=\"{center.Y + (fontSize * 0.35):0.##}\" {textAttributes} font-size=\"{fontSize:0.##}\" text-anchor=\"middle\">{Xml(text)}</text>\n"));
     }
 
-    private static void AppendCard(StringBuilder svg, CascadeDocument document, Node node, int x, int y)
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, Node node, int x, int y) =>
+        AppendCard(svg, node.Name, Subtitle(document, node), DiagramIcons.Of(node), node.Color ?? DefaultColor(node), node.Style, x, y);
+
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, CloudService service, int x, int y) =>
+        AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), CloudDesign.Color(service), null, x, y);
+
+    private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, int x, int y)
     {
-        (string stroke, string fill) = Palette(node.Color ?? DefaultColor(node));
-        LabelStyle? label = node.Style;
+        (string stroke, string fill) = Palette(color);
         int nameSize = FontPx(label?.FontSize, 14);
         double nameLine = label?.FontSize is null ? 20 : nameSize * 1.25;
         double top = y + ((BoxHeight - nameLine - 16) / 2);
@@ -152,9 +157,9 @@ internal static class ArchitectureSvg
         svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y + 2}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"{Ink}\" fill-opacity=\"0.07\"/>\n"));
         svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\"/>\n"));
         svg.Append(Invariant($"  <rect x=\"{x + TileInset}\" y=\"{y + ((BoxHeight - TileSize) / 2)}\" width=\"{TileSize}\" height=\"{TileSize}\" rx=\"6\" fill=\"{fill}\"/>\n"));
-        svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + 10} {y + 26}) scale(0.8333)\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{DiagramIcons.Of(node)}</g>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{Xml(Fit(node.Name, nameSize, TextWidth))}</text>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameLine + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(Subtitle(document, node), 12, TextWidth))}</text>\n"));
+        svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + 10} {y + 26}) scale(0.8333)\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{icon}</g>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{Xml(Fit(name, nameSize, TextWidth))}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameLine + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(subtitle, 12, TextWidth))}</text>\n"));
     }
 
     // A card's second line, as the canvas shows it: the technology chosen for a described component,
@@ -238,7 +243,8 @@ internal static class ArchitectureSvg
     /// </summary>
     public static string Render(CascadeDocument document, Page page, bool includeUnplaced)
     {
-        Dictionary<string, (int X, int Y)> positions = Positions(document, page, includeUnplaced);
+        bool cloud = page.Kind == PageKind.Cloud;
+        Dictionary<string, (int X, int Y)> positions = cloud ? ServicePositions(document, page, includeUnplaced) : Positions(document, page, includeUnplaced);
         var boxes = new List<(int X, int Y, int Right, int Bottom)>();
         boxes.AddRange(positions.Values.Select(p => (p.X, p.Y, p.X + BoxWidth, p.Y + BoxHeight)));
         boxes.AddRange(page.Annotations.Select(Extent));
@@ -286,7 +292,20 @@ internal static class ArchitectureSvg
         }
 
         var labels = new List<ConnectionRoute.Label>();
-        foreach (Edge edge in document.Edges)
+        foreach (CloudConnection connection in cloud ? document.Design.Delivery.Connections : [])
+        {
+            if (positions.TryGetValue(connection.From, out (int X, int Y) from) && positions.TryGetValue(connection.To, out (int X, int Y) to) && connection.From != connection.To)
+            {
+                List<ConnectionRoute.Point> points = ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight));
+                svg.Append(Invariant($"  <path d=\"{Path(points)}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n"));
+                if (connection.Label is { } purpose)
+                {
+                    labels.Add(new ConnectionRoute.Label(connection.Id, Fit(purpose, 12, MaxArrowLabelWidth), points));
+                }
+            }
+        }
+
+        foreach (Edge edge in cloud ? [] : document.Edges)
         {
             string source = ValidationContext.SourceNodeId(edge);
             string target = ValidationContext.TargetNodeId(edge);
@@ -306,7 +325,15 @@ internal static class ArchitectureSvg
             labels.Add(new ConnectionRoute.Label(edge.Id, PlanLabels.EdgeKind(edge), points));
         }
 
-        foreach (Node node in document.Nodes)
+        foreach (CloudService service in cloud ? document.Design.Delivery.Services : [])
+        {
+            if (positions.TryGetValue(service.Id, out (int X, int Y) position))
+            {
+                AppendCard(svg, document, service, position.X, position.Y);
+            }
+        }
+
+        foreach (Node node in cloud ? [] : document.Nodes)
         {
             if (positions.TryGetValue(node.Id, out (int X, int Y) position))
             {
@@ -325,7 +352,7 @@ internal static class ArchitectureSvg
         {
             if (placed.TryGetValue(label.Id, out ConnectionRoute.Point center))
             {
-                bool draft = label.Text == PlanLabels.DraftLabel;
+                bool draft = !cloud && label.Text == PlanLabels.DraftLabel;
                 AppendPill(svg, center, label.Text, 12, $"font-family=\"{Family(null)}\" font-weight=\"500\"{(draft ? " font-style=\"italic\"" : string.Empty)} fill=\"{Ink}\"", draft);
             }
         }
@@ -484,32 +511,39 @@ internal static class ArchitectureSvg
 
     // Positions of the components on this page; with includeUnplaced, components placed on no page
     // go in a row below the rest, in document order. The first position recorded for a node wins.
-    internal static Dictionary<string, (int X, int Y)> Positions(CascadeDocument document, Page page, bool includeUnplaced)
+    internal static Dictionary<string, (int X, int Y)> Positions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
+        document.Nodes.Select(n => n.Id), page.Layout.Nodes.Select(n => (n.NodeId, n.X, n.Y)), document.Pages.SelectMany(p => p.Layout.Nodes.Select(n => n.NodeId)), includeUnplaced);
+
+    /// <summary>Positions of the cloud services on a cloud page, by the same rules.</summary>
+    internal static Dictionary<string, (int X, int Y)> ServicePositions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
+        document.Design.Delivery.Services.Select(s => s.Id), (page.Layout.Services ?? []).Select(s => (s.ServiceId, s.X, s.Y)), document.Pages.SelectMany(p => (p.Layout.Services ?? []).Select(s => s.ServiceId)), includeUnplaced);
+
+    private static Dictionary<string, (int X, int Y)> Positions(IEnumerable<string> ids, IEnumerable<(string Id, int X, int Y)> placed, IEnumerable<string> placedAnywhere, bool includeUnplaced)
     {
         var known = new Dictionary<string, (int X, int Y)>(StringComparer.Ordinal);
-        foreach (NodePosition position in page.Layout.Nodes)
+        foreach ((string id, int x, int y) in placed)
         {
-            known.TryAdd(position.NodeId, (Math.Clamp(position.X, -MaxCoordinate, MaxCoordinate), Math.Clamp(position.Y, -MaxCoordinate, MaxCoordinate)));
+            known.TryAdd(id, (Math.Clamp(x, -MaxCoordinate, MaxCoordinate), Math.Clamp(y, -MaxCoordinate, MaxCoordinate)));
         }
 
-        var elsewhere = new HashSet<string>(document.Pages.SelectMany(p => p.Layout.Nodes.Select(n => n.NodeId)), StringComparer.Ordinal);
+        var elsewhere = new HashSet<string>(placedAnywhere, StringComparer.Ordinal);
         var positions = new Dictionary<string, (int X, int Y)>(StringComparer.Ordinal);
         int nextX = known.Count == 0 ? 0 : known.Values.Min(p => p.X);
         int rowY = known.Count == 0 ? 0 : known.Values.Max(p => p.Y) + BoxHeight + (2 * Padding);
-        foreach (Node node in document.Nodes)
+        foreach (string id in ids)
         {
-            if (positions.ContainsKey(node.Id))
+            if (positions.ContainsKey(id))
             {
                 continue;
             }
 
-            if (known.TryGetValue(node.Id, out (int X, int Y) position))
+            if (known.TryGetValue(id, out (int X, int Y) position))
             {
-                positions[node.Id] = position;
+                positions[id] = position;
             }
-            else if (includeUnplaced && !elsewhere.Contains(node.Id))
+            else if (includeUnplaced && !elsewhere.Contains(id))
             {
-                positions[node.Id] = (nextX, rowY);
+                positions[id] = (nextX, rowY);
                 nextX += BoxWidth + Padding;
             }
         }

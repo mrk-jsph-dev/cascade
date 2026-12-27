@@ -108,6 +108,10 @@ export function targetBox(page: Page, end: ArrowEnd): TargetBox | undefined {
     const placed = page.layout.nodes.find(p => p.nodeId === end.id)
     return placed && { x: placed.x, y: placed.y, width: NODE_WIDTH, height: NODE_HEIGHT, outline: 'rectangle' }
   }
+  if (end.kind === 'service') {
+    const placed = page.layout.services?.find(p => p.serviceId === end.id)
+    return placed && { x: placed.x, y: placed.y, width: NODE_WIDTH, height: NODE_HEIGHT, outline: 'rectangle' }
+  }
   const shape = page.annotations.find(a => a.id === end.id)
   if (!shape || shape.shape === 'arrow' || shape.x === undefined || shape.y === undefined || shape.width === undefined || shape.height === undefined) return undefined
   return { x: shape.x, y: shape.y, width: shape.width, height: shape.height, outline: OUTLINE[shape.shape] }

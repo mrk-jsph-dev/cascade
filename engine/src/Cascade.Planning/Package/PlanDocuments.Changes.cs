@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cascade.Planning.Comparison;
+using Cascade.Planning.Labels;
 using static System.FormattableString;
 using M = Cascade.Planning.Package.MarkdownText;
 
@@ -158,6 +159,11 @@ internal sealed partial class PlanDocuments
         Design old = earlier.Design;
         Add("C", earlier.Nodes, document.Nodes, n => n.Id, n => M.Text(n.Name));
         Add("L", earlier.Edges, document.Edges, e => e.Id, e => $"{NodeName(ValidationContext.SourceNodeId(e))} → {NodeName(ValidationContext.TargetNodeId(e))}");
+        if (_cloud && CloudDesign.InUse(earlier))
+        {
+            Add("S", old.Delivery.Services, _design.Delivery.Services, s => s.Id, s => M.Text(CloudDesign.Name(document, s)));
+        }
+
         Add("A", old.Applications, _design.Applications, a => a.Id, a => M.Text(a.Name));
         Add("T", old.Technologies, _design.Technologies, t => t.Id, t => $"{Labels.PlanLabels.Capability(t.Capability)} for {ScopeName(t.Scope)}");
         Add("P", old.Patterns, _design.Patterns, p => p.Id, PatternTitle);

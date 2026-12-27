@@ -4,8 +4,9 @@ import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
 import { deleteElements } from '~/studio/commands'
+import { defaultIngress, hostableNodes, hostingOptions } from '~/studio/hosting'
 import {
-  changeTool, defaultIngress, hostableNodes, hostingOptions, pipelineLanguages, presetSteps, removeStage, setDelivery, suggestedTool, toolChoices,
+  changeTool, pipelineLanguages, presetSteps, removeStage, setDelivery, suggestedTool, toolChoices,
 } from '~/studio/deliveryCommands'
 import { stepLabel } from '~/studio/deliveryLabels'
 import { assessReadiness } from '~/studio/readiness'
@@ -22,10 +23,11 @@ function designed(_doc: CascadeDocument): Delivery {
     target: 'azure',
     targetDecision: user,
     environments: [{ id: 'env-prod', name: 'Production', kind: 'production', approval: 'manual' }],
-    resources: [
-      { nodeId: 'n-orders', mappingId: 'azure-container-apps', decision: user, scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'internal' },
-      { nodeId: 'n-orders-cache', decision: { status: 'delegated' } },
+    services: [
+      { id: 'n-orders', mappingId: 'azure-container-apps', decision: user, nodeIds: ['n-orders'], scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'internal', environments: [] },
+      { id: 'n-orders-cache', decision: { status: 'delegated' }, nodeIds: ['n-orders-cache'], environments: [] },
     ],
+    connections: [],
     pipeline: {
       platform: 'github-actions',
       platformDecision: user,
@@ -43,7 +45,7 @@ describe('setDelivery', () => {
     const store = createStore(doc)
     expect(store.execute(setDelivery(designed(doc)))).toEqual({ ok: true })
     expectLoadable(store.document.value)
-    expect(store.document.value.design.delivery.resources).toHaveLength(2)
+    expect(store.document.value.design.delivery.services).toHaveLength(2)
     expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(doc)
   })
@@ -68,31 +70,31 @@ describe('setDelivery', () => {
 })
 
 describe('deleting a component', () => {
-  it('drops its hosting entry so the delete is accepted, and undo restores it', () => {
+  it('drops the service that only ran it so the delete is accepted, and undo restores it', () => {
     const doc = setDelivery(designed(example('ecommerce'))).apply(example('ecommerce'))
     const store = createStore(doc)
     expect(store.execute(deleteElements({ nodeIds: ['n-orders-cache'], edgeIds: [] }))).toEqual({ ok: true })
-    expect(store.document.value.design.delivery.resources.map(r => r.nodeId)).toEqual(['n-orders'])
+    expect(store.document.value.design.delivery.services.map(s => s.id)).toEqual(['n-orders'])
     expect(store.undo()).toBeTruthy()
-    expect(store.document.value.design.delivery.resources).toHaveLength(2)
+    expect(store.document.value.design.delivery.services).toHaveLength(2)
   })
 })
 
 describe('hosting options', () => {
-  it('lists the catalog mappings for the component and marks those the reference covers', () => {
+  it('lists the services that can run the component', () => {
     const doc = example('ecommerce')
     const node = (id: string) => doc.nodes.find(n => n.id === id)!
-    expect(hostingOptions(node('n-orders'), azure)).toEqual([{ mappingId: 'azure-container-apps', label: 'Container Apps', inReference: true, container: true }])
-    expect(hostingOptions(node('n-orders-cache'), azure)).toEqual([{ mappingId: 'azure-managed-redis', label: 'Azure Managed Redis', inReference: false, container: false }])
+    expect(hostingOptions(node('n-orders'), azure)).toEqual([{ mappingId: 'azure-container-apps', label: 'Container Apps', container: true }, { mappingId: 'azure-app-service', label: 'Azure App Service', container: false }])
+    expect(hostingOptions(node('n-orders-cache'), azure)).toEqual([{ mappingId: 'azure-managed-redis', label: 'Azure Managed Redis', container: false }])
     expect(hostingOptions(node('n-orders'), undefined)).toEqual([])
   })
 
   it('offers YARP to a gateway unless it is written in another language', () => {
     const gateway = example('ecommerce').nodes.find(n => n.kind === 'gateway')!
     const ids = (language?: string) => hostingOptions(gateway, azure, language).map(o => o.mappingId)
-    expect(ids()).toEqual(['azure-container-apps-yarp', 'azure-container-apps'])
-    expect(ids('dotnet')).toEqual(['azure-container-apps-yarp', 'azure-container-apps'])
-    expect(ids('node')).toEqual(['azure-container-apps'])
+    expect(ids()).toEqual(['azure-container-apps-yarp', 'azure-container-apps', 'azure-api-management'])
+    expect(ids('dotnet')).toEqual(['azure-container-apps-yarp', 'azure-container-apps', 'azure-api-management'])
+    expect(ids('node')).toEqual(['azure-container-apps', 'azure-api-management'])
   })
 
   it('never offers traffic sources or external systems', () => {

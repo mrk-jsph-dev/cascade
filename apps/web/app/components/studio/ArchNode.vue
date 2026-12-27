@@ -8,7 +8,7 @@ import { KIND_ICON, NODE_KIND_INFO } from '~/studio/nodeKinds'
 import type { ArchFlowNode } from '~/studio/projection'
 
 /**
- * A component on the canvas: icon tile, name, kind-specific subtitle and validation status.
+ * A component, or on a cloud page a service, on the canvas: icon tile, name, kind-specific subtitle and validation status.
  * A kind Cascade does not simulate says so in the card's tooltip and accessible name, not in
  * the subtitle, which shows its technology or kind.
  * Four connection handles, one per side; the canvas runs in loose connection mode, so any handle
@@ -23,9 +23,9 @@ import type { ArchFlowNode } from '~/studio/projection'
  */
 const props = defineProps<NodeProps<ArchFlowNode>>()
 
-const info = computed(() => NODE_KIND_INFO[props.data.kind])
+const info = computed(() => (props.data.kind === 'cloudService' ? undefined : NODE_KIND_INFO[props.data.kind]))
 /** A custom component shows its chosen icon; every other kind its own. */
-const icon = computed(() => (props.data.icon ? KIND_ICON[props.data.icon] : info.value.icon))
+const icon = computed(() => props.data.glyph ?? (props.data.icon ? KIND_ICON[props.data.icon] : info.value?.icon))
 const color = computed(() => COLOR_CLASSES[props.data.color])
 const connectState = inject(CONNECT_STATE, null)
 /** While a connection is made: whether this card is the source, a typed target, or neither. */
@@ -62,7 +62,7 @@ const nameStyle = computed(() => {
       connectRole === 'connect' ? 'outline-2 outline-offset-4 outline-mint outline-dashed' : '',
     ]"
     :data-kind="props.data.kind"
-    :title="info.simulated ? undefined : 'Not simulated: described in the plan only'"
+    :title="!info || info.simulated ? undefined : 'Not simulated: described in the plan only'"
     :data-connect="connectRole"
   >
     <span

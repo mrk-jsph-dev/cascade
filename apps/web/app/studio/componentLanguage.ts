@@ -2,7 +2,7 @@
 // choices already recorded. The engine applies the same rule to find the language
 // (Cascade.Catalog ComponentLanguage); both are checked against the shared cases in
 // packages/model/fixtures/technology/component-languages.json.
-import { createId, type CascadeDocument, type HostingResource, type Node, type TechnologySelection } from '@cascade/model'
+import { createId, type CascadeDocument, type CloudService, type Node, type TechnologySelection } from '@cascade/model'
 import type { CatalogBundle, HostingMapping } from '~/engine/catalog'
 import type { Command, IdSource } from './commands'
 import { setTechnology } from './designCommands'
@@ -37,8 +37,8 @@ export function languageOf(node: Node, doc: CascadeDocument, catalog: CatalogBun
     const option = options.find(o => o.id === selection.choice)
     if (option) implied.add(option.language)
   }
-  for (const resource of doc.design.delivery.resources) {
-    const languages = resource.nodeId === node.id ? mappingOf(catalog, resource.mappingId)?.languages : undefined
+  for (const service of doc.design.delivery.services) {
+    const languages = service.nodeIds.includes(node.id) ? mappingOf(catalog, service.mappingId)?.languages : undefined
     if (languages?.length === 1) implied.add(languages[0]!)
   }
   return implied.size === 1 ? [...implied][0] : undefined
@@ -55,7 +55,7 @@ export interface LanguageChangeEffect {
 /**
  * Records `runtimeId` for a component and drops what cannot be used from its language: options of
  * other languages are removed, and hosting made for another language becomes the plain mapping of
- * the same target, with its decision, scaling and ingress. Everything else stays.
+ * the same target, with its decision, scaling and access. Everything else stays.
  */
 export function applyRuntime(doc: CascadeDocument, nodeId: string, runtimeId: string, catalog: CatalogBundle, technologyId: string): { doc: CascadeDocument, effect: LanguageChangeEffect } {
   const effect: LanguageChangeEffect = { cleared: [] }
@@ -70,19 +70,20 @@ export function applyRuntime(doc: CascadeDocument, nodeId: string, runtimeId: st
     effect.cleared.push(option.label)
     return false
   })
-  const resources = chosen.design.delivery.resources.map((resource): HostingResource => {
-    if (resource.nodeId !== nodeId || !resource.mappingId) return resource
+  const services = chosen.design.delivery.services.map((service): CloudService => {
+    // A service that runs other components too is not this component's to change.
+    if (service.nodeIds.length !== 1 || service.nodeIds[0] !== nodeId || !service.mappingId) return service
     for (const target of catalog.providers.targets) {
-      const current = target.mappings.find(m => m.mappingId === resource.mappingId)
+      const current = target.mappings.find(m => m.mappingId === service.mappingId)
       if (!current || hostingFits(current, language)) continue
       const next = target.mappings.find(m => m.semantics === current.semantics && hostingFits(m, language))
       if (!next) continue
       effect.hosting = { from: current.label, to: next.label }
-      return { ...resource, mappingId: next.mappingId }
+      return { ...service, mappingId: next.mappingId }
     }
-    return resource
+    return service
   })
-  return { doc: { ...chosen, design: { ...chosen.design, technologies, delivery: { ...chosen.design.delivery, resources } } }, effect }
+  return { doc: { ...chosen, design: { ...chosen.design, technologies, delivery: { ...chosen.design.delivery, services } } }, effect }
 }
 
 /** Chooses a component's runtime as one undoable step (see applyRuntime). */

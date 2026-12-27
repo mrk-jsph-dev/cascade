@@ -293,5 +293,27 @@
     "delegated": 0,
     "contradictions": 0,
     "open": []
+  },
+  "cloud-azure": {
+    "modelErrors": [],
+    "level": "configured",
+    "delegated": 1,
+    "contradictions": 0,
+    "open": [
+      {
+        "key": "hosting:s-vault",
+        "state": "unconfirmed",
+        "target": {
+          "serviceId": "s-vault"
+        }
+      }
+    ]
+  },
+  "cloud-only": {
+    "modelErrors": [],
+    "level": "planning-ready",
+    "delegated": 2,
+    "contradictions": 0,
+    "open": []
   }
 }

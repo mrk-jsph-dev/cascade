@@ -5,7 +5,7 @@ import { DOCS_PAGES, DOCS_SECTIONS } from '~/docs/pages'
 
 usePageSeo({
   title: 'Documentation · Cascade',
-  description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and deployment and pipeline design.',
+  description: 'How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and cloud and pipeline design.',
 })
 
 const sections = DOCS_SECTIONS.map(section => ({ section, pages: DOCS_PAGES.filter(page => page.section === section) }))
@@ -27,7 +27,7 @@ const sectionId = (section: string) => `docs-${section.replace(/\s+/g, '-').toLo
           </h1>
           <p class="text-[16px]/relaxed text-text-muted">
             How to place and connect components and generate a technical plan package, what the optional
-            simulation model means, and how the optional deployment and pipeline design works.
+            simulation model means, and how the optional cloud and pipeline design works.
           </p>
           <p class="text-sm text-text-muted">
             Found a problem? <a

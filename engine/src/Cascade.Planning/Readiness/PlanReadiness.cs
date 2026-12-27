@@ -74,9 +74,9 @@ public static class PlanReadiness
         if (DeliveryInUse(delivery))
         {
             Visit(delivery.TargetDecision, "delivery:target", null);
-            foreach (HostingResource resource in delivery.Resources)
+            foreach (CloudService service in delivery.Services)
             {
-                Visit(resource.Decision, $"hosting:{resource.NodeId}", new OpenItemTarget { NodeId = resource.NodeId });
+                Visit(service.Decision, $"hosting:{service.Id}", service.NodeIds is [var only] ? new OpenItemTarget { NodeId = only } : new OpenItemTarget { ServiceId = service.Id });
             }
 
             Visit(delivery.Pipeline.PlatformDecision, "delivery:pipeline", null);
@@ -85,7 +85,7 @@ public static class PlanReadiness
         int contradictions = report.Issues.Count(i => i.Severity == IssueSeverity.Error && i.Scope == RuleScope.Model);
         ReadinessLevel level = contradictions > 0
             ? ReadinessLevel.Contradiction
-            : document.Nodes.Count == 0 || drafts > 0
+            : (document.Nodes.Count == 0 && delivery.Services.Count == 0) || drafts > 0
                 ? ReadinessLevel.ConceptualDraft
                 : open.Count > 0 ? ReadinessLevel.Configured : ReadinessLevel.PlanningReady;
         return new ReadinessAssessment { Level = level, Delegated = delegated, Contradictions = contradictions, Open = open };
@@ -98,7 +98,7 @@ public static class PlanReadiness
     public static bool DeliveryInUse(Delivery delivery)
     {
         ArgumentNullException.ThrowIfNull(delivery);
-        return delivery.Environments.Count > 0 || delivery.Resources.Count > 0 || delivery.Pipeline.Stages.Count > 0
+        return delivery.Environments.Count > 0 || delivery.Services.Count > 0 || delivery.Pipeline.Stages.Count > 0
             || delivery.TargetDecision.Status != DecisionStatus.Unresolved || delivery.Pipeline.PlatformDecision.Status != DecisionStatus.Unresolved;
     }
 

@@ -73,7 +73,7 @@ const title = (version: VersionSummary) => version.kind === 'autosave' ? time(ve
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 const counts = computed(() => {
   const doc = document.value
-  return doc && [plural(doc.nodes.length, 'component'), plural(doc.edges.length, 'connection'), plural(doc.pages.length, 'page')].join(' · ')
+  return doc && [plural(doc.nodes.length, 'component'), plural(doc.edges.length, 'connection'), ...(doc.design.delivery.services.length ? [plural(doc.design.delivery.services.length, 'cloud service')] : []), plural(doc.pages.length, 'page')].join(' · ')
 })
 
 async function refresh(): Promise<void> {

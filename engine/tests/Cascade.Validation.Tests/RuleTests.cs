@@ -52,6 +52,29 @@ public sealed class RuleTests
     }
 
     [Fact]
+    public void Cloud_references_must_exist()
+    {
+        CascadeDocument valid = Examples.Ecommerce_(d => AddCloudService(d, "g-cloud", "s-vault"));
+        CascadeDocument broken = Examples.Ecommerce_(d => AddCloudService(d, "g-missing", "s-missing"));
+
+        Assert.DoesNotContain(ArchitectureValidator.Validate(valid).Issues, i => i.Code == "CAS-E002");
+        Assert.Equal(
+            ["/design/delivery/services/0/groupId", "/pages/1/layout/services/0/serviceId"],
+            ArchitectureValidator.Validate(broken).Issues.Where(i => i.Code == "CAS-E002").Select(i => i.Target.Path).Order(StringComparer.Ordinal));
+    }
+
+    private static void AddCloudService(JsonObject document, string groupId, string placedId)
+    {
+        document["groups"]!.AsArray().Add(JsonNode.Parse("""{"id":"g-cloud","name":"Network"}"""));
+        var service = (JsonObject)JsonNode.Parse("""{"id":"s-vault","mappingId":"azure-key-vault","decision":{"status":"confirmed","source":"user"},"nodeIds":[],"environments":[]}""")!;
+        service["groupId"] = groupId;
+        document["design"]!["delivery"]!["services"] = new JsonArray(service);
+        var page = (JsonObject)JsonNode.Parse("""{"id":"p-cloud","name":"Cloud","kind":"cloud","layout":{"nodes":[],"groups":[],"services":[{"x":0,"y":0}],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}""")!;
+        page["layout"]!["services"]![0]!["serviceId"] = placedId;
+        document["pages"]!.AsArray().Add(page);
+    }
+
+    [Fact]
     public void Faults_cannot_target_a_draft_connection()
     {
         CascadeDocument doc = Examples.Ecommerce_(d =>

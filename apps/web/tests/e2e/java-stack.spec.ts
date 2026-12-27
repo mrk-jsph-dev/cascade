@@ -88,7 +88,7 @@ test('jOOQ is disabled beside SQL Server, with the reason', async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 900 })
   const doc = read('java-services')
   for (const node of doc.nodes) if (node.kind === 'database') node.spec.family = 'sqlserver'
-  doc.design.delivery.resources = []
+  doc.design.delivery.services = []
   await importDocument(page, doc)
   const panel = await openTechnology(page, 'Notification API')
   await row(panel, 'data-access').click()

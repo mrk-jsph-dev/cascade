@@ -101,6 +101,30 @@ internal static class DiagramIcons
         _ => throw new ArgumentOutOfRangeException(nameof(node)),
     };
 
+    /// <summary>The glyph of a cloud service, by the icon name its catalog entry has.</summary>
+    public static string OfService(string icon) => icon switch
+    {
+        "service" => Box,
+        "worker" => Cog,
+        "gateway" => Layers,
+        "function" => Function,
+        "webApp" => AppWindow,
+        "broker" => Inbox,
+        "database" => Database,
+        "cache" => Zap,
+        "objectStorage" => Archive,
+        "cdn" => Network,
+        "identityProvider" => KeyRound,
+        "modelProvider" => Cpu,
+        "modelGateway" => Route,
+        "vectorIndex" => Search,
+        "agent" => Bot,
+        "globe" => Globe,
+        "lock" => Lock,
+        "chart" => Chart,
+        _ => throw new ArgumentOutOfRangeException(nameof(icon)),
+    };
+
     private static string Of(CustomIcon icon) => icon switch
     {
         CustomIcon.Box => Box,

@@ -8,4 +8,7 @@ public sealed record OpenItemTarget
 
     /// <summary>Connection id.</summary>
     public string? EdgeId { get; init; }
+
+    /// <summary>Cloud service id, for a service that does not run exactly one component.</summary>
+    public string? ServiceId { get; init; }
 }

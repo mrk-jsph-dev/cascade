@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
-import { decodeShareLink, encodeShareLink, importDocument, MAX_IMPORT_BYTES, MAX_SHARE_LINK_CHARS } from '../src'
+import { CURRENT_SCHEMA_VERSION, decodeShareLink, encodeShareLink, importDocument, MAX_IMPORT_BYTES, MAX_SHARE_LINK_CHARS } from '../src'
 import { CURRENT_DOCUMENTS, readDocument, readText } from './helpers'
 
 const release = readdirSync(join(import.meta.dirname, '../fixtures/release')).filter(name => name.endsWith('.json')).map(name => `fixtures/release/${name}`)
@@ -34,7 +34,7 @@ describe('share links', () => {
 
   it('migrates a document saved with an older schema', async () => {
     const result = await decodeShareLink(pack(readText('fixtures/full.v1.cascade.json')))
-    expect(result.ok && result.document.schemaVersion).toBe(5)
+    expect(result.ok && result.document.schemaVersion).toBe(CURRENT_SCHEMA_VERSION)
   })
 
   it('reports a link without a design', async () => {

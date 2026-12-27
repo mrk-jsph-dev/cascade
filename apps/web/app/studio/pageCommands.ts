@@ -7,6 +7,7 @@ import type { Annotation, ArrowEnd, CascadeDocument, ColorToken, Page, PageKind,
 import type { InjectionKey, ShallowRef } from 'vue'
 import { withArrowEnds } from './arrowRouting'
 import { canonicalAnnotation, mergeShapeStyle } from './styles'
+import { placeAllServices } from './cloudLayout'
 import { CommandError, type Command, type IdSource } from './commands'
 import { clampCoordinate, layoutOf, pageOf, pruneDangling, refitGroups, replacePage, setPositions, uniqueName } from './documentEdits'
 
@@ -23,18 +24,26 @@ function expectPage(doc: CascadeDocument, pageId: string): Page {
 const size = (value: number) => Math.max(MIN_ANNOTATION_SIZE, Math.min(MAX_ANNOTATION_SIZE, Math.round(value)))
 
 /** Default name for a new page of each kind. */
-const PAGE_NAME: Record<PageKind, string> = { architecture: 'Page', planning: 'Planning' }
+const PAGE_NAME: Record<PageKind, string> = { architecture: 'Page', planning: 'Planning', cloud: 'Cloud' }
 
+const ADD_PAGE_LABEL: Record<PageKind, string> = { architecture: 'Add page', planning: 'Add planning page', cloud: 'Add cloud page' }
+
+/**
+ * Adds an empty page. The first cloud page starts with every service the design already has (such as
+ * the hosting recorded for its components), laid out like the architecture where it can be.
+ */
 export function addPage(kind: PageKind, newId: IdSource = createId, name?: string): { command: Command, pageId: string } {
   const pageId = newId()
   return {
     pageId,
     command: {
-      label: kind === 'planning' ? 'Add planning page' : 'Add page',
+      label: ADD_PAGE_LABEL[kind],
       apply(doc) {
         if (doc.pages.length >= MAX_PAGES) throw new CommandError(`A project can have at most ${MAX_PAGES} pages.`)
         const pageName = name ?? uniqueName(PAGE_NAME[kind], doc.pages.map(p => p.name))
-        return { ...doc, pages: [...doc.pages, createPage(pageId, pageName, kind)] }
+        const page = createPage(pageId, pageName, kind)
+        if (kind === 'cloud' && !doc.pages.some(p => p.kind === 'cloud')) page.layout.services = placeAllServices(doc)
+        return refitGroups({ ...doc, pages: [...doc.pages, page] })
       },
     },
   }

@@ -27,6 +27,9 @@ public sealed record DeploymentTargetEntry
     /// <summary>Default hosting service per node semantics.</summary>
     public required IReadOnlyList<ProviderMapping> Mappings { get; init; }
 
+    /// <summary>The services a cloud design can place; null when the target is not a cloud.</summary>
+    public IReadOnlyList<CloudServiceEntry>? Services { get; init; }
+
     /// <summary>Whether every mapping names the page it was checked against.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsSourced => Mappings.All(m => m.Source is not null);

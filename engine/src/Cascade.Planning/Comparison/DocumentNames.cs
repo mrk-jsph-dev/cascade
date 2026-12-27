@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cascade.Planning.Labels;
 
 namespace Cascade.Planning.Comparison;
 
@@ -20,6 +21,8 @@ internal sealed class DocumentNames
         Add("scenario", Json.Items(document["simulation"]?["scenarios"]), Json.Name);
         Add("application", Json.Items(design?["applications"]), Json.Name);
         Add("environment", Json.Items(design?["delivery"]?["environments"]), Json.Name);
+        Add("service", Json.Items(design?["delivery"]?["services"]), ServiceName);
+        Add("cloudConnection", Json.Items(design?["delivery"]?["connections"]), c => $"{Of("service", Json.Text(c, "from"))} → {Of("service", Json.Text(c, "to"))}");
         Add("stage", Json.Items(design?["delivery"]?["pipeline"]?["stages"]), Json.Name);
         Add("operation", Json.Items(document["nodes"]).SelectMany(n => Json.Items(n["spec"]?["operations"])), Json.Name);
         Add("channel", Json.Items(document["nodes"]).SelectMany(n => Json.Items(n["spec"]?["channels"])), Json.Name);
@@ -56,6 +59,9 @@ internal sealed class DocumentNames
         string node = Of("node", Json.Text(endpoint, "nodeId"));
         return Json.Text(endpoint, "channelId") is { } channel ? $"{node} ({Of("channel", channel)})" : node;
     }
+
+    private string ServiceName(JsonObject service) => CloudDesign.Name(
+        Json.Text(service, "name"), [.. Json.Strings(service["nodeIds"]).Select(id => Of("node", id))], Json.Text(service, "customService"), Json.Text(service, "mappingId"));
 
     private string EdgeName(JsonObject edge) =>
         $"{Of("node", Json.Text(edge["source"], "nodeId"))} → {Of("node", Json.Text(edge["target"], "nodeId"))}";

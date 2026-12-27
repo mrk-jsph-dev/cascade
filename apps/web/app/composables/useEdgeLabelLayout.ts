@@ -45,7 +45,9 @@ export function useEdgeLabel(id: () => string, text: () => string, candidates: (
     const key = id()
     if (registered !== undefined && registered !== key) layout.requests.delete(registered)
     registered = key
-    layout.requests.set(key, { id: key, text: text(), candidates: candidates() })
+    // A connection without a label takes no room from the others.
+    if (text()) layout.requests.set(key, { id: key, text: text(), candidates: candidates() })
+    else layout.requests.delete(key)
     layout.next()
   })
   onScopeDispose(() => {

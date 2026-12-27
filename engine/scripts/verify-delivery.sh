@@ -22,6 +22,7 @@ designs=(
   "$repo/packages/model/fixtures/readiness/python-services.cascade.json"
   "$repo/packages/model/fixtures/readiness/java-services.cascade.json"
   "$repo/packages/model/fixtures/readiness/shared-steps.cascade.json"
+  "$repo/packages/model/fixtures/readiness/cloud-azure.cascade.json"
   "$repo/packages/model/fixtures/readiness/aws-services.cascade.json"
   "$repo/packages/model/fixtures/readiness/gcp-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
