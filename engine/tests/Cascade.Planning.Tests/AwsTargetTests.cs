@@ -16,7 +16,7 @@ public sealed class AwsTargetTests
     private static JsonObject Delivery(JsonObject json) => json["design"]!["delivery"]!.AsObject();
 
     private static JsonObject Resource(JsonObject json, string nodeId) =>
-        Delivery(json)["resources"]!.AsArray().First(r => (string?)r!["nodeId"] == nodeId)!.AsObject();
+        Delivery(json)["services"]!.AsArray().First(r => (string?)r!["id"] == nodeId)!.AsObject();
 
     private static JsonObject Technology(JsonObject json, string choice) =>
         json["design"]!["technologies"]!.AsArray().First(t => (string?)t!["choice"] == choice)!.AsObject();
@@ -150,7 +150,8 @@ public sealed class AwsTargetTests
     {
         CatalogSet embedded = CatalogSet.Embedded;
         ProviderMapping mapping = new() { Semantics = "service", MappingId = "example-run", Label = "Example Run", Container = true, Source = "https://example.com/run", VerifiedOn = "2026-12-25" };
-        DeploymentTargetEntry extra = new() { Id = "example", Label = "Example Cloud", Status = SupportStatus.Supported, RequiredTransports = [], Mappings = [mapping] };
+        CloudServiceEntry service = new() { Id = "example-run", Label = "Example Run", Category = "compute", Icon = "service", Runs = ["service"], Container = true, Source = "https://example.com/run", VerifiedOn = "2026-12-25", Note = "Runs containers." };
+        DeploymentTargetEntry extra = new() { Id = "example", Label = "Example Cloud", Status = SupportStatus.Supported, RequiredTransports = [], Mappings = [mapping], Services = [service] };
         CatalogSet With(DeploymentTargetEntry target) => new(embedded.Dependencies, embedded.Providers with { Targets = [.. embedded.Providers.Targets, target] }, embedded.Practices);
         CascadeDocument document = Fixtures.Mutate("aws-services", json => Resource(json, "n-api")["mappingId"] = "example-run");
 
@@ -159,5 +160,10 @@ public sealed class AwsTargetTests
             Assert.Single(HostingFit.Misfits(document, With(extra))).Message);
         Assert.Throws<CatalogFormatException>(() => With(extra with { Mappings = [mapping with { Source = null }] }));
         Assert.Throws<CatalogFormatException>(() => With(extra with { Mappings = [mapping with { VerifiedOn = null }] }));
+        Assert.Throws<CatalogFormatException>(() => With(extra with { Services = null }));
+        foreach (CloudServiceEntry wrong in (CloudServiceEntry[])[service with { Source = "http://example.com/run" }, service with { VerifiedOn = "today" }, service with { Note = " " }, service with { Category = "other" }, service with { Icon = "logo" }, service with { Label = "Another name" }, service with { Runs = null }, service with { Id = "azure-container-apps" }])
+        {
+            Assert.Throws<CatalogFormatException>(() => With(extra with { Services = [wrong] }));
+        }
     }
 }

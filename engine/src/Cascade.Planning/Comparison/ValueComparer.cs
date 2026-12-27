@@ -229,7 +229,7 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
     // same thing. The id is used where that would match two entries.
     private static string KeyOf(string list, IReadOnlyList<JsonObject> old, IReadOnlyList<JsonObject> current)
     {
-        string? natural = list switch { "technologies" => "capability", "patterns" => "pattern", "resources" => "nodeId", _ => null };
+        string? natural = list switch { "technologies" => "capability", "patterns" => "pattern", _ => null };
         return natural is not null && IsUnique(old, natural) && IsUnique(current, natural) ? natural : "id";
     }
 
@@ -245,7 +245,7 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
         "technologies" => ComparisonLabels.Capability(Json.Text(item, "capability")),
         "patterns" => $"{ComparisonLabels.Pattern(Json.Text(item, "pattern"))} pattern",
         "qualityRequirements" => $"{ComparisonLabels.Quality(Json.Text(item, "attribute"))} requirement",
-        "resources" => "Hosting",
+        "services" => "Hosting",
         "steps" => $"Step {StepName(item)}",
         "traffic" => $"Traffic from {names.Of("node", Json.Text(item, "sourceNodeId"))}",
         "faults" => $"{ComparisonLabels.Token("faults", "type", Json.Text(item, "type") ?? string.Empty)} fault",
@@ -265,7 +265,7 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
             "technologies" => ValueText.Decision(item["decision"]),
             "patterns" => Json.Text(item, "purpose"),
             "qualityRequirements" => Json.Text(item, "requirement"),
-            "resources" => text.Of(list, "mappingId", item["mappingId"]) ?? ValueText.Decision(item["decision"]),
+            "services" => text.Of(list, "mappingId", item["mappingId"]) ?? ValueText.Decision(item["decision"]),
             "steps" => Json.Text(item, "command"),
             "traffic" => text.Of(list, "pattern", item["pattern"]),
             "faults" => text.Of(list, "target", item["target"]) ?? text.Of(list, "nodeId", item["nodeId"]) ?? text.Of(list, "edgeId", item["edgeId"]),

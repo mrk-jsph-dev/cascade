@@ -1,69 +1,57 @@
 import type { CascadeDocument, PipelineStage } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import {
-  DELEGATED, NO_HOSTING, PROPOSED, dependencyCandidates, deliveryFrom, draftFrom, draftProblems, normalizeDraft, stageColumns,
+  DELEGATED, PROPOSED, dependencyCandidates, deliveryFrom, draftFrom, draftProblems, normalizeDraft, stageColumns,
 } from '~/studio/deliveryDraft'
 import { expectLoadable, readModelFile } from './helpers'
 
 const fixture = (name: string) => JSON.parse(readModelFile(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
 const stage = (id: string, dependsOn: string[] = []): PipelineStage => ({ id, name: id, kind: 'build', dependsOn, steps: [] })
 
-describe('delivery draft', () => {
-  it.each(['delivery', 'delivery-open'])('round-trips %s unchanged when nothing is edited', (name) => {
-    const doc = fixture(name)
-    const delivery = deliveryFrom(draftFrom(doc.design.delivery, doc), doc)
-    expect(delivery).toEqual(doc.design.delivery)
+describe('pipeline draft', () => {
+  it.each(['delivery', 'delivery-open', 'cloud-azure'])('round-trips %s unchanged when nothing is edited', (name) => {
+    const { delivery } = fixture(name).design
+    expect(deliveryFrom(draftFrom(delivery), delivery)).toEqual(delivery)
   })
 
-  it('keeps proposals as they are and never confirms them', () => {
-    const doc = fixture('delivery-open')
-    const draft = draftFrom(doc.design.delivery, doc)
-    expect(draft.target).toBe(PROPOSED)
-    expect(draft.hosting['n-orders']!.choice).toBe(PROPOSED)
-    const after = deliveryFrom(draft, doc)
-    expect(after.targetDecision.status).toBe('proposed')
-    expect(after.resources.find(r => r.nodeId === 'n-orders')!.decision.status).toBe('proposed')
-  })
-
-  it('records a confirmed choice from the user and drops scaling outside Container Apps', () => {
-    const doc = fixture('delivery-open')
-    const draft = draftFrom(doc.design.delivery, doc)
-    draft.target = 'azure'
-    draft.hosting['n-orders']!.choice = 'azure-container-apps'
-    draft.hosting['n-orders']!.minReplicas = '2'
-    draft.hosting['n-orders']!.maxReplicas = '6'
-    draft.hosting['n-payments-db']!.choice = 'azure-postgresql-flexible'
-    draft.hosting['n-payments-db']!.minReplicas = '1'
-    draft.hosting['n-payments-db']!.maxReplicas = '2'
-    draft.hosting['n-inventory-db']!.choice = NO_HOSTING
+  it('keeps a proposed platform as it is until the user changes it', () => {
+    const { delivery } = fixture('delivery').design
+    delivery.pipeline.platformDecision = { status: 'proposed', source: 'recommendation' }
+    const draft = draftFrom(delivery)
+    expect(draft.platform).toBe(PROPOSED)
+    expect(deliveryFrom(draft, delivery).pipeline.platformDecision).toEqual({ status: 'proposed', source: 'recommendation' })
     draft.platform = DELEGATED
-    const after = deliveryFrom(draft, doc)
-    expect(after.targetDecision).toEqual({ status: 'confirmed', source: 'user' })
-    expect(after.resources.find(r => r.nodeId === 'n-orders')).toMatchObject({ mappingId: 'azure-container-apps', scaling: { minReplicas: 2, maxReplicas: 6 }, decision: { status: 'confirmed' } })
-    expect(after.resources.find(r => r.nodeId === 'n-payments-db')).not.toHaveProperty('scaling')
-    expect(after.resources.some(r => r.nodeId === 'n-inventory-db')).toBe(false)
-    expect(after.pipeline.platformDecision).toEqual({ status: 'delegated' })
+    expect(deliveryFrom(draft, delivery).pipeline).toMatchObject({ platformDecision: { status: 'delegated' } })
+    expect(deliveryFrom(draft, delivery).pipeline).not.toHaveProperty('platform')
+  })
+
+  it('takes what services and stages say about a removed environment with it', () => {
+    const doc = fixture('cloud-azure')
+    const { delivery } = doc.design
+    const used = delivery.services.flatMap(s => s.environments.map(e => e.environmentId))
+    expect(used.length).toBeGreaterThan(0)
+    const draft = draftFrom(delivery)
+    draft.environments = draft.environments.filter(e => e.id !== used[0])
+    for (const stage of draft.stages) if (stage.environmentId === used[0]) delete stage.environmentId
+    const after = deliveryFrom(draft, delivery)
+    expect(after.services.flatMap(s => s.environments.map(e => e.environmentId))).not.toContain(used[0])
+    expect(after.services.map(s => s.id)).toEqual(delivery.services.map(s => s.id))
     expectLoadable({ ...doc, design: { ...doc.design, delivery: after } })
   })
 
-  it('reports names, replica counts and custom commands the schema would reject', () => {
-    const doc = fixture('delivery')
-    const draft = draftFrom(doc.design.delivery, doc)
+  it('reports names and custom commands the schema would reject', () => {
+    const draft = draftFrom(fixture('delivery').design.delivery)
     draft.environments[1]!.name = draft.environments[0]!.name.toUpperCase()
-    draft.hosting['n-api']!.minReplicas = '6'
-    draft.hosting['n-api']!.maxReplicas = '2'
     const run = draft.stages.flatMap(s => s.steps.map(step => ({ s, step }))).find(x => x.step.action === 'run')!
     run.step.command = '  '
-    expect(draftProblems(draft, doc).map(p => [p.key, p.message])).toEqual([
+    expect(draftProblems(draft).map(p => [p.key, p.message])).toEqual([
       [`env:${draft.environments[1]!.id}:name`, 'Another environment already uses this name.'],
-      ['hosting:n-api:replicas', 'The minimum cannot be more than the maximum.'],
       [`step:${run.s.id}:${run.step.id}`, 'Enter the command to run.'],
     ])
   })
 
   it('trims names and commands before applying', () => {
-    const doc = fixture('delivery')
-    const draft = draftFrom(doc.design.delivery, doc)
+    const draft = draftFrom(fixture('delivery').design.delivery)
     draft.stages[0]!.name = '  Build  '
     normalizeDraft(draft)
     expect(draft.stages[0]!.name).toBe('Build')
@@ -84,12 +72,10 @@ describe('pipeline flow', () => {
   })
 })
 
-describe('delivery draft in the dialog', () => {
-  it('converts a reactive draft, as the dialog holds it', async () => {
-    const { reactive } = await import('vue')
-    const doc = fixture('delivery')
-    const draft = reactive(draftFrom(doc.design.delivery, doc))
-    draft.hosting['n-api']!.maxReplicas = '8'
-    expect(deliveryFrom(draft, doc).resources.find(r => r.nodeId === 'n-api')!.scaling).toEqual({ minReplicas: 1, maxReplicas: 8 })
-  })
+it('converts a reactive draft, as the dialog holds it', async () => {
+  const { reactive } = await import('vue')
+  const { delivery } = fixture('delivery').design
+  const draft = reactive(draftFrom(delivery))
+  draft.stages[0]!.name = 'Compile'
+  expect(deliveryFrom(draft, delivery).pipeline.stages[0]!.name).toBe('Compile')
 })

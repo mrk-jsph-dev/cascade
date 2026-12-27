@@ -91,7 +91,8 @@ const edges = computed<LabFlowEdge[]>(() => {
   const s = buffer ? Math.min(second.value, buffer.secondsReceived - 1) : 0
   return baseEdges.value.map((edge, e): LabFlowEdge => {
     const data: LabEdgeData = {
-      kind: edge.data!.kind,
+      // The simulator draws the architecture's own connections, never a cloud page's.
+      kind: edge.data!.kind as LabEdgeData['kind'],
       label: edge.data!.label,
       count: active ? buffer.edge(s, e, EdgeField.Count) : 0,
       errors: active ? buffer.edge(s, e, EdgeField.Errors) : 0,

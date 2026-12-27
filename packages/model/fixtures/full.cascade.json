@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "fixture-full",
   "name": "Full fixture — every variant",
   "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",
@@ -1008,7 +1008,8 @@
         "status": "unresolved"
       },
       "environments": [],
-      "resources": [],
+      "services": [],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

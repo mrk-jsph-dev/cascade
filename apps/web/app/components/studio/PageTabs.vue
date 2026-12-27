@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MAX_PAGES, type PageKind } from '@cascade/model'
-import { ChevronDown, Copy, Files, FileText, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Files, FileText, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
@@ -13,8 +13,8 @@ const PageRenameDialog = lazyDialog('Rename page', () => import('./PageRenameDia
 
 /**
  * The project's pages, along the bottom of the canvas. Pages are views of the one architecture:
- * each shows some of its components (and its own shapes and notes), and a planning page shows
- * shapes and notes only. Tabs follow the tabs pattern: one tab stop, arrow keys, Home and End move
+ * each shows some of its components (and its own shapes and notes), a cloud page shows its cloud
+ * services, and a planning page shows shapes and notes only. Tabs follow the tabs pattern: one tab stop, arrow keys, Home and End move
  * between pages and show them. Double-click (or F2 on a tab) renames; a tab can be dragged to
  * reorder, or moved from its menu. `compact` shows a single page menu instead, for narrow screens.
  */
@@ -31,6 +31,8 @@ const addReason = computed(() => editReason.value ?? (pages.value.length >= MAX_
 const deleteReason = computed(() => editReason.value ?? (pages.value.length === 1 ? 'A project keeps at least one page.' : undefined))
 
 const tabs = ref<HTMLElement[]>([])
+/** Named beside the page, for the kinds that are not the architecture. */
+const KIND_NAME: Partial<Record<PageKind, string>> = { planning: 'Planning', cloud: 'Cloud' }
 
 /**
  * Tabs shrink to an ellipsis (each keeps at least 56 px) before the strip scrolls, so a name is
@@ -121,7 +123,7 @@ function move(id: string, by: number): void {
 function remove(id: string): void {
   const page = pages.value.find(p => p.id === id)
   if (!page || !studio.execute(deletePage(id))) return
-  const message = `Deleted page ${page.name}. Its components stay in the project.`
+  const message = `Deleted page ${page.name}. Its ${page.kind === 'cloud' ? 'services' : 'components'} stay in the project.`
   emit('announce', message)
   toast(message, { action: { label: 'Undo', onClick: () => void studio.travel('undo') } })
 }
@@ -242,9 +244,9 @@ function saveCompactName(name: string): void {
         >
           <span class="truncate">{{ page.name }}</span>
           <span
-            v-if="page.kind === 'planning'"
+            v-if="KIND_NAME[page.kind]"
             class="ml-auto text-2xs text-text-muted"
-          >Planning</span>
+          >{{ KIND_NAME[page.kind] }}</span>
         </DropdownMenuRadioItem>
       </DropdownMenuRadioGroup>
       <DropdownMenuSeparator />
@@ -262,6 +264,14 @@ function saveCompactName(name: string): void {
       >
         <FileText aria-hidden="true" /> <MenuItemText :reason="addReason">
           Add planning page
+        </MenuItemText>
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        :disabled="!!addReason"
+        @select="add('cloud')"
+      >
+        <Cloud aria-hidden="true" /> <MenuItemText :reason="addReason">
+          Add cloud page
         </MenuItemText>
       </DropdownMenuItem>
       <template v-if="activePage">
@@ -331,7 +341,7 @@ function saveCompactName(name: string): void {
           type="button"
           role="tab"
           :data-page-id="page.id"
-          :aria-label="page.kind === 'planning' ? `${page.name}, planning page` : undefined"
+          :aria-label="KIND_NAME[page.kind] ? `${page.name}, ${KIND_NAME[page.kind]!.toLowerCase()} page` : undefined"
           :aria-selected="page.id === activeId"
           :aria-controls="props.controls"
           :tabindex="page.id === activeId ? 0 : -1"
@@ -346,8 +356,9 @@ function saveCompactName(name: string): void {
           @dragover="onDragOver($event, index)"
           @dragend="dropBefore = null"
         >
-          <FileText
-            v-if="page.kind === 'planning'"
+          <component
+            :is="page.kind === 'cloud' ? Cloud : FileText"
+            v-if="KIND_NAME[page.kind]"
             class="size-3.5 shrink-0"
             aria-hidden="true"
           />
@@ -443,6 +454,9 @@ function saveCompactName(name: string): void {
         </DropdownMenuItem>
         <DropdownMenuItem @select="add('planning')">
           <FileText aria-hidden="true" /> Planning page
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="add('cloud')">
+          <Cloud aria-hidden="true" /> Cloud page
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

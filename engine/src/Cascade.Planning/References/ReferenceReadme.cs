@@ -114,6 +114,11 @@ internal static class ReferenceReadme
                 .Bullet("Role assignments for the container apps' managed identities, and registry credentials for private images.");
         }
 
+        if (infrastructure)
+        {
+            WriteLeftOut(md, document);
+        }
+
         md.Bullet("Application settings, connection strings and secrets for the components.");
         if (document.Nodes.Any(PlanDocuments.IsAi))
         {
@@ -143,6 +148,26 @@ internal static class ReferenceReadme
         }
 
         return md.ToString();
+    }
+
+    // What the cloud design records and the template does not describe.
+    private static void WriteLeftOut(M md, CascadeDocument document)
+    {
+        CloudService[] left = [.. document.Design.Delivery.Services.Where(s => s.NodeIds.Count == 0)];
+        if (left.Length > 0)
+        {
+            md.Bullet($"Cloud services that run no component of the design: {string.Join(", ", left.Select(s => M.Text(CloudDesign.Name(document, s))))}. The template does not create them.");
+        }
+
+        if (document.Design.Delivery.Connections.Count > 0)
+        {
+            md.Bullet("The connections between cloud services.");
+        }
+
+        if (document.Design.Delivery.Services.Any(s => s.Environments.Count > 0))
+        {
+            md.Bullet("What differs per environment. The template is the same for each one.");
+        }
     }
 
     // The shared steps run a tool's usual commands, which work only when the repository is laid out for them.

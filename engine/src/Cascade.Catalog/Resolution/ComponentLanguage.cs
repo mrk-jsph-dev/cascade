@@ -56,7 +56,7 @@ public static class ComponentLanguage
             }
         }
 
-        foreach (HostingResource resource in document.Design.Delivery.Resources.Where(r => r.NodeId == node.Id))
+        foreach (HostingResource resource in HostingResource.Of(document.Design.Delivery).Where(r => r.NodeId == node.Id))
         {
             if (HostingOf(resource, catalog)?.Languages is { Count: 1 } languages)
             {

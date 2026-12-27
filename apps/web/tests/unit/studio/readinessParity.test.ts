@@ -16,7 +16,7 @@ interface Expectation {
   level: string
   delegated: number
   contradictions: number
-  open: Array<{ key: string, state: string, target?: { nodeId?: string, edgeId?: string } }>
+  open: Array<{ key: string, state: string, target?: { nodeId?: string, edgeId?: string, serviceId?: string } }>
 }
 
 const require = createRequire(import.meta.url)

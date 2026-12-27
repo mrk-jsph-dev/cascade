@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import { Label } from '~/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
 import type { SelectOption } from './SelectField.vue'
@@ -9,6 +9,9 @@ const props = defineProps<{ label: string, options: readonly SelectOption[], dis
 const model = defineModel<string>({ required: true })
 const id = useId()
 const helpId = useId()
+// The select keeps an option's text from when it was mounted, so a label that changes later (the
+// catalog arrives, something is renamed) has to be given to the trigger directly.
+const shown = computed(() => props.options.find(o => o.value === model.value)?.label)
 </script>
 
 <template>
@@ -23,7 +26,11 @@ const helpId = useId()
         class="w-full"
         :aria-describedby="props.help ? helpId : undefined"
       >
-        <SelectValue :placeholder="props.placeholder" />
+        <SelectValue :placeholder="props.placeholder">
+          <template v-if="shown">
+            {{ shown }}
+          </template>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem

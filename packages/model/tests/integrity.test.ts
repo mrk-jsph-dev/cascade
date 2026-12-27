@@ -133,18 +133,65 @@ describe('delivery integrity', () => {
     ])
   })
 
-  it('resolves hosting to existing components, once each, with ordered replica bounds', () => {
+  it('runs each existing component on one service at most, with ordered replica bounds', () => {
     expect(after((doc) => {
-      const [first, second] = doc.design.delivery.resources
-      first!.nodeId = 'n-missing'
-      second!.nodeId = 'n-delivery'
-      second!.scaling = { minReplicas: 4, maxReplicas: 2 }
-      doc.design.delivery.resources[3]!.decision = { status: 'unresolved' }
+      const { services } = doc.design.delivery
+      services[0]!.nodeIds = ['n-missing']
+      services[1]!.nodeIds = ['n-delivery']
+      services[1]!.scaling = { minReplicas: 4, maxReplicas: 2 }
+      services[3]!.decision = { status: 'unresolved' }
     })).toEqual([
-      '/design/delivery/resources/0/nodeId: Node "n-missing" does not exist.',
-      '/design/delivery/resources/1/scaling: The minimum replica count is above the maximum.',
-      '/design/delivery/resources/2/nodeId: Node "n-delivery" has more than one hosting entry.',
-      '/design/delivery/resources/3/decision/status: A unresolved decision cannot have a value.',
+      '/design/delivery/services/0/nodeIds/0: Node "n-missing" does not exist.',
+      '/design/delivery/services/1/scaling: The minimum replica count is above the maximum.',
+      '/design/delivery/services/2/nodeIds/0: Node "n-delivery" runs on more than one service.',
+      '/design/delivery/services/3/decision/status: A unresolved decision cannot have a value.',
+    ])
+  })
+
+  it('accepts a service of the user\'s own that runs nothing, and connections between services', async () => {
+    const doc = delivery()
+    const cloud = doc.design.delivery
+    cloud.services.push({ id: 's-dns', name: 'DNS', customService: 'Our DNS provider', decision: { status: 'confirmed', source: 'user' }, nodeIds: [], notes: 'Kept as it is.', environments: [{ environmentId: 'env-prod', used: true, size: 'Two zones' }] })
+    cloud.connections.push({ id: 'c-1', from: 's-dns', to: cloud.services[0]!.id, label: 'names' })
+    doc.pages.push({ id: 'cloud', name: 'Cloud', kind: 'cloud', layout: { nodes: [], services: [{ serviceId: 's-dns', x: 0, y: 0 }], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [
+      { id: 'a1', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }], text: '', start: { kind: 'service', id: 's-dns' } },
+    ] })
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('reports services, connections and cloud pages that do not fit together', () => {
+    expect(after((doc) => {
+      const cloud = doc.design.delivery
+      cloud.services.push({ id: 's-x', mappingId: 'azure-service-bus', customService: 'Mine', decision: { status: 'confirmed', source: 'user' }, nodeIds: [], groupId: 'g-missing', environments: [
+        { environmentId: 'env-missing', used: false }, { environmentId: 'env-prod', used: true, scaling: { minReplicas: 3, maxReplicas: 1 } }, { environmentId: 'env-prod', used: true },
+      ] })
+      const s = cloud.services.length - 1
+      expect(s).toBeGreaterThan(0)
+      cloud.connections.push({ id: 'c-1', from: 's-x', to: 's-x' }, { id: 'c-1', from: 's-gone', to: 's-x' })
+      const layout = { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }
+      doc.pages.push(
+        { id: 'p-1', name: 'One', kind: 'cloud', layout: { ...layout, nodes: [{ nodeId: 'n-delivery', x: 0, y: 0 }], services: [{ serviceId: 's-x', x: 0, y: 0 }, { serviceId: 's-x', x: 1, y: 1 }, { serviceId: 's-gone', x: 0, y: 0 }] }, annotations: [
+          { id: 'a1', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }], text: '', start: { kind: 'service', id: 's-other' } },
+        ] },
+        { id: 'p-2', name: 'Two', kind: 'cloud', layout, annotations: [] },
+        { id: 'p-3', name: 'Three', kind: 'architecture', layout: { ...layout, services: [] }, annotations: [] },
+      )
+    }).map(issue => issue.replace(/delivery\/services\/\d+\//, 'delivery/services/N/').replace(/^\/pages\/\d+/, '/pages/N')).sort((a, b) => Number(a.startsWith('/pages')) - Number(b.startsWith('/pages')))).toEqual([
+      '/design/delivery/services/N/customService: A service is either from the catalog or your own, not both.',
+      '/design/delivery/services/N/groupId: Group "g-missing" does not exist.',
+      '/design/delivery/services/N/environments/0/environmentId: Environment "env-missing" does not exist.',
+      '/design/delivery/services/N/environments/1/scaling: The minimum replica count is above the maximum.',
+      '/design/delivery/services/N/environments/2/environmentId: Environment "env-prod" is listed twice.',
+      '/design/delivery/connections/1/id: Duplicate cloud connection id "c-1".',
+      '/design/delivery/connections/0/to: A service cannot connect to itself.',
+      '/design/delivery/connections/1/from: Cloud service "s-gone" does not exist.',
+      '/pages/N/layout/nodes: A cloud page holds cloud services, not components.',
+      '/pages/N/layout/services/1/serviceId: Cloud service "s-x" is positioned twice.',
+      '/pages/N/layout/services/2/serviceId: Cloud service "s-gone" does not exist.',
+      '/pages/N/annotations/0/start: Cloud service "s-other" is not on this page.',
+      '/pages/N/layout/services: A cloud page needs a list of services.',
+      '/pages/N/layout/services: Only a cloud page places cloud services.',
     ])
   })
 

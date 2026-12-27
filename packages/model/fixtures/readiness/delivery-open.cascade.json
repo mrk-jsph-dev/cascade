@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "01JFDELIVERYOPEN0000000000",
   "name": "Delivery with open decisions",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
@@ -912,45 +912,66 @@
           "approval": "none"
         }
       ],
-      "resources": [
+      "services": [
         {
-          "nodeId": "n-gateway",
+          "id": "n-gateway",
           "mappingId": "azure-container-apps-yarp",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
-          "ingress": "external"
+          "nodeIds": [
+            "n-gateway"
+          ],
+          "ingress": "external",
+          "environments": []
         },
         {
-          "nodeId": "n-orders",
+          "id": "n-orders",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "proposed",
             "source": "recommendation"
-          }
+          },
+          "nodeIds": [
+            "n-orders"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-orders-cache",
+          "id": "n-orders-cache",
           "mappingId": "azure-managed-redis",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-orders-cache"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-payments-db",
+          "id": "n-payments-db",
           "decision": {
             "status": "unresolved"
-          }
+          },
+          "nodeIds": [
+            "n-payments-db"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-inventory-db",
+          "id": "n-inventory-db",
           "decision": {
             "status": "delegated"
-          }
+          },
+          "nodeIds": [
+            "n-inventory-db"
+          ],
+          "environments": []
         }
       ],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

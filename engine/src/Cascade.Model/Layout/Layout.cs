@@ -6,6 +6,9 @@ public sealed record Layout
     /// <summary>Node positions.</summary>
     public required IReadOnlyList<NodePosition> Nodes { get; init; }
 
+    /// <summary>Cloud service positions; present on cloud pages only.</summary>
+    public IReadOnlyList<ServicePosition>? Services { get; init; }
+
     /// <summary>Group rectangles.</summary>
     public required IReadOnlyList<GroupBounds> Groups { get; init; }
 

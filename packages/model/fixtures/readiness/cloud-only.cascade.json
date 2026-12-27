@@ -1,0 +1,135 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 6,
+  "id": "fixture-cloud-only",
+  "name": "Cloud only",
+  "description": "",
+  "style": null,
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [],
+  "edges": [],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "p-cloud",
+      "name": "Cloud",
+      "kind": "cloud",
+      "layout": {
+        "nodes": [],
+        "services": [
+          {
+            "serviceId": "s-fn",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "serviceId": "s-queue",
+            "x": 360,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "environments": [],
+      "services": [
+        {
+          "id": "s-fn",
+          "mappingId": "aws-lambda",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "environments": []
+        },
+        {
+          "id": "s-queue",
+          "name": "Work queue",
+          "mappingId": "amazon-sqs",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "environments": []
+        }
+      ],
+      "connections": [
+        {
+          "id": "k-1",
+          "from": "s-fn",
+          "to": "s-queue",
+          "label": "sends work"
+        }
+      ],
+      "pipeline": {
+        "platformDecision": {
+          "status": "delegated"
+        },
+        "stages": []
+      },
+      "target": "aws"
+    }
+  }
+}

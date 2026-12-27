@@ -3,7 +3,7 @@
 // without loading the code that enforces it.
 
 /** Current document schema version. Older versions are migrated on open and import. */
-export const CURRENT_SCHEMA_VERSION = 5
+export const CURRENT_SCHEMA_VERSION = 6
 
 /** Value of the `format` field that identifies a Cascade document. */
 export const DOCUMENT_FORMAT = 'cascade.architecture'
@@ -35,6 +35,8 @@ export const MAX_GROUPS = 50
 export const MAX_CONTRACTS = 200
 export const MAX_SCENARIOS = 20
 export const MAX_PAGES = 20
+export const MAX_SERVICES = 100
+export const MAX_CLOUD_CONNECTIONS = 300
 export const MAX_ANNOTATIONS_PER_PAGE = 200
 
 /** Maximum number of integrity issues reported for one document. */

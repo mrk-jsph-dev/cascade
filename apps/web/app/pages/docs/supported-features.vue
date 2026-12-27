@@ -85,7 +85,7 @@
     <ul>
       <li>
         Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, for
-        each architecture page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
+        each architecture or cloud page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
         you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
       </li>
@@ -102,11 +102,11 @@
       <li>Each recorded architecture decision becomes one Markdown record in a <code>decisions/</code> folder, numbered in the order the design lists them.</li>
     </ul>
 
-    <h3>Deployment and pipeline</h3>
+    <h3>Cloud design and Pipeline</h3>
     <ul>
       <li>
-        Deployment and pipeline records where components run on Azure, AWS or Google Cloud, the environments and
-        the GitHub Actions stages. The plan package can then include a workflow reference file to
+        A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how
+        they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include a workflow reference file to
         adapt, and for Azure a Bicep one; Cascade does not deploy or run them.
       </li>
       <li>
@@ -116,8 +116,19 @@
         what each tool expects. For anything else, add your own command as a custom step.
       </li>
       <li>
-        It opens from the project menu. Hosting choices are the Azure, AWS or Google Cloud
-        services in the catalog. Each choice can be decided, left open or left to the coding agent.
+        Both open from the project menu, and a new project can start with a cloud page. A cloud
+        design does not need an architecture.
+      </li>
+      <li>
+        A design has one main cloud. Its services come from the catalog, which covers common ones
+        and not every service the provider offers. Any other service can be added in your own
+        words; the plan marks it as your choice, not checked against the catalog. Each choice can
+        be decided, left open or left to the coding agent.
+      </li>
+      <li>
+        A service can run several components, or none, such as a network or a secret store. It can
+        have notes, and for each environment whether it is used and its size in your own words.
+        Cascade does not check sizes or prices.
       </li>
       <li>
         For AWS and Google Cloud, the catalog has a service for each kind of component except mobile
@@ -131,14 +142,16 @@
         Service Bus client for each language.
       </li>
       <li>
-        Choosing another cloud suggests a matching service for each component. A suggestion
-        counts as decided only after you confirm it. A component without a match is named.
+        Cascade can suggest a service for each component, and suggests matches again when you choose
+        another cloud. A suggestion counts as decided only after you confirm it. A component without
+        a match is named, and services named in your own words stay.
       </li>
       <li>
         The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
         Two optional references can be added to it: a Bicep template and a GitHub Actions workflow,
-        when the design supports them. The template needs Azure, and every hosted service must be
-        one it covers. They are examples to adapt:
+        when the design supports them. The template needs Azure, and every component must run on a service
+        it covers, one component per service. It leaves out services that run no component; its
+        README lists them. They are examples to adapt:
         Cascade's own tests build and lint representative examples with Bicep and actionlint, but
         Cascade has never deployed or run them. Check yours with the tools listed in their README.
       </li>
@@ -173,15 +186,15 @@
           <td>Not in the catalog. Technology choices for services, workers and gateways cover .NET, Node.js, Python and Java only.</td>
         </tr>
         <tr>
-          <td>Serverless hosting (for example Azure Functions)</td>
+          <td>Infrastructure reference for serverless functions</td>
           <td>
-            Not available for Azure in Deployment and pipeline. A function can record Azure Functions
-            as its hosting choice in the plan. A function can run on AWS Lambda for AWS, and on Cloud Run functions for Google Cloud.
+            Recorded in the plan: Azure Functions, AWS Lambda or Cloud Run functions. The optional
+            Bicep template does not cover Azure Functions; it stays disabled with the reason.
           </td>
         </tr>
         <tr>
-          <td>Deployment designs for other clouds, and pipelines on other platforms</td>
-          <td>Not available. Deployment and pipeline supports Azure, AWS, Google Cloud and GitHub Actions only.</td>
+          <td>Services of other clouds, and pipelines on other platforms</td>
+          <td>The catalog covers Azure, AWS and Google Cloud only; name anything else in your own words. Pipeline supports GitHub Actions only.</td>
         </tr>
         <tr>
           <td>Infrastructure files and a ready-made deploy step for AWS and Google Cloud</td>

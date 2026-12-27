@@ -59,7 +59,7 @@ export async function showView(page: Page, view: 'Canvas' | 'Outline'): Promise<
   await expect(button).toBeFocused()
 }
 
-/** Opens an entry of the Design page's project menu, such as Deployment and pipeline, Settings or Export project. */
+/** Opens an entry of the Design page's project menu, such as Pipeline, Settings or Export project. */
 export async function fromMore(page: Page, name: string): Promise<void> {
   await page.getByTestId('project-menu').click()
   await page.getByRole('menuitem', { name }).click()
@@ -87,4 +87,23 @@ export async function openLibrary(page: Page): Promise<void> {
  */
 export async function settled(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle')
+}
+
+/** Opens the cloud design from the project menu: its page, or a new one. */
+export async function openCloud(page: Page): Promise<void> {
+  await fromMore(page, 'Cloud design')
+  await expect(page.getByTestId('cloud-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
+}
+
+/** A card on the canvas: a component's, or on a cloud page a service's. */
+export const card = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch').filter({ has: page.getByText(name, { exact: true }) }).first()
+
+/** Chooses the main cloud in the cloud page's Details, with nothing selected. */
+export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
+  const details = await openSidebar(page, 'Details')
+  const select = details.getByRole('combobox', { name: 'Main cloud' })
+  await select.click()
+  await page.getByRole('option', { name: cloud, exact: true }).click()
+  await expect(select).toHaveText(cloud)
+  return details
 }

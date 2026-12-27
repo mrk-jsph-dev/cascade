@@ -14,6 +14,15 @@ const dockHost = useTemplateRef<HTMLElement>('dockHost')
 const drawerHost = useTemplateRef<HTMLElement>('drawerHost')
 // Move one editor between hosts so uncommitted fields survive drawer closure and resize.
 const host = computed(() => props.docked ? dockHost.value : drawerHost.value)
+/**
+ * A closed drawer hands focus back only when its closing animation ends. Someone who has moved on
+ * by then, to a menu for example, keeps the focus they have.
+ */
+function onDrawerClosed(event: Event): void {
+  event.preventDefault()
+  const active = document.activeElement
+  if (!active || active === document.body || (event.target as Element).contains(active)) emit('restoreFocus')
+}
 // A docked panel starts 82 px down (16 px under them), below the project and page-action groups floating over the
 // top of the editor.
 </script>
@@ -40,7 +49,7 @@ const host = computed(() => props.docked ? dockHost.value : drawerHost.value)
       class="w-[min(26rem,92vw)] gap-0 border-line bg-panel p-0 [&>[data-slot=sheet-close]]:hidden"
       data-page-shortcuts
       @open-auto-focus.prevent="emit('activated')"
-      @close-auto-focus.prevent="emit('restoreFocus')"
+      @close-auto-focus="onDrawerClosed"
     >
       <SheetTitle class="sr-only">
         {{ label }}

@@ -6,19 +6,24 @@ import { isServiceLike, layoutOf, operationsOf, pruneDangling, setPositions, slu
 
 export type Placement = 'align-x' | 'align-y' | 'distribute-x' | 'distribute-y'
 
-export function arrangeComponents(doc: CascadeDocument, nodeIds: readonly string[], placement: Placement, pageId?: string): Command {
-  const selected = new Set(nodeIds)
+/** The cards in a line: aligned to the first one, or spread evenly between the outer two. */
+export function arrangedPositions<T extends { x: number, y: number }>(cards: readonly T[], placement: Placement): T[] {
   const axis = placement.endsWith('x') ? 'x' : 'y'
-  const positions = layoutOf(doc, pageId).nodes.filter(position => selected.has(position.nodeId))
-    .sort((a, b) => a[axis] - b[axis])
+  const positions = [...cards].sort((a, b) => a[axis] - b[axis])
   const first = positions[0]
-  if (!first) return moveNodes([])
+  if (!first) return []
   const distribute = placement.startsWith('distribute')
   const distance = positions.at(-1)![axis] - first[axis]
   const interval = distribute && positions.length > 1 ? distance / (positions.length - 1) : 0
+  return positions.map((position, index) => ({ ...position, [axis]: first[axis] + index * interval }))
+}
+
+export function arrangeComponents(doc: CascadeDocument, nodeIds: readonly string[], placement: Placement, pageId?: string): Command {
+  const selected = new Set(nodeIds)
+  const positions = layoutOf(doc, pageId).nodes.filter(position => selected.has(position.nodeId))
   return {
-    ...moveNodes(positions.map((position, index) => ({ ...position, [axis]: first[axis] + index * interval })), pageId),
-    label: distribute ? 'Distribute components' : 'Align components',
+    ...moveNodes(arrangedPositions(positions, placement), pageId),
+    label: placement.startsWith('distribute') ? 'Distribute components' : 'Align components',
   }
 }
 

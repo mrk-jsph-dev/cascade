@@ -57,7 +57,8 @@ export function createEmptyDelivery(): Delivery {
   return {
     targetDecision: { status: 'unresolved' },
     environments: [],
-    resources: [],
+    services: [],
+    connections: [],
     pipeline: { platformDecision: { status: 'unresolved' }, stages: [] },
   }
 }
@@ -69,7 +70,7 @@ function styleDecisionFor(style: ArchitectureStyle | null): Decision {
 
 /** An empty page: no components placed, no annotations, the default viewport. */
 export function createPage(id: string, name: string, kind: PageKind): Page {
-  return { id, name, kind, layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
+  return { id, name, kind, layout: { nodes: [], ...(kind === 'cloud' ? { services: [] } : {}), groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
 }
 
 export function timestamp(date: Date): string {
