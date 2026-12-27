@@ -1,20 +1,27 @@
 namespace Cascade.Model;
 
-/// <summary>How one component is hosted on the deployment target.</summary>
-public sealed record HostingResource
+/// <summary>One component on the cloud service that runs it: a view of the design, never stored.</summary>
+/// <param name="ServiceIndex">Index of the service in <see cref="Delivery.Services"/>.</param>
+/// <param name="NodeId">The component.</param>
+/// <param name="Service">The service that runs it.</param>
+public sealed record HostingResource(int ServiceIndex, string NodeId, CloudService Service)
 {
-    /// <summary>The hosted component.</summary>
-    public required string NodeId { get; init; }
+    /// <summary>The catalog service, when the design names one.</summary>
+    public string? MappingId => Service.MappingId;
 
-    /// <summary>Mapping of the target in the provider catalog; present exactly when the decision is confirmed or proposed.</summary>
-    public string? MappingId { get; init; }
-
-    /// <summary>Provenance of the mapping.</summary>
-    public required Decision Decision { get; init; }
+    /// <summary>Provenance of the service choice.</summary>
+    public Decision Decision => Service.Decision;
 
     /// <summary>Replica bounds, for container hosting.</summary>
-    public HostingScaling? Scaling { get; init; }
+    public HostingScaling? Scaling => Service.Scaling;
 
     /// <summary>HTTP reachability, for container hosting.</summary>
-    public IngressExposure? Ingress { get; init; }
+    public IngressExposure? Ingress => Service.Ingress;
+
+    /// <summary>Every component that runs on a service of <paramref name="delivery"/>, in service order.</summary>
+    public static IReadOnlyList<HostingResource> Of(Delivery delivery)
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        return [.. delivery.Services.SelectMany((service, s) => service.NodeIds.Select(id => new HostingResource(s, id, service)))];
+    }
 }

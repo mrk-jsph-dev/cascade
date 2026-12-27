@@ -18,6 +18,7 @@ public static class TechnologyFit
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(catalog);
+        IReadOnlyList<HostingResource> hosting = HostingResource.Of(document.Design.Delivery);
         var misfits = new List<TechnologyMisfit>();
         for (int n = 0; n < document.Nodes.Count; n++)
         {
@@ -54,13 +55,12 @@ public static class TechnologyFit
                 }
             }
 
-            for (int r = 0; r < document.Design.Delivery.Resources.Count; r++)
+            foreach (HostingResource resource in hosting)
             {
-                HostingResource resource = document.Design.Delivery.Resources[r];
                 if (language is not null && resource.NodeId == node.Id && ComponentLanguage.HostingOf(resource, catalog) is { Languages: { } languages } mapping
                     && !languages.Contains(language, StringComparer.Ordinal))
                 {
-                    misfits.Add(new(n, null, r, WrongLanguage(mapping.Label, languages[0], name, language, catalog)));
+                    misfits.Add(new(n, null, resource.ServiceIndex, WrongLanguage(mapping.Label, languages[0], name, language, catalog)));
                 }
             }
         }

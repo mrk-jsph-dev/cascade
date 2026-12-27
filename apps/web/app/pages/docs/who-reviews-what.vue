@@ -77,15 +77,15 @@
             Exposure of endpoints, identities and permissions in the reference template and
             workflow, and package versions and advisories at the time of implementation.
           </td>
-          <td>Deployment and pipeline, and the exported reference files</td>
+          <td>The cloud design, Pipeline and the exported reference files</td>
         </tr>
         <tr>
           <td>Operations</td>
           <td>
-            Hosting choices, scaling, environments and approvals, and how the system will actually
+            Cloud services, scaling, environments and approvals, and how the system will actually
             be deployed. The reference files are examples and must be adapted before use.
           </td>
-          <td>Deployment and pipeline</td>
+          <td>The cloud design and Pipeline</td>
         </tr>
       </tbody>
     </table>

@@ -148,6 +148,25 @@ export interface DependencyCatalog {
   images: Array<{ id: string, image: string, tag: string, license: string, purpose: string }>
 }
 
+export type CloudServiceCategory = 'compute' | 'data' | 'messaging' | 'network' | 'security' | 'ai' | 'monitoring'
+
+/** One service of a cloud, as the Cloud page's palette offers it. */
+export interface CloudServiceEntry {
+  id: string
+  label: string
+  category: CloudServiceCategory
+  /** A component kind whose icon it is drawn with, or one of the plain icons (globe, lock, chart). */
+  icon: string
+  /** The kinds of component it runs, keyed as hosting mappings are; absent when it runs none. */
+  runs?: string[]
+  container?: boolean
+  /** A way of running a service rather than a service of its own: valid, but not in the palette. */
+  hidden?: boolean
+  source: string
+  verifiedOn: string
+  note?: string
+}
+
 export interface DeploymentTargetEntry {
   id: string
   label: string
@@ -159,6 +178,8 @@ export interface DeploymentTargetEntry {
   deploySteps?: string[]
   requiredTransports: string[]
   mappings: HostingMapping[]
+  /** The cloud's services; only clouds have them. */
+  services?: CloudServiceEntry[]
 }
 
 export interface Practice {

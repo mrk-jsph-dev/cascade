@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "generated-31",
   "name": "Generated 31 <script>alert(1)</script>",
   "description": "Pipe | and \\ backslash",
@@ -654,7 +654,8 @@
         "status": "unresolved"
       },
       "environments": [],
-      "resources": [],
+      "services": [],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

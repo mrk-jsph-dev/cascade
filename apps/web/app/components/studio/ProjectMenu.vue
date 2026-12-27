@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, History, Link, Pencil } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, GitBranch, History, Link, Pencil } from '@lucide/vue'
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
@@ -21,8 +21,10 @@ const props = defineProps<{
   copyReason?: string
   /** Why Version history is unavailable, if it is. */
   historyReason?: string
+  /** Why the cloud design cannot be opened, if it cannot. */
+  cloudReason?: string
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], delivery: [], history: [] }>()
+const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], cloud: [], pipeline: [], history: [] }>()
 
 const hintId = useId()
 const errorId = useId()
@@ -177,10 +179,21 @@ function onCloseAutoFocus(event: Event): void {
           >{{ props.copyReason }}</span></span>
         </DropdownMenuItem>
         <DropdownMenuItem
-          data-testid="menu-delivery"
-          @select="emit('delivery')"
+          :disabled="!!props.cloudReason"
+          data-testid="menu-cloud"
+          @select="emit('cloud')"
         >
-          <Cloud aria-hidden="true" /> Deployment and pipeline
+          <Cloud aria-hidden="true" />
+          <span>Cloud design<span
+            v-if="props.cloudReason"
+            class="block text-2xs text-text-muted"
+          >{{ props.cloudReason }}</span></span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-testid="menu-pipeline"
+          @select="emit('pipeline')"
+        >
+          <GitBranch aria-hidden="true" /> Pipeline
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!props.historyReason"

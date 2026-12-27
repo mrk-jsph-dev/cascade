@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, openSidebar, settleToasts } from './helpers'
+import { card, importDocument, openCloud, openSidebar, settleToasts } from './helpers'
 
 // Choosing Node.js for services, workers and gateways: options follow the language, switching clears
 // what does not fit in one undoable step, and misfits in imported designs are reported.
@@ -88,17 +88,16 @@ test('a Node.js gateway is never offered YARP, and its hosting follows', async (
   await expect(page.getByText('Hosting changed from YARP on Container Apps to Container Apps.')).toBeVisible()
   expect(await optionsOf(page, panel, 'api-communication')).toEqual(['fastify-http-proxy', 'http-proxy-middleware'])
 
-  await fromMore(page, 'Deployment and pipeline')
-  const dialog = page.getByRole('dialog', { name: 'Deployment and pipeline' })
-  await expect(dialog).toBeVisible()
-  await expect(dialog).not.toContainText('YARP')
+  await openCloud(page)
+  await expect(card(page, 'API Gateway')).toContainText('Container Apps')
+  await expect(card(page, 'API Gateway')).not.toContainText('YARP')
 })
 
 test('a library without support for the connected database is disabled with the reason', async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const doc = read('node-services')
   for (const node of doc.nodes) if (node.kind === 'database') node.spec.family = 'sqlserver'
-  doc.design.delivery.resources = []
+  doc.design.delivery.services = []
   await importDocument(page, doc)
   const panel = await openTechnology(page, 'Notification API')
   await row(panel, 'data-access').click()
@@ -125,17 +124,16 @@ test('stored hosting that does not fit stays selected and named, and a long unkn
   const doc = read('node-services')
   const gateway = doc.nodes.find((n: { kind: string }) => n.kind === 'gateway')
   const service = doc.nodes.find((n: { kind: string }) => n.kind === 'service')
-  const hosting = (id: string) => doc.design.delivery.resources.find((r: { nodeId: string }) => r.nodeId === id)
+  const hosting = (id: string) => doc.design.delivery.services.find((s: { nodeIds: string[] }) => s.nodeIds.includes(id))
   hosting(gateway.id).mappingId = 'azure-container-apps-yarp'
   hosting(service.id).mappingId = `azure-${'unknown-'.repeat(4)}service`
   await importDocument(page, doc)
-  await fromMore(page, 'Deployment and pipeline')
-  const dialog = page.getByRole('dialog', { name: 'Deployment and pipeline' })
-  const panel = dialog.locator('aside').first()
-  await dialog.getByRole('button', { name: new RegExp(gateway.name) }).first().click()
-  await expect(panel.getByRole('combobox', { name: 'Hosting' })).toHaveText('YARP on Container Apps (for another language)')
-  await dialog.getByRole('button', { name: new RegExp(service.name) }).first().click()
-  const select = panel.getByRole('combobox', { name: 'Hosting' })
+  await openCloud(page)
+  const panel = await openSidebar(page, 'Details')
+  const select = panel.getByRole('combobox', { name: 'Service', exact: true })
+  await card(page, gateway.name).click()
+  await expect(select).toHaveText('YARP on Container Apps (for another language)', { timeout: 60_000 })
+  await card(page, service.name).click()
   await expect(select).toContainText('(not in the catalog)')
   const [inner, outer] = [await select.boundingBox(), await panel.boundingBox()]
   expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width)

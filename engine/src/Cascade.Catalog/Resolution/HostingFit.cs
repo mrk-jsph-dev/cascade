@@ -22,6 +22,7 @@ public static class HostingFit
             return [];
         }
 
+        IReadOnlyList<HostingResource> hosting = HostingResource.Of(document.Design.Delivery);
         var misfits = new List<TechnologyMisfit>();
         for (int n = 0; n < document.Nodes.Count; n++)
         {
@@ -45,18 +46,17 @@ public static class HostingFit
                 }
             }
 
-            for (int r = 0; r < document.Design.Delivery.Resources.Count; r++)
+            foreach (HostingResource resource in hosting)
             {
-                HostingResource resource = document.Design.Delivery.Resources[r];
-                if (resource.NodeId != node.Id || resource.MappingId is not { } id || target.Mappings.Any(m => m.MappingId == id))
+                if (resource.NodeId != node.Id || resource.MappingId is not { } id || target.Mappings.Any(m => m.MappingId == id) || target.Services?.Any(s => s.Id == id) == true)
                 {
                     continue;
                 }
 
-                if (catalog.Providers.Targets.FirstOrDefault(p => p.Mappings.Any(m => m.MappingId == id)) is { } owner)
+                if (catalog.Providers.Targets.FirstOrDefault(p => p.Mappings.Any(m => m.MappingId == id) || p.Services?.Any(s => s.Id == id) == true) is { } owner)
                 {
-                    string label = owner.Mappings.First(m => m.MappingId == id).Label;
-                    misfits.Add(new(n, null, r, $"{name} is hosted on {label}, which is for {owner.Label}, but the deployment target is {target.Label}."));
+                    string label = owner.Mappings.FirstOrDefault(m => m.MappingId == id)?.Label ?? catalog.Providers.FindService(id)!.Label;
+                    misfits.Add(new(n, null, resource.ServiceIndex, $"{name} is hosted on {label}, which is for {owner.Label}, but the deployment target is {target.Label}."));
                 }
             }
         }
@@ -92,12 +92,12 @@ public static class HostingFit
             .Concat(document.Edges.OfType<ConsumeEdge>().Where(e => e.Target.NodeId == node.Id).Select(e => e.Source.NodeId));
         foreach (string id in connected)
         {
-            if (document.Design.Delivery.Resources.FirstOrDefault(r => r.NodeId == id)?.MappingId is { } mappingId
-                && target.Find("broker", mappingId) is { } mapping
-                && (client.Brokers?.Contains(mappingId, StringComparer.Ordinal) == false || mapping.Clients?.Contains(client.Id, StringComparer.Ordinal) == false)
+            if (HostingResource.Of(document.Design.Delivery).FirstOrDefault(r => r.NodeId == id)?.MappingId is { } mappingId
+                && (target.Find("broker", mappingId)?.Label ?? target.Services?.FirstOrDefault(s => s.Id == mappingId && s.Runs?.Contains("broker") == true)?.Label) is { } label
+                && (client.Brokers?.Contains(mappingId, StringComparer.Ordinal) == false || target.Find("broker", mappingId)?.Clients?.Contains(client.Id, StringComparer.Ordinal) == false)
                 && document.Nodes.FirstOrDefault(n => n.Id == id) is { } broker)
             {
-                return (broker, mapping.Label);
+                return (broker, label);
             }
         }
 

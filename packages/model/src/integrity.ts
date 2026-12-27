@@ -2,7 +2,7 @@
 // reference resolves to an entity of the right kind. Semantic rules (which connections are
 // allowed, practice rules) belong to the engine's validator and are not checked here.
 import { MAX_REPORTED_ISSUES } from './limits'
-import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, Node, Operation, OperationStep, PipelineStep } from './generated/types'
+import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, HostingScaling, Node, Operation, OperationStep, PipelineStep } from './generated/types'
 
 export interface IntegrityIssue {
   /** JSON Pointer to the offending value. */
@@ -178,24 +178,49 @@ function checkDesign(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap
       }
     })
   })
-  checkDelivery(issues, design.delivery, nodes)
+  checkDelivery(issues, design.delivery, nodes, new Set(doc.groups.map(g => g.id)))
 }
 
-function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap<string, Node>): void {
+function checkScaling(issues: IssueList, scaling: HostingScaling | undefined, path: string): void {
+  if (scaling && scaling.minReplicas > scaling.maxReplicas) issues.add(path, 'The minimum replica count is above the maximum.')
+}
+
+function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap<string, Node>, groupIds: ReadonlySet<string>): void {
   const base = '/design/delivery'
   checkDecision(issues, delivery.targetDecision, `${base}/targetDecision`, delivery.target !== undefined)
   const environmentIds = checkUnique(issues, delivery.environments, `${base}/environments`, 'environment')
 
+  const serviceIds = checkUnique(issues, delivery.services, `${base}/services`, 'cloud service')
   const hosted = new Set<string>()
-  delivery.resources.forEach((resource, r) => {
-    const path = `${base}/resources/${r}`
-    if (!nodes.has(resource.nodeId)) issues.add(`${path}/nodeId`, `Node "${resource.nodeId}" does not exist.`)
-    else if (hosted.has(resource.nodeId)) issues.add(`${path}/nodeId`, `Node "${resource.nodeId}" has more than one hosting entry.`)
-    hosted.add(resource.nodeId)
-    checkDecision(issues, resource.decision, `${path}/decision`, resource.mappingId !== undefined)
-    if (resource.scaling && resource.scaling.minReplicas > resource.scaling.maxReplicas) {
-      issues.add(`${path}/scaling`, 'The minimum replica count is above the maximum.')
+  delivery.services.forEach((service, s) => {
+    const path = `${base}/services/${s}`
+    service.nodeIds.forEach((nodeId, n) => {
+      if (!nodes.has(nodeId)) issues.add(`${path}/nodeIds/${n}`, `Node "${nodeId}" does not exist.`)
+      else if (hosted.has(nodeId)) issues.add(`${path}/nodeIds/${n}`, `Node "${nodeId}" runs on more than one service.`)
+      hosted.add(nodeId)
+    })
+    checkDecision(issues, service.decision, `${path}/decision`, service.mappingId !== undefined || service.customService !== undefined)
+    if (service.mappingId !== undefined && service.customService !== undefined) {
+      issues.add(`${path}/customService`, 'A service is either from the catalog or your own, not both.')
     }
+    checkScaling(issues, service.scaling, `${path}/scaling`)
+    if (service.groupId !== undefined && !groupIds.has(service.groupId)) issues.add(`${path}/groupId`, `Group "${service.groupId}" does not exist.`)
+    const seen = new Set<string>()
+    service.environments.forEach((item, e) => {
+      const at = `${path}/environments/${e}`
+      if (!environmentIds.has(item.environmentId)) issues.add(`${at}/environmentId`, `Environment "${item.environmentId}" does not exist.`)
+      else if (seen.has(item.environmentId)) issues.add(`${at}/environmentId`, `Environment "${item.environmentId}" is listed twice.`)
+      seen.add(item.environmentId)
+      checkScaling(issues, item.scaling, `${at}/scaling`)
+    })
+  })
+  checkUnique(issues, delivery.connections, `${base}/connections`, 'cloud connection')
+  delivery.connections.forEach((connection, c) => {
+    const path = `${base}/connections/${c}`
+    for (const side of ['from', 'to'] as const) {
+      if (!serviceIds.has(connection[side])) issues.add(`${path}/${side}`, `Cloud service "${connection[side]}" does not exist.`)
+    }
+    if (connection.from === connection.to) issues.add(`${path}/to`, 'A service cannot connect to itself.')
   })
 
   const pipeline = delivery.pipeline
@@ -237,11 +262,23 @@ const BOX_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note'])
 function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, groupIds: ReadonlySet<string>): void {
   if (doc.pages.length === 0) issues.add('/pages', 'A document needs at least one page.')
   const pageIds = checkUnique(issues, doc.pages, '/pages', 'page')
+  const serviceIds = new Set(doc.design.delivery.services.map(s => s.id))
   doc.pages.forEach((page, p) => {
     const base = `/pages/${p}`
     if (page.kind === 'planning' && (page.layout.nodes.length > 0 || page.layout.groups.length > 0)) {
       issues.add(`${base}/layout`, 'A planning page holds only shapes and notes, not components.')
     }
+    if (page.kind === 'cloud' && page.layout.nodes.length > 0) issues.add(`${base}/layout/nodes`, 'A cloud page holds cloud services, not components.')
+    if ((page.kind === 'cloud') !== (page.layout.services !== undefined)) {
+      issues.add(`${base}/layout/services`, page.kind === 'cloud' ? 'A cloud page needs a list of services.' : 'Only a cloud page places cloud services.')
+    }
+    const placedServices = new Set<string>()
+    page.layout.services?.forEach((position, i) => {
+      const path = `${base}/layout/services/${i}/serviceId`
+      if (!serviceIds.has(position.serviceId)) issues.add(path, `Cloud service "${position.serviceId}" does not exist.`)
+      else if (placedServices.has(position.serviceId)) issues.add(path, `Cloud service "${position.serviceId}" is positioned twice.`)
+      placedServices.add(position.serviceId)
+    })
     const placed = new Set<string>()
     page.layout.nodes.forEach((position, i) => {
       const path = `${base}/layout/nodes/${i}/nodeId`
@@ -280,8 +317,10 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
           if (end === undefined) continue
           const onPage = end.kind === 'component'
             ? placed.has(end.id)
-            : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
-          if (!onPage) issues.add(`${path}/${side}`, end.kind === 'component' ? `Component "${end.id}" is not on this page.` : `Shape "${end.id}" is not a box shape on this page.`)
+            : end.kind === 'service'
+              ? placedServices.has(end.id)
+              : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
+          if (!onPage) issues.add(`${path}/${side}`, end.kind === 'shape' ? `Shape "${end.id}" is not a box shape on this page.` : `${end.kind === 'service' ? 'Cloud service' : 'Component'} "${end.id}" is not on this page.`)
         }
         if (annotation.start && annotation.end && annotation.start.kind === annotation.end.kind && annotation.start.id === annotation.end.id) {
           issues.add(`${path}/end`, 'An arrow cannot start and end on the same shape.')

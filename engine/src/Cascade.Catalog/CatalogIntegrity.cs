@@ -117,8 +117,34 @@ internal static class CatalogIntegrity
         }
     }
 
+    // Every service of a cloud names its source, including the ones components are matched to, and a
+    // match is the same service under the same name.
+    private static void CheckServices(CatalogSet set)
+    {
+        Unique(set.Providers.Targets.SelectMany(t => t.Services ?? []).Select(s => s.Id), "cloud service");
+        foreach (DeploymentTargetEntry target in set.Providers.Targets.Where(t => t.Status == SupportStatus.Supported && t.Id != "local"))
+        {
+            Require(target.Services is { Count: > 0 }, $"Target {target.Id} lists no services.");
+            foreach (CloudServiceEntry service in target.Services!)
+            {
+                RequireSource($"{target.Id} service {service.Id}", service.Source, service.VerifiedOn);
+                Require(!string.IsNullOrWhiteSpace(service.Note), $"{target.Id} service {service.Id} has no note.");
+                Require(CloudServiceEntry.Categories.Contains(service.Category), $"{target.Id} service {service.Id} has the unknown category {service.Category}.");
+                Require(CloudServiceEntry.Icons.Contains(service.Icon), $"{target.Id} service {service.Id} has the unknown icon {service.Icon}.");
+            }
+
+            foreach (ProviderMapping mapping in target.Mappings)
+            {
+                CloudServiceEntry? service = target.Services.FirstOrDefault(s => s.Id == mapping.MappingId);
+                Require(service is not null && service.Label == mapping.Label && service.Container == mapping.Container, $"{target.Id} hosting {mapping.MappingId} has no service entry with the same name and container setting.");
+                Require(mapping.Semantics == "telemetry" || service!.Runs?.Contains(mapping.Semantics) == true, $"{target.Id} service {mapping.MappingId} does not list {mapping.Semantics}.");
+            }
+        }
+    }
+
     private static void CheckTargets(CatalogSet set)
     {
+        CheckServices(set);
         foreach (DeploymentTargetEntry target in set.Providers.Targets)
         {
             Unique(target.Mappings.Select(m => $"{m.Semantics} {m.MappingId}"), $"{target.Id} hosting");

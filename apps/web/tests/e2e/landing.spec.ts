@@ -93,7 +93,7 @@ test.describe('landing page: drawers', () => {
     await drawer.getByRole('tab', { name: 'Optional modes' }).click()
     await expect(page).toHaveURL(/#optional$/)
     await expect(drawer.getByRole('tabpanel')).toContainText(DELIVERY_SENTENCE)
-    await expect(drawer.getByRole('tabpanel').getByRole('heading', { level: 4 })).toHaveText(['Simulate (optional)', 'Deployment and pipeline (optional)'])
+    await expect(drawer.getByRole('tabpanel').getByRole('heading', { level: 4 })).toHaveText(['Simulate (optional)', 'Cloud and pipeline (optional)'])
     await drawer.getByRole('tab', { name: 'Privacy' }).click()
     await expect(drawer.getByRole('tabpanel')).toContainText('No account, no tracking.')
     await drawer.getByRole('tab', { name: 'Limitations' }).click()

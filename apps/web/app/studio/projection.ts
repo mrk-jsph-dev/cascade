@@ -1,10 +1,11 @@
-import type { InjectionKey, ShallowRef } from 'vue'
+import type { Component, InjectionKey, ShallowRef } from 'vue'
 // Projects the document onto the canvas: one flow node per component, one background node per
 // group, one flow edge per connection. The canvas owns transient state (measured sizes, selection,
 // in-progress drags); everything else is derived from the document on each change.
 import type { Annotation, CascadeDocument, ColorToken, CustomIcon, Edge, LabelStyle, Node as ModelNode, NodeKind, ShapeStyle } from '@cascade/model'
 import type { Edge as FlowEdgeBase, Node } from '@xyflow/vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
+import type { CatalogBundle } from '~/engine/catalog'
 import type { ValidationIssue } from '~/engine/protocol'
 import { EDGE_KIND_LABEL, type ConnectionKind } from './connectionRules'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
@@ -12,7 +13,9 @@ import { isDescribedKind, KIND_DEFINITION, KIND_LABEL, TONE_COLOR } from './kind
 import type { OverlayChip } from './overlays'
 
 export interface ArchNodeData extends Record<string, unknown> {
-  kind: NodeKind
+  /** `cloudService` on a cloud page, where `glyph` is the service's icon. */
+  kind: NodeKind | 'cloudService'
+  glyph?: Component
   name: string
   /** The component's own color, or its kind's default. */
   color: ColorToken
@@ -43,7 +46,8 @@ export interface AnnotationNodeData extends Record<string, unknown> {
 }
 
 export interface ArchEdgeData extends Record<string, unknown> {
-  kind: ConnectionKind
+  kind: ConnectionKind | 'cloud'
+  /** Empty for a cloud connection the user has not labelled. */
   label: string
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
@@ -287,6 +291,8 @@ export interface ProjectionInput {
   compact?: boolean
   /** Catalog labels of component technology choices (choice id to label), for described components' subtitles. */
   choiceLabels?: ReadonlyMap<string, string>
+  /** The catalog, once loaded: cloud services take their labels, icons and colors from it. */
+  catalog?: CatalogBundle | null
   annotations?: CanvasAnnotations
   previousNodes: ReadonlyMap<string, CanvasState>
   previousEdges: ReadonlyMap<string, CanvasState>

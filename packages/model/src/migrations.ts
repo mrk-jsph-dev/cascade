@@ -164,8 +164,45 @@ const v3ToV4: Migration = (document) => {
  */
 const v4ToV5: Migration = document => ({ ...document, schemaVersion: 5 })
 
+/**
+ * Version 6 replaces the per-component hosting entries (`resources`) with cloud services, which can
+ * also stand on their own, and adds connections between them. Each entry becomes one service in the
+ * same place, with the component's id: ids are unique per collection, so it cannot clash, and two
+ * migrated versions of a project still have matching services. No page is added and nothing is
+ * inferred. An entry that is not an object is carried over for the schema validator to report.
+ */
+const v5ToV6: Migration = (document) => {
+  const result: JsonObject = { ...document, schemaVersion: 6 }
+  if (!isObject(document.design) || !isObject(document.design.delivery)) return result
+  // `services` and `connections` take the place of `resources`, which keeps the schema's property order.
+  const delivery: JsonObject = {}
+  for (const [key, value] of Object.entries(document.design.delivery)) {
+    if (key !== 'resources') {
+      delivery[key] = value
+      continue
+    }
+    delivery.services = Array.isArray(value) ? value.map(serviceFromResource) : value
+    delivery.connections = []
+  }
+  result.design = { ...document.design, delivery }
+  return result
+}
+
+function serviceFromResource(resource: unknown): unknown {
+  if (!isObject(resource)) return resource
+  const { nodeId, mappingId, decision, ...rest } = resource
+  return {
+    id: nodeId,
+    ...(mappingId === undefined ? {} : { mappingId }),
+    decision,
+    nodeIds: [nodeId],
+    ...rest,
+    environments: [],
+  }
+}
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

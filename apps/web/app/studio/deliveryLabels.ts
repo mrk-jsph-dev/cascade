@@ -1,6 +1,6 @@
 // Display names for the delivery vocabulary. labels.json, which the engine's PlanLabels is also
 // checked against, keeps both in step (tests/unit/studio/readinessParity.test.ts).
-import type { Delivery, DeliveryEnvironment, HostingResource, PipelineDesign, PipelineStage, PipelineStep } from '@cascade/model'
+import type { CloudService, Delivery, DeliveryEnvironment, PipelineDesign, PipelineStage, PipelineStep } from '@cascade/model'
 
 export const DELIVERY_TARGET_LABEL: Record<NonNullable<Delivery['target']>, string> = {
   azure: 'Azure',
@@ -24,7 +24,7 @@ export const APPROVAL_LABEL: Record<DeliveryEnvironment['approval'], string> = {
   manual: 'Manual approval',
 }
 
-export const INGRESS_LABEL: Record<NonNullable<HostingResource['ingress']>, string> = {
+export const INGRESS_LABEL: Record<NonNullable<CloudService['ingress']>, string> = {
   external: 'Public (internet)',
   internal: 'Internal only',
   none: 'No HTTP ingress',

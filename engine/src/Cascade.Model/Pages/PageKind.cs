@@ -12,4 +12,8 @@ public enum PageKind
     /// <summary>Annotations only; never part of readiness checks or simulation.</summary>
     [JsonStringEnumMemberName("planning")]
     Planning,
+
+    /// <summary>Shows cloud services and the connections between them.</summary>
+    [JsonStringEnumMemberName("cloud")]
+    Cloud,
 }

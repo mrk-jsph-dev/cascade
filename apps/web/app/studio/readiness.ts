@@ -1,12 +1,12 @@
 // Design readiness: how far a design is from being a planning input, and which decisions are
 // still open. Derived from the document and the latest validation report; nothing is stored.
-import { ARCHITECTURE_STYLES, type CascadeDocument, type Decision, type Delivery } from '@cascade/model'
+import { ARCHITECTURE_STYLES, type CascadeDocument, type CloudService, type Decision, type Delivery } from '@cascade/model'
 import type { ValidationIssue } from '~/engine/protocol'
 import { blocksPlan } from '~/validation/issueRules'
 import { CAPABILITY_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
 
 /**
- * contradiction: the model has blocking errors. conceptual-draft: no components yet, or some
+ * contradiction: the model has blocking errors. conceptual-draft: no components and no cloud services yet, or some
  * connections have no chosen meaning. configured: every connection has a kind, but decisions are
  * open. planning-ready: nothing is open; delegated decisions do not count as open, because the
  * coding agent settles them while planning.
@@ -20,7 +20,7 @@ export interface OpenItem {
   /** unresolved: nothing chosen. unconfirmed: a value exists that the user has not confirmed. */
   state: 'unresolved' | 'unconfirmed' | 'draft'
   /** What selecting the item should focus, when it is a canvas element. */
-  target?: { nodeId?: string, edgeId?: string }
+  target?: { nodeId?: string, edgeId?: string, serviceId?: string }
 }
 
 export interface Readiness {
@@ -69,8 +69,13 @@ function openState(decision: Decision): OpenItem['state'] | null {
  * design without deployment or pipeline intent keeps the readiness it had before.
  */
 export function deliveryInUse(delivery: Delivery): boolean {
-  return delivery.environments.length > 0 || delivery.resources.length > 0 || delivery.pipeline.stages.length > 0
+  return delivery.environments.length > 0 || delivery.services.length > 0 || delivery.pipeline.stages.length > 0
     || delivery.targetDecision.status !== 'unresolved' || delivery.pipeline.platformDecision.status !== 'unresolved'
+}
+
+/** The service by its own name, its components or the user's words; the catalog's labels are not loaded here. */
+function serviceTitle(service: CloudService, names: ReadonlyMap<string, string>): string {
+  return service.name ?? (service.nodeIds.map(id => names.get(id) ?? id).join(', ') || service.customService || service.mappingId || 'not chosen')
 }
 
 export function assessReadiness(doc: CascadeDocument, issues: readonly ValidationIssue[]): Readiness {
@@ -118,8 +123,11 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
   const delivery = doc.design.delivery
   if (deliveryInUse(delivery)) {
     visit(delivery.targetDecision, { key: 'delivery:target', label: 'Deployment target' })
-    for (const resource of delivery.resources) {
-      visit(resource.decision, { key: `hosting:${resource.nodeId}`, label: `Hosting · ${names.get(resource.nodeId) ?? resource.nodeId}`, target: { nodeId: resource.nodeId } })
+    for (const service of delivery.services) {
+      const [nodeId, ...others] = service.nodeIds
+      visit(service.decision, nodeId !== undefined && others.length === 0
+        ? { key: `hosting:${service.id}`, label: `Hosting · ${names.get(nodeId) ?? nodeId}`, target: { nodeId } }
+        : { key: `hosting:${service.id}`, label: `Cloud service · ${serviceTitle(service, names)}`, target: { serviceId: service.id } })
     }
     visit(delivery.pipeline.platformDecision, { key: 'delivery:pipeline', label: 'Pipeline platform' })
   }
@@ -127,8 +135,8 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
   const contradictions = issues.filter(blocksPlan).length
   const level: ReadinessLevel = contradictions > 0
     ? 'contradiction'
-    : doc.nodes.length === 0 || drafts > 0
-      ? 'conceptual-draft'
-      : open.length > 0 ? 'configured' : 'planning-ready'
+    : (doc.nodes.length === 0 && delivery.services.length === 0) || drafts > 0
+        ? 'conceptual-draft'
+        : open.length > 0 ? 'configured' : 'planning-ready'
   return { level, open, delegated, contradictions }
 }

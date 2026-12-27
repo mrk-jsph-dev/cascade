@@ -16,6 +16,10 @@ public sealed record ProviderCatalog
     /// <summary>Deployment targets.</summary>
     public required IReadOnlyList<DeploymentTargetEntry> Targets { get; init; }
 
+    /// <summary>The cloud service with this id, or null.</summary>
+    public CloudServiceEntry? FindService(string? id) =>
+        Targets.SelectMany(t => t.Services ?? []).FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.Ordinal));
+
     /// <summary>Finds a target by key.</summary>
     public DeploymentTargetEntry? FindTarget(string id) =>
         Targets.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.Ordinal));

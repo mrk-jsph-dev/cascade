@@ -30,7 +30,7 @@ function design({ node, choices, hosting, databaseFamily = 'postgresql' }: Pick<
       ...doc.design,
       technologies: choices.map((c, i) => ({ id: `t-${i}`, capability: c.capability, scope: { level: 'component', targetId: node }, choice: c.choice, decision })),
       delivery: hosting
-        ? { ...doc.design.delivery, target: 'azure', targetDecision: decision, resources: [{ nodeId: node, mappingId: hosting, decision, scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'external' }] }
+        ? { ...doc.design.delivery, target: 'azure', targetDecision: decision, services: [{ id: node, mappingId: hosting, decision, nodeIds: [node], scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'external', environments: [] }] }
         : doc.design.delivery,
     },
   }
@@ -128,7 +128,7 @@ describe('choosing a runtime', () => {
     expect(choicesOf(python.doc)).toEqual(['python-3.15'])
     expect(describeLanguageChange(python.effect)).toBe('Cleared TypeORM 1: not for this language.')
     const gateway = applyRuntime(design({ node: 'n-gateway', choices: [], hosting: 'azure-container-apps-yarp' }), 'n-gateway', 'python-3.15', catalog, 'x')
-    expect(gateway.doc.design.delivery.resources[0]!.mappingId).toBe('azure-container-apps')
+    expect(gateway.doc.design.delivery.services[0]!.mappingId).toBe('azure-container-apps')
   })
 
   it('leaves other components alone', () => {
@@ -146,7 +146,7 @@ describe('choosing a runtime', () => {
   it('turns YARP hosting into the plain container mapping and keeps its settings', () => {
     const start = design({ node: 'n-gateway', choices: [], hosting: 'azure-container-apps-yarp' })
     const { doc, effect } = applyRuntime(start, 'n-gateway', 'nodejs-26', catalog, 'x')
-    expect(doc.design.delivery.resources).toEqual([{ ...start.design.delivery.resources[0]!, mappingId: 'azure-container-apps' }])
+    expect(doc.design.delivery.services).toEqual([{ ...start.design.delivery.services[0]!, mappingId: 'azure-container-apps' }])
     expect(describeLanguageChange(effect)).toBe('Hosting changed from YARP on Container Apps to Container Apps.')
   })
 })

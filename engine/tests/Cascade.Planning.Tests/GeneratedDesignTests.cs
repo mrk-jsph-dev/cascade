@@ -147,7 +147,7 @@ public sealed partial class GeneratedDesignTests
         string folder = slash < 0 ? string.Empty : file.Path[..(slash + 1)];
         foreach (Match link in MarkdownLink().Matches(file.Content))
         {
-            if (file.Path == "deployment.md" && CatalogSet.Embedded.Providers.Targets.SelectMany(t => t.Mappings).Any(m => m.Source == link.Groups[1].Value))
+            if (file.Path == "deployment.md" && CatalogSet.Embedded.Providers.Targets.Any(t => t.Mappings.Any(m => m.Source == link.Groups[1].Value) || t.Services?.Any(s => s.Source == link.Groups[1].Value) == true))
             {
                 continue;
             }
@@ -215,7 +215,8 @@ public sealed partial class GeneratedDesignTests
         }
 
         Assert.Equal(paths.Count(p => p.EndsWith(".svg", StringComparison.Ordinal)), charts);
-        Assert.Equal(document.Nodes.Select((_, i) => $"C{i + 1}").Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
+        IEnumerable<string> services = document.Pages.Any(p => p.Kind == PageKind.Cloud) ? document.Design.Delivery.Services.Select((_, i) => $"S{i + 1}") : [];
+        Assert.Equal(document.Nodes.Select((_, i) => $"C{i + 1}").Concat(services).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
     }
 
     // A link is an unescaped "](" ; designer text arrives escaped as "\](".
@@ -225,9 +226,9 @@ public sealed partial class GeneratedDesignTests
     [GeneratedRegex(@"```mermaid\n([\s\S]*?)```")]
     private static partial Regex MermaidBlock();
 
-    [GeneratedRegex(@"^  (C\d+)\[")]
+    [GeneratedRegex(@"^  ([CS]\d+)\[")]
     private static partial Regex ChartedComponent();
 
-    [GeneratedRegex(@"^(flowchart LR|  C\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+)$")]
+    [GeneratedRegex(@"^(flowchart LR|  [CS]\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+|  S\d+ -->(\|""[^""`<>%]*""\|)? S\d+)$")]
     private static partial Regex ChartLine();
 }

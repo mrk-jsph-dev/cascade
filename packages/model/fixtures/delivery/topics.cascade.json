@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "01JFDELIVERYTOPICS00000000",
   "name": "Shop delivery with topics",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
@@ -912,90 +912,127 @@
           "approval": "none"
         }
       ],
-      "resources": [
+      "services": [
         {
-          "nodeId": "n-gateway",
+          "id": "n-gateway",
           "mappingId": "azure-container-apps-yarp",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
+          "nodeIds": [
+            "n-gateway"
+          ],
           "scaling": {
             "minReplicas": 2,
             "maxReplicas": 4
           },
-          "ingress": "external"
+          "ingress": "external",
+          "environments": []
         },
         {
-          "nodeId": "n-orders",
+          "id": "n-orders",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
-          "ingress": "internal"
+          "nodeIds": [
+            "n-orders"
+          ],
+          "ingress": "internal",
+          "environments": []
         },
         {
-          "nodeId": "n-orders-db",
+          "id": "n-orders-db",
           "mappingId": "azure-postgresql-flexible",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-orders-db"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-orders-cache",
+          "id": "n-orders-cache",
           "decision": {
             "status": "delegated"
-          }
+          },
+          "nodeIds": [
+            "n-orders-cache"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-broker",
+          "id": "n-broker",
           "mappingId": "azure-service-bus",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-broker"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-payments",
+          "id": "n-payments",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
+          "nodeIds": [
+            "n-payments"
+          ],
           "scaling": {
             "minReplicas": 1,
             "maxReplicas": 1
           },
-          "ingress": "internal"
+          "ingress": "internal",
+          "environments": []
         },
         {
-          "nodeId": "n-payments-db",
+          "id": "n-payments-db",
           "mappingId": "azure-postgresql-flexible",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-payments-db"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-inventory",
+          "id": "n-inventory",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
-          "ingress": "none"
+          "nodeIds": [
+            "n-inventory"
+          ],
+          "ingress": "none",
+          "environments": []
         },
         {
-          "nodeId": "n-inventory-db",
+          "id": "n-inventory-db",
           "mappingId": "azure-postgresql-flexible",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-inventory-db"
+          ],
+          "environments": []
         }
       ],
+      "connections": [],
       "pipeline": {
         "platform": "github-actions",
         "platformDecision": {

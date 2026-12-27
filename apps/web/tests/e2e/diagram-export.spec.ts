@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from './test'
-import { fitCanvas, importDocument, viewOption } from './helpers'
+import { fitCanvas, importDocument, openCloud, viewOption } from './helpers'
 
 // The exported diagram is drawn by the engine and the canvas by the browser. Both are read here for
 // every gallery design and compared: the route of each connection, the place of each label, and each
@@ -12,6 +12,9 @@ const DESIGNS = [
   // Every kind of connection and most kinds of component.
   'fixtures/readiness/complex.cascade.json',
   'fixtures/readiness/ai-assistant.cascade.json',
+  // Their cloud pages, which are drawn from services.
+  'fixtures/readiness/cloud-azure.cascade.json',
+  'fixtures/readiness/cloud-only.cascade.json',
 ]
 
 interface Point { x: number, y: number }
@@ -30,8 +33,14 @@ for (const design of DESIGNS) {
     const doc = JSON.parse(readFileSync(join(MODEL, design), 'utf8'))
     await page.setViewportSize({ width: 1440, height: 900 })
     await importDocument(page, doc)
+    const cloudPage = doc.pages.find((p: { kind: string }) => p.kind === 'cloud')
+    const placed = new Set(cloudPage?.layout.services.map((s: { serviceId: string }) => s.serviceId))
+    const { services, connections } = doc.design.delivery
+    const cards: { id: string }[] = cloudPage ? services.filter((s: { id: string }) => placed.has(s.id)) : doc.nodes
+    const lines: { id: string }[] = cloudPage ? connections : doc.edges
+    if (cloudPage) await openCloud(page)
     await fitCanvas(page)
-    await expect(page.locator('.vue-flow__edge')).toHaveCount(doc.edges.length)
+    await expect(page.locator('.vue-flow__edge')).toHaveCount(lines.length)
 
     const download = page.waitForEvent('download')
     await viewOption(page, 'Export this page as SVG')
@@ -102,8 +111,8 @@ for (const design of DESIGNS) {
       return { canvas, exported }
     }, {
       svg,
-      edgeIds: doc.edges.map((e: { id: string }) => e.id),
-      nodeIds: doc.nodes.map((n: { id: string }) => n.id),
+      edgeIds: lines.map(line => line.id),
+      nodeIds: cards.map(card => card.id),
     })
 
     // The canvas starts and ends a line on the inside of a card's 1 px border, the image on the

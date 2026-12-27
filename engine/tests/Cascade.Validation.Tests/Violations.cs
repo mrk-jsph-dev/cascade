@@ -95,7 +95,7 @@ internal static class Violations
             JsonNode delivery = d["design"]!["delivery"]!;
             delivery["target"] = "aws";
             delivery["targetDecision"] = JsonNode.Parse("""{"status":"confirmed","source":"user"}""");
-            delivery["resources"] = JsonNode.Parse("""[{"nodeId":"n-orders","mappingId":"azure-container-apps","decision":{"status":"confirmed","source":"user"}}]""");
+            delivery["services"] = JsonNode.Parse("""[{"id":"n-orders","mappingId":"azure-container-apps","decision":{"status":"confirmed","source":"user"},"nodeIds":["n-orders"],"environments":[]}]""");
         }),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 

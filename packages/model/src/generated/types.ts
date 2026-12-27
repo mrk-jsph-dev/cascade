@@ -152,7 +152,7 @@ export type Id1 = string
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PageKind".
  */
-export type PageKind = 'architecture' | 'planning'
+export type PageKind = 'architecture' | 'planning' | 'cloud'
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Coordinate".
@@ -256,6 +256,10 @@ export type QualityAttribute =
   | 'maintainability-testability'
   | 'operations-cost'
 /**
+ * The user's name for it. Without one it is called after the components it runs, or after the service.
+ */
+export type DisplayName1 = string
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "NodeKind".
  */
@@ -289,11 +293,11 @@ export type NodeKind =
 export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
 
 /**
- * A Cascade architecture document, schema version 5. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
+ * A Cascade architecture document, schema version 6. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 5
+  schemaVersion: 6
   id: Id
   name: DisplayName
   description: Description
@@ -1232,7 +1236,7 @@ export interface ContractField {
   required: boolean
 }
 /**
- * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a planning page holds only annotations. Pages are in display order.
+ * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a planning page holds only annotations. Pages are in display order.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Page".
@@ -1248,7 +1252,7 @@ export interface Page {
   annotations: Annotation[]
 }
 /**
- * Visual placement on one page only; never affects simulation or planning content. Every node listed is shown on the page.
+ * Visual placement on one page only; never affects simulation or planning content. Every node and service listed is shown on the page.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Layout".
@@ -1258,6 +1262,12 @@ export interface Layout {
    * @maxItems 100
    */
   nodes: NodePosition[]
+  /**
+   * Cloud pages only: the services shown on the page.
+   *
+   * @maxItems 100
+   */
+  services?: ServicePosition[]
   /**
    * @maxItems 50
    */
@@ -1270,6 +1280,15 @@ export interface Layout {
  */
 export interface NodePosition {
   nodeId: Id
+  x: Coordinate
+  y: Coordinate
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ServicePosition".
+ */
+export interface ServicePosition {
+  serviceId: Id
   x: Coordinate
   y: Coordinate
 }
@@ -1327,13 +1346,13 @@ export interface Point {
   y: Coordinate
 }
 /**
- * What one end of an arrow is attached to: a component shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
+ * What one end of an arrow is attached to: a component or cloud service shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ArrowEnd".
  */
 export interface ArrowEnd {
-  kind: 'component' | 'shape'
+  kind: 'component' | 'shape' | 'service'
   id: Id
 }
 /**
@@ -1842,7 +1861,7 @@ export interface DesignNote {
   statement: Statement
 }
 /**
- * Deployment and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation or scaffold generation, and Cascade never deploys or runs it.
+ * Cloud and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation, and Cascade never deploys or runs it.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Delivery".
@@ -1857,7 +1876,11 @@ export interface Delivery {
   /**
    * @maxItems 100
    */
-  resources: HostingResource[]
+  services: CloudService[]
+  /**
+   * @maxItems 300
+   */
+  connections: CloudConnection[]
   pipeline: PipelineDesign
 }
 /**
@@ -1873,20 +1896,32 @@ export interface DeliveryEnvironment {
   approval: 'none' | 'manual'
 }
 /**
- * How one component is hosted on the deployment target. mappingId names a mapping of the target in the provider catalog and is present exactly when the decision is confirmed or proposed.
+ * One service of the cloud design. mappingId names a service in the provider catalog; customService names one in the user's own words. Exactly one of them is present when the decision is confirmed or proposed, and neither otherwise. nodeIds lists the components it runs; a component runs on at most one service.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
- * via the `definition` "HostingResource".
+ * via the `definition` "CloudService".
  */
-export interface HostingResource {
-  nodeId: Id
+export interface CloudService {
+  id: Id
+  name?: DisplayName1
   mappingId?: CatalogKey
+  customService?: DisplayName
   decision: Decision
+  /**
+   * @maxItems 100
+   */
+  nodeIds: Id[]
   scaling?: HostingScaling
   /**
    * Container hosting only. external: reachable from the internet; internal: only from the same environment; none: no HTTP ingress.
    */
   ingress?: 'external' | 'internal' | 'none'
+  notes?: Description
+  groupId?: Id
+  /**
+   * @maxItems 8
+   */
+  environments: ServiceEnvironment[]
 }
 /**
  * Replica bounds for container hosting, chosen by the user.
@@ -1897,6 +1932,30 @@ export interface HostingResource {
 export interface HostingScaling {
   minReplicas: number
   maxReplicas: number
+}
+/**
+ * How a service differs in one environment. used false: the environment does not have it. size is the user's own words.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ServiceEnvironment".
+ */
+export interface ServiceEnvironment {
+  environmentId: Id
+  used: boolean
+  size?: DisplayName
+  scaling?: HostingScaling
+}
+/**
+ * A connection between two services of the cloud design. It carries no protocol semantics.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "CloudConnection".
+ */
+export interface CloudConnection {
+  id: Id
+  from: Id
+  to: Id
+  label?: DisplayName
 }
 /**
  * CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.

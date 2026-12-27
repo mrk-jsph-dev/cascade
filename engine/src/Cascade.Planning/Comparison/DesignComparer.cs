@@ -29,6 +29,10 @@ public static class DesignComparer
         private readonly ValueComparer _values = new(new DocumentNames(before), new DocumentNames(after), unlabelled);
         private readonly List<ComparisonArea> _areas = [];
 
+        // Services are listed on their own once either version uses the cloud design. Until then each
+        // one stands for the component it runs, and its changes belong to that component.
+        private readonly bool _cloud = UsesCloudDesign(before) || UsesCloudDesign(after);
+
         public DesignComparison Build()
         {
             Area("Components", [.. Components(), .. Listed("groups", "groups", _ => "Boundary")]);
@@ -40,10 +44,17 @@ public static class DesignComparer
                 .. Listed("design.assumptions", "assumptions", _ => "Assumption", Statement)]);
             Area("Data contracts", Listed("contracts", "contracts", _ => "Contract"));
             Area("Deployment and pipeline", [
-                .. Single("Deployment", "Target", "delivery", "design.delivery", "environments", "resources", "pipeline"),
+                .. Single("Deployment", "Target", "delivery", "design.delivery", "environments", "services", "connections", "pipeline"),
                 .. Listed("design.delivery.environments", "environments", _ => "Environment", orderOf: "environments"),
                 .. Single("Pipeline", "Platform", "pipeline", "design.delivery.pipeline", "stages"),
                 .. Listed("design.delivery.pipeline.stages", "stages", _ => "Pipeline stage", orderOf: "stages")]);
+            if (_cloud)
+            {
+                Area("Cloud services", [
+                    .. Listed("design.delivery.services", "services", _ => "Cloud service", (names, s) => names.Of("service", Json.Text(s, "id"))),
+                    .. Listed("design.delivery.connections", "connections", _ => "Cloud connection", (names, c) => names.Of("cloudConnection", Json.Text(c, "id")))]);
+            }
+
             Area("Pages and notes", Listed("pages", "pages", _ => "Page", null, PageLayout, "layout"));
             Area("Simulation", [
                 .. Single("Simulation", "Settings", "simulation", "simulation", "scenarios"),
@@ -58,6 +69,13 @@ public static class DesignComparer
                 Layout = layout,
             };
         }
+
+        private static bool UsesCloudDesign(JsonObject document) =>
+            Json.Items(document["pages"]).Any(p => Json.Text(p, "kind") == "cloud")
+            || Json.Items(At(document, "design.delivery.connections")).Any()
+            || Json.Items(At(document, "design.delivery.services")).Any(s =>
+                Json.Strings(s["nodeIds"]).Count() != 1 || Json.Items(s["environments"]).Any()
+                || s.ContainsKey("name") || s.ContainsKey("customService") || s.ContainsKey("notes") || s.ContainsKey("groupId"));
 
         private static string Statement(DocumentNames names, JsonObject note) => Json.Text(note, "statement") ?? string.Empty;
 
@@ -88,8 +106,11 @@ public static class DesignComparer
                 }
 
                 Scoped("component")(was, now, values);
-                JsonObject[] Hosting(JsonObject document) => [.. Json.Items(At(document, "design.delivery.resources")).Where(r => Json.Text(r, "nodeId") == id)];
-                _values.Parts("resources", Hosting(before), Hosting(after), string.Empty, values, ordered: false);
+                if (!_cloud)
+                {
+                    JsonObject[] Hosting(JsonObject document) => [.. Json.Items(At(document, "design.delivery.services")).Where(s => Json.Strings(s["nodeIds"]).Contains(id))];
+                    _values.Parts("services", Hosting(before), Hosting(after), string.Empty, values, ordered: false);
+                }
             });
 
         private IEnumerable<ComparisonItem> SystemItem()
@@ -131,12 +152,13 @@ public static class DesignComparer
         {
             _values.Placements("node", "nodeId", was["layout"]?["nodes"], now["layout"]?["nodes"], InBoth("nodes"), "Component shown", values);
             _values.Placements("group", "groupId", was["layout"]?["groups"], now["layout"]?["groups"], InBoth("groups"), "Boundary shown", values);
-            _values.Object("layout", was["layout"] as JsonObject, now["layout"] as JsonObject, string.Empty, values, "nodes", "groups");
+            _values.Placements("service", "serviceId", was["layout"]?["services"], now["layout"]?["services"], InBoth("design.delivery.services"), "Cloud service shown", values);
+            _values.Object("layout", was["layout"] as JsonObject, now["layout"] as JsonObject, string.Empty, values, "nodes", "groups", "services");
         }
 
         private HashSet<string> InBoth(string list)
         {
-            IEnumerable<string> Ids(JsonObject document) => Json.Items(document[list]).Select(i => Json.Text(i, "id") ?? string.Empty);
+            IEnumerable<string> Ids(JsonObject document) => Json.Items(At(document, list)).Select(i => Json.Text(i, "id") ?? string.Empty);
             return Ids(before).Intersect(Ids(after), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         }
 
@@ -152,7 +174,7 @@ public static class DesignComparer
             name ??= (_, item) => Json.Name(item);
             JsonObject[] older = [.. Json.Items(At(before, path))];
             JsonObject[] newer = [.. Json.Items(At(after, path))];
-            string? letter = path switch { "nodes" => "C", "edges" => "L", "design.applications" => "A", "design.decisions" => "D", _ => null };
+            string? letter = path switch { "nodes" => "C", "edges" => "L", "design.applications" => "A", "design.decisions" => "D", "design.delivery.services" => "S", _ => null };
             string? Reference(JsonObject[] list, JsonObject item) => letter is null ? null : FormattableString.Invariant($"{letter}{Array.IndexOf(list, item) + 1}");
             Matched matched = Matched.By("id", older, newer);
             var items = new List<ComparisonItem>();
@@ -171,7 +193,7 @@ public static class DesignComparer
                 }
             }
 
-            items.AddRange(matched.Removed.Select(gone => new ComparisonItem { Change = ChangeKind.Removed, Type = type(gone), Name = name(_before, gone), Values = [], Reference = Reference(older, gone) }));
+            items.AddRange(matched.Removed.Select(gone => new ComparisonItem { Change = ChangeKind.Removed, Type = type(gone), Name = name(_before, gone), Values = [], Reference = path == "design.delivery.services" && !UsesCloudDesign(before) ? null : Reference(older, gone) }));
             if (!matched.SameOrder && orderOf is null)
             {
                 _values.CountReordered();

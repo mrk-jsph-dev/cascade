@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { NodeKind } from '@cascade/model'
 import { ArrowRight, Circle, Diamond, Frame, Hand, MousePointer2, MoveUpRight, Pencil, Plus, RectangleHorizontal, StickyNote, Type } from '@lucide/vue'
 import { computed, ref, watch, type Component } from 'vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
@@ -10,6 +9,7 @@ import RailButton from './RailButton.vue'
 
 // The picker loads when Add first opens it, outside the Design route's initial JavaScript.
 const ComponentPicker = lazyDialog('The component list', () => import('./ComponentPicker.vue'), { inline: true })
+const CloudServiceList = lazyDialog('The list of cloud services', () => import('./CloudServiceList.vue'), { inline: true })
 
 /**
  * The Design canvas's build rail: a vertical toolbar at the left edge of the canvas, each tool an
@@ -27,7 +27,7 @@ const props = defineProps<{
   panMode: boolean
   connectMode: boolean
   /** The kind armed for placement, if any. */
-  armed: NodeKind | null
+  armed: string | null
   /** Why editing tools are unavailable, if they are. */
   editReason?: string
   /** A phone: a row at the bottom rather than a rail at the left. */
@@ -38,8 +38,10 @@ const props = defineProps<{
   drawTool: DrawTool | null
   /** Why components cannot be placed on the page shown (a planning page), if so. */
   componentReason?: string
+  /** A cloud page: Add lists cloud services instead of components. */
+  cloud?: boolean
 }>()
-const emit = defineEmits<{ tool: [tool: 'select' | 'pan' | 'connect'], place: [kind: NodeKind], more: [opener: Element | null], draw: [tool: DrawTool] }>()
+const emit = defineEmits<{ tool: [tool: 'select' | 'pan' | 'connect'], place: [kind: string], placeExisting: [id: string], more: [opener: Element | null], draw: [tool: DrawTool] }>()
 
 interface DrawEntry { tool: DrawTool, label: string, icon: Component, key?: string }
 const DRAW_TOOLS: readonly DrawEntry[] = [
@@ -86,10 +88,17 @@ function onCloseAutoFocus(event: Event): void {
   toLibrary = false
 }
 
-function chooseKind(kind: NodeKind): void {
+function chooseKind(kind: string): void {
   pickerOpen.value = false
   emit('place', kind)
 }
+
+function chooseExisting(id: string): void {
+  pickerOpen.value = false
+  emit('placeExisting', id)
+}
+
+const frameLabel = computed(() => (props.cloud ? 'Frame: group services' : FRAME.label))
 
 function openLibrary(): void {
   toLibrary = true
@@ -113,7 +122,7 @@ function openLibrary(): void {
       >
         <PopoverTrigger as-child>
           <RailButton
-            label="Add component"
+            :label="props.cloud ? 'Add service' : 'Add component'"
             caption="Add"
             :icon="Plus"
             shortcut="/"
@@ -129,10 +138,22 @@ function openLibrary(): void {
         :side-offset="12"
         :collision-padding="8"
         class="w-auto p-2"
-        aria-label="Add a component"
+        :aria-label="props.cloud ? 'Add a service' : 'Add a component'"
         @close-auto-focus="onCloseAutoFocus"
       >
+        <div
+          v-if="props.cloud"
+          class="w-[min(20rem,calc(100vw-2rem))]"
+          data-testid="cloud-picker"
+        >
+          <CloudServiceList
+            existing
+            @choose="chooseKind"
+            @choose-existing="chooseExisting"
+          />
+        </div>
         <ComponentPicker
+          v-else
           @choose="chooseKind"
           @library="openLibrary"
         />
@@ -179,7 +200,7 @@ function openLibrary(): void {
 
     <template v-if="!props.compact">
       <RailButton
-        :label="FRAME.label"
+        :label="frameLabel"
         caption="Frame"
         :icon="FRAME.icon"
         :shortcut="FRAME.key"
@@ -273,7 +294,7 @@ function openLibrary(): void {
               aria-hidden="true"
             />
             <MenuItemText :reason="drawReason(entry.tool)">
-              {{ entry.label }}
+              {{ entry.tool === 'frame' ? frameLabel : entry.label }}
             </MenuItemText>
             <DropdownMenuShortcut v-if="entry.key">
               {{ keysOf(entry.key) }}

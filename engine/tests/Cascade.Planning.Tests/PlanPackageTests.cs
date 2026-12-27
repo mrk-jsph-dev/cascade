@@ -210,18 +210,20 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "9a0e002ebe423c2ed63c948d19ac8407988ffb33e5c5f7352348490e7a976852")]
-    [InlineData("delegated-only", "1b718767ad0cd25df547dd3e7243e3c7fc021ebddb44986d5c5d12d2cfb8297b")]
-    [InlineData("draft-only", "c26c830c4c21f0ebc2b1ece665f5922c5e8cc1890a58eb2456dcbcc4fa0139d0")]
-    [InlineData("complex", "1510bd0a8257d6f6c83add64f7b65b235bcb7b0ef51904332b8a580e1a7fa777")]
-    [InlineData("delivery", "8ff4446dced44660b299a7a506a249a08b3ba22e731e69e5dbaded7618d1a4f6")]
-    [InlineData("ai-assistant", "eb99db321effc510c4137237abeb17bcb328e29ea9c0f98d523ff79f6ec98518")]
-    [InlineData("node-services", "0d953508361cc1dd5d09ff7650c43219deda7e8c3a33d84e17e148c8be7de133")]
-    [InlineData("python-services", "20c20c32805da2b17bd8ace668aaa12555424da113bd56e18b17d23c4336f162")]
-    [InlineData("java-services", "97287a328dafc6292b8e641d9880435faeda43a1fba53f3aa0f657805b195715")]
-    [InlineData("shared-steps", "55cdf8fbab4d5861b008223d09dc208badff455c421089527db3101a2ecb2e6e")]
-    [InlineData("aws-services", "b40a24ea16ae0d5b9357bf0c18d747c7608b41ea21fe5135bd30a70c1eb06870")]
-    [InlineData("gcp-services", "49d46e8d9eb67750a8bf13ba01d1da3988d387eb0eada0f78849a76e6ea313d7")]
+    [InlineData("simple-ready", "b739195b0520b398d53b4781315ae979297819309c11f489c92da7d25f4144c9")]
+    [InlineData("delegated-only", "a56601f49bff4f3bdbf10fcb7553c6f09f4a08ecb4fcd2278b4e195e80d51288")]
+    [InlineData("draft-only", "5cedbc0a827a723aa2ef61fda24a7d49117050e401c62a1e8ce3d07b5796d89b")]
+    [InlineData("complex", "4ac7c93588aeb7d4626486960e711ba2bddb5cde376fff4b95219487cfc3dafd")]
+    [InlineData("delivery", "2a640f915e11ef42e5c978c3bfb378fcf905bc653f998dc7dec972435f5f1099")]
+    [InlineData("ai-assistant", "d7b04ea3220c1ed389d652cf0f00df9592bf4ec87ad05c37df0b227d7b0b14e1")]
+    [InlineData("node-services", "b95f371aa62e187ded1fc21102db6098cb5e8f7c0e4d48cb74670e9fee55b798")]
+    [InlineData("python-services", "e16304e3c87707108a70066a3c77ad6bf9331487c9128542fc56a2d2297119dd")]
+    [InlineData("java-services", "1e6e18502733fdcf12a86b15bcaf2e00f39edc36570429ad956706b174a36ce6")]
+    [InlineData("shared-steps", "cc8fefdc5c325fab48236501837e500f540d07f8052ff9611c5f5ee187a8665d")]
+    [InlineData("aws-services", "73765a2a24b256611751c4c8f6af85b185964fd57a5d2ef6ac8e7dd4d2d414d1")]
+    [InlineData("gcp-services", "f56ecfd7cddc4613699e879c8f380e77dcbf45d1edd6cc91e9bb1070f414c7e9")]
+    [InlineData("cloud-azure", "dc7e5ed05e9022ff3fdbe514c648477a1963f4ed48e65be2d7f967f2b20cd56e")]
+    [InlineData("cloud-only", "bb57eb2ea5d3be1d4cb45a5ea5395586168f312d2ec3c91c5fdbafdf3287fb87")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

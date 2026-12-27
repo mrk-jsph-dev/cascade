@@ -53,7 +53,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const counts = computed(() => {
   if (!document.value) return ''
   const { nodes, edges } = summarizeDocument(document.value)
-  return [plural(nodes, 'component'), plural(edges, 'connection'), plural(document.value.pages.length, 'page')].join(' · ')
+  return [plural(nodes, 'component'), plural(edges, 'connection'), ...(document.value.design.delivery.services.length ? [plural(document.value.design.delivery.services.length, 'cloud service')] : []), plural(document.value.pages.length, 'page')].join(' · ')
 })
 
 const saveReason = computed(() => {
@@ -136,7 +136,7 @@ async function save(): Promise<void> {
           v-if="document.nodes.length === 0"
           class="rounded-md border border-line bg-panel px-4 py-10 text-center text-sm text-text-muted"
         >
-          This design has no components to preview.
+          {{ document.design.delivery.services.length > 0 ? 'This is a cloud design. Save a copy to see its services.' : 'This design has no components to preview.' }}
         </p>
         <div
           v-else

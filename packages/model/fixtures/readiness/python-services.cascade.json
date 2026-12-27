@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "01JFDELIVERY00000000000000-python",
   "name": "Python notifications",
   "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
@@ -880,71 +880,96 @@
           "approval": "manual"
         }
       ],
-      "resources": [
+      "services": [
         {
-          "nodeId": "n-gateway",
+          "id": "n-gateway",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
+          "nodeIds": [
+            "n-gateway"
+          ],
           "scaling": {
             "minReplicas": 1,
             "maxReplicas": 3
           },
-          "ingress": "external"
+          "ingress": "external",
+          "environments": []
         },
         {
-          "nodeId": "n-api",
+          "id": "n-api",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
+          "nodeIds": [
+            "n-api"
+          ],
           "scaling": {
             "minReplicas": 1,
             "maxReplicas": 5
           },
-          "ingress": "internal"
+          "ingress": "internal",
+          "environments": []
         },
         {
-          "nodeId": "n-delivery",
+          "id": "n-delivery",
           "mappingId": "azure-container-apps",
           "decision": {
             "status": "confirmed",
             "source": "user"
           },
+          "nodeIds": [
+            "n-delivery"
+          ],
           "scaling": {
             "minReplicas": 0,
             "maxReplicas": 10
           },
-          "ingress": "none"
+          "ingress": "none",
+          "environments": []
         },
         {
-          "nodeId": "n-broker",
+          "id": "n-broker",
           "mappingId": "azure-service-bus",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-broker"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-api-db",
+          "id": "n-api-db",
           "mappingId": "azure-postgresql-flexible",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-api-db"
+          ],
+          "environments": []
         },
         {
-          "nodeId": "n-delivery-db",
+          "id": "n-delivery-db",
           "mappingId": "azure-postgresql-flexible",
           "decision": {
             "status": "confirmed",
             "source": "user"
-          }
+          },
+          "nodeIds": [
+            "n-delivery-db"
+          ],
+          "environments": []
         }
       ],
+      "connections": [],
       "pipeline": {
         "platform": "github-actions",
         "platformDecision": {

@@ -107,9 +107,9 @@ internal sealed class ReferenceArtifacts
 
         if (_delivery.Target is not DeliveryTarget target)
         {
-            return Needs(_delivery.Resources.Count == 0 && _delivery.Environments.Count == 0 && _delivery.TargetDecision.Status == DecisionStatus.Unresolved
-                ? "No deployment design yet. Set one up in Deployment and pipeline."
-                : "Choose Azure as the deployment target in Deployment and pipeline.");
+            return Needs(_delivery.Services.Count == 0 && _delivery.Environments.Count == 0 && _delivery.TargetDecision.Status == DecisionStatus.Unresolved
+                ? "No deployment design yet. Set one up in Cloud design."
+                : "Choose Azure as the deployment target in Cloud design.");
         }
 
         if (target != DeliveryTarget.Azure)
@@ -119,7 +119,7 @@ internal sealed class ReferenceArtifacts
 
         if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)
         {
-            return Needs("Confirm the deployment target in Deployment and pipeline.");
+            return Needs("Confirm the deployment target in Cloud design.");
         }
 
         var hosted = new List<HostedComponent>();
@@ -127,11 +127,18 @@ internal sealed class ReferenceArtifacts
         var misfits = new List<string>();
         var uncovered = new List<string>();
         var noIngress = new List<string>();
-        foreach (HostingResource resource in _delivery.Resources)
+        var shared = new List<string>();
+        foreach (HostingResource resource in HostingResource.Of(_delivery))
         {
             Node? node = _document.Nodes.FirstOrDefault(n => n.Id == resource.NodeId);
             if (node is null || resource.Decision.Status == DecisionStatus.Delegated)
             {
+                continue;
+            }
+
+            if (resource.Service.CustomService is { } custom)
+            {
+                uncovered.Add($"{custom} ({node.Name})");
                 continue;
             }
 
@@ -143,6 +150,13 @@ internal sealed class ReferenceArtifacts
 
             if (QualifiedHosting.MappingFor(target, resource.MappingId, node) is not { } mapping)
             {
+                if (CloudDesign.Entry(resource.MappingId) is { Runs: { } runs } entry && QualifiedHosting.Target(target)!.Services!.Contains(entry)
+                    && Cascade.Catalog.Resolution.HostingSemantics.Of(node) is { } semantics && runs.Contains(semantics))
+                {
+                    uncovered.Add($"{entry.Label} ({node.Name})");
+                    continue;
+                }
+
                 misfits.Add(node.Name);
                 continue;
             }
@@ -158,12 +172,22 @@ internal sealed class ReferenceArtifacts
                 noIngress.Add(node.Name);
             }
 
+            if (resource.Service.NodeIds.Count > 1)
+            {
+                shared.Add(node.Name);
+            }
+
             hosted.Add(new HostedComponent(node, resource, kind));
         }
 
         if (uncovered.Count > 0)
         {
             return ($"The Bicep reference covers {QualifiedHosting.CoveredServices}, not {Names(uncovered)}.", ArtifactStatus.Unsupported, []);
+        }
+
+        if (shared.Count > 0)
+        {
+            return ($"The Bicep reference describes one component per service, but {Names(shared)} share one.", ArtifactStatus.Unsupported, []);
         }
 
         if (misfits.Count > 0)
@@ -194,13 +218,13 @@ internal sealed class ReferenceArtifacts
         if (pipeline.Platform is not PipelinePlatform.GitHubActions)
         {
             return Needs(pipeline.Stages.Count == 0 && pipeline.PlatformDecision.Status == DecisionStatus.Unresolved
-                ? "No pipeline design yet. Set one up in Deployment and pipeline."
-                : "Choose GitHub Actions as the pipeline platform in Deployment and pipeline.");
+                ? "No pipeline design yet. Set one up in Pipeline."
+                : "Choose GitHub Actions as the pipeline platform in Pipeline.");
         }
 
         if (pipeline.PlatformDecision.Status != DecisionStatus.Confirmed)
         {
-            return Needs("Confirm the pipeline platform in Deployment and pipeline.");
+            return Needs("Confirm the pipeline platform in Pipeline.");
         }
 
         if (pipeline.Stages.Count == 0)
