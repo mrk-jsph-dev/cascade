@@ -19,6 +19,11 @@ internal static class ArchitectureMermaid
     /// </summary>
     public static string Render(CascadeDocument document, Page page, bool includeUnplaced)
     {
+        if (page.Kind == PageKind.Cloud)
+        {
+            return RenderCloud(document, page, includeUnplaced);
+        }
+
         Dictionary<string, (int X, int Y)> positions = ArchitectureSvg.Positions(document, page, includeUnplaced);
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         var chart = new StringBuilder("flowchart LR\n");
@@ -48,6 +53,34 @@ internal static class ArchitectureMermaid
             // Dotted where the image's line is dashed or dotted: messages, and connections not decided yet.
             string arrow = edge is DraftEdge or PublishEdge or ConsumeEdge ? "-.->" : "-->";
             chart.Append(CultureInfo.InvariantCulture, $"  {from} {arrow}|\"{Label(PlanLabels.EdgeKind(edge))}\"| {to}\n");
+        }
+
+        return chart.ToString();
+    }
+
+    private static string RenderCloud(CascadeDocument document, Page page, bool includeUnplaced)
+    {
+        Dictionary<string, (int X, int Y)> positions = ArchitectureSvg.ServicePositions(document, page, includeUnplaced);
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        var chart = new StringBuilder("flowchart LR\n");
+        Delivery delivery = document.Design.Delivery;
+        for (int i = 0; i < delivery.Services.Count; i++)
+        {
+            CloudService service = delivery.Services[i];
+            if (positions.ContainsKey(service.Id))
+            {
+                ids[service.Id] = Invariant($"S{i + 1}");
+                chart.Append(CultureInfo.InvariantCulture, $"  S{i + 1}[\"{Label(CloudDesign.Name(document, service))}<br/>{Label(CloudDesign.Subtitle(document, service))}\"]\n");
+            }
+        }
+
+        foreach (CloudConnection connection in delivery.Connections)
+        {
+            if (connection.From != connection.To && ids.TryGetValue(connection.From, out string? from) && ids.TryGetValue(connection.To, out string? to))
+            {
+                string label = connection.Label is { } purpose ? $"|\"{Label(purpose)}\"|" : string.Empty;
+                chart.Append(CultureInfo.InvariantCulture, $"  {from} -->{label} {to}\n");
+            }
         }
 
         return chart.ToString();

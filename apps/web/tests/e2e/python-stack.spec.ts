@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, openSidebar, settleToasts } from './helpers'
+import { card, importDocument, openCloud, openSidebar, settleToasts } from './helpers'
 
 // Choosing Python for services, workers and gateways: only Python options are offered, switching from
 // another language clears what does not fit. generated-plans.spec.ts compares the exported plan with
@@ -87,17 +87,16 @@ test('a Python gateway runs as a plain container and is offered aiohttp only', a
   await expect(page.locator('[data-option="aiohttp"]')).toContainText('not a ready-made proxy: your team writes the code that forwards requests')
   await page.keyboard.press('Escape')
 
-  await fromMore(page, 'Deployment and pipeline')
-  const dialog = page.getByRole('dialog', { name: 'Deployment and pipeline' })
-  await expect(dialog).toBeVisible()
-  await expect(dialog).not.toContainText('YARP')
+  await openCloud(page)
+  await expect(card(page, 'API Gateway')).toContainText('Container Apps')
+  await expect(card(page, 'API Gateway')).not.toContainText('YARP')
 })
 
 test('the Django ORM is disabled beside SQL Server, with the reason', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const doc = read('python-services')
   for (const node of doc.nodes) if (node.kind === 'database') node.spec.family = 'sqlserver'
-  doc.design.delivery.resources = []
+  doc.design.delivery.services = []
   await importDocument(page, doc)
   const panel = await openTechnology(page, 'Notification API')
   await row(panel, 'data-access').click()

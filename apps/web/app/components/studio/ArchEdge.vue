@@ -69,7 +69,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
   />
   <EdgeLabelRenderer>
     <div
-      v-if="!label.hidden || props.selected"
+      v-if="data.label && (!label.hidden || props.selected)"
       class="nodrag nopan pointer-events-none absolute z-[1001] rounded-full border bg-panel px-2 py-0.5 text-2xs font-medium whitespace-nowrap text-text"
       :class="[data.kind === 'draft' ? 'border-dashed italic' : '', props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border']"
       :style="{ transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px)` }"
@@ -86,9 +86,10 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
       type="button"
       class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
       :style="{ transform: `translate(-50%, -100%) translate(${labelPoint.x}px, ${labelPoint.y - 14}px)` }"
-      :aria-label="`Edit connection ${data.label}`"
-      aria-haspopup="dialog"
-      :aria-expanded="studio.connectionEditor.value?.edgeId === props.id"
+      :aria-label="data.label ? `Edit connection ${data.label}` : 'Edit connection'"
+      :aria-haspopup="data.kind === 'cloud' ? undefined : 'dialog'"
+      :aria-controls="data.kind === 'cloud' ? 'design-details' : undefined"
+      :aria-expanded="data.kind === 'cloud' ? undefined : studio.connectionEditor.value?.edgeId === props.id"
       data-edit-connection
       @click="editConnection"
     >

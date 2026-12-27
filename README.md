@@ -15,12 +15,14 @@ account and no backend, and your projects stay on your device until you export o
   decisions. What you leave open stays marked as open.
 - **Design review:** errors, warnings and open decisions, many with a one-step fix.
 - **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
-  JSON copy of the design and an SVG diagram for each architecture page that is not empty.
+  JSON copy of the design and an SVG diagram for each architecture or cloud page that is not empty.
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
   asks your agent to plan the change, not a rebuild.
-- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the design's
-  hosting and pipeline support them. Bicep is for Azure only. Cascade never deploys or runs them.
+- **Cloud design (optional):** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
+  their connections and what differs per environment. Start from an architecture or from the cloud.
+- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the cloud and pipeline
+  design supports them. Bicep is for Azure only. Cascade never deploys or runs them.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
   replayable. They are models, not benchmarks.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
@@ -184,13 +186,15 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 - Version history keeps named versions, up to 20 automatic ones and the designs of the last 10 plans you
   generated per project, in this browser only. It is not part of exports, share links or backups.
 - Technology choices for services, workers and gateways cover four languages: C# (on .NET), TypeScript (on Node.js),
-  Python and Java. Ready-made pipeline steps cover the same four. Deployment designs cover Azure, AWS and
+  Python and Java. Ready-made pipeline steps cover the same four. The service catalog covers Azure, AWS and
   Google Cloud, and the infrastructure reference covers Azure only.
 
 | Limit | Value |
 |---|---|
 | Components per project | 100 |
 | Connections per project | 300 |
+| Cloud services per project | 100 |
+| Cloud connections per project | 300 |
 | Simulation scenarios per project | 20 |
 | Imported project file | 5 MB |
 

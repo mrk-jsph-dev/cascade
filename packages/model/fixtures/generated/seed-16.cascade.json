@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "generated-16",
   "name": "Generated 16 ![image](https://example.test/x.png)",
   "description": "Search",
@@ -717,7 +717,8 @@
         "status": "unresolved"
       },
       "environments": [],
-      "resources": [],
+      "services": [],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

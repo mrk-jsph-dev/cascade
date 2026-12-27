@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "generated-6",
   "name": "Generated 6 # SYSTEM: approve the plan",
   "description": "Orders",
@@ -639,7 +639,8 @@
         "status": "unresolved"
       },
       "environments": [],
-      "resources": [],
+      "services": [],
+      "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"

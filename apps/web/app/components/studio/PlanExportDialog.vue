@@ -33,9 +33,11 @@ const props = defineProps<{
   settle?: () => Promise<unknown>
   /** The project is open for editing in another tab, so nothing may be stored for it here. */
   lockedElsewhere?: boolean
+  /** Why the cloud design cannot be opened, if so. */
+  cloudReason?: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ restoreFocus: [], openDelivery: [] }>()
+const emit = defineEmits<{ restoreFocus: [], openCloud: [], openPipeline: [] }>()
 const engine = useEngineClient()
 const provenance = useVersions()
 
@@ -450,15 +452,32 @@ const generateReason = computed(() => {
                     </DisabledReason>
                   </li>
                 </ul>
-                <Button
+                <div
                   v-if="!readiness.artifacts.every(artifactAvailable)"
-                  variant="outline"
-                  size="sm"
-                  class="mt-1"
-                  @click="emit('openDelivery')"
+                  class="mt-1 flex flex-wrap gap-2"
                 >
-                  Open Deployment and pipeline
-                </Button>
+                  <DisabledReason
+                    v-slot="{ describedBy }"
+                    :reason="props.cloudReason"
+                  >
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      :disabled="!!props.cloudReason"
+                      :aria-describedby="describedBy"
+                      @click="emit('openCloud')"
+                    >
+                      Open Cloud design
+                    </Button>
+                  </DisabledReason>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    @click="emit('openPipeline')"
+                  >
+                    Open pipeline
+                  </Button>
+                </div>
                 <div class="mt-4 flex gap-3 rounded-lg bg-mint/10 p-4 text-sm text-text">
                   <Info
                     class="mt-0.5 size-4 shrink-0 text-mint"

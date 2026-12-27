@@ -2,7 +2,7 @@
 // Workspace: every project stored in this browser, with create, import, export, duplicate and
 // delete. Imports accept a project or backup file, picked with the button or dropped anywhere on
 // the page; an imported project opens, a restored backup stays on the listing.
-import { Layers, Plus, Upload } from '@lucide/vue'
+import { ChevronDown, Layers, Plus, Upload } from '@lucide/vue'
 import { useDropZone } from '@vueuse/core'
 import { MAX_IMPORT_BYTES } from '@cascade/model'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
@@ -11,6 +11,11 @@ import { Button } from '~/components/ui/button'
 import { EXAMPLE_DOCUMENT } from '~/landing/exampleDocument'
 
 useSeoMeta({ title: 'Projects · Cascade' })
+
+// The menu's code would put the page over its JavaScript budget, so it downloads when it is asked for.
+const NewProjectMenu = lazyDialog('The new project menu', () => import('~/components/project/NewProjectMenu.vue'))
+const menuAsked = ref(false)
+const menuReady = ref(false)
 
 const workspace = useWorkspace()
 const { status, projects, busy, importError, restoreReport, reminder } = workspace
@@ -96,16 +101,38 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
           aria-hidden="true"
           @change="onFileChange"
         >
-        <Button
+        <!-- One click starts with the architecture; the arrow beside it offers the cloud design too. -->
+        <div
           v-if="status !== 'unavailable'"
-          size="lg"
-          as-child
+          class="flex"
         >
-          <NuxtLink to="/app/sketch">
-            <Plus aria-hidden="true" />
-            New project
-          </NuxtLink>
-        </Button>
+          <Button
+            size="lg"
+            class="rounded-r-none"
+            as-child
+          >
+            <NuxtLink to="/app/sketch">
+              <Plus aria-hidden="true" />
+              New project
+            </NuxtLink>
+          </Button>
+          <Button
+            v-if="!menuReady"
+            size="lg"
+            class="ml-px rounded-l-none px-2.5"
+            aria-label="Choose what the new project starts with"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            @click="menuAsked = true"
+          >
+            <ChevronDown aria-hidden="true" />
+          </Button>
+          <NewProjectMenu
+            v-if="menuAsked"
+            @ready="menuReady = true"
+            @close="menuAsked = false"
+          />
+        </div>
         <DisabledReason
           v-else
           reason="Browser storage is unavailable."

@@ -38,7 +38,7 @@ const howTabs = steps.map((step, index) => ({ id: step.id, label: `${index + 1}.
 // Optional modes beside the plan flow. Neither is required to generate a plan.
 const optional = [
   { title: 'Simulate (optional)', term: 'A model, not a measurement', text: `${SIMULATION_SENTENCE} The same scenario and seed always replay the same run.` },
-  { title: 'Deployment and pipeline (optional)', term: 'References to adapt, not deployments', text: DELIVERY_SENTENCE },
+  { title: 'Cloud and pipeline (optional)', term: 'References to adapt, not deployments', text: DELIVERY_SENTENCE },
 ]
 
 const audiences = [

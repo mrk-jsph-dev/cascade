@@ -34,8 +34,8 @@ public sealed class PackageReadinessTests
             Assert.Equal(ArtifactStatus.NeedsConfiguration, a.Status);
             Assert.False(a.Included);
         });
-        Assert.Equal("No deployment design yet. Set one up in Deployment and pipeline.", readiness.Artifacts[0].Reason);
-        Assert.Equal("No pipeline design yet. Set one up in Deployment and pipeline.", readiness.Artifacts[1].Reason);
+        Assert.Equal("No deployment design yet. Set one up in Cloud design.", readiness.Artifacts[0].Reason);
+        Assert.Equal("No pipeline design yet. Set one up in Pipeline.", readiness.Artifacts[1].Reason);
     }
 
     [Fact]

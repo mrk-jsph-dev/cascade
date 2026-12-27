@@ -80,7 +80,7 @@ describe('migrateDocument', () => {
   it('round-trips a migrated version 3 document through serialization unchanged', () => {
     const migrated = migrateDocument(JSON.parse(readText('fixtures/full.v3.cascade.json'))).document as CascadeDocument
     const again = migrateDocument(JSON.parse(serializeDocument(migrated)))
-    expect(again).toMatchObject({ fromVersion: 5, toVersion: 5 })
+    expect(again).toMatchObject({ fromVersion: CURRENT_SCHEMA_VERSION, toVersion: CURRENT_SCHEMA_VERSION })
     expect(again.document).toEqual(migrated)
   })
 
@@ -93,10 +93,50 @@ describe('migrateDocument', () => {
 
   it('upgrades version 4 by changing the version number and nothing else', () => {
     const text = readText('fixtures/full.v4.cascade.json')
-    const result = migrateDocument(JSON.parse(text))
+    const result = migrateDocument(JSON.parse(text), MIGRATIONS.slice(0, 5))
     expect(result).toMatchObject({ fromVersion: 4, toVersion: 5 })
     expect(serializeDocument(result.document as CascadeDocument)).toBe(text.replace('"schemaVersion": 4,', '"schemaVersion": 5,'))
-    expect(readText('fixtures/full.cascade.json')).toBe(serializeDocument(result.document as CascadeDocument))
+    expect(readText('fixtures/full.v5.cascade.json')).toBe(serializeDocument(result.document as CascadeDocument))
+  })
+
+  it('upgrades version 5 by turning each hosting entry into a service of the same component', () => {
+    const delivery = (resources: unknown) => ({ schemaVersion: 5, design: { summary: 'kept', delivery: { targetDecision: { status: 'unresolved' }, environments: [], resources, pipeline: { stages: [] } } } })
+    const v5 = delivery([
+      { nodeId: 'n-api', mappingId: 'azure-container-apps', decision: { status: 'confirmed', source: 'user' }, scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'internal' },
+      { nodeId: 'n-db', mappingId: 'azure-sql-database', decision: { status: 'proposed', source: 'recommendation' } },
+      { nodeId: 'n-open', decision: { status: 'unresolved' } },
+      { nodeId: 'n-agent', decision: { status: 'delegated' } },
+    ])
+    const before = structuredClone(v5)
+    const result = migrateDocument(v5)
+    expect(result).toMatchObject({ fromVersion: 5, toVersion: 6 })
+    // Compared as text, because the property order has to be the schema's.
+    expect(JSON.stringify(result.document)).toBe(JSON.stringify({
+      schemaVersion: 6,
+      design: {
+        summary: 'kept',
+        delivery: {
+          targetDecision: { status: 'unresolved' },
+          environments: [],
+          services: [
+            { id: 'n-api', mappingId: 'azure-container-apps', decision: { status: 'confirmed', source: 'user' }, nodeIds: ['n-api'], scaling: { minReplicas: 1, maxReplicas: 3 }, ingress: 'internal', environments: [] },
+            { id: 'n-db', mappingId: 'azure-sql-database', decision: { status: 'proposed', source: 'recommendation' }, nodeIds: ['n-db'], environments: [] },
+            { id: 'n-open', decision: { status: 'unresolved' }, nodeIds: ['n-open'], environments: [] },
+            { id: 'n-agent', decision: { status: 'delegated' }, nodeIds: ['n-agent'], environments: [] },
+          ],
+          connections: [],
+          pipeline: { stages: [] },
+        },
+      },
+    }))
+    expect(v5).toEqual(before)
+    expect(migrateDocument(delivery('nonsense')).document).toMatchObject({ design: { delivery: { services: 'nonsense' } } })
+    expect(migrateDocument(delivery([1])).document).toMatchObject({ design: { delivery: { services: [1] } } })
+  })
+
+  it('upgrades the version 5 fixture to the current one', () => {
+    const result = migrateDocument(JSON.parse(readText('fixtures/full.v5.cascade.json')))
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
   })
 
   it('upgrades version 0 through every step to the current version', () => {
@@ -108,7 +148,7 @@ describe('migrateDocument', () => {
 
   it('leaves current documents unchanged', () => {
     const doc = readDocument('fixtures/full.cascade.json')
-    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: 5, toVersion: 5 })
+    expect(migrateDocument(doc)).toEqual({ document: doc, fromVersion: CURRENT_SCHEMA_VERSION, toVersion: CURRENT_SCHEMA_VERSION })
   })
 
   it('places keys missing from the node list after the known ones, sorted', () => {
@@ -127,7 +167,7 @@ describe('migrateDocument', () => {
   })
 
   it.each([
-    [6, /newer version of Cascade/],
+    [CURRENT_SCHEMA_VERSION + 1, /newer version of Cascade/],
     [-1, /Unknown schema version/],
     [0.5, /Unknown schema version/],
     ['1', /Unknown schema version/],

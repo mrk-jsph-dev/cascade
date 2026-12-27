@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cascade.Catalog;
+using Cascade.Planning.Labels;
 using Cascade.Planning.Package;
 
 namespace Cascade.Planning.Comparison;
@@ -35,6 +36,10 @@ internal sealed class ValueText(DocumentNames names)
         ("dependsOn", JsonValue) => names.Of("stage", entry.ToString()),
         ("relatedIds", JsonValue) => names.Related(entry.ToString()),
         ("steps", JsonObject step) => Step(step),
+        ("environments", JsonObject own) => string.Join(", ", ((string?[])[
+            $"{names.Of("environment", Json.Text(own, "environmentId"))}: {(own["used"]?.GetValueKind() == JsonValueKind.False ? "not used" : "used")}",
+            Json.Text(own, "size"),
+            own["scaling"] is JsonObject scaling ? $"{Phrase("environments", "scaling", scaling)} copies" : null]).OfType<string>()),
         ("fields", JsonObject field) => Field(field),
         ("options", JsonObject option) => $"{Json.Text(option, "category")}: {Json.Text(option, "option")}",
         ("packageVersions", JsonObject pin) => $"{Json.Text(pin, "packageId")} {Json.Text(pin, "version")}",
@@ -124,6 +129,7 @@ internal sealed class ValueText(DocumentNames names)
             "linkPageId" => names.Of("page", text),
             "operationId" => names.Of("operation", text),
             "requestContractId" or "responseContractId" or "contractId" => names.Of("contract", text),
+            "from" or "to" => names.Of("service", text),
             "environmentId" => names.Of("environment", text),
             "fromModuleId" or "toModuleId" => names.Of("module", text),
             "activeScenarioId" => names.Of("scenario", text),
@@ -136,11 +142,11 @@ internal sealed class ValueText(DocumentNames names)
     private static bool IsFreeText(string property) => property is
         "name" or "slug" or "description" or "label" or "path" or "baseUrlEnvVar" or "intent" or "text" or "summary"
         or "responsibility" or "purpose" or "requirement" or "title" or "statement" or "rationale" or "command" or "region"
-        or "catalogVersion" or "choice";
+        or "catalogVersion" or "choice" or "customService" or "notes" or "size";
 
     // The id is a catalog key, not a model id, so an entry that has left the catalog is shown as stored.
     private static string Mapping(string? id) =>
-        CatalogSet.Embedded.Providers.Targets.SelectMany(t => t.Mappings).FirstOrDefault(m => m.MappingId == id)?.Label ?? id ?? string.Empty;
+        CloudDesign.Entry(id)?.Label ?? CatalogSet.Embedded.Providers.Targets.SelectMany(t => t.Mappings).FirstOrDefault(m => m.MappingId == id)?.Label ?? id ?? string.Empty;
 
     private string Step(JsonObject step)
     {

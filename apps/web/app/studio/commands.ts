@@ -73,6 +73,35 @@ export function moveNodes(positions: ReadonlyArray<{ nodeId: string, x: number, 
   }
 }
 
+interface Box { x: number, y: number, width: number, height: number }
+
+/**
+ * The cards whose group changes when they are dropped at new positions, with their new group: a card
+ * whose centre lands inside another group's frame joins it, and one whose centre leaves its own
+ * group's frame leaves the group. `frames` are the page's as they were before the move.
+ */
+export function groupsAfterDrag(frames: ReadonlyArray<Box & { groupId: string }>, cards: ReadonlyArray<{ id: string, groupId?: string, x: number, y: number }>): Map<string, string | undefined> {
+  const membership = new Map<string, string | undefined>()
+  for (const card of cards) {
+    const cx = card.x + NODE_WIDTH / 2
+    const cy = card.y + NODE_HEIGHT / 2
+    const inside = (frame: Box) => cx >= frame.x && cx <= frame.x + frame.width && cy >= frame.y && cy <= frame.y + frame.height
+    const own = frames.find(f => f.groupId === card.groupId)
+    if (own && inside(own)) continue
+    // The innermost (smallest) frame wins where frames overlap.
+    const target = frames.filter(f => f.groupId !== card.groupId && inside(f))
+      .sort((a, b) => a.width * a.height - b.width * b.height)[0]
+    if (target) membership.set(card.id, target.groupId)
+    else if (card.groupId !== undefined && own) membership.set(card.id, undefined)
+  }
+  return membership
+}
+
+/** Whether a card at `at` lies fully inside `rect`. */
+export function cardInside(rect: Box, at: { x: number, y: number }): boolean {
+  return at.x >= rect.x && at.y >= rect.y && at.x + NODE_WIDTH <= rect.x + rect.width && at.y + NODE_HEIGHT <= rect.y + rect.height
+}
+
 /**
  * Moves components after a drag and updates their group membership in the same undo step: a
  * component whose centre lands inside a group's frame on this page joins that group, and one
@@ -83,23 +112,10 @@ export function dragNodes(positions: ReadonlyArray<{ nodeId: string, x: number, 
   return {
     label: positions.length === 1 ? 'Move component' : `Move ${positions.length} components`,
     apply(doc) {
-      const frames = layoutOf(doc, pageId).groups
-      const inside = (frame: { x: number, y: number, width: number, height: number }, cx: number, cy: number) =>
-        cx >= frame.x && cx <= frame.x + frame.width && cy >= frame.y && cy <= frame.y + frame.height
-      const membership = new Map<string, string | undefined>()
-      for (const position of positions) {
-        const node = findNode(doc, position.nodeId)
-        if (!node) continue
-        const cx = position.x + NODE_WIDTH / 2
-        const cy = position.y + NODE_HEIGHT / 2
-        const own = frames.find(f => f.groupId === node.groupId)
-        if (own && inside(own, cx, cy)) continue
-        // The innermost (smallest) frame wins where frames overlap.
-        const target = frames.filter(f => f.groupId !== node.groupId && inside(f, cx, cy))
-          .sort((a, b) => a.width * a.height - b.width * b.height)[0]
-        if (target) membership.set(node.id, target.groupId)
-        else if (node.groupId !== undefined && own) membership.set(node.id, undefined)
-      }
+      const membership = groupsAfterDrag(layoutOf(doc, pageId).groups, positions.flatMap(({ nodeId, x, y }) => {
+        const node = findNode(doc, nodeId)
+        return node ? [{ id: node.id, groupId: node.groupId, x, y }] : []
+      }))
       const moved = setPositions(doc, positions, pageId)
       if (membership.size === 0) return moved
       return pruneDangling({
@@ -114,15 +130,14 @@ export function dragNodes(positions: ReadonlyArray<{ nodeId: string, x: number, 
  * The frame tool: the components lying fully inside `rect` on the page become one new group, as
  * one undo step. Refuses when the rectangle holds no component.
  */
-export function frameGroup(rect: { x: number, y: number, width: number, height: number }, pageId?: string, newId: IdSource = createId): { command: Command, groupId: string } {
+export function frameGroup(rect: Box, pageId?: string, newId: IdSource = createId): { command: Command, groupId: string } {
   const groupId = newId()
   return {
     groupId,
     command: {
       label: 'Group components',
       apply(doc) {
-        const enclosed = layoutOf(doc, pageId).nodes.filter(p => p.x >= rect.x && p.y >= rect.y
-          && p.x + NODE_WIDTH <= rect.x + rect.width && p.y + NODE_HEIGHT <= rect.y + rect.height).map(p => p.nodeId)
+        const enclosed = layoutOf(doc, pageId).nodes.filter(p => cardInside(rect, p)).map(p => p.nodeId)
         if (enclosed.length === 0) throw new CommandError('Draw the frame around the components to group.')
         return groupNodes(enclosed, () => groupId).command.apply(doc)
       },
@@ -673,7 +688,8 @@ export function nextFreePosition(
   within?: { x: number, y: number, width: number, height: number },
   pageId?: string,
 ): { x: number, y: number } {
-  const placed = layoutOf(doc, pageId).nodes
+  const layout = layoutOf(doc, pageId)
+  const placed = [...layout.nodes, ...layout.services ?? []]
   if (near) {
     // Searches outward from `near`, row by row, for a spot where the new card overlaps no
     // existing one (with a gap), so an added component never hides another. With `within` (the

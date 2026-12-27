@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { provideEdgeLabelLayout } from '~/composables/useEdgeLabelLayout'
 import { CANVAS_PHONE_QUERY } from '~/utils/canvasLayout'
-import type { ArrowEnd, NodeKind } from '@cascade/model'
+import type { ArrowEnd } from '@cascade/model'
 import {
   ConnectionMode, MarkerType, MiniMap, VueFlow,
   type Connection, type ConnectEndEvent, type EdgeReconnectEndEvent, type EdgeReconnectEvent, type NodeMouseEvent, type NodeDragEvent, type SelectionChangeEvent, type VueFlowInstance,
@@ -18,17 +18,16 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { shortcut } from '~/shell/shortcutCatalog'
 import { formatKeys, isApplePlatform } from '~/composables/useShortcuts'
 import { EMPTY_SELECTION, useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addNode, connect, connectAsDraft, dragNodes, frameGroup, moveGroup, moveNodes, nextFreePosition, reconnect, renameNode } from '~/studio/commands'
-import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, moveArrowEnd, showOnPage, type ArrowSide, type DrawTool } from '~/studio/pageCommands'
-import { CONNECT_STATE, connectedMessage, connectPreview, DRAFT_CREATED_MESSAGE, resolveNewConnection, type ConnectPreview, type NewConnectionOutcome } from '~/studio/connectionIntent'
+import { componentAdapter, type CanvasAdapter, type ConnectResult, type PlacedCard } from '~/studio/canvasAdapter'
+import { nextFreePosition } from '~/studio/commands'
+import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, moveArrowEnd, type ArrowSide, type DrawTool } from '~/studio/pageCommands'
+import { CONNECT_STATE, type ConnectPreview } from '~/studio/connectionIntent'
 import { technologyUnavailableReason, type SelectionAction } from '~/studio/actionBar'
-import { checkConnection } from '~/studio/connectionRules'
 import { findNode, layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
-import { NODE_KIND_INFO, PALETTE_DRAG_TYPE } from '~/studio/nodeKinds'
 import { revealOffset, type PaneInsets } from '~/studio/reveal'
 import { routePoints, targetBox, type TargetBox } from '~/studio/arrowRouting'
-import { useChoiceLabels } from '~/composables/useCatalog'
-import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, RENAME_GROUP, isComponentNodeId, projectEdges, projectNodes, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
+import { useCatalog, useChoiceLabels } from '~/composables/useCatalog'
+import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, RENAME_GROUP, isComponentNodeId, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
 import ArchEdge from './ArchEdge.vue'
 import ArchNode from './ArchNode.vue'
 import BoundaryNode from './BoundaryNode.vue'
@@ -43,7 +42,9 @@ const CanvasNameField = defineAsyncComponent(() => import('./CanvasNameField.vue
 const AnnotationNode = defineAsyncComponent(() => import('./AnnotationNode.vue'))
 
 /**
- * The editable architecture canvas: a projection of the document (see studio/projection.ts).
+ * The editable canvas of a page: a projection of the document (see studio/projection.ts). What its
+ * cards are, and the commands that change them, come from the page's adapter (see canvasAdapter.ts):
+ * an architecture page holds components, a cloud page cloud services.
  * The flow keeps only transient state (sizes, selection, positions mid-drag); every change to the
  * architecture is a command applied through the studio's store, after which the projection is
  * rebuilt from the new document.
@@ -53,7 +54,7 @@ const zoom = defineModel<number>('zoom', { default: 1 })
 const connectMode = defineModel<boolean>('connectMode', { default: false })
 /** The drawing tool chosen in the tool island, if any; it returns to Select after one drawing. */
 const drawTool = defineModel<DrawTool | null>('drawTool', { default: null })
-const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean, annotations?: CanvasAnnotations }>(), { minimap: false, showIssues: false, annotations: undefined })
+const props = withDefaults(defineProps<{ minimap?: boolean, showIssues?: boolean, panMode?: boolean, annotations?: CanvasAnnotations, adapter?: CanvasAdapter }>(), { minimap: false, showIssues: false, annotations: undefined, adapter: () => componentAdapter })
 const emit = defineEmits<{
   announce: [message: string]
   rename: []
@@ -71,8 +72,15 @@ const doc = useStudioDocument()
 const nodeTypes = { arch: markRaw(ArchNode), archGroup: markRaw(GroupNode), archBoundary: markRaw(BoundaryNode), annotation: markRaw(AnnotationNode) }
 /** The page shown; every placement and move acts on its layout. */
 const pageId = computed(() => studio.pageId.value)
-const planning = computed(() => studio.page.value?.kind === 'planning')
-const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
+const adapter = computed(() => props.adapter)
+/** Why no card can be added on this page (a planning page), if so. */
+const addReason = computed(() => adapter.value.addReason?.(studio.page.value))
+/** The cards of the page shown, at their places in the document. */
+const placedCards = () => adapter.value.placed(studio.page.value)
+const nameOf = (id: string) => adapter.value.nameOf(doc.value, id)
+const selectedCards = () => adapter.value.selected(studio.selection.value).cards
+const selectCard = (id: string) => studio.select(adapter.value.selection([id], []))
+const selectEdge = (id: string) => studio.select(adapter.value.selection([], [id]))
 const editAnnotation = shallowRef<string | null>(null)
 provide(EDIT_ANNOTATION, editAnnotation)
 provideEdgeLabelLayout()
@@ -109,6 +117,8 @@ const canvasState = <T extends CanvasState & { id: string }>(items: readonly T[]
 
 // Described components show their chosen technology on the card, by its catalog label.
 const choiceLabels = useChoiceLabels()
+// Cloud services take their names, icons and colors from the catalog.
+const { catalog } = useCatalog()
 
 function rebuild(): void {
   const input = {
@@ -118,25 +128,28 @@ function rebuild(): void {
     validated: props.showIssues && studio.validation.validated.value === doc.value,
     compact: true,
     choiceLabels: choiceLabels.value,
+    catalog: catalog.value,
     annotations: props.annotations,
     editable: studio.editable.value,
     previousNodes: canvasState(flowNodes.value),
     previousEdges: canvasState(flowEdges.value),
   }
-  flowNodes.value = projectNodes(input)
-  flowEdges.value = projectEdges(input).map(edge => ({ ...edge, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }))
+  const projected = adapter.value.project(input)
+  flowNodes.value = projected.nodes
+  flowEdges.value = projected.edges.map(edge => ({ ...edge, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 } }))
   applySelection()
 }
 
 /** Mirrors the studio's selection onto the flow's `selected` flags. */
 function applySelection(): void {
   const selection = studio.selection.value
+  const chosen = adapter.value.selected(selection)
   const nodes = new Set([
-    ...selection.nodeIds,
+    ...chosen.cards,
     ...(selection.groupId ? [`${GROUP_NODE_PREFIX}${selection.groupId}`] : []),
     ...(selection.annotationIds ?? []).map(id => `${ANNOTATION_NODE_PREFIX}${id}`),
   ])
-  const edges = new Set(selection.edgeIds)
+  const edges = new Set(chosen.edges)
   if (flowNodes.value.some(n => !!n.selected !== nodes.has(n.id))) {
     flowNodes.value = flowNodes.value.map(n => (!!n.selected === nodes.has(n.id) ? n : { ...n, selected: nodes.has(n.id) }))
   }
@@ -145,7 +158,7 @@ function applySelection(): void {
   }
 }
 
-watch([doc, pageId, studio.editable, () => props.showIssues, () => props.annotations, choiceLabels], rebuild, { immediate: true })
+watch([doc, pageId, studio.editable, () => props.showIssues, () => props.annotations, choiceLabels, adapter], rebuild, { immediate: true })
 
 // A rebuild replaces every node object, and a press already in progress on a replaced node is lost:
 // its click never selects. Validation results arrive from the worker at any moment after an edit,
@@ -162,24 +175,26 @@ watch(studio.selection, applySelection)
 function onSelectionChange({ nodes, edges }: SelectionChangeEvent): void {
   const groups = nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX))
   const annotationIds = nodes.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).map(n => n.id.slice(ANNOTATION_NODE_PREFIX.length))
+  const cards = nodes.filter(n => isComponentNodeId(n.id)).map(n => n.id)
+  const edgeIds = edges.map(e => e.id)
   const next = {
-    nodeIds: nodes.filter(n => isComponentNodeId(n.id)).map(n => n.id),
-    edgeIds: edges.map(e => e.id),
+    ...adapter.value.selection(cards, edgeIds),
     groupId: groups.length === 1 && nodes.length === 1 ? groups[0]!.id.slice(GROUP_NODE_PREFIX.length) : undefined,
     ...(annotationIds.length > 0 ? { annotationIds } : {}),
   }
   const current = studio.selection.value
+  const shown = adapter.value.selected(current)
   const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every(id => b.includes(id))
-  const same = next.groupId === current.groupId && sameList(next.nodeIds, current.nodeIds) && sameList(next.edgeIds, current.edgeIds)
+  const same = next.groupId === current.groupId && sameList(cards, shown.cards) && sameList(edgeIds, shown.edges)
     && sameList(next.annotationIds ?? [], current.annotationIds ?? [])
-  if (next.nodeIds.length < 2) groupHint.value = false
-  if (!same) studio.select(next.nodeIds.length || next.edgeIds.length || next.groupId || annotationIds.length ? next : EMPTY_SELECTION)
+  if (cards.length < 2) groupHint.value = false
+  if (!same) studio.select(cards.length || edgeIds.length || next.groupId || annotationIds.length ? next : EMPTY_SELECTION)
 }
 
 /** Double-click on a connection selects it and opens its popover; a draft opens at its purpose. */
 async function onEdgeDoubleClick({ edge }: { edge: { id: string } }): Promise<void> {
   if (props.panMode || connectMode.value) return
-  studio.select({ nodeIds: [], edgeIds: [edge.id] })
+  selectEdge(edge.id)
   await nextTick()
   const anchor = root.value?.querySelector<HTMLElement>('[data-edit-connection]')
   if (anchor) studio.connectionEditor.value = { edgeId: edge.id, anchor, focusIntent: true }
@@ -194,15 +209,15 @@ const renaming = shallowRef<{ nodeId: string, name: string, box: { x: number, y:
 
 function startRename(nodeId: string): boolean {
   if (!studio.editable.value || !flow || flow.getViewport().zoom < 0.5) return false
-  const node = findNode(doc.value, nodeId)
+  const name = nameOf(nodeId)
   const label = root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"] [data-node-name]`)
   const pane = root.value?.getBoundingClientRect()
-  if (!node || !label || !pane) return false
+  if (name === undefined || !label || !pane) return false
   const rect = label.getBoundingClientRect()
   const card = label.closest<HTMLElement>('.arch-node')!.getBoundingClientRect()
   renaming.value = {
     nodeId,
-    name: node.name,
+    name,
     box: { x: rect.left - pane.left - 8, y: rect.top - pane.top - 4, width: card.right - rect.left, height: rect.height + 8 },
   }
   return true
@@ -211,7 +226,7 @@ function startRename(nodeId: string): boolean {
 function onRename(name: string): void {
   const edit = renaming.value
   if (!edit) return
-  if (studio.execute(renameNode(edit.nodeId, name))) emit('announce', `Renamed to ${name}.`)
+  if (studio.execute(adapter.value.rename(edit.nodeId, name))) emit('announce', `Renamed to ${name}.`)
 }
 
 async function endRename(): Promise<void> {
@@ -223,7 +238,7 @@ async function endRename(): Promise<void> {
 
 function onNodeDoubleClick({ node }: NodeMouseEvent): void {
   if (!studio.editable.value || !isComponentNodeId(node.id)) return
-  studio.select({ nodeIds: [node.id], edgeIds: [] })
+  selectCard(node.id)
   emit('rename')
 }
 
@@ -238,13 +253,17 @@ function followAttachedArrows(nodes: readonly FlowNode[]): void {
   const moving = new Map(nodes.map(n => [n.id, n.position]))
   const livePage = {
     ...page,
-    layout: { ...page.layout, nodes: page.layout.nodes.map(p => (moving.has(p.nodeId) ? { ...p, ...moving.get(p.nodeId)! } : p)) },
+    layout: {
+      ...page.layout,
+      nodes: page.layout.nodes.map(p => (moving.has(p.nodeId) ? { ...p, ...moving.get(p.nodeId)! } : p)),
+      ...(page.layout.services ? { services: page.layout.services.map(p => (moving.has(p.serviceId) ? { ...p, ...moving.get(p.serviceId)! } : p)) } : {}),
+    },
     annotations: page.annotations.map((a) => {
       const at = moving.get(`${ANNOTATION_NODE_PREFIX}${a.id}`)
       return at && a.shape !== 'arrow' ? { ...a, x: Math.round(at.x), y: Math.round(at.y) } : a
     }),
   }
-  const isMoving = (end: ArrowEnd | undefined) => !!end && moving.has(end.kind === 'component' ? end.id : `${ANNOTATION_NODE_PREFIX}${end.id}`)
+  const isMoving = (end: ArrowEnd | undefined) => !!end && moving.has(end.kind !== 'shape' ? end.id : `${ANNOTATION_NODE_PREFIX}${end.id}`)
   for (const arrow of page.annotations) {
     if (arrow.shape !== 'arrow' || moving.has(`${ANNOTATION_NODE_PREFIX}${arrow.id}`)) continue
     if (!isMoving(arrow.start) && !isMoving(arrow.end)) continue
@@ -271,11 +290,11 @@ function followGroupMembers(nodes: readonly FlowNode[]): FlowNode[] {
     if (!bounds) continue
     const dx = frame.position.x - bounds.x
     const dy = frame.position.y - bounds.y
-    const members = new Set(doc.value.nodes.filter(n => n.groupId === groupId).map(n => n.id))
-    for (const placed of page.layout.nodes.filter(p => members.has(p.nodeId))) {
+    const members = new Set(adapter.value.members(doc.value, groupId))
+    for (const placed of placedCards().filter(p => members.has(p.id))) {
       const position = { x: placed.x + dx, y: placed.y + dy }
-      flow.updateNode(placed.nodeId, { position })
-      const node = flow.getNode(placed.nodeId)
+      flow.updateNode(placed.id, { position })
+      const node = flow.getNode(placed.id)
       if (node) carried.push({ ...node, position } as FlowNode)
     }
   }
@@ -296,12 +315,12 @@ function carriedGroups(nodes: readonly FlowNode[]): Array<{ groupId: string, dx:
   const result: Array<{ groupId: string, dx: number, dy: number }> = []
   for (const bounds of page.layout.groups) {
     if (dragged.has(`${GROUP_NODE_PREFIX}${bounds.groupId}`)) continue
-    const members = new Set(doc.value.nodes.filter(n => n.groupId === bounds.groupId).map(n => n.id))
-    const placed = page.layout.nodes.filter(p => members.has(p.nodeId))
-    if (placed.length === 0 || !placed.every(p => dragged.has(p.nodeId))) continue
+    const members = new Set(adapter.value.members(doc.value, bounds.groupId))
+    const placed = placedCards().filter(p => members.has(p.id))
+    if (placed.length === 0 || !placed.every(p => dragged.has(p.id))) continue
     if (placed.length === 1 && dragged.size === 1) continue
     const first = placed[0]!
-    const node = dragged.get(first.nodeId)!
+    const node = dragged.get(first.id)!
     result.push({ groupId: bounds.groupId, dx: Math.round(node.position.x - first.x), dy: Math.round(node.position.y - first.y) })
   }
   return result
@@ -324,8 +343,8 @@ function onNodeDrag({ node, nodes }: NodeDragEvent): void {
   let snapX: number | undefined
   let snapY: number | undefined
   if (!isComponentNodeId(node.id)) return
-  for (const position of layoutOf(doc.value, pageId.value).nodes) {
-    if (moving.has(position.nodeId)) continue
+  for (const position of placedCards()) {
+    if (moving.has(position.id)) continue
     if (Math.abs(node.position.x - position.x) <= tolerance) snapX ??= position.x
     if (Math.abs(node.position.y - position.y) <= tolerance) snapY ??= position.y
     if (snapX !== undefined && snapY !== undefined) break
@@ -359,38 +378,33 @@ function onDragStop({ nodes }: NodeDragEvent): void {
   const wholeGroups = carriedGroups(nodes as FlowNode[])
   for (const { groupId } of wholeGroups) draggedGroups.add(groupId)
   const moved = nodes
-    .filter(n => isComponentNodeId(n.id) && !draggedGroups.has(findNode(doc.value, n.id)?.groupId ?? ''))
-    .map(n => ({ nodeId: n.id, x: n.position.x, y: n.position.y }))
+    .filter(n => isComponentNodeId(n.id) && !draggedGroups.has(adapter.value.groupOf(doc.value, n.id) ?? ''))
+    .map((n): PlacedCard => ({ id: n.id, x: n.position.x, y: n.position.y }))
   const shifted = nodes.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).flatMap((n) => {
     const id = n.id.slice(ANNOTATION_NODE_PREFIX.length)
     const origin = annotationOrigin(id)
     return origin ? [{ id, dx: Math.round(n.position.x - origin.x), dy: Math.round(n.position.y - origin.y) }] : []
   })
   const page = pageId.value
+  if (!page) return
   const commands: Command[] = []
   for (const frame of nodes.filter(n => n.id.startsWith(GROUP_NODE_PREFIX))) {
     const groupId = frame.id.slice(GROUP_NODE_PREFIX.length)
     const bounds = studio.page.value?.layout.groups.find(g => g.groupId === groupId)
-    if (bounds) commands.push(moveGroup(groupId, Math.round(frame.position.x - bounds.x), Math.round(frame.position.y - bounds.y), page))
+    if (bounds) commands.push(adapter.value.moveGroup(groupId, Math.round(frame.position.x - bounds.x), Math.round(frame.position.y - bounds.y), page))
   }
-  for (const { groupId, dx, dy } of wholeGroups) commands.push(moveGroup(groupId, dx, dy, page))
-  if (moved.length > 0) commands.push(dragNodes(moved, page))
+  for (const { groupId, dx, dy } of wholeGroups) commands.push(adapter.value.moveGroup(groupId, dx, dy, page))
+  if (moved.length > 0) commands.push(adapter.value.drag(moved, page))
   // Arrows attached to anything that moved travel with it rather than being offset a second time.
   const movedNodeIds = new Set([
-    ...moved.map(m => m.nodeId),
-    ...doc.value.nodes.filter(n => n.groupId !== undefined && draggedGroups.has(n.groupId)).map(n => n.id),
+    ...moved.map(m => m.id),
+    ...[...draggedGroups].flatMap(groupId => adapter.value.members(doc.value, groupId)),
   ])
-  if (shifted.length > 0 && page) commands.push(moveAnnotations(page, shifted, movedNodeIds))
+  if (shifted.length > 0) commands.push(moveAnnotations(page, shifted, movedNodeIds))
   if (commands.length === 1) studio.execute(commands[0]!)
   else if (commands.length > 1) {
     studio.execute({ label: `Move ${nodes.length} items`, apply: d => commands.reduce((acc, command) => command.apply(acc), d) })
   }
-}
-
-function connectionCheck(connection: { source: string, target: string }) {
-  const source = findNode(doc.value, connection.source)
-  const target = findNode(doc.value, connection.target)
-  return source && target ? checkConnection(source, target, doc.value.edges) : { ok: false as const, reason: 'Connect two components.' }
 }
 
 // The flow also calls this for every edge it is given, not only for connections being drawn.
@@ -399,7 +413,7 @@ function connectionCheck(connection: { source: string, target: string }) {
 // While a new connection is drawn, only the direction as drawn snaps to a handle; a reversed or
 // draft drop is resolved when the pointer is released (onConnectEnd).
 const isValidConnection = (connection: Connection | { id?: string, source: string, target: string }) =>
-  ('id' in connection && connection.id !== undefined) || (studio.editable.value && (reconnecting || connectionCheck(connection).ok))
+  ('id' in connection && connection.id !== undefined) || (studio.editable.value && (reconnecting || adapter.value.canConnect(doc.value, connection.source, connection.target)))
 
 /** Targets highlighted while a connection is drawn, or once Connect mode has a source. */
 const preview = shallowRef<ConnectPreview | null>(null)
@@ -418,19 +432,19 @@ function onConnectStart({ nodeId }: { nodeId: string | null }): void {
   if (reconnecting || !nodeId || !studio.editable.value) return
   dragging = true
   cancelled = false
-  preview.value = connectPreview(doc.value, nodeId)
+  preview.value = adapter.value.preview(doc.value, nodeId)
 }
 
 function onConnect(connection: Connection): void {
   if (cancelled) return
-  apply(resolveNewConnection(doc.value, connection.source, connection.target))
+  apply(adapter.value.connect(doc.value, connection.source, connection.target))
 }
 
 /**
  * Applies a resolved new connection: connects (possibly flipped), creates or selects a draft, or
  * explains a refusal. Every change is one undoable command, and each outcome is announced.
  */
-function apply(outcome: NewConnectionOutcome): boolean {
+function apply(outcome: ConnectResult): boolean {
   if (!studio.editable.value) return false
   switch (outcome.action) {
     case 'none':
@@ -439,30 +453,17 @@ function apply(outcome: NewConnectionOutcome): boolean {
       toast.error(outcome.reason)
       emit('announce', outcome.reason)
       return false
-    case 'selectDraft': {
-      const message = 'These two components already have a draft connection. It is selected.'
-      studio.select({ nodeIds: [], edgeIds: [outcome.edgeId] })
-      toast(message)
-      emit('announce', message)
+    case 'select':
+      selectEdge(outcome.edgeId)
+      toast(outcome.message)
+      emit('announce', outcome.message)
       return true
-    }
-    case 'draft': {
-      const { command, edgeId } = connectAsDraft(outcome.sourceId, outcome.targetId)
-      if (!studio.execute(command)) return false
-      studio.select({ nodeIds: [], edgeIds: [edgeId] })
-      toast(DRAFT_CREATED_MESSAGE)
-      emit('announce', DRAFT_CREATED_MESSAGE)
+    case 'connect':
+      if (!studio.execute(outcome.command)) return false
+      selectEdge(outcome.edgeId)
+      if (outcome.notify) toast(outcome.message)
+      emit('announce', outcome.message)
       return true
-    }
-    case 'connect': {
-      const message = connectedMessage(doc.value, outcome)
-      const { command, edgeId } = connect(outcome.sourceId, outcome.targetId)
-      if (!studio.execute(command)) return false
-      studio.select({ nodeIds: [], edgeIds: [edgeId] })
-      if (outcome.flipped) toast(message)
-      emit('announce', message)
-      return true
-    }
   }
 }
 
@@ -487,7 +488,7 @@ function onConnectEnd({ event, connectionState }: ConnectEndEvent): void {
     return
   }
   if (!isComponentNodeId(targetId)) return
-  apply(resolveNewConnection(doc.value, connectionState.fromNode.id, targetId))
+  apply(adapter.value.connect(doc.value, connectionState.fromNode.id, targetId))
 }
 
 /**
@@ -541,7 +542,7 @@ function cancelPending(): boolean {
  * flow sees it, so it neither starts a selection box nor selects what is under it; the click event
  * that follows is swallowed for the same reason.
  */
-const armed = shallowRef<NodeKind | null>(null)
+const armed = shallowRef<string | null>(null)
 
 /**
  * The tool in use, for the pointer it shows over the canvas: a drawing tool's name, `place` while
@@ -551,9 +552,9 @@ const canvasTool = computed(() => drawTool.value ?? (armed.value ? 'place' : con
 /** The pointer over the pane, in pane pixels, while placement is armed. */
 const ghost = shallowRef<{ x: number, y: number } | null>(null)
 
-function arm(kind: NodeKind): void {
+function arm(kind: string): void {
   armed.value = kind
-  emit('announce', `Placing ${NODE_KIND_INFO[kind].label}. Click where it goes, or press Enter to place it in the centre of the view. Escape cancels.`)
+  emit('announce', `Placing ${adapter.value.addLabel(kind)}. Click where it goes, or press Enter to place it in the centre of the view. Escape cancels.`)
 }
 
 /** Places the armed component centred on a pane point, on the 10 px grid and clear of other cards. */
@@ -567,6 +568,10 @@ function placeAt(clientX: number, clientY: number): void {
   add(kind, nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, pageId.value))
 }
 
+function focusCard(id: string | undefined): void {
+  if (id) root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(id)}"]`)?.focus()
+}
+
 /** Keyboard path: places the armed component in the visible area and focuses its card. */
 async function placeArmed(): Promise<void> {
   const kind = armed.value
@@ -575,8 +580,7 @@ async function placeArmed(): Promise<void> {
   ghost.value = null
   if (!add(kind)) return
   await nextTick()
-  const id = studio.selection.value.nodeIds[0]
-  if (id) root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(id)}"]`)?.focus()
+  focusCard(selectedCards()[0])
 }
 
 /**
@@ -591,9 +595,9 @@ let lastPointer: { clientX: number, clientY: number } | null = null
 function openSearch(at?: { clientX: number, clientY: number }, source?: string): void {
   const rect = root.value?.getBoundingClientRect()
   if (!rect || !studio.editable.value) return
-  if (planning.value) {
-    toast(PLANNING_REASON)
-    emit('announce', PLANNING_REASON)
+  if (addReason.value) {
+    toast(addReason.value)
+    emit('announce', addReason.value)
     return
   }
   armed.value = null
@@ -608,9 +612,10 @@ function closeSearch(): void {
 }
 
 /** Places the chosen kind centred on the search point, and connects it when the search has a source. */
-async function chooseFromSearch(kind: NodeKind): Promise<void> {
+async function chooseFromSearch(kind: string): Promise<void> {
   const open = search.value
-  if (!open || !flow) return
+  const page = studio.page.value
+  if (!open || !flow || !page) return
   search.value = null
   const point = flow.screenToFlowPosition({ x: open.clientX, y: open.clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
@@ -619,46 +624,38 @@ async function chooseFromSearch(kind: NodeKind): Promise<void> {
     add(kind, position)
   }
   else {
-    const { addAndConnect } = await import('~/studio/createAndConnect')
     const before = doc.value
-    const { command, nodeId } = addAndConnect(kind, position, open.source, undefined, pageId.value)
-    // A refused command (its source was deleted while the chunk loaded) is reported by execute;
+    const { command, id, announce } = await adapter.value.addConnected(kind, position, open.source, page)
+    // A refused command (its source was deleted while the code loaded) is reported by execute;
     // focus goes back to where the search was opened from, as when it is closed.
     if (!studio.execute(command)) {
       if (open.opener instanceof HTMLElement && open.opener.isConnected) open.opener.focus()
       return
     }
-    studio.select({ nodeIds: [nodeId], edgeIds: [] })
+    selectCard(id)
     reveal(position)
-    const edge = doc.value.edges.find(item => !before.edges.some(old => old.id === item.id))
-    const sourceName = findNode(doc.value, open.source)?.name ?? 'the component'
-    const name = findNode(doc.value, nodeId)?.name ?? NODE_KIND_INFO[kind].label
-    emit('announce', edge?.kind === 'draft'
-      ? `Added ${name}. ${DRAFT_CREATED_MESSAGE}`
-      : edge && edge.source.nodeId === nodeId
-        ? `Added ${name} and connected ${name} → ${sourceName}, in the allowed direction.`
-        : `Added ${name}, connected from ${sourceName}.`)
+    emit('announce', announce(before, doc.value))
   }
   await nextTick()
-  const id = studio.selection.value.nodeIds[0]
-  if (id) root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(id)}"]`)?.focus()
+  focusCard(selectedCards()[0])
 }
 
 /** Shows an existing component (from another page) at the search point, and selects it. */
 async function chooseExisting(nodeId: string): Promise<void> {
   const open = search.value
-  const page = pageId.value
+  const page = studio.page.value
   if (!open || !flow || !page) return
   search.value = null
   const point = flow.screenToFlowPosition({ x: open.clientX, y: open.clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
-  const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, page)
-  if (!studio.execute(showOnPage(page, nodeId, position))) return
-  studio.select({ nodeIds: [nodeId], edgeIds: [] })
+  const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, page.id)
+  const { command, message } = adapter.value.show(nodeId, position, page)
+  if (!studio.execute(command)) return
+  selectCard(nodeId)
   reveal(position)
-  emit('announce', `Added ${findNode(doc.value, nodeId)?.name ?? 'the component'} to this page. It is the same component as on its other pages.`)
+  emit('announce', `Added ${nameOf(nodeId) ?? `the ${adapter.value.noun}`} to this page. ${message}`)
   await nextTick()
-  root.value?.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"]`)?.focus()
+  focusCard(nodeId)
 }
 
 const ghostStyle = computed(() => {
@@ -678,23 +675,23 @@ watch(connectMode, (on) => {
     emit('announce', 'Connect mode off.')
     return
   }
-  const selected = studio.selection.value.nodeIds
+  const selected = selectedCards()
   if (selected.length === 1 && studio.editable.value) chooseSource(selected[0]!)
-  else emit('announce', 'Connect mode. Tap the component to connect from.')
+  else emit('announce', `Connect mode. Tap the ${adapter.value.noun} to connect from.`)
 })
 
 function chooseSource(nodeId: string): void {
   connectSource.value = nodeId
-  preview.value = connectPreview(doc.value, nodeId)
-  const name = findNode(doc.value, nodeId)?.name ?? 'the component'
-  emit('announce', `Connecting from ${name}. Tap the component to connect it to.`)
+  preview.value = adapter.value.preview(doc.value, nodeId)
+  const name = nameOf(nodeId) ?? `the ${adapter.value.noun}`
+  emit('announce', `Connecting from ${name}. Tap the ${adapter.value.noun} to connect it to.`)
 }
 
 function clearSource(): void {
   if (connectSource.value === null) return
   connectSource.value = null
   preview.value = null
-  emit('announce', 'Source cleared. Tap the component to connect from.')
+  emit('announce', `Source cleared. Tap the ${adapter.value.noun} to connect from.`)
 }
 
 /** Connect mode: the first tap picks the source, the second the target; tapping the source again clears it. */
@@ -709,7 +706,7 @@ function onNodeClick({ node }: NodeMouseEvent): void {
     clearSource()
     return
   }
-  if (apply(resolveNewConnection(doc.value, source, node.id))) {
+  if (apply(adapter.value.connect(doc.value, source, node.id))) {
     connectSource.value = null
     preview.value = null
   }
@@ -732,7 +729,7 @@ function droppedComponent(event: ConnectEndEvent['event'], snappedId?: string): 
 }
 
 function moveEndpoint(edgeId: string, sourceId: string, targetId: string): void {
-  if (studio.execute(reconnect(edgeId, sourceId, targetId))) emit('announce', 'Reconnected.')
+  if (studio.execute(adapter.value.reconnect(edgeId, sourceId, targetId))) emit('announce', 'Reconnected.')
 }
 
 function onReconnect({ edge, connection }: EdgeReconnectEvent): void {
@@ -763,21 +760,23 @@ function onReconnectEnd({ edge, event, handleType, connectionState }: EdgeReconn
 }
 
 function onDragOver(event: DragEvent): void {
-  if (!studio.editable.value || !event.dataTransfer?.types.includes(PALETTE_DRAG_TYPE)) return
+  if (!studio.editable.value || !event.dataTransfer?.types.includes(adapter.value.dragType)) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'copy'
 }
 
 function onDrop(event: DragEvent): void {
-  const kind = event.dataTransfer?.getData(PALETTE_DRAG_TYPE) as NodeKind | undefined
-  if (!kind || !(kind in NODE_KIND_INFO) || !flow) return
+  const kind = event.dataTransfer?.getData(adapter.value.dragType)
+  if (!kind || !adapter.value.accepts(kind) || !flow) return
   event.preventDefault()
   const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
   add(kind, { x: point.x - NODE_WIDTH / 2, y: point.y - NODE_HEIGHT / 2 })
 }
 
-/** Adds a component at `at`, or near the centre of the visible canvas. False when the edit was refused. */
-function add(kind: NodeKind, at?: { x: number, y: number }): boolean {
+/** Adds a card at `at`, or near the centre of the visible canvas. False when the edit was refused. */
+function add(kind: string, at?: { x: number, y: number }): boolean {
+  const page = studio.page.value
+  if (!page) return false
   let position = at
   if (!position && flow) {
     // The search steps outward on a card-sized grid from the centre of the clear area, not of the
@@ -787,17 +786,17 @@ function add(kind: NodeKind, at?: { x: number, y: number }): boolean {
     const centre = area ? { x: area.x + area.width / 2, y: area.y + area.height / 2 } : { x: 0, y: 0 }
     position = nextFreePosition(doc.value, { x: Math.round(centre.x - NODE_WIDTH / 2), y: Math.round(centre.y - NODE_HEIGHT / 2) }, area, pageId.value)
   }
-  if (planning.value) {
-    toast(PLANNING_REASON)
-    emit('announce', PLANNING_REASON)
+  if (addReason.value) {
+    toast(addReason.value)
+    emit('announce', addReason.value)
     return false
   }
-  const placed = position ?? nextFreePosition(doc.value, undefined, undefined, pageId.value)
-  const { command, nodeId } = addNode(kind, placed, undefined, pageId.value)
+  const placed = position ?? nextFreePosition(doc.value, undefined, undefined, page.id)
+  const { command, id, label } = adapter.value.add(kind, placed, page)
   if (!studio.execute(command)) return false
-  studio.select({ nodeIds: [nodeId], edgeIds: [] })
+  selectCard(id)
   reveal(placed)
-  emit('announce', `Added ${NODE_KIND_INFO[kind].label}.`)
+  emit('announce', `Added ${label}.`)
   return true
 }
 
@@ -1032,10 +1031,10 @@ function finishDrawing(): void {
   if (tool === 'frame') {
     if (!dragged) return
     const rect = { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y), width: Math.abs(end.x - start.x), height: Math.abs(end.y - start.y) }
-    const { command, groupId } = frameGroup(rect, page)
+    const { command, groupId } = adapter.value.frame(rect, page)
     if (studio.execute(command)) {
       studio.select({ nodeIds: [], edgeIds: [], groupId })
-      emit('announce', 'Grouped the components inside the frame.')
+      emit('announce', `Grouped the ${adapter.value.noun}s inside the frame.`)
     }
     return
   }
@@ -1081,7 +1080,7 @@ function targetAt(point: { x: number, y: number }, exclude?: ArrowEnd): { end: A
   const slop = ATTACH_SLOP / flow.getViewport().zoom
   const hits = (b: TargetBox) => point.x >= b.x - slop && point.x <= b.x + b.width + slop && point.y >= b.y - slop && point.y <= b.y + b.height + slop
   const candidates: ArrowEnd[] = [
-    ...[...page.layout.nodes].reverse().map(p => ({ kind: 'component' as const, id: p.nodeId })),
+    ...[...placedCards()].reverse().map(p => ({ kind: adapter.value.arrowTarget, id: p.id })),
     ...[...page.annotations].reverse().filter(a => a.shape !== 'arrow').map(a => ({ kind: 'shape' as const, id: a.id })),
   ]
   for (const end of candidates) {
@@ -1100,14 +1099,14 @@ const endDrag = shallowRef<{ arrowId: string, side: ArrowSide, point: { x: numbe
 
 const selectedArrow = computed(() => {
   const ids = studio.selection.value.annotationIds ?? []
-  if (ids.length !== 1 || studio.selection.value.nodeIds.length > 0 || !studio.editable.value) return undefined
+  if (ids.length !== 1 || selectedCards().length > 0 || !studio.editable.value) return undefined
   const annotation = studio.page.value?.annotations.find(a => a.id === ids[0])
   return annotation?.shape === 'arrow' && (annotation.points?.length ?? 0) >= 2 ? annotation : undefined
 })
 
 const selectedShape = computed(() => {
   const ids = studio.selection.value.annotationIds ?? []
-  if (ids.length !== 1 || studio.selection.value.nodeIds.length > 0 || !studio.editable.value || drawTool.value || props.panMode) return undefined
+  if (ids.length !== 1 || selectedCards().length > 0 || !studio.editable.value || drawTool.value || props.panMode) return undefined
   const annotation = studio.page.value?.annotations.find(a => a.id === ids[0])
   return annotation && annotation.shape !== 'arrow' ? annotation : undefined
 })
@@ -1291,13 +1290,14 @@ function togglePressed(flowId: string): void {
   const current = studio.selection.value
   const isNode = isComponentNodeId(flowId)
   const id = isNode ? flowId : flowId.slice(ANNOTATION_NODE_PREFIX.length)
-  const list = isNode ? current.nodeIds : current.annotationIds ?? []
+  const { cards } = adapter.value.selected(current)
+  const list = isNode ? cards : current.annotationIds ?? []
   const had = list.includes(id)
   const next = had ? list.filter(x => x !== id) : [...list, id]
-  const nodeIds = isNode ? next : current.nodeIds
+  const cardIds = isNode ? next : cards
   const annotationIds = isNode ? current.annotationIds ?? [] : next
-  studio.select(nodeIds.length || annotationIds.length ? { nodeIds, edgeIds: [], ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
-  const count = nodeIds.length + annotationIds.length
+  studio.select(cardIds.length || annotationIds.length ? { ...adapter.value.selection(cardIds, []), ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
+  const count = cardIds.length + annotationIds.length
   emit('announce', `${had ? 'Removed from' : 'Added to'} the selection. ${count} selected.`)
   showGroupHint()
 }
@@ -1328,9 +1328,9 @@ function finishBoxSelect(): void {
     return n.position.x >= left && n.position.y >= top && n.position.x + width <= right && n.position.y + height <= bottom
   }
   const inside = flowNodes.value.filter(n => n.type !== 'archBoundary' && n.type !== 'archGroup' && within(n))
-  const nodeIds = inside.filter(n => isComponentNodeId(n.id)).map(n => n.id)
+  const cardIds = inside.filter(n => isComponentNodeId(n.id)).map(n => n.id)
   const annotationIds = inside.filter(n => n.id.startsWith(ANNOTATION_NODE_PREFIX)).map(n => n.id.slice(ANNOTATION_NODE_PREFIX.length))
-  studio.select(nodeIds.length || annotationIds.length ? { nodeIds, edgeIds: [], ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
+  studio.select(cardIds.length || annotationIds.length ? { ...adapter.value.selection(cardIds, []), ...(annotationIds.length ? { annotationIds } : {}) } : EMPTY_SELECTION)
   showGroupHint()
 }
 
@@ -1347,14 +1347,14 @@ const selectBoxStyle = computed(() => {
 const groupHint = shallowRef(false)
 
 function showGroupHint(): void {
-  groupHint.value = studio.editable.value && studio.selection.value.nodeIds.length >= 2
-  if (groupHint.value) emit('announce', `${studio.selection.value.nodeIds.length} components selected. Press ${keyLabel('mod+g')} to group them.`)
+  groupHint.value = studio.editable.value && selectedCards().length >= 2
+  if (groupHint.value) emit('announce', `${selectedCards().length} ${adapter.value.noun}s selected. Press ${keyLabel('mod+g')} to group them.`)
 }
 
 const groupHintStyle = computed(() => {
   if (!groupHint.value) return undefined
-  const ids = new Set(studio.selection.value.nodeIds)
-  const placed = layoutOf(doc.value, pageId.value).nodes.filter(p => ids.has(p.nodeId))
+  const ids = new Set(selectedCards())
+  const placed = placedCards().filter(p => ids.has(p.id))
   if (placed.length < 2) return undefined
   const { x, y, zoom: scale } = viewport.value
   const left = Math.min(...placed.map(p => p.x)) * scale + x
@@ -1374,13 +1374,13 @@ function onEdgeKeydown(event: KeyboardEvent): void {
   const edgeId = event.target.closest('.vue-flow__edge')?.getAttribute('data-id')
   if (!edgeId) return
   event.preventDefault()
-  const selection = studio.selection.value
-  if (selection.edgeIds.length === 1 && selection.edgeIds[0] === edgeId && selection.nodeIds.length === 0) {
+  const selection = adapter.value.selected(studio.selection.value)
+  if (selection.edges.length === 1 && selection.edges[0] === edgeId && selection.cards.length === 0) {
     const anchor = root.value?.querySelector<HTMLElement>('[data-edit-connection]')
     if (anchor) studio.connectionEditor.value = { edgeId, anchor }
     return
   }
-  studio.select({ nodeIds: [], edgeIds: [edgeId] })
+  selectEdge(edgeId)
   emit('announce', 'Connection selected. Press Enter to edit it.')
   // Selecting rebuilds the edges, which can replace the focused element; keep focus on the edge.
   void nextTick(() => {
@@ -1394,17 +1394,18 @@ function canNudge(event: KeyboardEvent): boolean {
     && event.target instanceof Element
     && !!root.value?.contains(event.target)
     && !!event.target.closest('.vue-flow__node.selected')
-    && studio.selection.value.nodeIds.length > 0
+    && selectedCards().length > 0
 }
 
 function nudgeSelection(event: KeyboardEvent, dx: number, dy: number): void {
   // Vue Flow handles arrow keys on the wrapper by moving only its transient view.
   event.stopPropagation()
-  const ids = new Set(studio.selection.value.nodeIds)
+  const ids = new Set(selectedCards())
   const positions = flowNodes.value
     .filter(node => ids.has(node.id))
-    .map(node => ({ nodeId: node.id, x: node.position.x + dx, y: node.position.y + dy }))
-  const command = moveNodes(positions, pageId.value)
+    .map(node => ({ id: node.id, x: node.position.x + dx, y: node.position.y + dy }))
+  if (!pageId.value) return
+  const command = adapter.value.move(positions, pageId.value)
   if (studio.execute({ ...command, coalesceKey: `nudge:${[...ids].sort().join(',')}` })) emit('announce', 'Moved selection.')
 }
 
@@ -1417,7 +1418,7 @@ useShortcut({ ...shortcut('studio.nudge-down'), when: canNudge, handler: event =
 const nodesReady = shallowRef(false)
 const { width: paneWidth, height: paneHeight } = useElementSize(root)
 // A blank sketch already has its viewport. Fit only a graph present when the canvas opens.
-let fitted = layoutOf(doc.value, pageId.value).nodes.length === 0 && (studio.page.value?.annotations.length ?? 0) === 0
+let fitted = placedCards().length === 0 && (studio.page.value?.annotations.length ?? 0) === 0
 
 function onNodesInitialized(): void {
   nodesReady.value = true
@@ -1428,6 +1429,12 @@ watch([nodesReady, paneWidth, paneHeight], ([ready, width, height]) => {
   fitted = true
   if (pageEmpty.value) return
   requestAnimationFrame(fitClear)
+})
+
+// The new cards need a render, and then their measurements, before they count for the fit.
+watch(studio.fitRequests, async () => {
+  await nextTick()
+  requestAnimationFrame(() => requestAnimationFrame(fitClear))
 })
 
 // The project bar's zoom control and the canvas (wheel, pinch) both change the zoom level. While a
@@ -1452,14 +1459,14 @@ function onViewportChange(next: { x: number, y: number, zoom: number }): void {
 
 watch(studio.reveal, (request) => {
   if (!request || !flow) return
-  const nodeId = request.nodeId ?? (request.edgeId ? doc.value.edges.find(e => e.id === request.edgeId)?.source.nodeId : undefined)
-  const position = layoutOf(doc.value, pageId.value).nodes.find(p => p.nodeId === nodeId)
+  const cardId = request.nodeId ?? request.serviceId ?? (request.edgeId ? adapter.value.sourceOf(doc.value, request.edgeId) : undefined)
+  const position = placedCards().find(p => p.id === cardId)
   if (position) void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, { zoom: Math.max(flow.getViewport().zoom, 0.8), duration: motion.reduced.value ? 0 : 200 })
 })
 
 const empty = computed(() => doc.value.nodes.length === 0)
 /** Whether the open page shows nothing yet: no component and no shape. */
-const pageEmpty = computed(() => layoutOf(doc.value, pageId.value).nodes.length === 0 && (studio.page.value?.annotations.length ?? 0) === 0)
+const pageEmpty = computed(() => placedCards().length === 0 && (studio.page.value?.annotations.length ?? 0) === 0)
 
 /** The flow's pan and zoom, mirrored for sizing the placement ghost in pane pixels. */
 const viewport = shallowRef({ x: 0, y: 0, zoom: 1 })
@@ -1476,7 +1483,9 @@ const menuOpen = computed({
   },
 })
 const menuReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
-const menuNode = computed(() => (menu.value ? findNode(doc.value, menu.value.nodeId) : undefined))
+const menuName = computed(() => (menu.value ? nameOf(menu.value.nodeId) : undefined))
+/** The component the menu is for; a cloud service has no technology or requirements of its own. */
+const menuNode = computed(() => (menu.value && adapter.value.arrowTarget === 'component' ? findNode(doc.value, menu.value.nodeId) : undefined))
 let menuAction: (() => void) | undefined
 /** A key combination as the menu shows it: ⌘D on Apple platforms, Ctrl+D elsewhere. */
 const keyLabel = (keys: string) => formatKeys(keys).join(isApplePlatform() ? '' : '+')
@@ -1486,7 +1495,7 @@ function onNodeContextMenu({ event, node }: NodeMouseEvent): void {
   event.preventDefault()
   const rect = root.value?.getBoundingClientRect()
   const point = 'clientX' in event ? event : { clientX: 0, clientY: 0 }
-  studio.select({ nodeIds: [node.id], edgeIds: [] })
+  selectCard(node.id)
   menu.value = { nodeId: node.id, x: point.clientX - (rect?.left ?? 0), y: point.clientY - (rect?.top ?? 0) }
 }
 
@@ -1496,7 +1505,7 @@ function chooseFromMenu(action: () => void): void {
 }
 function onMenuCloseAutoFocus(event: Event): void {
   event.preventDefault()
-  const nodeId = menu.value?.nodeId ?? studio.selection.value.nodeIds[0]
+  const nodeId = menu.value?.nodeId ?? selectedCards()[0]
   const action = menuAction
   menuAction = undefined
   if (action) {
@@ -1505,7 +1514,7 @@ function onMenuCloseAutoFocus(event: Event): void {
   }
   if (nodeId) globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(nodeId)}"]`)?.focus()
 }
-const connectSourceName = computed(() => (connectSource.value ? findNode(doc.value, connectSource.value)?.name : undefined))
+const connectSourceName = computed(() => (connectSource.value ? nameOf(connectSource.value) : undefined))
 
 defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup: requestGroupRename, cancelPending, fitView: () => fitClear() })
 </script>
@@ -1543,7 +1552,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       color-mode="light"
       attribution-position="bottom-right"
       role="region"
-      aria-label="Architecture canvas"
+      :aria-label="adapter.label"
       @init="onInit"
       @nodes-initialized="onNodesInitialized"
       @selection-change="onSelectionChange"
@@ -1679,10 +1688,10 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        v-if="menuNode"
+        v-if="menuName !== undefined"
         align="start"
         class="w-56"
-        :aria-label="`Actions for ${menuNode.name}`"
+        :aria-label="`Actions for ${menuName}`"
         @close-auto-focus="onMenuCloseAutoFocus"
       >
         <DropdownMenuItem
@@ -1702,6 +1711,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
           </MenuItemText> <DropdownMenuShortcut>{{ keyLabel('c') }}</DropdownMenuShortcut>
         </DropdownMenuItem>
         <DropdownMenuItem
+          v-if="menuNode"
           :disabled="!!technologyUnavailableReason(menuNode)"
           @select="chooseFromMenu(() => emit('action', 'technology'))"
         >
@@ -1709,7 +1719,10 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
             Technology
           </MenuItemText>
         </DropdownMenuItem>
-        <DropdownMenuItem @select="chooseFromMenu(() => emit('action', 'requirements'))">
+        <DropdownMenuItem
+          v-if="menuNode"
+          @select="chooseFromMenu(() => emit('action', 'requirements'))"
+        >
           <ListChecks aria-hidden="true" /> Requirements
         </DropdownMenuItem>
         <DropdownMenuItem @select="chooseFromMenu(() => emit('details'))">
@@ -1748,19 +1761,30 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       :key="renaming.nodeId"
       :node-id="renaming.nodeId"
       :name="renaming.name"
+      :optional="adapter.arrowTarget === 'service'"
       :box="renaming.box"
       @rename="onRename"
       @close="endRename"
     />
-    <ComponentSearchPopover
+    <slot
       v-if="search"
+      name="search"
       :at="search"
       :pane="{ width: paneWidth, height: paneHeight }"
       :source="search.source"
-      @choose="chooseFromSearch"
-      @choose-existing="chooseExisting"
-      @close="closeSearch"
-    />
+      :choose="chooseFromSearch"
+      :choose-existing="chooseExisting"
+      :close="closeSearch"
+    >
+      <ComponentSearchPopover
+        :at="search"
+        :pane="{ width: paneWidth, height: paneHeight }"
+        :source="search.source"
+        @choose="chooseFromSearch"
+        @choose-existing="chooseExisting"
+        @close="closeSearch"
+      />
+    </slot>
     <div
       v-if="ghostStyle && armed"
       class="pointer-events-none absolute top-0 left-0 z-5 grid place-items-center rounded-lg border-2 border-dashed border-mint bg-panel/80 text-xs font-semibold text-text"
@@ -1768,7 +1792,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       aria-hidden="true"
       data-testid="placement-ghost"
     >
-      {{ NODE_KIND_INFO[armed].label }}
+      {{ adapter.addLabel(armed) }}
     </div>
     <div
       v-if="armed"
@@ -1778,7 +1802,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
         class="max-w-full rounded-lg float-surface px-3 py-1.5 text-sm text-text"
         data-testid="placement-banner"
       >
-        <span class="font-semibold">Placing {{ NODE_KIND_INFO[armed].label }}:</span>
+        <span class="font-semibold">Placing {{ adapter.addLabel(armed) }}:</span>
         click where it goes, or press Enter for the centre of the view. Escape cancels.
       </p>
     </div>
@@ -1792,7 +1816,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       >
         <p class="min-w-0">
           <span class="font-semibold">Connect mode:</span>
-          {{ connectSourceName ? `tap the component to connect ${connectSourceName} to.` : 'tap the component to connect from.' }}
+          {{ connectSourceName ? `tap the ${adapter.noun} to connect ${connectSourceName} to.` : `tap the ${adapter.noun} to connect from.` }}
         </p>
         <Button
           variant="outline"
@@ -1805,13 +1829,17 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
     </div>
     <!-- The welcome shows only on an empty page (no components and no shapes), and steps aside
          while a component is being chosen or placed, or a shape drawn. -->
+    <slot
+      v-if="pageEmpty && adapter.arrowTarget === 'service' && !search && !armed && !drawTool"
+      name="welcome"
+    />
     <CanvasWelcome
-      v-if="empty && pageEmpty && !planning && studio.editable.value && !search && !armed && !drawTool"
+      v-else-if="empty && pageEmpty && !addReason && studio.editable.value && !search && !armed && !drawTool"
       :compact="phone"
       :note="!props.panMode"
     />
     <div
-      v-else-if="empty && !studio.editable.value"
+      v-else-if="empty && adapter.arrowTarget === 'component' && !studio.editable.value"
       class="pointer-events-none absolute inset-0 grid place-items-center"
       data-testid="canvas-empty"
     >

@@ -15,7 +15,7 @@ internal sealed partial class PlanDocuments
     private Cascade.Model.Delivery DeliveryDesign => _design.Delivery;
 
     private bool HasDeployment() =>
-        DeliveryDesign.TargetDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Environments.Count > 0 || DeliveryDesign.Resources.Count > 0;
+        _cloud || DeliveryDesign.TargetDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Environments.Count > 0 || DeliveryDesign.Services.Count > 0;
 
     private bool HasPipeline() =>
         DeliveryDesign.Pipeline.PlatformDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Pipeline.Stages.Count > 0;
@@ -48,28 +48,30 @@ internal sealed partial class PlanDocuments
             md.Line();
         }
 
-        md.Heading(2, "Hosting");
-        if (delivery.Resources.Count == 0)
+        IReadOnlyList<HostingResource> resources = HostingResource.Of(delivery);
+        if (resources.Count == 0)
         {
-            md.Paragraph("No hosting recorded.");
+            // Without components there is nothing to host; the cloud services are listed below.
+            if (!_cloud || document.Nodes.Count > 0)
+            {
+                md.Heading(2, "Hosting").Paragraph("No hosting recorded.");
+            }
         }
         else
         {
-            md.Line("| Component | Hosting | Status | Copies | Reachable from |").Line("|---|---|---|---|---|");
-            foreach (HostingResource resource in delivery.Resources)
+            md.Heading(2, "Hosting").Line("| Component | Hosting | Status | Copies | Reachable from |").Line("|---|---|---|---|---|");
+            foreach (HostingResource resource in resources)
             {
-                string hosting = resource.MappingId is not { } mappingId
-                    ? "Not chosen"
-                    : delivery.Target is { } t && QualifiedHosting.Mapping(t, mappingId) is { } mapping ? mapping.Label : M.Id(mappingId);
+                string hosting = ServiceCell(resource.Service);
                 string replicas = resource.Scaling is { } scaling ? Invariant($"{scaling.MinReplicas} to {scaling.MaxReplicas}") : "Not set";
                 string ingress = resource.Ingress is { } exposure ? PlanLabels.Ingress(exposure) : "Not set";
-                md.Line($"| {NodeName(resource.NodeId)} | {hosting} | {DecisionText.Status(resource.Decision, resource.MappingId is not null)} | {replicas} | {ingress} |");
+                md.Line($"| {NodeName(resource.NodeId)} | {hosting} | {DecisionText.Status(resource.Decision, resource.Service is not { MappingId: null, CustomService: null })} | {replicas} | {ingress} |");
             }
 
             md.Line();
         }
 
-        var hosted = new HashSet<string>(delivery.Resources.Select(r => r.NodeId), StringComparer.Ordinal);
+        var hosted = new HashSet<string>(resources.Select(r => r.NodeId), StringComparer.Ordinal);
         DeploymentTargetEntry? entry = delivery.Target is { } chosen ? QualifiedHosting.Target(chosen) : null;
         // Without a target, the kinds that can run locally are the ones that need a host.
         DeploymentTargetEntry kinds = entry ?? CatalogSet.Embedded.Providers.FindTarget("local")!;
@@ -81,11 +83,20 @@ internal sealed partial class PlanDocuments
                 .Paragraph($"The design does not say where these run: {string.Join(", ", unmapped)}. Treat it as not decided, and ask.");
         }
 
-        if (entry is { IsSourced: true })
+        if (_cloud)
+        {
+            WriteCloud(md);
+        }
+
+        if (entry is not null && (_cloud || entry.IsSourced))
         {
             WriteServices(md, entry);
+        }
+
+        if (entry is { IsSourced: true })
+        {
             string[] unmatched = [.. document.Nodes
-                .Where(n => HostingSemantics.Of(n) is not null && !Offered(n) && !delivery.Resources.Any(r => r.NodeId == n.Id && r.MappingId is not null))
+                .Where(n => HostingSemantics.Of(n) is not null && !Offered(n) && !resources.Any(r => r.NodeId == n.Id && r.Service is not { MappingId: null, CustomService: null }))
                 .Select(n => NodeName(n.Id))];
             if (unmatched.Length > 0)
             {
@@ -109,16 +120,119 @@ internal sealed partial class PlanDocuments
         return md.ToString();
     }
 
+    // The service of the target's catalog, or what the designer typed.
+    private string ServiceCell(CloudService service)
+    {
+        if (service.CustomService is { } custom)
+        {
+            return $"{M.Text(custom)} (the designer's choice, not checked against the catalog)";
+        }
+
+        if (service.MappingId is not { } id)
+        {
+            return "Not chosen";
+        }
+
+        DeploymentTargetEntry? target = DeliveryDesign.Target is { } t ? QualifiedHosting.Target(t) : null;
+        return target?.Mappings.FirstOrDefault(m => m.MappingId == id)?.Label ?? target?.Services?.FirstOrDefault(s => s.Id == id)?.Label ?? M.Id(id);
+    }
+
+    // The cloud design as a whole. Names, notes, sizes and purposes are the designer's words.
+    private void WriteCloud(M md)
+    {
+        Cascade.Model.Delivery delivery = DeliveryDesign;
+        md.Heading(2, "Cloud services");
+        if (delivery.Services.Count == 0)
+        {
+            md.Paragraph("No cloud services recorded.");
+        }
+        else
+        {
+            md.Line("| Ref | Name | Service | Status | Runs | Boundary |").Line("|---|---|---|---|---|---|");
+            for (int i = 0; i < delivery.Services.Count; i++)
+            {
+                CloudService service = delivery.Services[i];
+                string runs = service.NodeIds.Count == 0 ? "No component" : string.Join(", ", service.NodeIds.Select(NodeName));
+                string boundary = document.Groups.FirstOrDefault(g => g.Id == service.GroupId) is { } group ? M.Text(group.Name) : "None";
+                md.Line(Invariant($"| S{i + 1} | {M.Text(CloudDesign.Name(document, service))} | {ServiceCell(service)} | {DecisionText.Status(service.Decision, service is not { MappingId: null, CustomService: null })} | {runs} | {boundary} |"));
+            }
+
+            md.Line();
+        }
+
+        CloudService[] explained = [.. delivery.Services.Where(s => s.Notes is not null || DecisionText.Rationale(s.Decision) is not null)];
+        if (explained.Length > 0)
+        {
+            md.Heading(3, "Notes").Paragraph(DataRule);
+            foreach (CloudService service in explained)
+            {
+                string[] texts = [.. new[] { service.Notes is { } notes ? M.Text(notes) : null, DecisionText.Rationale(service.Decision) }.OfType<string>()];
+                md.Bullet($"{ServiceName(service.Id)}: {string.Join(" ", texts)}");
+            }
+
+            md.Line();
+        }
+
+        if (delivery.Connections.Count > 0)
+        {
+            md.Heading(2, "Cloud connections")
+                .Paragraph("Which services work together. How each connection is secured still needs to be settled.")
+                .Line("| From | To | Purpose |").Line("|---|---|---|");
+            foreach (CloudConnection connection in delivery.Connections)
+            {
+                md.Line($"| {ServiceName(connection.From)} | {ServiceName(connection.To)} | {(connection.Label is { } label ? M.Text(label) : "Not recorded")} |");
+            }
+
+            md.Line();
+        }
+
+        if (delivery.Services.Any(s => s.Environments.Count > 0))
+        {
+            md.Heading(2, "Differences per environment")
+                .Paragraph("A service is used the same way in every environment that is not listed for it. Sizes are the designer's words and were not checked.")
+                .Line("| Service | Environment | Used | Size | Copies |").Line("|---|---|---|---|---|");
+            foreach (CloudService service in delivery.Services)
+            {
+                foreach (ServiceEnvironment own in service.Environments)
+                {
+                    string environment = delivery.Environments.FirstOrDefault(e => e.Id == own.EnvironmentId) is { } e ? M.Text(e.Name) : "an environment that is no longer in the design";
+                    string copies = own.Scaling is { } scaling ? Invariant($"{scaling.MinReplicas} to {scaling.MaxReplicas}") : "Not set";
+                    md.Line($"| {ServiceName(service.Id)} | {environment} | {(own.Used ? "Yes" : "No")} | {(own.Size is { } size ? M.Text(size) : "Not set")} | {copies} |");
+                }
+            }
+
+            md.Line();
+        }
+    }
+
+    private string ServiceName(string id)
+    {
+        int index = IndexOf(DeliveryDesign.Services, s => s.Id == id);
+        return index < 0 ? "a service that is no longer in the design" : Invariant($"{M.Text(CloudDesign.Name(document, DeliveryDesign.Services[index]))} (S{index + 1})");
+    }
+
     // What each service in the design is and where that was checked. A service that hosts several kinds
     // of component can have a different note for each, so it is listed once per note.
     private void WriteServices(M md, DeploymentTargetEntry target)
     {
-        ProviderMapping[] services = [.. DeliveryDesign.Resources
+        (string Id, string Label, string? Note, string? Source, string? VerifiedOn)[] services = [.. HostingResource.Of(DeliveryDesign)
             .Where(r => r.MappingId is not null)
             .Select(r => (document.Nodes.FirstOrDefault(n => n.Id == r.NodeId) is { } node && HostingSemantics.Of(node) is { } semantics ? target.Find(semantics, r.MappingId!) : null)
                 ?? target.Mappings.FirstOrDefault(m => m.MappingId == r.MappingId))
             .OfType<ProviderMapping>()
+            .Where(m => m.Source is not null)
+            .Select(m => (m.MappingId, m.Label, m.Note, m.Source, m.VerifiedOn))
             .DistinctBy(m => (m.MappingId, m.Note))];
+        if (_cloud)
+        {
+            services = [.. services, .. DeliveryDesign.Services
+                .Select(s => target.Services!.FirstOrDefault(e => e.Id == s.MappingId))
+                .OfType<CloudServiceEntry>()
+                .Where(e => !services.Any(s => s.Id == e.Id))
+                .DistinctBy(e => e.Id)
+                .Select(e => (e.Id, e.Label, (string?)e.Note, (string?)e.Source, (string?)e.VerifiedOn))];
+        }
+
         if (services.Length == 0)
         {
             return;
@@ -126,9 +240,9 @@ internal sealed partial class PlanDocuments
 
         md.Heading(2, $"About these {target.Label} services")
             .Paragraph("Cloud services change. Check each page again before planning around a limit or version.");
-        foreach (ProviderMapping service in services)
+        foreach ((string _, string label, string? note, string? source, string? verifiedOn) in services)
         {
-            md.Bullet($"**{service.Label}**: {service.Note} [Source]({service.Source}), checked {service.VerifiedOn}.");
+            md.Bullet($"**{label}**: {note} [Source]({source}), checked {verifiedOn}.");
         }
 
         md.Line();
@@ -255,9 +369,9 @@ internal sealed partial class PlanDocuments
             yield return "delivery:target";
         }
 
-        foreach (HostingResource resource in delivery.Resources.Where(r => r.Decision.Status == DecisionStatus.Delegated))
+        foreach (CloudService service in delivery.Services.Where(r => r.Decision.Status == DecisionStatus.Delegated))
         {
-            yield return $"hosting:{resource.NodeId}";
+            yield return $"hosting:{service.Id}";
         }
 
         if (delivery.Pipeline.PlatformDecision.Status == DecisionStatus.Delegated)

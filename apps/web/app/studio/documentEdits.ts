@@ -4,7 +4,7 @@
 import { canonicalNode } from './styles'
 import { reachableOperationIds } from '@cascade/model'
 import type {
-  CascadeDocument, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page,
+  CascadeDocument, CloudService, Delivery, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page,
 } from '@cascade/model'
 import { isAllowedEdge } from './connectionRules'
 import { layoutOf, pageOf } from './pages'
@@ -146,11 +146,11 @@ export function positionOf(doc: CascadeDocument, nodeId: string, pageId?: string
 
 /**
  * Sets positions for the given nodes on one page, adding entries (showing the node there) for
- * nodes the page did not show. A planning page holds no components, so placing one there is refused.
+ * nodes the page did not show. Only an architecture page holds components, so placing one elsewhere is refused.
  */
 export function setPositions(doc: CascadeDocument, positions: ReadonlyArray<{ nodeId: string, x: number, y: number }>, pageId?: string): CascadeDocument {
   const page = pageOf(doc, pageId)
-  if (page.kind === 'planning' && positions.length > 0) throw new PlanningPageError()
+  if (page.kind !== 'architecture' && positions.length > 0) throw new ComponentPageError(page.kind)
   const next = new Map(positions.map(p => [p.nodeId, { nodeId: p.nodeId, x: clampCoordinate(p.x), y: clampCoordinate(p.y) }]))
   const nodes = page.layout.nodes.map((p) => {
     const moved = next.get(p.nodeId)
@@ -163,13 +163,15 @@ export function setPositions(doc: CascadeDocument, positions: ReadonlyArray<{ no
 }
 
 /**
- * Thrown by edits that would place a component on a planning page. The store treats it like a
+ * Thrown by edits that would place a component on a planning or cloud page. The store treats it like a
  * refused command: it reports the message and changes nothing.
  */
-export class PlanningPageError extends Error {
-  constructor() {
-    super('A planning page holds only shapes and notes. Switch to an architecture page to add components.')
-    this.name = 'PlanningPageError'
+export class ComponentPageError extends Error {
+  constructor(kind: 'planning' | 'cloud') {
+    super(kind === 'cloud'
+      ? 'A cloud page holds cloud services. Switch to an architecture page to add components.'
+      : 'A planning page holds only shapes and notes. Switch to an architecture page to add components.')
+    this.name = 'ComponentPageError'
   }
 }
 
@@ -192,9 +194,14 @@ export function refitGroups(doc: CascadeDocument): CascadeDocument {
 function refitLayout(doc: CascadeDocument, layout: Layout): Layout {
   if (doc.groups.length === 0 && layout.groups.length === 0) return layout
   const positions = new Map(layout.nodes.map(p => [p.nodeId, p]))
+  const placedServices = new Map(layout.services?.map(p => [p.serviceId, p]))
+  const { services } = doc.design.delivery
   const bounds: GroupBounds[] = []
   for (const group of doc.groups) {
-    const members = doc.nodes.filter(n => n.groupId === group.id).map(n => positions.get(n.id)).filter(p => p !== undefined)
+    const members = [
+      ...doc.nodes.filter(n => n.groupId === group.id).map(n => positions.get(n.id)),
+      ...services.filter(s => s.groupId === group.id).map(s => placedServices.get(s.id)),
+    ].filter(p => p !== undefined)
     if (members.length === 0) continue
     const minX = Math.min(...members.map(p => p.x)) - GROUP_PADDING
     const minY = Math.min(...members.map(p => p.y)) - GROUP_PADDING - GROUP_LABEL_SPACE
@@ -267,7 +274,9 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
     return reachableOperationIds(node.id, edges, nodesAfter).has(node.spec.operationId) ? node : { ...node, spec: {} }
   })
 
-  const usedGroups = new Set(withTargets.map(n => n.groupId).filter(id => id !== undefined))
+  const design = pruneDesign(doc, nodesAfter, edgeById, groupIds)
+  const serviceIds = new Set(design.delivery.services.map(s => s.id))
+  const usedGroups = new Set([...withTargets, ...design.delivery.services].map(item => item.groupId).filter(id => id !== undefined))
   const pageIds = new Set(doc.pages.map(p => p.id))
   const groups = doc.groups
     .filter(g => usedGroups.has(g.id))
@@ -283,15 +292,13 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
     return traffic.length === scenario.traffic.length && faults.length === scenario.faults.length ? scenario : { ...scenario, traffic, faults }
   })
 
-  const design = pruneDesign(doc.design, nodesAfter, edgeById)
-
   const next: CascadeDocument = {
     ...doc,
     design,
     nodes: withTargets,
     edges,
     groups,
-    pages: prunePages(doc, nodesAfter, usedGroups),
+    pages: prunePages(doc, nodesAfter, serviceIds, usedGroups),
     simulation: { ...doc.simulation, scenarios },
     implementation: {
       ...doc.implementation,
@@ -355,10 +362,11 @@ function pruneOperations(
 
 /**
  * Drops design records about components and connections that no longer exist: their
- * responsibilities, application membership, scoped selections, hosting entries and decision references. A
+ * responsibilities, application membership, scoped selections, cloud service links and decision references. A
  * scoped item has no meaning without its target, so it goes with it; undo restores both.
  */
-function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: ReadonlyMap<string, Edge>): Design {
+function pruneDesign(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, edges: ReadonlyMap<string, Edge>, groups: ReadonlySet<string>): Design {
+  const { design } = doc
   const applicationIds = new Set(design.applications.map(app => app.id))
   const inScope = (scope: DesignScope): boolean => {
     if (scope.level === 'system' || scope.targetId === undefined) return true
@@ -389,8 +397,7 @@ function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: Re
     return relatedIds === decision.relatedIds ? decision : { ...decision, relatedIds }
   })
 
-  const resources = filterIfChanged(design.delivery.resources, r => nodes.has(r.nodeId))
-  const delivery = resources === design.delivery.resources ? design.delivery : { ...design.delivery, resources }
+  const delivery = pruneDelivery(design.delivery, nodes, groups, doc.pages.some(p => p.kind === 'cloud'))
   const unchanged = components === design.components
     && delivery === design.delivery
     && applications.every((app, i) => app === design.applications[i])
@@ -401,14 +408,46 @@ function pruneDesign(design: Design, nodes: ReadonlyMap<string, Node>, edges: Re
   return unchanged ? design : { ...design, components, applications, technologies, patterns, qualityRequirements, decisions, delivery }
 }
 
+/** A service with nothing of its own: it only says where one or more components run. */
+function isOnlyHost(service: CloudService): boolean {
+  return service.name === undefined && service.customService === undefined && service.notes === undefined
+    && service.groupId === undefined && service.environments.length === 0
+}
+
 /**
- * Drops positions of removed components and bounds of removed groups from every page, and links
+ * Unlinks removed components from the services that ran them, and drops connections, group links and
+ * environment differences whose other side is gone. Without a cloud page nobody would see a service
+ * that was only a removed component's host, so it goes with the component.
+ */
+function pruneDelivery(delivery: Delivery, nodes: ReadonlyMap<string, Node>, groups: ReadonlySet<string>, hasCloudPage: boolean): Delivery {
+  const environments = new Set(delivery.environments.map(e => e.id))
+  let changed = false
+  const services = delivery.services.flatMap((service) => {
+    const nodeIds = service.nodeIds.filter(id => nodes.has(id))
+    const kept = service.environments.filter(e => environments.has(e.environmentId))
+    const groupGone = service.groupId !== undefined && !groups.has(service.groupId)
+    if (nodeIds.length === service.nodeIds.length && kept.length === service.environments.length && !groupGone) return [service]
+    changed = true
+    if (nodeIds.length === 0 && service.nodeIds.length > 0 && !hasCloudPage && isOnlyHost(service)) return []
+    const next = { ...service, nodeIds, environments: kept }
+    if (groupGone) delete next.groupId
+    return [next]
+  })
+  const ids = new Set(services.map(s => s.id))
+  const connections = delivery.connections.filter(c => ids.has(c.from) && ids.has(c.to))
+  if (!changed && connections.length === delivery.connections.length) return delivery
+  return { ...delivery, services, connections }
+}
+
+/**
+ * Drops positions of removed components and services, and bounds of removed groups from every page, and links
  * (on notes and groups) to pages that no longer exist. Pages that lose nothing are shared.
  */
-function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, groups: ReadonlySet<string>): Page[] {
+function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, services: ReadonlySet<string>, groups: ReadonlySet<string>): Page[] {
   const pageIds = new Set(doc.pages.map(p => p.id))
   return doc.pages.map((page) => {
     const nodesKept = page.layout.nodes.filter(p => nodes.has(p.nodeId))
+    const servicesKept = page.layout.services?.filter(p => services.has(p.serviceId))
     const groupsKept = page.layout.groups.filter(g => groups.has(g.groupId))
     const annotations = page.annotations.some(a => a.linkPageId !== undefined && !pageIds.has(a.linkPageId))
       ? page.annotations.map((annotation) => {
@@ -417,8 +456,8 @@ function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, grou
           return rest
         })
       : page.annotations
-    if (nodesKept.length === page.layout.nodes.length && groupsKept.length === page.layout.groups.length && annotations === page.annotations) return page
-    return { ...page, layout: { ...page.layout, nodes: nodesKept, groups: groupsKept }, annotations }
+    if (nodesKept.length === page.layout.nodes.length && servicesKept?.length === page.layout.services?.length && groupsKept.length === page.layout.groups.length && annotations === page.annotations) return page
+    return { ...page, layout: { ...page.layout, nodes: nodesKept, ...(servicesKept ? { services: servicesKept } : {}), groups: groupsKept }, annotations }
   })
 }
 

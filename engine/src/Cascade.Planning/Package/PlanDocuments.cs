@@ -36,6 +36,7 @@ internal sealed partial class PlanDocuments(
     public const string OpenDecisions = "open-decisions.md";
     public const string ArchitectureJson = "architecture.json";
     public const string ArchitectureDiagram = "architecture.svg";
+    public const string CloudDiagram = "cloud.svg";
     public const string ArchitectureText = "architecture-diagrams.md";
     public const string DecisionIndex = "decisions/README.md";
     public const string AgentsSnippet = "AGENTS-SNIPPET.md";
@@ -47,6 +48,7 @@ internal sealed partial class PlanDocuments(
     ];
 
     private readonly Design _design = document.Design;
+    private readonly bool _cloud = CloudDesign.InUse(document);
     private readonly List<(string Path, Page Page)> _diagrams = Diagrams(document);
     private readonly ReadinessAssessment _assessment = readiness.Design;
 
@@ -124,7 +126,7 @@ internal sealed partial class PlanDocuments(
         files.AddRange(bodies.Select(b => new PlanFile { Path = b.Path, Content = b.Render() }));
         files.AddRange(records.Select(r => new PlanFile { Path = r.Path, Content = WriteDecisionRecord(r.Decision) }));
         files.Add(new PlanFile { Path = ArchitectureJson, Content = CanonicalJson() });
-        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, d.Path == ArchitectureDiagram) }));
+        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, ShowsUnplaced(d.Path)) }));
         if (_diagrams.Count > 0)
         {
             files.Add(new PlanFile { Path = ArchitectureText, Content = WriteArchitectureText() });
@@ -139,7 +141,7 @@ internal sealed partial class PlanDocuments(
     /// <summary>
     /// One diagram per architecture page that shows something: the first is architecture.svg (which
     /// also draws components placed on no page), later ones architecture-2.svg and so on, by page
-    /// order. Planning pages are visual-only and stay out of the package.
+    /// order. Cloud pages follow as cloud.svg, cloud-2.svg and so on. Planning pages are visual-only and stay out of the package.
     /// </summary>
     private static List<(string Path, Page Page)> Diagrams(CascadeDocument document)
     {
@@ -157,8 +159,25 @@ internal sealed partial class PlanDocuments(
             diagrams.Add((first ? ArchitectureDiagram : Invariant($"architecture-{diagrams.Count + 1}.svg"), page));
         }
 
+        int cloud = 0;
+        placed = [.. document.Pages.SelectMany(p => (p.Layout.Services ?? []).Select(s => s.ServiceId))];
+        unplaced = document.Design.Delivery.Services.Any(s => !placed.Contains(s.Id));
+        foreach (Page page in document.Pages.Where(p => p.Kind == PageKind.Cloud))
+        {
+            if (page.Layout.Services is null or { Count: 0 } && page.Annotations.Count == 0 && !(cloud == 0 && unplaced))
+            {
+                continue;
+            }
+
+            cloud++;
+            diagrams.Add((cloud == 1 ? CloudDiagram : Invariant($"cloud-{cloud}.svg"), page));
+        }
+
         return diagrams;
     }
+
+    // The first diagram of its kind also draws what is placed on no page.
+    private static bool ShowsUnplaced(string path) => path is ArchitectureDiagram or CloudDiagram;
 
     /// <summary>
     /// Areas of the design that are empty. Readiness counts only decisions the design records, so an
@@ -234,7 +253,7 @@ internal sealed partial class PlanDocuments(
 
         if (_diagrams.Count > 0)
         {
-            md.Paragraph($"![Architecture diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({ArchitectureDiagram})");
+            md.Paragraph($"![{(_diagrams[0].Page.Kind == PageKind.Cloud ? "Cloud" : "Architecture")} diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
         }
 
         WriteAtAGlance(md);
@@ -276,7 +295,7 @@ internal sealed partial class PlanDocuments(
             .Line()
             .Heading(2, "The machine-readable copy")
             .Bullet($"[{ArchitectureJson}]({ArchitectureJson}) holds the same design as data. If it and a document disagree, the data takes precedence.")
-            .Bullet($"References follow its order: C1 is the first entry of `nodes`, L1 the first of `edges`, and T, P, R and D count the entries of `technologies`, `patterns`, `qualityRequirements` and `decisions` under `design`.")
+            .Bullet($"References follow its order: C1 is the first entry of `nodes`, L1 the first of `edges`, and T, P, R and D count the entries of `technologies`, `patterns`, `qualityRequirements` and `decisions` under `design`.{(_cloud ? " S counts the entries of `services` under `design.delivery`." : string.Empty)}")
             .Bullet("Its `implementation`, `simulation` and `sim` values, and numbers such as replicas, pool sizes and timeouts, are modeling settings. They are not decisions or quality targets of this plan.");
         return md.ToString();
     }
@@ -288,6 +307,11 @@ internal sealed partial class PlanDocuments(
             .Line($"| Components | {CountAndNames(document.Nodes, n => n.Name)} |")
             .Line(Invariant($"| Connections | {document.Edges.Count} |"))
             .Line($"| Architecture style | {StyleText()} |");
+        if (_cloud)
+        {
+            md.Line($"| Cloud services | {CountAndNames(DeliveryDesign.Services, s => CloudDesign.Name(document, s))} |");
+        }
+
         if (_design.Patterns.Count > 0)
         {
             md.Line($"| Engineering patterns | {CountAndNames([.. _design.Patterns.DistinctBy(p => p.Pattern)], p => PlanLabels.Pattern(p.Pattern))} |");
@@ -396,7 +420,7 @@ internal sealed partial class PlanDocuments(
         md.Heading(2, "Components");
         if (document.Nodes.Count == 0)
         {
-            md.Paragraph("No components yet.");
+            md.Paragraph(DeliveryDesign.Services.Count == 0 ? "No components yet." : $"No components are recorded. This design describes cloud services; see [{Deployment}]({Deployment}).");
         }
         else
         {
@@ -835,7 +859,12 @@ internal sealed partial class PlanDocuments(
             case "delivery":
                 return id == "target" ? "Where will the system be deployed?" : "Which platform runs the pipeline?";
             case "hosting":
-                return $"How is {NodeName(id)} hosted?";
+                CloudService service = DeliveryDesign.Services[IndexOf(DeliveryDesign.Services, s => s.Id == id)];
+                return service.NodeIds is [var only] && service.Name is null
+                    ? $"How is {NodeName(only)} hosted?"
+                    : CloudDesign.ServiceLabel(service.CustomService, service.MappingId) is { } chosen
+                        ? $"Is {M.Text(chosen)} the right service for {ServiceName(id)}?"
+                        : $"Which cloud service is {ServiceName(id)}?";
             default:
                 throw new ArgumentOutOfRangeException(nameof(key));
         }
@@ -851,6 +880,7 @@ internal sealed partial class PlanDocuments(
         ProjectStructure => "How the code should be organized",
         EngineeringPatterns => "The patterns to apply, where and why",
         NonFunctionalRequirements => "How well the system must work: requirements and targets",
+        Deployment when _cloud => "The cloud services, how they connect, where each component runs, and the environments",
         Deployment => "Where each component runs, and the environments",
         Pipeline => "The stages from code to deployment",
         VerificationCriteria => "A checklist to confirm that requirements and patterns hold",
@@ -931,6 +961,7 @@ internal sealed partial class PlanDocuments(
             }
         }
 
+        Add(_cloud && DeliveryDesign.Services.Count > 0, "S a cloud service");
         Add(_design.Applications.Count > 0, "A an application");
         Add(_design.Technologies.Count > 0, "T a technology");
         Add(_design.Patterns.Count > 0, "P a pattern");

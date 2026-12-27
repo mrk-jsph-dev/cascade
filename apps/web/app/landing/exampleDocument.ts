@@ -7,7 +7,7 @@ import type { CascadeDocument } from '@cascade/model'
 
 export const EXAMPLE_DOCUMENT: CascadeDocument = {
   format: 'cascade.architecture',
-  schemaVersion: 5,
+  schemaVersion: 6,
   id: 'landing-example',
   name: 'Order processing',
   description: 'Illustrative example',
@@ -381,7 +381,8 @@ export const EXAMPLE_DOCUMENT: CascadeDocument = {
     delivery: {
       targetDecision: { status: 'unresolved' },
       environments: [],
-      resources: [],
+      services: [],
+      connections: [],
       pipeline: { platformDecision: { status: 'unresolved' }, stages: [] },
     },
   },

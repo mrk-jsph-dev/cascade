@@ -61,12 +61,12 @@ public sealed class DeliveryPackageTests
         Assert.Equal(ArtifactStatus.Unsupported, infrastructure.Status);
         Assert.Contains("Azure Managed Redis (Order Cache)", infrastructure.Reason, StringComparison.Ordinal);
         Assert.Equal(ArtifactStatus.NeedsConfiguration, pipeline.Status);
-        Assert.Equal("Choose GitHub Actions as the pipeline platform in Deployment and pipeline.", pipeline.Reason);
+        Assert.Equal("Choose GitHub Actions as the pipeline platform in Pipeline.", pipeline.Reason);
         Assert.DoesNotContain(package.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
     }
 
     [Theory]
-    [InlineData("target-proposed", "Confirm the deployment target in Deployment and pipeline.")]
+    [InlineData("target-proposed", "Confirm the deployment target in Cloud design.")]
     [InlineData("hosting-proposed", "Confirm hosting for Notification API.")]
     [InlineData("no-ingress", "Choose ingress for Notification API.")]
     [InlineData("misfit", "Choose hosting that fits Notifications DB.")]
@@ -75,7 +75,7 @@ public sealed class DeliveryPackageTests
         CascadeDocument document = Fixtures.Mutate("delivery", json =>
         {
             JsonObject delivery = json["design"]!["delivery"]!.AsObject();
-            JsonArray resources = delivery["resources"]!.AsArray();
+            JsonArray resources = delivery["services"]!.AsArray();
             switch (change)
             {
                 case "target-proposed":
@@ -252,13 +252,14 @@ public sealed class DeliveryPackageTests
 
     // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("delivery", "3bb15a818ef4b2676f6eb30a4aa66dc4ba373b5240867a00234c1e0d1ca4e243")]
-    [InlineData("node-services", "277992edc2c7d955381131a42fb3c99c4072acc6f3ecce7b04710cfd4bbe8d78")]
-    [InlineData("python-services", "2c65d248b729fb02d61fb94e060b71a0054d2bb1fa54195939f59d847b2914ef")]
-    [InlineData("java-services", "d11ff0ecc06ecef5b983175ed7ea1449a390a9a8d000b657d3177525344993e6")]
-    [InlineData("shared-steps", "68497c09d533834dc9af0bc304fba15e1b20a4dedb0f463d1877ba3bedee4dc7")]
-    [InlineData("aws-services", "fbd22de3ae2ab07f4feb514467468bb351858cf423af2ebd27ad93dd2619822b")]
-    [InlineData("gcp-services", "a6c8edcb91458583d0188b2b8e4fcc17e06f464d8c62303de9f8e645b704edaa")]
+    [InlineData("delivery", "19401d07a1d572234c7d14ab44cb924b15e528d08cd1a5311602e89dbc1616bc")]
+    [InlineData("node-services", "37d9918df2047a30a3e9bbd9abd5800f766d86dae4141d961e01f58aa1ee0e1a")]
+    [InlineData("python-services", "70e641d0029388ae028075064f2d0d826319602baa36d61659c0ad060a5aa92e")]
+    [InlineData("java-services", "69a942634577c17eaa628fce15da18834824c23c41dacd1fed6d86ebc06a4589")]
+    [InlineData("shared-steps", "8e034b2c0fefbd29da9d3235ee064ff27b92faeac6bbdfd824e926a242967a08")]
+    [InlineData("aws-services", "e07e0b65fb7b502ecb7512ed1145c14c1f77b76976f9137e793c7585e8faf28f")]
+    [InlineData("gcp-services", "32c848d4a362d4b76c5d9e58be590739e9195c1c2a029f935b5388c6fe2181df")]
+    [InlineData("cloud-azure", "4aff1f4cdb0238a409f541c8a940d845c135d501c67b74d5192fcd80d6b27d38")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));
@@ -306,8 +307,8 @@ public sealed class DeliveryPackageTests
             copy["name"] = "Second broker";
             copy["spec"]!["channels"] = new JsonArray();
             json["nodes"]!.AsArray().Add(copy);
-            json["design"]!["delivery"]!["resources"]!.AsArray().Add(JsonNode.Parse("""
-                {"nodeId":"n-broker-2","mappingId":"azure-service-bus","decision":{"status":"confirmed","source":"user"}}
+            json["design"]!["delivery"]!["services"]!.AsArray().Add(JsonNode.Parse("""
+                {"id":"n-broker-2","mappingId":"azure-service-bus","decision":{"status":"confirmed","source":"user"},"nodeIds":["n-broker-2"],"environments":[]}
                 """));
         });
         string main = PlanPackageBuilder.Build(document, Both).Files.Single(f => f.Path.EndsWith("reference/infra/main.bicep", StringComparison.Ordinal)).Content;

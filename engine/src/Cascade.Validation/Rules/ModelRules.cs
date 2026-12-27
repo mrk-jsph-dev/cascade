@@ -43,12 +43,14 @@ internal sealed class DuplicateIdRule() : ValidationRule(
             Check(report, delivery.Pipeline.Stages[s].Steps, step => step.Id, Invariant($"/design/delivery/pipeline/stages/{s}/steps"), "pipeline step");
         }
 
+        Check(report, delivery.Services, x => x.Id, "/design/delivery/services", "cloud service");
+        Check(report, delivery.Connections, c => c.Id, "/design/delivery/connections", "cloud connection");
         var hosted = new HashSet<string>(StringComparer.Ordinal);
-        for (int r = 0; r < delivery.Resources.Count; r++)
+        foreach (HostingResource resource in HostingResource.Of(delivery))
         {
-            if (!hosted.Add(delivery.Resources[r].NodeId))
+            if (!hosted.Add(resource.NodeId))
             {
-                report.AddForNode($"Hosting is set twice for component \"{delivery.Resources[r].NodeId}\".", delivery.Resources[r].NodeId, Invariant($"/design/delivery/resources/{r}/nodeId"));
+                report.AddForNode($"Hosting is set twice for component \"{resource.NodeId}\".", resource.NodeId, Invariant($"/design/delivery/services/{resource.ServiceIndex}/nodeIds"));
             }
         }
     }
@@ -165,7 +167,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
         CheckLayout(context, report, groupIds);
         CheckSimulation(context, report);
         CheckImplementation(context, report);
-        CheckDelivery(context, report);
+        CheckDelivery(context, report, groupIds);
     }
 
     private static void CheckEndpoint(ValidationContext context, RuleReport report, Edge edge, int index, string end, string nodeId, string? channelId)
@@ -191,6 +193,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
 
     private static void CheckLayout(ValidationContext context, RuleReport report, HashSet<string> groupIds)
     {
+        var serviceIds = new HashSet<string>(context.Document.Design.Delivery.Services.Select(x => x.Id), StringComparer.Ordinal);
         for (int p = 0; p < context.Document.Pages.Count; p++)
         {
             Page page = context.Document.Pages[p];
@@ -208,6 +211,14 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
                 if (!groupIds.Contains(layout.Groups[i].GroupId))
                 {
                     report.AddForNode($"Page {page.Name} sizes group \"{layout.Groups[i].GroupId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/groups/{i}/groupId"));
+                }
+            }
+
+            for (int i = 0; i < (layout.Services?.Count ?? 0); i++)
+            {
+                if (!serviceIds.Contains(layout.Services![i].ServiceId))
+                {
+                    report.AddForNode($"Page {page.Name} positions cloud service \"{layout.Services[i].ServiceId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/services/{i}/serviceId"));
                 }
             }
         }
@@ -271,17 +282,41 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
         }
     }
 
-    private static void CheckDelivery(ValidationContext context, RuleReport report)
+    private static void CheckDelivery(ValidationContext context, RuleReport report, HashSet<string> groupIds)
     {
         Delivery delivery = context.Document.Design.Delivery;
         var environments = new HashSet<string>(delivery.Environments.Select(e => e.Id), StringComparer.Ordinal);
         var stages = new HashSet<string>(delivery.Pipeline.Stages.Select(s => s.Id), StringComparer.Ordinal);
-        for (int r = 0; r < delivery.Resources.Count; r++)
+        foreach (HostingResource resource in HostingResource.Of(delivery))
         {
-            HostingResource resource = delivery.Resources[r];
             if (context.FindNode(resource.NodeId) is null)
             {
-                report.AddForNode($"Hosting is set for component \"{resource.NodeId}\", which does not exist.", null, Invariant($"/design/delivery/resources/{r}/nodeId"));
+                report.AddForNode($"Hosting is set for component \"{resource.NodeId}\", which does not exist.", null, Invariant($"/design/delivery/services/{resource.ServiceIndex}/nodeIds"));
+            }
+        }
+
+        for (int i = 0; i < delivery.Services.Count; i++)
+        {
+            if (delivery.Services[i].GroupId is { } groupId && !groupIds.Contains(groupId))
+            {
+                report.AddForNode($"A cloud service belongs to group \"{groupId}\", which does not exist.", null, Invariant($"/design/delivery/services/{i}/groupId"));
+            }
+
+            for (int e = 0; e < delivery.Services[i].Environments.Count; e++)
+            {
+                if (!environments.Contains(delivery.Services[i].Environments[e].EnvironmentId))
+                {
+                    report.AddForNode("A cloud service describes an environment that does not exist.", null, Invariant($"/design/delivery/services/{i}/environments/{e}/environmentId"));
+                }
+            }
+        }
+
+        var services = new HashSet<string>(delivery.Services.Select(x => x.Id), StringComparer.Ordinal);
+        for (int c = 0; c < delivery.Connections.Count; c++)
+        {
+            if (!services.Contains(delivery.Connections[c].From) || !services.Contains(delivery.Connections[c].To))
+            {
+                report.AddForNode("A cloud connection names a service that does not exist.", null, Invariant($"/design/delivery/connections/{c}"));
             }
         }
 

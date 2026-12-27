@@ -227,8 +227,8 @@ public sealed class ChangePlanTests
             foreach (string id in (string[])["en-US", "tr-TR", "de-DE", "ar-SA"])
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(id);
-                Assert.Equal("dcbcab16056474519386b3567e0a46a7ff66a226757e25118b4459bda6a941d1", Hash(Change(Load(Before), Load(After))));
-                Assert.Equal("f314c6e34779b40fbf0e54c26f8a880933c66fc13fe27432b79f166a180edddf", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
+                Assert.Equal("8684bff6b518b0bf0801ba951f07d14e109a839d7a7861db85f964674082bebd", Hash(Change(Load(Before), Load(After))));
+                Assert.Equal("621362ddf19ed88a0e2c19dbdf5a0394964ef1025ea02ef6639c2a0c44c031c0", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
             }
         }
         finally

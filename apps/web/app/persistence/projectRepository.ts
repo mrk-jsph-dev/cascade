@@ -101,6 +101,7 @@ export interface RepositoryOptions {
 }
 
 function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
+  const services = document.design.delivery.services.length
   return {
     id: document.id,
     name: document.name,
@@ -112,6 +113,7 @@ function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
     sizeBytes: utf8Length(text),
     nodeCount: document.nodes.length,
     edgeCount: document.edges.length,
+    ...(services > 0 ? { serviceCount: services } : {}),
   }
 }
 

@@ -12,4 +12,8 @@ public enum ArrowTargetKind
     /// <summary>A box shape (rectangle, ellipse, diamond, text or note) on the arrow's page.</summary>
     [JsonStringEnumMemberName("shape")]
     Shape,
+
+    /// <summary>A cloud service shown on the arrow's page.</summary>
+    [JsonStringEnumMemberName("service")]
+    Service,
 }
