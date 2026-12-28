@@ -8,7 +8,7 @@ const REASONS = Object.values(FAILURE_REASONS)
 <template>
   <DocsArticle path="/docs/simulation-model">
     <p>
-      A simulation in Cascade is a discrete-event model: the engine keeps a list of things that will
+      Only an architecture can be simulated, not a cloud or a pipeline. A simulation in Cascade is a discrete-event model: the engine keeps a list of things that will
       happen (a request arrives, a database answers, a timeout fires) and processes them in time
       order. Results follow from the numbers in your design and scenario. They show how the parts
       interact, not how fast real software would run.

@@ -1,0 +1,349 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 7,
+  "id": "template-web-app-aws",
+  "name": "Containerized web app on AWS",
+  "description": "A web app in ECS on Fargate behind a load balancer, with a PostgreSQL database in private subnets. Secrets Manager holds the password, and CloudWatch collects logs and metrics.",
+  "style": null,
+  "createdAt": "2026-12-28T00:00:00.000Z",
+  "updatedAt": "2026-12-28T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "service",
+      "id": "n-app",
+      "name": "Web app",
+      "slug": "web-app",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    },
+    {
+      "kind": "database",
+      "id": "n-db",
+      "name": "App database",
+      "slug": "app-database",
+      "spec": {
+        "family": "postgresql",
+        "poolSize": 20
+      },
+      "sim": {
+        "readLatency": {
+          "type": "lognormal",
+          "p50Us": 1500,
+          "p99Us": 12000
+        },
+        "writeLatency": {
+          "type": "lognormal",
+          "p50Us": 3000,
+          "p99Us": 25000
+        }
+      }
+    }
+  ],
+  "edges": [],
+  "groups": [
+    {
+      "id": "g-net",
+      "name": "VPC"
+    }
+  ],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "p-cloud",
+      "name": "Cloud",
+      "kind": "cloud",
+      "layout": {
+        "nodes": [],
+        "services": [
+          {
+            "serviceId": "s-balancer",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "serviceId": "n-app",
+            "x": 360,
+            "y": 0
+          },
+          {
+            "serviceId": "n-db",
+            "x": 760,
+            "y": 0
+          },
+          {
+            "serviceId": "s-net",
+            "x": 0,
+            "y": 180
+          },
+          {
+            "serviceId": "s-images",
+            "x": 180,
+            "y": -240
+          },
+          {
+            "serviceId": "s-secrets",
+            "x": 540,
+            "y": -240
+          },
+          {
+            "serviceId": "s-monitor",
+            "x": 360,
+            "y": 400
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g-net",
+            "x": -40,
+            "y": -60,
+            "width": 1080,
+            "height": 390
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "environments": [
+        {
+          "id": "env-staging",
+          "name": "Staging",
+          "kind": "staging",
+          "approval": "none"
+        },
+        {
+          "id": "env-prod",
+          "name": "Production",
+          "kind": "production",
+          "approval": "none"
+        }
+      ],
+      "services": [
+        {
+          "id": "s-balancer",
+          "mappingId": "aws-application-load-balancer",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Faces the internet and spreads requests over several Availability Zones. The Terraform files create it together with the web app.",
+          "groupId": "g-net",
+          "environments": []
+        },
+        {
+          "id": "n-app",
+          "mappingId": "aws-ecs-fargate",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "n-app"
+          ],
+          "ingress": "external",
+          "scaling": {
+            "minReplicas": 1,
+            "maxReplicas": 2
+          },
+          "notes": "In private subnets, so it has no address on the internet.",
+          "groupId": "g-net",
+          "environments": [
+            {
+              "environmentId": "env-prod",
+              "used": true,
+              "scaling": {
+                "minReplicas": 2,
+                "maxReplicas": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "n-db",
+          "mappingId": "aws-rds-postgresql",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "n-db"
+          ],
+          "notes": "In private subnets, not publicly accessible.",
+          "groupId": "g-net",
+          "environments": []
+        },
+        {
+          "id": "s-net",
+          "mappingId": "amazon-vpc",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Has private subnets in at least two Availability Zones. Tasks in private subnets reach the internet through a NAT gateway, which costs extra.",
+          "groupId": "g-net",
+          "environments": []
+        },
+        {
+          "id": "s-secrets",
+          "mappingId": "aws-secrets-manager",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Holds the database password.",
+          "environments": []
+        },
+        {
+          "id": "s-images",
+          "mappingId": "amazon-ecr",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Holds the web app's images.",
+          "environments": []
+        },
+        {
+          "id": "s-monitor",
+          "mappingId": "aws-cloudwatch-otel",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Collects logs and metrics from the web app.",
+          "environments": []
+        }
+      ],
+      "connections": [
+        {
+          "id": "k-1",
+          "from": "s-balancer",
+          "to": "n-app",
+          "label": "forwards requests"
+        },
+        {
+          "id": "k-2",
+          "from": "n-app",
+          "to": "n-db",
+          "label": "reads and writes data"
+        },
+        {
+          "id": "k-3",
+          "from": "n-app",
+          "to": "s-secrets",
+          "label": "gets the database password"
+        },
+        {
+          "id": "k-4",
+          "from": "n-app",
+          "to": "s-images",
+          "label": "gets its image"
+        },
+        {
+          "id": "k-5",
+          "from": "n-app",
+          "to": "s-monitor",
+          "label": "sends logs and metrics"
+        }
+      ],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      },
+      "target": "aws"
+    }
+  }
+}

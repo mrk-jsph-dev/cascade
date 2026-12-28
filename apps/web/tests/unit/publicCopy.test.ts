@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE } from '~/utils/publicCopy'
+import { CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, DESIGNS_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE } from '~/utils/publicCopy'
 
 const WEB_DIR = fileURLToPath(new URL('../../', import.meta.url))
 const read = (path: string): string => readFileSync(`${WEB_DIR}${path}`, 'utf8')
@@ -34,7 +34,7 @@ const PUBLIC_SOURCES = [
   'app/components/shell/SiteHeader.vue',
   'app/components/docs/DocsArticle.vue',
   'nuxt.config.ts',
-  ...readdirSync(`${WEB_DIR}../../packages/model/examples/`).map(file => `../../packages/model/examples/${file}`),
+  ...['examples', 'templates'].flatMap(dir => readdirSync(`${WEB_DIR}../../packages/model/${dir}/`).map(file => `../../packages/model/${dir}/${file}`)),
 ]
 
 /**
@@ -88,17 +88,17 @@ describe('public copy', () => {
     for (const allowed of ['an instance of a service', 'instantiate the client']) expect(FORBIDDEN.some(phrase => phrase.test(allowed)), allowed).toBe(false)
   })
 
-  it('the landing page states the plan package, the connection rule and both optional modes from the shared sentences', () => {
+  it('the landing page states the designs, the plan package, the connection rule and the simulation from the shared sentences', () => {
     const landing = read('app/pages/index.vue')
     // Each name appears once in the import and at least once where the copy uses it.
-    for (const name of ['PLAN_PACKAGE_SENTENCE', 'CONNECTION_RULE_SENTENCE', 'DELIVERY_SENTENCE', 'SIMULATION_SENTENCE']) {
+    for (const name of ['DESIGNS_SENTENCE', 'PLAN_PACKAGE_SENTENCE', 'CONNECTION_RULE_SENTENCE', 'DELIVERY_SENTENCE', 'SIMULATION_SENTENCE']) {
       expect(landing.match(new RegExp(`\\b${name}\\b`, 'g'))?.length ?? 0, name).toBeGreaterThanOrEqual(2)
     }
   })
 
   it('What is Cascade? repeats the shared sentences word for word', () => {
     const whatIs = normalize(read('app/pages/docs/what-is-cascade.vue'))
-    for (const sentence of [PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, SIMULATION_SENTENCE]) expect(whatIs).toContain(sentence)
+    for (const sentence of [DESIGNS_SENTENCE, PLAN_PACKAGE_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, SIMULATION_SENTENCE]) expect(whatIs).toContain(sentence)
   })
 
   it('Supported features repeats the plan package and connection sentences word for word', () => {

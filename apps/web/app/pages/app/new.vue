@@ -18,7 +18,7 @@ onMounted(async () => {
     await navigateTo(`/app/p/${createId()}/design?sketch=1`, { replace: true })
     return
   }
-  const project = await workspace.createFrom(template.document)
+  const project = await workspace.createFrom(template.load)
   if (project) await navigateTo(`/app/p/${encodeURIComponent(project.id)}/design`, { replace: true })
   else failed.value = true
 })
@@ -38,7 +38,7 @@ onMounted(async () => {
       v-else
       kind="error"
       title="The project could not be created"
-      description="Saving to this browser failed. Check that site data is allowed for this site, then try again."
+      description="The template did not load, or this browser did not save it. Check the connection and that site data is allowed for this site, then try again."
     >
       <template #actions>
         <NuxtLink

@@ -14,9 +14,9 @@ public sealed class PipelineDesignTests
     private static readonly PlanOptions WithWorkflow = new() { IncludePipeline = true };
 
     [Theory]
-    [InlineData("pipeline-azure", "1dafff4baa79fc94343cc53bef046cfeecf4166c4d235ff78489b7563fcbbe04")]
-    [InlineData("pipeline-aws", "070a911c2c78b8f5749f4bd5079d38949a13dd5806ced7de52788ef103ab2480")]
-    [InlineData("pipeline-gcp", "493435be60c34f4cd07eefdb58f5526c320b914c5a96280267f44d887551cfba")]
+    [InlineData("pipeline-azure", "ea9477cdff3a8ee8d1e5315e6707afe23d38d28b6462fbd89eea13cc57b83adb")]
+    [InlineData("pipeline-aws", "a169194e0ecb8a691e9c9090996ef532670945e32d97978cba10c47107362c3a")]
+    [InlineData("pipeline-gcp", "62af1fa2dcfd8e8470869cc87a41b3718a96a1c9bcc904fcd9bb1d330f8314d2")]
     [InlineData("pipeline-only", "1b91229830a4360ef122e0690eea67d65079c065e15367633854a48f637a1b11")]
     public void The_archive_matches_its_golden_hash(string name, string expected) =>
         Assert.Equal(expected, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), WithWorkflow)))));
@@ -99,7 +99,7 @@ public sealed class PipelineDesignTests
     [Theory]
     [InlineData("""["manual"]""", null, "    if: github.event_name == 'workflow_dispatch'\n")]
     [InlineData("""["manual","branch-updated"]""", null, "    if: (github.event_name == 'push' && github.ref_type == 'branch') || (github.event_name == 'workflow_dispatch')\n")]
-    [InlineData("""["manual"]""", "failure", "    if: ${{ failure() && (github.event_name == 'workflow_dispatch') }}\n")]
+    [InlineData("""["manual"]""", "failure", "    if: ${{ failure() && contains(needs.*.result, 'failure') && (github.event_name == 'workflow_dispatch') }}\n")]
     [InlineData(null, "always", "    if: ${{ !cancelled() }}\n")]
     [InlineData("""["branch-updated","change-proposed","manual"]""", null, null)]
     public void Conditions_compare_only_the_event(string? runsOn, string? runWhen, string? expected)
@@ -227,7 +227,7 @@ public sealed class PipelineDesignTests
             Assert.DoesNotContain("run: evil", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("secrets.TOKEN", text, StringComparison.OrdinalIgnoreCase);
         });
-        Assert.All(Regex.Matches(File(package, ReferenceArtifacts.WorkflowPath), "\\$\\{\\{(.*?)\\}\\}"), m => Assert.Matches(@"^ ((vars|steps|github|runner)\.[A-Za-z0-9_.-]+|!cancelled\(\)|failure\(\) && \([a-z_.&|()' =]+\)) $", m.Groups[1].Value));
+        Assert.All(Regex.Matches(File(package, ReferenceArtifacts.WorkflowPath), "\\$\\{\\{(.*?)\\}\\}"), m => Assert.Matches(@"^ ((vars|steps|github|runner)\.[A-Za-z0-9_.-]+|!cancelled\(\)|failure\(\) && contains\(needs\.\*\.result, 'failure'\) && \([a-z_.&|()' =]+\)) $", m.Groups[1].Value));
     }
 
     [Fact]

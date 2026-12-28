@@ -12,8 +12,8 @@ import { gitRefList, schedule } from '~/studio/fieldRules'
 import { addPage } from '~/studio/pageCommands'
 import { createPipelineAdapter, pipelineValue } from '~/studio/pipelineAdapter'
 import {
-  addStage, addStep, arrangeStages, changeStep, connectStages, deleteFromPipeline, dragStages, duplicateStages, findWait, frameStages, moveStep, reconnectStages, removeTrigger, renameStage,
-  setPlatform, setStageCondition, setStageEnvironment, setStageTriggers, setTrigger, suggestStages,
+  addStage, addStep, arrangeStages, changeStep, connectStages, deleteFromPipeline, dragStages, duplicateStages, findWait, frameStages, hiddenStages, hideStages, moveStep, reconnectStages, removeTrigger, renameStage,
+  setPlatform, setStageCondition, setStageEnvironment, setStageTriggers, setTrigger, showHiddenStages, suggestStages,
 } from '~/studio/pipelineCommands'
 import { placeAllStages, stageColumns } from '~/studio/pipelineLayout'
 import { exportedPractices, stageSubtitle, stepTitle } from '~/studio/pipelineStages'
@@ -133,6 +133,26 @@ describe('adding', () => {
     // A deleted component leaves the step, which then has none.
     run(store, deleteElements({ nodeIds: [node.id], edgeIds: [] }))
     expect(stageOf(store, build).steps.map(s => [s.action, s.nodeId])).toEqual([['image-build', undefined], ['image-push', undefined]])
+  })
+})
+
+describe('stages a page leaves out', () => {
+  it('names them and puts all of them below the ones shown, in one step', () => {
+    const { store, page } = pipelineStore()
+    const [a, b, c] = [add(store, page, { stage: 'build' }), add(store, page, { stage: 'test' }, 400), add(store, page, { stage: 'scan' }, 800)] as [string, string, string]
+    run(store, connectStages(b, c).command)
+    expect(hiddenStages(store.document.value, page)).toEqual([])
+
+    run(store, hideStages([b, c], page))
+    const before = store.document.value
+    expect(hiddenStages(before, page).map(s => s.id)).toEqual([b, c])
+    run(store, showHiddenStages(page))
+    const places = new Map(store.document.value.pages.find(p => p.id === page)!.layout.stages!.map(p => [p.stageId, p]))
+    expect([...places.keys()]).toEqual([a, b, c])
+    expect(places.get(b)!.y).toBeGreaterThan(places.get(a)!.y)
+    expect(places.get(c)!.x).toBeGreaterThan(places.get(b)!.x)
+    store.undo()
+    expect(store.document.value).toEqual(before)
   })
 })
 

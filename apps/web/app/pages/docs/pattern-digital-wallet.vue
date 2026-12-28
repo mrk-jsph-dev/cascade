@@ -29,7 +29,7 @@
 
     <h2>Explore failure behavior</h2>
     <p>
-      The Fraud screening crash scenario combines a crash and added latency. Observe how the
+      The Fraud screening crash scenario stops Fraud Screening, then adds latency to the ledger database. Observe how the
       synchronous dependency affects transfer completion, then compare it with the separate
       statement consumer path. The model does not represent regulatory checks, external settlement,
       or real money movement.

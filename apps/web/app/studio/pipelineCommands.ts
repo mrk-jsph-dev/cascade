@@ -12,7 +12,7 @@ import { CODE_KINDS } from './componentLanguage'
 import { changeTool, dependencyCandidates, needsTool, pipelineLanguages, presetSteps, removeStage, suggestedTool } from './deliveryCommands'
 import { STAGE_KIND_LABEL, TRIGGER_KINDS, TRIGGER_LABEL, type PipelineTool } from './deliveryLabels'
 import { pruneDangling, replacePage, uniqueName } from './documentEdits'
-import { placeAllStages } from './pipelineLayout'
+import { placeAllStages, ROW_STEP } from './pipelineLayout'
 import { findPractice, findStage } from './pipelineStages'
 import { waitId } from './selectionState'
 
@@ -314,6 +314,25 @@ export function arrangeStages(pageId: string): Command {
     apply(doc) {
       const shown = new Set(cards.expectPage(doc, pageId).layout.stages?.map(p => p.stageId))
       return cards.place(doc, pageId, placeAllStages(stagesOf(doc).filter(s => shown.has(s.id))).map(({ stageId, x, y }) => ({ id: stageId, x, y })))
+    },
+  }
+}
+
+/** The design's stages that a page does not show, in the design's order. */
+export function hiddenStages(doc: CascadeDocument, pageId: string): PipelineStage[] {
+  const shown = new Set(doc.pages.find(p => p.id === pageId)?.layout.stages?.map(p => p.stageId))
+  return stagesOf(doc).filter(s => !shown.has(s.id))
+}
+
+/** Puts every stage the page leaves out below the ones it shows, in columns by what they wait for. */
+export function showHiddenStages(pageId: string): Command {
+  return {
+    label: 'Show stages on page',
+    apply(doc) {
+      const shown = cards.expectPage(doc, pageId).layout.stages ?? []
+      const left = shown.length > 0 ? Math.min(...shown.map(p => p.x)) : 0
+      const top = shown.length > 0 ? Math.max(...shown.map(p => p.y)) + ROW_STEP : 0
+      return cards.place(doc, pageId, placeAllStages(hiddenStages(doc, pageId)).map(({ stageId, x, y }) => ({ id: stageId, x: left + x, y: top + y })))
     },
   }
 }

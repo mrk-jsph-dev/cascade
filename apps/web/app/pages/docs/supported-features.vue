@@ -9,183 +9,117 @@
 
     <h3>Projects</h3>
     <ul>
-      <li>Projects saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>Saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
+      <li>Up to 100 components, 300 connections and 20 scenarios per project, 100 cloud services with 300 connections, and 30 stages with up to 20 steps each.</li>
       <li>
-        Share links: a link that contains the whole design, for links up to 8,000 characters. Whoever
-        opens it sees a preview and can save their own copy. Cascade does not upload the design,
-        and a link cannot be withdrawn or updated after you send it. Larger designs can be sent as
-        an exported file.
-      </li>
-      <li>Offline use after the first visit, including the reviews and simulation once a project has been opened.</li>
-      <li>
-        A backup of every project in one file, or several when there are more than 500 projects or
-        64 MB, restored through the same import. Backups hold each project's current version, not
-        its version history or saved runs.
+        Share links up to 8,000 characters that contain the whole design. Cascade does not upload it, and a link cannot
+        be withdrawn or updated after you send it.
       </li>
       <li>
-        Version history, from the project menu: save the current design as a named version, see what
-        changed between two versions, and restore one as a single step you can undo. Cascade also
-        keeps up to 20 automatic versions while you edit, at least five minutes apart, and the designs of the
-        last 10 plans you generated. History stays in this browser and is not part of exports, share links or backups.
+        Version history: versions you name, up to 20 automatic ones, and the designs of the last 10 plans you
+        generated. Compare two versions or restore one. History stays in this browser and is not part of exports,
+        share links or backups.
       </li>
-      <li>A starter template, two AI designs that are not simulated (a support assistant and document extraction), and four example architectures (e-commerce, flash sale, digital wallet, notification hub), each opened as your own copy.</li>
-      <li>Up to 100 components, 300 connections and 20 scenarios per project.</li>
+      <li>
+        A backup of every project's current version, in several files when there are more than 500 projects or 64 MB,
+        restored through the same import.
+      </li>
+      <li>Offline use after the first visit, including reviews and simulation once a project has been opened.</li>
+      <li>Thirteen <NuxtLink to="/templates">templates</NuxtLink>: seven architectures, three clouds and three pipelines.</li>
     </ul>
 
-    <h3>Design and validation</h3>
+    <h3>Every design</h3>
     <ul>
       <li>
-        Eight simulated component kinds: gateway, service, worker, message broker, database
-        (PostgreSQL or SQL Server), cache (Redis-compatible), traffic source and external API.
-        Twelve described kinds that the plan lists but the simulation does not model: web app,
-        mobile app, function, identity provider, object storage, CDN, model provider, model
-        gateway, vector index, AI agent, tool server and custom component.
+        A project holds an architecture, a cloud or a pipeline, or several of them. None of them needs another, and
+        each has its own review and its own plan.
       </li>
       <li>
-        Five connection kinds: HTTP call, publish, consume, persistence and cache. Typed connections
-        follow allowed combinations; any other pair can be recorded as a draft. A connection to or
-        from a described component records what it is for, in your words.
+        A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how they connect. A pipeline page records the stages that build, test and deploy it, what starts them and their order. The plan package can then include reference files to adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
       </li>
-      <li>Operations, contracts, broker queues and topics, and resilience policies per component.</li>
-      <li>
-        Optional technologies from Cascade's catalog, engineering patterns and quality requirements,
-        per component or for the whole system, each either decided or left open.
-      </li>
-      <li>
-        Four languages for services, workers and gateways: C# (on .NET), TypeScript (on Node.js),
-        Python and Java. The options for API style, data access, validation, logging, messaging,
-        cache and proxy follow the language, and changing the language clears the choices that are
-        only for another language, in one undoable step.
-      </li>
-      <li>
-        Technology choices for web and mobile apps, functions, identity providers, object storage,
-        CDNs and AI components, from a list checked against each project's official pages. They are
-        recorded in the plan; Cascade does not check them against your repository.
-      </li>
-      <li>
-        For a design with AI components, patterns such as guardrails, human approval and an
-        evaluation suite, and a plan section that lists questions to settle, such as what data may
-        be sent to a model. Cascade does not answer them for you and does not call any AI service.
-      </li>
-      <li>
-        Architecture decisions, each with a title, the decision, its rationale, a status (proposed,
-        accepted or superseded) and links to the parts of the design it is about.
-      </li>
-      <li>
-        Changing a component's kind, for example from service to web app, in one undoable step.
-        A summary first lists what is kept, converted or cleared.
-      </li>
-      <li>
-        A review for each design (architecture, cloud and pipeline) with one-step fixes, the list of open decisions, a practice score, and an
-        Outline view of the whole design as text.
-      </li>
+      <li>Each review has one-step fixes for many issues, the open decisions and a practice score. The Outline view shows the design as text.</li>
     </ul>
 
     <h3>Plan package</h3>
     <ul>
       <li>
-        Generate plan downloads a ZIP for the design that is open or for the whole project: Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
-        you have specified, and a design with blocking errors cannot be exported as a plan. Business
-        requirements are not included; supply them separately.
+        Generate plan downloads a ZIP for the design that is open or for the whole project: Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.
       </li>
       <li>
-        A change plan covers only what changed since an earlier design: a plan you generated in this
-        browser, a version you named, or the <code>architecture.json</code> or <code>design.json</code> of an earlier plan. It holds
-        the whole updated plan, a list of the changes in <code>CHANGES.md</code> and a prompt that asks
-        the agent to plan the change, not a rebuild. Simulation and modeling settings, pages and layout are
-        listed apart, as nothing to build. Notes cannot be compared with such a file,
-        which leaves them out.
+        It includes <code>PLAN-PROMPT.md</code> for the coding agent you use, and <code>AGENTS-SNIPPET.md</code>, a
+        section to copy into its instructions file. Cascade never changes that file.
       </li>
-      <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
-      <li>The package includes <code>AGENTS-SNIPPET.md</code>, a section to copy into an agent instructions file such as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Cascade never creates or changes that file.</li>
-      <li>Each recorded architecture decision becomes one Markdown record in a <code>decisions/</code> folder, numbered in the order the design lists them.</li>
+      <li>
+        A change plan adds <code>CHANGES.md</code>, a list of what changed since an earlier plan or a version you
+        named, and asks the agent to plan only that.
+      </li>
     </ul>
 
-    <h3>Cloud design and Pipeline</h3>
+    <h3>Architecture</h3>
+    <p>See <NuxtLink to="/docs/design-architecture">Design an architecture</NuxtLink> for the steps.</p>
     <ul>
       <li>
-        A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how
-        they connect. A pipeline page records the stages that build, test and deploy it, what starts them and their order. The plan package can then include reference files to
-        adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
+        Eight simulated component kinds: gateway, service, worker, message broker, database (PostgreSQL or SQL
+        Server), cache (Redis-compatible), traffic source and external API.
       </li>
       <li>
-        Ready-made steps set up the runtime, build, test and check dependencies for .NET, Node.js
-        (npm or pnpm), Python (pip or uv) and Java (Maven or Gradle). They use each tool's usual
-        commands, so the repository has to be laid out for them; the workflow file's README lists
-        what each tool expects. For anything else, add your own command as a custom step.
+        Twelve kinds that the plan describes and the simulation leaves out: web app, mobile app, function, identity
+        provider, object storage, CDN, model provider, model gateway, vector index, AI agent, tool server and custom
+        component.
       </li>
       <li>
-        Both are pages of a project and open from the project menu. New project asks whether to start with
-        an architecture, a cloud page, a pipeline page or a template. Neither a cloud design nor a pipeline
-        needs an architecture.
+        HTTP, publish, consume, persistence and cache connections. Typed connections follow allowed combinations; any other pair can be recorded as a draft.
       </li>
       <li>
-        A project has one pipeline, of up to 30 stages with up to 20 steps each. Start empty or let Cascade suggest
-        stages from the design's languages, cloud and environments. An arrow means that a stage waits for another
-        one. You choose what starts the pipeline and, for each stage, which of those starts it runs for and
-        whether it also runs after a failure.
+        Technologies for C# (on .NET), TypeScript (on Node.js), Python and Java, and for web and mobile apps,
+        functions, storage, sign-in and AI components. Cascade does not check them against your repository.
       </li>
+      <li>Engineering patterns, quality requirements and architecture decisions, each decided or left open.</li>
+    </ul>
+
+    <h3>Cloud</h3>
+    <p>See <NuxtLink to="/docs/design-cloud">Design a cloud</NuxtLink> for the steps.</p>
+    <ul>
       <li>
-        Steps come from a list of common delivery practices, each with a source, or are your own: a command or a step
-        named in your words. The workflow file can include source and build steps, unit tests, dependency, secret and image
-        scans, a software bill of materials, container images, cloud sign-in and app deployment. The list marks the steps it
-        cannot write. The plan describes them all the same, and in the workflow file they stop the run with an
-        error until you write them.
+        One main cloud per project: Azure, AWS or Google Cloud. The catalog covers common services, each checked on an
+        official page. Name any other service in your own words; the plan marks it as not checked.
       </li>
+      <li>For each environment: whether a service is used, its size in your own words and its number of copies. Sizes and prices are not checked.</li>
+    </ul>
+
+    <h3>Pipeline</h3>
+    <p>See <NuxtLink to="/docs/design-pipeline">Design a pipeline</NuxtLink> for the steps.</p>
+    <ul>
+      <li>One pipeline per project, with steps from a list of delivery practices, each with a source, or your own commands.</li>
       <li>
-        The app deployment step changes the image of a service that already runs on Azure Container Apps,
-        Amazon ECS on Fargate or Cloud Run. It has not been run against a cloud account.
-      </li>
-      <li>
-        A design has one main cloud, which you can change at the top of a cloud page. Its services come from the catalog, which covers common ones
-        and not every service the provider offers. Any other service can be added in your own
-        words; the plan marks it as your choice, not checked against the catalog. Each choice can
-        be decided, left open or left to the coding agent.
-      </li>
-      <li>
-        A service can run several components, or none, such as a network or a secret store. It can
-        have notes, and for each environment whether it is used and its size in your own words.
-        Cascade does not check sizes or prices.
-      </li>
-      <li>
-        For AWS and Google Cloud, the catalog has a service for each kind of component except mobile
-        apps and custom components. Each one was checked on an official page of that provider, and
-        <code>deployment.md</code> gives the page, the date and the limits noted there.
-      </li>
-      <li>
-        On Google Cloud, message brokers map to Pub/Sub. It has its own API, so the review warns
-        when a component that uses the broker has a RabbitMQ client. On Azure, brokers map to
-        Service Bus, and the same warning applies there. The catalog has a Pub/Sub client and a
-        Service Bus client for each language.
-      </li>
-      <li>
-        Cascade can suggest a service for each component, and suggests matches again when you choose
-        another cloud. A suggestion counts as decided only after you confirm it. A component without
-        a match is named, and services named in your own words stay.
-      </li>
-      <li>
-        A cloud plan holds <code>cloud-design.md</code> and a pipeline plan <code>pipeline.md</code>, each with
-        <code>design.json</code>, a copy you can import. A plan for the whole project holds
-        <code>deployment.md</code> and <code>pipeline.md</code>.
-        Three optional references can be added to it when the design supports them: a Bicep template,
-        a GitHub Actions workflow and Terraform files. They are examples to adapt:
-        Cascade's own tests check representative examples with Bicep, actionlint, Terraform and OpenTofu, but
-        Cascade has never deployed them. Check yours with the tools listed in their README.
-      </li>
-      <li>
-        The Bicep template needs Azure, and every component must run on a service
-        it covers, one component per service. It leaves out services that run no component; its
-        README lists them.
-      </li>
-      <li>
-        The Terraform files work for Azure, AWS and Google Cloud, with Terraform or OpenTofu 1.11 or later. They cover
-        containers, PostgreSQL, SQL Server, Valkey or Redis caches, object storage and messaging. They
-        can cover part of a design; their README lists what they leave out. Your network,
-        images, sizes and passwords are values you fill in.
+        Ready-made build and test steps for .NET, Node.js (npm or pnpm), Python (pip or uv) and Java (Maven or
+        Gradle). They use each tool's usual commands, and the workflow's README lists what each tool expects.
       </li>
     </ul>
 
-    <h3>Simulation (optional)</h3>
+    <h3>Example files (optional)</h3>
+    <p>
+      They are examples to adapt. Cascade's tests check representative ones with Bicep, actionlint, Terraform and
+      OpenTofu, but Cascade has never deployed them.
+    </p>
+    <ul>
+      <li>
+        <strong>GitHub Actions workflow:</strong> stops with an error at each step Cascade cannot write, until you
+        write it. It can change the image of an app that already runs on Azure Container Apps, Amazon ECS on Fargate
+        or Cloud Run.
+      </li>
+      <li>
+        <strong>Terraform files:</strong> for all three clouds, with Terraform or OpenTofu 1.11 or later. They cover
+        containers, PostgreSQL, SQL Server, Valkey or Redis caches, object storage and messaging. Their README lists
+        what they leave out.
+      </li>
+      <li>
+        <strong>Bicep template:</strong> for Azure only, when every component runs on a service it covers, one
+        component per service.
+      </li>
+    </ul>
+
+    <h3>Simulation (optional, architecture only)</h3>
     <ul>
       <li>Five traffic patterns and six fault kinds; see <NuxtLink to="/docs/simulation-model">How the simulation models a system</NuxtLink>.</li>
       <li>Playback with pause, step and speed controls, per-second metrics and an event log.</li>

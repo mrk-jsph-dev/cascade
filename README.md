@@ -1,16 +1,21 @@
 # Cascade
 
-Cascade is a free tool for designing a software architecture in your browser and handing it to a coding
-agent as a technical plan. It is a static Nuxt 4 site with a .NET 10 WebAssembly engine, so there is no
-account and no backend, and your projects stay on your device until you export or share them.
+Cascade is a free tool for designing a software architecture, a cloud or a delivery pipeline in your browser,
+each on its own or together, and handing it to a coding agent as a technical plan. It is a static Nuxt 4 site
+with a .NET 10 WebAssembly engine, so there is no account and no backend, and your projects stay on your
+device until you export or share them.
 
 ![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
 
 ## Features
 
-- **Design canvas:** place and connect gateways, services, workers, message brokers, databases, caches and
+- **Architecture design:** place and connect gateways, services, workers, message brokers, databases, caches and
   external APIs. Web and mobile apps, functions, CDNs, identity providers, object storage, AI components
   and custom components can be placed too; the plan describes them, and the simulation does not model them.
+- **Cloud design:** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
+  their connections and what differs per environment. Start from an architecture or from the cloud.
+- **Pipeline design:** a page of the stages that build, test and deploy your system, what each one waits
+  for and what starts them, with steps from a list of delivery practices or in your own words.
 - **Decisions:** record technologies, engineering patterns, quality requirements and architecture
   decisions. What you leave open stays marked as open.
 - **Review:** each design, architecture, cloud or pipeline, has its own errors, warnings and open decisions,
@@ -20,10 +25,6 @@ account and no backend, and your projects stay on your device until you export o
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
   asks your agent to plan the change, not a rebuild.
-- **Cloud design (optional):** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
-  their connections and what differs per environment. Start from an architecture or from the cloud.
-- **Pipeline design (optional):** a page of the stages that build, test and deploy your system, what each one waits
-  for and what starts them, with steps from a list of delivery practices or in your own words.
 - **Deployment references (optional):** Terraform, Bicep and GitHub Actions files to adapt, when the cloud and
   pipeline design supports them. Terraform covers core services of all three clouds and lists what it leaves
   out; Bicep is for Azure only. The workflow does not run Terraform, and it stops with an error at a step
@@ -32,7 +33,8 @@ account and no backend, and your projects stay on your device until you export o
   replayable. They are models, not benchmarks.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
   their own copy. Cascade does not upload the design; very large designs need a file export instead.
-- **Templates:** a starter, two AI designs and four example architectures.
+- **Templates:** seven architectures, three clouds and three pipelines. The guide of each cloud and pipeline template
+  names its sources and what differs from them.
 - **Offline use:** the site works offline after its files are cached.
 
 Cascade does not write application code or call any AI service. You supply business requirements to your

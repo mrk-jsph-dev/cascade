@@ -35,18 +35,58 @@ test('every template opens its registered pattern guide', async ({ page }) => {
     { name: 'Flash Sale', path: '/docs/pattern-flash-sale' },
     { name: 'Digital Wallet', path: '/docs/pattern-digital-wallet' },
     { name: 'Notification Hub', path: '/docs/pattern-notifications' },
+    { name: 'Containerized web app on Azure', path: '/docs/pattern-web-app-azure' },
+    { name: 'Containerized web app on AWS', path: '/docs/pattern-web-app-aws' },
+    { name: 'Containerized web app on Google Cloud', path: '/docs/pattern-web-app-google-cloud' },
+    { name: 'Pull request checks', path: '/docs/pattern-pull-request-checks' },
+    { name: 'Build and deploy a container', path: '/docs/pattern-build-and-deploy-container' },
+    { name: 'Tagged release', path: '/docs/pattern-tagged-release' },
   ]
 
   for (const guide of guides) {
     await page.goto('/templates')
     await settled(page)
     await page.getByRole('article', { name: guide.name })
-      .getByRole('link', { name: `Pattern guide for ${guide.name}` })
+      .getByRole('link', { name: `Guide for ${guide.name}` })
       .click()
     await expect(page).toHaveURL(new RegExp(`${guide.path}$`))
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   }
 })
+
+test('the gallery filter narrows the templates, stays in the address and works by keyboard', async ({ page }) => {
+  await page.goto('/templates')
+  await settled(page)
+  const cards = page.getByRole('main').getByRole('article')
+  const filter = page.getByRole('navigation', { name: 'Filter by design' })
+  await expect(cards).toHaveCount(13)
+  await filter.getByRole('link', { name: 'Cloud' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/templates\?design=cloud$/)
+  await expect(cards).toHaveCount(3)
+  await expect(filter.getByRole('link', { name: 'Cloud' })).toHaveAttribute('aria-current', 'true')
+  await page.goto('/templates?design=pipeline')
+  await expect(cards).toHaveCount(3)
+  await filter.getByRole('link', { name: 'All' }).click()
+  await expect(cards).toHaveCount(13)
+  await page.goto('/templates?design=unknown')
+  await expect(cards).toHaveCount(13)
+})
+
+for (const [name, cards, review] of [
+  ['Containerized web app on Azure', 6, 'Cloud review'],
+  ['Containerized web app on AWS', 7, 'Cloud review'],
+  ['Containerized web app on Google Cloud', 7, 'Cloud review'],
+  ['Pull request checks', 3, 'Pipeline review'],
+  ['Build and deploy a container', 4, 'Pipeline review'],
+  ['Tagged release', 7, 'Pipeline review'],
+] as const) {
+  test(`the template ${name} opens on its own page and review`, async ({ page }) => {
+    await openTemplate(page, name)
+    await expect(page.locator('.vue-flow__node-arch')).toHaveCount(cards)
+    await expect(page.getByRole('button', { name: new RegExp(review) }).first()).toBeVisible()
+  })
+}
 
 async function importFile(page: Page, name: string, contents: string | Buffer): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(contents) })

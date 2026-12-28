@@ -24,6 +24,9 @@ export const DELIVERY_SENTENCE = 'A cloud page records the services a system run
 /** Simulation outputs come from user-entered parameters, never from running real software. */
 export const SIMULATION_SENTENCE = 'Simulation is an optional model: its results follow from the latencies, error rates and capacities you enter, and they are not measurements of real software.'
 
+/** What Cascade is for: three designs, none of which needs another. */
+export const DESIGNS_SENTENCE = 'Design an architecture, a cloud or a pipeline, each on its own or together in one project. Each has its own review and its own plan.'
+
 // The landing page's example diagram. Each string is shown on the prerendered page, and
 // tests/e2e/landing.spec.ts checks that the static HTML contains it.
 
@@ -34,14 +37,14 @@ export const EXAMPLE_LABEL = 'Illustrative example'
 export const FLOW_NOTICE = 'The animation illustrates direction only; it is not a simulation.'
 
 /** Dragging rearranges the example on this page only. */
-export const MOVE_NOTICE = 'Drag components to move them. Moved positions are not saved.'
+export const MOVE_NOTICE = 'Drag a card to move it. Moved positions are not saved.'
 
 /** The privacy facts the landing repeats beside the example. */
 export const LOCAL_NOTICE = 'Free · local · no account'
 
-/** The text list of the example's components and connections. */
+/** The text list of the example's cards and connections. */
 export const OUTLINE_LABEL = 'Outline'
 
 export const HOW_DRAWER_TITLE = 'How it works'
 export const ABOUT_DRAWER_TITLE = 'About Cascade'
-export const ABOUT_TABS = { who: 'Who it\'s for', optional: 'Optional modes', privacy: 'Privacy', limitations: 'Limitations' } as const
+export const ABOUT_TABS = { who: 'Who it\'s for', optional: 'Simulation', privacy: 'Privacy', limitations: 'Limitations' } as const

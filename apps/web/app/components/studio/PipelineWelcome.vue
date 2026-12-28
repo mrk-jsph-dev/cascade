@@ -44,6 +44,14 @@ const { doc, pipeline, editReason } = usePipelineDesign()
         >
           Build, test, scan, then deploy{{ doc.design.delivery.environments.length > 0 ? ' to each environment' : '' }}. You can change all of it.
         </p>
+        <PipelineHiddenStages class="justify-items-center" />
+        <NuxtLink
+          v-if="pipeline.stages.length === 0"
+          to="/templates?design=pipeline"
+          class="text-sm font-medium text-mint underline-offset-2 hover:underline"
+        >
+          Start from a template instead
+        </NuxtLink>
         <p class="text-xs text-text-muted">
           A plan for you to build. Cascade never runs a pipeline or deploys anything.
         </p>

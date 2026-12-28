@@ -41,7 +41,7 @@ export function writeManifest(outDir) {
   const manifest = {
     name: 'Cascade',
     short_name: 'Cascade',
-    description: 'Map your software architecture and generate a technical plan package for your coding agent, in your browser.',
+    description: 'Design a software architecture, a cloud or a delivery pipeline and generate a technical plan for your coding agent, in your browser.',
     // With a trailing slash: the host rewrites /app/* to the app shell, and /app alone is a 404.
     start_url: '/app/',
     scope: '/',

@@ -41,7 +41,7 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'en' },
       title: 'Cascade',
       meta: [
-        { name: 'description', content: 'Map your software architecture and generate a technical plan package for your coding agent. Free, no account, runs in your browser.' },
+        { name: 'description', content: 'Design a software architecture, a cloud or a delivery pipeline and generate a technical plan for your coding agent. Free, no account, runs in your browser.' },
         { name: 'color-scheme', content: 'light' },
         { name: 'theme-color', content: '#fafbf9' },
       ],

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from './test'
 import { EXAMPLE_DOCUMENT } from '../../app/landing/exampleDocument'
 import {
   ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, EXAMPLE_LABEL, FLOW_NOTICE, HOW_DRAWER_TITLE, MOVE_NOTICE, OUTLINE_LABEL,
-  DELIVERY_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
+  DELIVERY_SENTENCE, DESIGNS_SENTENCE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
 } from '../../app/utils/publicCopy'
 
 const names = new Map(EXAMPLE_DOCUMENT.nodes.map(node => [node.id, node.name]))
@@ -16,6 +16,16 @@ async function openLanding(page: Page, path = '/') {
 }
 const canvas = (page: Page) => page.getByRole('group', { name: 'Example architecture' })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
+/** The caption and every card are in view, inside the frame and clear of the controls. */
+async function expectWholeExample(page: Page) {
+  const caption = page.getByText(EXAMPLE_LABEL, { exact: true })
+  const controls = await Promise.all([page.getByRole('toolbar', { name: 'Example tools' }), page.getByRole('group', { name: 'View', exact: true })].map(async c => (await c.boundingBox())!))
+  for (const part of [caption, ...await page.locator('[data-node-id]').all()]) {
+    await expect(part).toBeInViewport({ ratio: 0.99 })
+    const box = (await part.boundingBox())!
+    for (const c of controls) expect(box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height, await part.innerText()).toBe(false)
+  }
+}
 const inspector = (page: Page) => page.getByTestId('landing-inspector')
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze())
   .violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)
@@ -23,12 +33,12 @@ const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wca
 test.describe('landing page: prerendered content', () => {
   test('the static HTML holds the page text, its anchors, metadata and footer', async ({ request }) => {
     const html = await (await request.get('/')).text()
-    expect(html).toContain('<title>Cascade: map your software architecture and generate a technical plan</title>')
-    expect(html).toContain('<meta name="description" content="Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.">')
+    expect(html).toContain('<title>Cascade: design an architecture, a cloud or a pipeline and plan it</title>')
+    expect(html).toContain('<meta name="description" content="Design a software architecture, a cloud or a delivery pipeline, each on its own or together. Review what is still open and download a technical plan for your coding agent. Free, no account, runs in your browser.">')
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
     for (const id of ['how', 'who', 'optional', 'privacy', 'limitations']) expect(html, id).toContain(`id="${id}"`)
     for (const text of ['Map it before', 'Simulations are models, not benchmarks.', 'Private by design', 'Know the limits', 'Cascade does not replace engineering review.',
-      PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE,
+      PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, DESIGNS_SENTENCE,
       EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL, HOW_DRAWER_TITLE, ABOUT_DRAWER_TITLE, ...Object.values(ABOUT_TABS).map(t => t.replace(/'/g, '&#39;')),
       ...names.values()]) {
       expect(html, text).toContain(text)
@@ -46,8 +56,8 @@ test.describe('landing page: prerendered content', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Map it before\s+you vibe it\./)
     await expect(page.getByRole('img', { name: /Example architecture: an API gateway/ })).toBeVisible()
-    await expect(page.getByRole('main').getByRole('link', { name: 'Open the canvas' })).toBeVisible()
-    for (const heading of ['How it works', 'About Cascade', 'Place and connect components', 'Generate plan', 'Who it\'s for', 'Optional modes', 'Private by design', 'Know the limits']) {
+    await expect(page.getByRole('main').getByRole('link', { name: 'Design an architecture' })).toBeVisible()
+    for (const heading of ['How it works', 'About Cascade', 'Place and connect', 'Generate plan', 'Who it\'s for', 'Simulation (optional)', 'Private by design', 'Know the limits']) {
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
     }
     await page.goto('/#limitations')
@@ -68,12 +78,12 @@ test.describe('landing page: drawers', () => {
     await expect(drawer).toBeFocused()
     await expect(page).toHaveURL(/#how$/)
     const tabs = drawer.getByRole('tab')
-    await expect(tabs).toHaveText(['1. Place and connect components', '2. Add detail where you know it', '3. Review open decisions', '4. Generate plan'])
-    await expect(drawer.getByRole('tabpanel')).toContainText('Architecture model')
+    await expect(tabs).toHaveText(['1. Place and connect', '2. Add detail where you know it', '3. Review open decisions', '4. Generate plan'])
+    await expect(drawer.getByRole('tabpanel')).toContainText(DELIVERY_SENTENCE)
     await tabs.first().focus()
     await page.keyboard.press('ArrowRight')
     await expect(tabs.nth(1)).toBeFocused()
-    await expect(drawer.getByRole('tabpanel')).toContainText('Technologies, patterns and quality requirements')
+    await expect(drawer.getByRole('tabpanel')).toContainText('Decisions you leave open stay marked as open.')
     await page.keyboard.press('End')
     await expect(drawer.getByRole('tabpanel')).toContainText(PLAN_PACKAGE_SENTENCE)
     await page.keyboard.press('Escape')
@@ -82,7 +92,7 @@ test.describe('landing page: drawers', () => {
     await expect(page).toHaveURL(/\/$/)
   })
 
-  test('About Cascade holds who it is for, the optional modes, privacy and limitations', async ({ page }) => {
+  test('About Cascade holds who it is for, the optional simulation, privacy and limitations', async ({ page }) => {
     await openLanding(page)
     const trigger = page.getByRole('link', { name: ABOUT_DRAWER_TITLE })
     await trigger.focus()
@@ -90,10 +100,9 @@ test.describe('landing page: drawers', () => {
     const drawer = page.getByRole('complementary', { name: ABOUT_DRAWER_TITLE })
     await expect(drawer.getByRole('tab')).toHaveText(Object.values(ABOUT_TABS))
     await expect(drawer.getByRole('tabpanel')).toContainText('Cascade does not replace engineering review.')
-    await drawer.getByRole('tab', { name: 'Optional modes' }).click()
+    await drawer.getByRole('tab', { name: 'Simulation' }).click()
     await expect(page).toHaveURL(/#optional$/)
-    await expect(drawer.getByRole('tabpanel')).toContainText(DELIVERY_SENTENCE)
-    await expect(drawer.getByRole('tabpanel').getByRole('heading', { level: 4 })).toHaveText(['Simulate (optional)', 'Cloud and pipeline (optional)'])
+    await expect(drawer.getByRole('tabpanel')).toContainText(SIMULATION_SENTENCE)
     await drawer.getByRole('tab', { name: 'Privacy' }).click()
     await expect(drawer.getByRole('tabpanel')).toContainText('No account, no tracking.')
     await drawer.getByRole('tab', { name: 'Limitations' }).click()
@@ -285,6 +294,63 @@ test.describe('landing page: example diagram', () => {
   })
 })
 
+test.describe('landing page: the three designs', () => {
+  const choose = (page: Page, name: string) => page.getByRole('group', { name: 'Example to show' }).getByRole('button', { name, exact: true })
+
+  test('the switch changes the example, the text and the links, by keyboard too', async ({ page }) => {
+    await openLanding(page)
+    const intro = page.locator('section[aria-labelledby="landing-title"]')
+    await expect(choose(page, 'Architecture')).toHaveAttribute('aria-pressed', 'true')
+    await node(page, 'n-orders').click()
+    await choose(page, 'Cloud').focus()
+    await page.keyboard.press('Enter')
+    await expect(choose(page, 'Cloud')).toHaveAttribute('aria-pressed', 'true')
+    await expect(inspector(page)).toHaveCount(0)
+    await expect(page.getByText('Showing the Web app on Azure example.')).toBeAttached()
+    await expect(intro).toContainText('Azure, AWS or Google Cloud')
+    await expect(intro.getByRole('link', { name: 'Design a cloud' })).toHaveAttribute('href', '/app/sketch?start=cloud')
+    await expect(intro.getByRole('link', { name: 'Explore templates' })).toHaveAttribute('href', '/templates?design=cloud')
+    await page.getByRole('group', { name: 'Example cloud' }).getByRole('button', { name: 'Reads and writes data, from Web app to App database' }).click()
+    await expect(inspector(page)).toContainText('Reads and writes data.')
+    await choose(page, 'Pipeline').click()
+    await node(page, 'st-prod').click()
+    await expect(inspector(page)).toContainText('Production, after approval')
+    await intro.getByRole('link', { name: 'Design a pipeline' }).click()
+    await expect(page.getByRole('heading', { name: /pipeline/i }).first()).toBeVisible()
+    await expect(page).toHaveURL(/start=pipeline/)
+  })
+
+  for (const { area, cards, lines } of [{ area: 'Cloud', cards: 5, lines: 4 }, { area: 'Pipeline', cards: 7, lines: 7 }]) {
+    for (const [width, height] of [[1920, 1080], [1440, 900], [1288, 648], [850, 900], [390, 844], [390, 664], [375, 667], [320, 568]] as const) {
+      test(`the ${area} example fits a ${width} × ${height} screen, with its labels clear of the cards`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openLanding(page)
+        await choose(page, area).click()
+        expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height])
+        const drawn = page.locator('[data-node-id]')
+        await expect(drawn).toHaveCount(cards)
+        await expectWholeExample(page)
+        const boxes = await Promise.all((await drawn.all()).map(async card => ({ name: await card.innerText(), ...(await card.boundingBox())! })))
+        const labels = page.locator('[data-edge-label]')
+        await expect(labels).toHaveCount(lines)
+        for (const label of await labels.all()) {
+          const box = (await label.boundingBox())!
+          for (const card of boxes) {
+            expect(box.x < card.x + card.width && card.x < box.x + box.width && box.y < card.y + card.height && card.y < box.y + box.height, `${await label.innerText()} over ${card.name}`).toBe(false)
+          }
+        }
+      })
+    }
+
+    test(`the ${area} example has no WCAG 2.2 AA violations`, async ({ page }) => {
+      await openLanding(page)
+      await choose(page, area).click()
+      await page.locator('[data-node-id]').nth(1).click()
+      expect(await axe(page)).toEqual([])
+    })
+  }
+})
+
 test.describe('landing page: motion', () => {
   test('the direction animation is off by default and runs only after the toggle', async ({ page }) => {
     await openLanding(page)
@@ -309,13 +375,14 @@ test.describe('landing page: motion', () => {
 })
 
 test.describe('landing page: layout', () => {
-  for (const [width, height] of [[1920, 1080], [1440, 900], [1288, 648], [850, 900], [390, 844], [320, 568]] as const) {
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1288, 648], [850, 900], [390, 844], [390, 664], [375, 667], [320, 568]] as const) {
     test(`fits one ${width} × ${height} screen with no scrolling either way`, async ({ page }) => {
       await page.setViewportSize({ width, height })
       await openLanding(page)
       const size = await page.evaluate(() => ({ x: document.documentElement.scrollWidth, y: document.documentElement.scrollHeight }))
       expect(size).toEqual({ x: width, y: height })
-      for (const id of EXAMPLE_DOCUMENT.nodes.map(n => n.id)) await expect(node(page, id)).toBeInViewport()
+      await expectWholeExample(page)
+      await expect(page.getByText('Design it, then hand your coding agent the plan.')).toBeVisible({ visible: width < 640 && height >= 660 })
       // The example sits in its frame beside (from 1024 px) or below the introduction.
       const frame = (await canvas(page).boundingBox())!
       const intro = (await page.locator('section[aria-labelledby="landing-title"]').boundingBox())!
@@ -384,7 +451,7 @@ test.describe('landing page: placement', () => {
       await page.setViewportSize({ width, height })
       await openLanding(page)
       const intro = page.locator('section[aria-labelledby="landing-title"]')
-      const introParts = [intro.locator('h1'), intro.locator('p'), intro.getByRole('link', { name: 'Open the canvas' }), intro.getByRole('link', { name: 'Explore templates' })]
+      const introParts = [intro.locator('h1'), intro.locator('p:visible'), intro.getByRole('link', { name: 'Design an architecture' }), intro.getByRole('link', { name: 'Explore templates' })]
       const nodes = EXAMPLE_DOCUMENT.nodes.map(n => node(page, n.id))
       for (const part of introParts) {
         for (const each of nodes) expect(overlaps(await boxOf(part), await boxOf(each))).toBe(false)

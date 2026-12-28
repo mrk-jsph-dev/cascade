@@ -5,9 +5,9 @@ test.describe('landing page', () => {
   // The page's content, drawers and example diagram are covered in landing.spec.ts.
   test('other public pages are prerendered with their own metadata', async ({ request }) => {
     const templates = await (await request.get('/templates')).text()
-    expect(templates).toContain('<meta name="description" content="A minimal starter, two AI designs (a support assistant and document extraction), and example architectures that demonstrate messaging and simulation: e-commerce, flash sale, digital wallet and notification hub.">')
+    expect(templates).toContain('<meta name="description" content="Templates to copy and edit: example architectures and two AI designs, a containerized web app on Azure, AWS and Google Cloud, and GitHub Actions pipelines from pull request checks to a tagged release.">')
     const docs = await (await request.get('/docs')).text()
-    expect(docs).toContain('<meta name="description" content="How to place and connect components in Cascade and generate a technical plan package, plus the optional simulation model and cloud and pipeline design.">')
+    expect(docs).toContain('<meta name="description" content="How to design an architecture, a cloud or a pipeline in Cascade and generate a technical plan for your coding agent, with template guides and every check.">')
   })
 
   test('first Tab reaches the skip link, which moves focus to the main content', async ({ page, browserName }) => {
@@ -25,7 +25,7 @@ test.describe('landing page', () => {
     await page.getByRole('main').getByRole('link', { name: 'Explore templates' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Templates' })).toBeVisible()
     await page.goto('/')
-    await page.getByRole('main').getByRole('link', { name: 'Open the canvas' }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Design an architecture' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
   })
 })

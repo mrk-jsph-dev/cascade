@@ -1,0 +1,71 @@
+using Cascade.Model.Serialization;
+using Cascade.Planning.Package;
+using Cascade.Planning.References;
+
+namespace Cascade.Planning.Tests;
+
+/// <summary>
+/// The gallery's cloud and pipeline templates (packages/model/templates): which designs each holds, that its
+/// review is clean, and that its plan and example files are complete, so the gallery's description stays true.
+/// </summary>
+public sealed class CloudAndPipelineTemplateTests
+{
+    private static CascadeDocument Load(string name) =>
+        CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "templates", name + ".cascade.json")));
+
+    private static string Content(PlanPackage package, string path) => package.Files.Single(f => f.Path == path).Content;
+
+    [Theory]
+    [InlineData("web-app-azure", "Cloud")]
+    [InlineData("web-app-aws", "Cloud")]
+    [InlineData("web-app-google-cloud", "Cloud")]
+    [InlineData("pull-request-checks", "Pipeline")]
+    [InlineData("build-and-deploy-container", "Cloud Pipeline")]
+    [InlineData("tagged-release", "Cloud Pipeline")]
+    public void The_template_holds_its_designs_and_their_review_finds_nothing(string name, string areas)
+    {
+        CascadeDocument document = Load(name);
+
+        Assert.Equal(areas, string.Join(' ', DesignAreas.Of(document)));
+        Assert.DoesNotContain(ArchitectureValidator.Validate(document).Issues, i => i.Area != DesignArea.Architecture);
+        PlanPackage package = PlanPackageBuilder.Build(document);
+        Assert.True(package.Readiness.Exportable);
+        Assert.Equal(CascadeDocumentSerializer.Serialize(document), CascadeDocumentSerializer.Serialize(CascadeDocumentSerializer.Deserialize(Content(package, "design.json"))));
+    }
+
+    [Theory]
+    [InlineData("web-app-azure", "azurerm_container_app", "azurerm_postgresql_flexible_server")]
+    [InlineData("web-app-aws", "aws_ecs_service", "aws_db_instance")]
+    [InlineData("web-app-google-cloud", "google_cloud_run_v2_service", "google_sql_database_instance")]
+    public void The_terraform_files_cover_the_web_app_and_the_database(string name, string app, string database)
+    {
+        string main = Content(PlanPackageBuilder.Build(Load(name), new PlanOptions { IncludeTerraform = true }), "reference/terraform/main.tf");
+
+        Assert.Contains($"resource \"{app}\"", main, StringComparison.Ordinal);
+        Assert.Contains($"resource \"{database}\"", main, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_aws_card_is_right_that_the_files_create_the_load_balancer() =>
+        Assert.Contains("resource \"aws_lb\"", Content(PlanPackageBuilder.Build(Load("web-app-aws"), new PlanOptions { IncludeTerraform = true }), "reference/terraform/main.tf"), StringComparison.Ordinal);
+
+    [Fact]
+    public void The_google_card_is_right_that_the_files_allow_all_traffic_and_create_no_load_balancer()
+    {
+        string main = Content(PlanPackageBuilder.Build(Load("web-app-google-cloud"), new PlanOptions { IncludeTerraform = true }), "reference/terraform/main.tf");
+
+        Assert.Contains("\"INGRESS_TRAFFIC_ALL\"", main, StringComparison.Ordinal);
+        Assert.DoesNotContain("google_compute_", main, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("pull-request-checks", 0)]
+    [InlineData("build-and-deploy-container", 1)]
+    [InlineData("tagged-release", 3)]
+    public void The_workflow_stops_at_the_steps_the_guide_says_are_unwritten(string name, int unwritten)
+    {
+        string workflow = Content(PlanPackageBuilder.Build(Load(name), new PlanOptions { IncludePipeline = true }), ReferenceArtifacts.WorkflowPath);
+
+        Assert.Equal(unwritten, workflow.Split("This step is not written yet").Length - 1);
+    }
+}

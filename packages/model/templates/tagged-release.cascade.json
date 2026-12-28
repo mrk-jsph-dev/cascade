@@ -1,0 +1,429 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 7,
+  "id": "template-tagged-release",
+  "name": "Tagged release",
+  "description": "A version tag starts a release: one image goes to staging, then to production once a person approves. A failed deployment or check starts a rollback.",
+  "style": null,
+  "createdAt": "2026-12-28T00:00:00.000Z",
+  "updatedAt": "2026-12-28T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "service",
+      "id": "n-app",
+      "name": "Web app",
+      "slug": "web-app",
+      "spec": {
+        "replicas": 2,
+        "concurrency": 16,
+        "queueCapacity": 200,
+        "operations": [],
+        "resilience": {
+          "timeoutMs": 2000,
+          "retry": {
+            "enabled": true,
+            "maxAttempts": 3,
+            "backoff": "exponential",
+            "initialMs": 100,
+            "maxMs": 2000,
+            "jitter": true
+          },
+          "circuitBreaker": {
+            "enabled": true,
+            "failureRatio": 0.5,
+            "minThroughput": 20,
+            "windowMs": 10000,
+            "breakMs": 30000
+          }
+        }
+      },
+      "sim": {
+        "processingTime": {
+          "type": "lognormal",
+          "p50Us": 8000,
+          "p99Us": 60000
+        },
+        "errorProbability": 0.005
+      }
+    }
+  ],
+  "edges": [],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "p-pipeline",
+      "name": "Pipeline",
+      "kind": "pipeline",
+      "layout": {
+        "nodes": [],
+        "stages": [
+          {
+            "stageId": "st-test",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "stageId": "st-image",
+            "x": 340,
+            "y": 0
+          },
+          {
+            "stageId": "st-staging",
+            "x": 680,
+            "y": 0
+          },
+          {
+            "stageId": "st-check",
+            "x": 1020,
+            "y": 0
+          },
+          {
+            "stageId": "st-prod",
+            "x": 1020,
+            "y": 200
+          },
+          {
+            "stageId": "st-verify",
+            "x": 680,
+            "y": 200
+          },
+          {
+            "stageId": "st-back",
+            "x": 680,
+            "y": 400
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    },
+    {
+      "id": "p-cloud",
+      "name": "Cloud",
+      "kind": "cloud",
+      "layout": {
+        "nodes": [],
+        "services": [
+          {
+            "serviceId": "s-images",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "serviceId": "n-app",
+            "x": 360,
+            "y": 0
+          },
+          {
+            "serviceId": "s-monitor",
+            "x": 720,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "environments": [
+        {
+          "id": "env-staging",
+          "name": "Staging",
+          "kind": "staging",
+          "approval": "none"
+        },
+        {
+          "id": "env-prod",
+          "name": "Production",
+          "kind": "production",
+          "approval": "manual"
+        }
+      ],
+      "services": [
+        {
+          "id": "n-app",
+          "mappingId": "azure-container-apps",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "n-app"
+          ],
+          "ingress": "external",
+          "scaling": {
+            "minReplicas": 1,
+            "maxReplicas": 3
+          },
+          "notes": "Create it before the first run. The pipeline only gives it a new image.",
+          "environments": [
+            {
+              "environmentId": "env-prod",
+              "used": true,
+              "scaling": {
+                "minReplicas": 3,
+                "maxReplicas": 10
+              }
+            }
+          ]
+        },
+        {
+          "id": "s-images",
+          "mappingId": "azure-container-registry",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "The pipeline pushes the web app's images here.",
+          "environments": []
+        },
+        {
+          "id": "s-monitor",
+          "mappingId": "azure-monitor",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Collects logs and metrics from the web app.",
+          "environments": []
+        }
+      ],
+      "connections": [
+        {
+          "id": "k-1",
+          "from": "n-app",
+          "to": "s-images",
+          "label": "gets its image"
+        },
+        {
+          "id": "k-2",
+          "from": "n-app",
+          "to": "s-monitor",
+          "label": "sends logs and metrics"
+        }
+      ],
+      "pipeline": {
+        "platform": "github-actions",
+        "platformDecision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "triggers": [
+          {
+            "kind": "tag-created",
+            "tags": [
+              "v*"
+            ]
+          }
+        ],
+        "stages": [
+          {
+            "id": "st-test",
+            "name": "Test",
+            "kind": "test",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "st-test-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-test-2",
+                "action": "setup-runtime",
+                "tool": "npm"
+              },
+              {
+                "id": "st-test-3",
+                "action": "test",
+                "tool": "npm"
+              }
+            ]
+          },
+          {
+            "id": "st-image",
+            "name": "Build image",
+            "kind": "build",
+            "dependsOn": [
+              "st-test"
+            ],
+            "steps": [
+              {
+                "id": "st-image-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-image-2",
+                "action": "image-build",
+                "nodeId": "n-app"
+              },
+              {
+                "id": "st-image-3",
+                "action": "image-scan",
+                "nodeId": "n-app"
+              },
+              {
+                "id": "st-image-4",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-image-5",
+                "action": "image-push",
+                "nodeId": "n-app"
+              }
+            ]
+          },
+          {
+            "id": "st-staging",
+            "name": "Deploy to Staging",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-image"
+            ],
+            "environmentId": "env-staging",
+            "steps": [
+              {
+                "id": "st-staging-1",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-staging-2",
+                "action": "deploy-app",
+                "nodeId": "n-app"
+              }
+            ]
+          },
+          {
+            "id": "st-check",
+            "name": "Check staging",
+            "kind": "test",
+            "dependsOn": [
+              "st-staging"
+            ],
+            "steps": [
+              {
+                "id": "st-check-1",
+                "action": "smoke-test"
+              }
+            ]
+          },
+          {
+            "id": "st-prod",
+            "name": "Deploy to Production",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-check"
+            ],
+            "environmentId": "env-prod",
+            "steps": [
+              {
+                "id": "st-prod-1",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-prod-2",
+                "action": "deploy-app",
+                "nodeId": "n-app"
+              }
+            ]
+          },
+          {
+            "id": "st-verify",
+            "name": "Check production",
+            "kind": "test",
+            "dependsOn": [
+              "st-prod"
+            ],
+            "steps": [
+              {
+                "id": "st-verify-1",
+                "action": "smoke-test"
+              }
+            ]
+          },
+          {
+            "id": "st-back",
+            "name": "Roll back",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-prod",
+              "st-verify"
+            ],
+            "environmentId": "env-prod",
+            "runWhen": "failure",
+            "steps": [
+              {
+                "id": "st-back-1",
+                "action": "roll-back"
+              }
+            ]
+          }
+        ]
+      },
+      "target": "azure"
+    }
+  }
+}
