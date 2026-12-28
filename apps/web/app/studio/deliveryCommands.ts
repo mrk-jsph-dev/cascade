@@ -60,14 +60,20 @@ export function suggestedTool(languages: readonly string[], stages: readonly Pip
 /**
  * The steps a new stage of `kind` starts with; a custom stage starts empty. Build, test and scan
  * stages get the steps of each of `languages`, with the tools the other `stages` use. A deploy stage
- * starts with the steps of the deployment `target`; without one, nothing is known about how it deploys.
+ * starts with the steps of the deployment `target`. Where none of them deploys, it ends with a step
+ * named Deploy for the user to describe.
  */
 export function presetSteps(
   kind: PipelineStage['kind'], newId: IdSource = createId,
   { languages = ['dotnet'], stages = [], target }: { languages?: readonly string[], stages?: readonly PipelineStage[], target?: DeploymentTargetEntry } = {},
 ): PipelineStep[] {
   if (kind === 'custom') return []
-  if (kind === 'deploy') return (target?.deploySteps ?? ['checkout']).map(action => ({ id: newId(), action }))
+  if (kind === 'deploy') {
+    const known: readonly PipelineStep['action'][] = target?.deploySteps ?? ['checkout']
+    const steps: PipelineStep[] = known.map(action => ({ id: newId(), action }))
+    // Signing in deploys nothing. The step left to fill in says so, and fails if the workflow runs without it.
+    return known.includes('deploy-infrastructure') ? steps : [...steps, { id: newId(), action: 'other', name: 'Deploy' }]
+  }
   const steps: PipelineStep[] = [{ id: newId(), action: 'checkout' }]
   for (const language of languages) {
     if (language === 'dotnet') {

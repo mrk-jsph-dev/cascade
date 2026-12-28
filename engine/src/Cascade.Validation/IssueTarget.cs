@@ -9,6 +9,15 @@ public sealed record IssueTarget
     /// <summary>Connection the issue belongs to, when there is one.</summary>
     public string? EdgeId { get; init; }
 
+    /// <summary>Cloud service the issue belongs to, when there is one.</summary>
+    public string? ServiceId { get; init; }
+
+    /// <summary>Connection between cloud services the issue belongs to, when there is one.</summary>
+    public string? CloudConnectionId { get; init; }
+
+    /// <summary>Pipeline stage the issue belongs to, when there is one.</summary>
+    public string? StageId { get; init; }
+
     /// <summary>JSON Pointer (RFC 6901) to the offending value.</summary>
     public required string Path { get; init; }
 }

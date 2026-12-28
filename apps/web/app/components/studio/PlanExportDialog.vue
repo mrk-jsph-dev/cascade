@@ -11,7 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { loadProjectStorage, useVersions } from '~/composables/useProjectStorage'
 import { storageErrorMessage } from '~/composables/useWorkspace'
 import { useEngineClient } from '~/engine/engineClient'
-import { artifactAvailable, NO_REFERENCES, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type ReferenceArtifact } from '~/engine/plan'
+import { artifactAvailable, NO_REFERENCES, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type PlanSelection, type ReferenceArtifact } from '~/engine/plan'
+import { GENERATE_LABEL } from '~/studio/areaReview'
+import { AREA_LABEL, designAreas, type DesignArea } from '~/studio/designArea'
 import { downloadBytes, downloadText } from '~/utils/download'
 
 /**
@@ -21,11 +23,16 @@ import { downloadBytes, downloadText } from '~/utils/download'
  * reference artifacts are shown with their own readiness. One the engine can emit for this design
  * is an opt-in checkbox, off by default; the others stay disabled with the engine's reason.
  *
+ * A project can hold several designs. The one on screen is planned on its own; the whole project is
+ * a choice.
+ *
  * A change plan is the same package plus what changed since an earlier design. The design of every
  * generated package is remembered in this browser, so a later change plan can start from it.
  */
 const props = defineProps<{
   doc: CascadeDocument
+  /** The design on screen, which is the one planned unless the whole project is asked for. */
+  area: DesignArea
   /**
    * Finishes pending saves. The package carries the document's save time, so it is built from the
    * document as saved: the project exported afterwards is then the same document.
@@ -55,6 +62,15 @@ const sha256 = ref<string | null>(null)
 const references = ref<PlanReferences>({ ...NO_REFERENCES })
 const scope = ref<'all' | 'changes'>('all')
 const scopeName = useId()
+const coverageName = useId()
+/** The design planned on its own; null for the whole project. */
+const design = ref<DesignArea | null>(null)
+const areas = computed(() => designAreas(props.doc))
+const several = computed(() => areas.value.length > 1)
+/** What the dialog is about, for a project with one design too. */
+const planned = computed(() => design.value ?? (several.value ? null : areas.value[0]!))
+const leftOut = computed(() => areas.value.filter(area => area !== design.value).map(area => AREA_LABEL[area].toLowerCase()).join(' and '))
+const title = computed(() => planned.value ? GENERATE_LABEL[planned.value] : 'Generate project plan')
 /** The design a change plan starts from; null until one is chosen. */
 const earlier = shallowRef<CascadeDocument | null>(null)
 /** Whether the exported design was remembered, or why not; null before an export. */
@@ -64,12 +80,16 @@ let previewRequest = 0
 
 const waitsForChoice = computed(() => scope.value === 'changes' && !earlier.value)
 const loading = computed(() => settling.value || (!preview.value && !previewError.value && !waitsForChoice.value))
-const since = (): CascadeDocument | undefined => scope.value === 'changes' ? earlier.value ?? undefined : undefined
+const selection = (): PlanSelection => ({
+  references: { ...references.value },
+  ...(design.value ? { design: design.value } : {}),
+  ...(scope.value === 'changes' && earlier.value ? { earlier: earlier.value } : {}),
+})
 
 async function refreshPreview(): Promise<void> {
   const request = ++previewRequest
   try {
-    const next = await engine.planPreview(props.doc, { ...references.value }, since())
+    const next = await engine.planPreview(props.doc, selection())
     if (request !== previewRequest) return
     preview.value = next
     previewError.value = null
@@ -90,6 +110,7 @@ watch(open, async (value) => {
   remembered.value = null
   scope.value = 'all'
   earlier.value = null
+  design.value = several.value ? props.area : null
   settling.value = true
   try {
     await props.settle?.()
@@ -102,8 +123,8 @@ watch(open, async (value) => {
   if (!waitsForChoice.value) await refreshPreview()
 }, { immediate: true })
 
-// Another scope or starting point is another package, so the earlier one is cleared at once.
-watch([scope, earlier], async () => {
+// Another design, scope or starting point is another package, so the earlier one is cleared at once.
+watch([design, scope, earlier], async () => {
   if (!open.value || settling.value) return
   previewRequest++
   preview.value = null
@@ -113,9 +134,22 @@ watch([scope, earlier], async () => {
   remembered.value = null
   if (!waitsForChoice.value) await refreshPreview()
 })
+function chooseDesign(value: DesignArea | null): void {
+  // Each design offers its own reference files.
+  references.value = { ...NO_REFERENCES }
+  design.value = value
+}
 function chooseScope(value: 'all' | 'changes'): void {
   earlier.value = null
   scope.value = value
+}
+
+/** How the version history names this plan. */
+function versionLabel(): string {
+  const changes = scope.value === 'changes'
+  // A project that is only an architecture has one plan, so naming the design would add nothing.
+  if (!design.value && (!planned.value || planned.value === 'architecture')) return changes ? 'Change plan' : 'Full plan'
+  return `${AREA_LABEL[planned.value!]} ${changes ? 'change plan' : 'plan'}`
 }
 
 /** Keeps the exported design for a later change plan. A failure never takes back the download. */
@@ -137,6 +171,7 @@ function setReference(artifact: ReferenceArtifact, value: boolean): void {
   void refreshPreview()
 }
 
+const DESIGN_NOUN: Record<DesignArea, string> = { architecture: 'architecture', cloud: 'cloud design', pipeline: 'pipeline' }
 const BADGE: Record<PlanReadinessLevel, { status: StatusKind, label: string }> = {
   'planning-ready': { status: 'healthy', label: 'Ready for planning' },
   'configured': { status: 'healthy', label: 'Ready for planning' },
@@ -176,9 +211,9 @@ async function generate(): Promise<void> {
   const doc = props.doc
   const { fileName } = preview.value
   const request = previewRequest
-  const label = scope.value === 'changes' ? 'Change plan' : 'Full plan'
+  const label = versionLabel()
   try {
-    const archive = await engine.planArchive(doc, { ...references.value }, since())
+    const archive = await engine.planArchive(doc, selection())
     downloadBytes(fileName, archive.bytes, 'application/zip')
     // The dialog may show another package by now; the results belong to the one that was built.
     if (request === previewRequest) sha256.value = archive.sha256
@@ -193,13 +228,26 @@ async function generate(): Promise<void> {
   }
 }
 
+const projectFile = computed(() => areas.value.includes('architecture') ? 'architecture.json' : 'design.json')
 // The same document the package would carry as architecture.json: each page's saved viewport is a
 // view preference, so it is reset, and annotations are visual only, so they are left out, as in the
 // package.
 function exportArchitecture(): void {
   const doc = { ...props.doc, pages: props.doc.pages.map(page => ({ ...page, layout: { ...page.layout, viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] })) }
-  downloadText('architecture.json', serializeDocument(doc))
+  downloadText(projectFile.value, serializeDocument(doc))
 }
+
+/**
+ * The other designs where what an unavailable reference file misses is chosen. A workflow for a platform that
+ * Cascade writes no file for misses nothing that a cloud could add.
+ */
+const elsewhere = computed(() => {
+  const missing = (readiness.value?.artifacts ?? []).filter(artifact => !artifactAvailable(artifact)).map(artifact => artifact.id)
+  const needed: Array<'cloud' | 'pipeline'> = []
+  if (missing.some(id => id !== 'pipeline') || (missing.length > 0 && !props.doc.design.delivery.target && !props.doc.design.delivery.pipeline.customPlatform)) needed.push('cloud')
+  if (missing.includes('pipeline')) needed.push('pipeline')
+  return needed.filter(area => area !== props.area)
+})
 
 const generateReason = computed(() => {
   if (waitsForChoice.value) return 'Choose the earlier design first.'
@@ -222,14 +270,49 @@ const generateReason = computed(() => {
           aria-hidden="true"
         />
         <DialogTitle class="text-xl">
-          Generate plan package
+          {{ title }}
         </DialogTitle>
         <DialogDescription class="sr-only">
-          A portable technical and non-functional plan for a coding agent's planning workflow.
+          A ZIP with a plan that a coding agent can work from.
         </DialogDescription>
       </DialogHeader>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <fieldset
+          v-if="several"
+          class="mb-5"
+          data-testid="plan-coverage"
+        >
+          <legend class="text-sm font-semibold text-text">
+            What to include
+          </legend>
+          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
+            <label class="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                class="size-4 accent-mint"
+                :name="coverageName"
+                :checked="design !== null"
+                @change="chooseDesign(props.area)"
+              > This {{ DESIGN_NOUN[props.area] }}
+            </label>
+            <label class="flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                class="size-4 accent-mint"
+                :name="coverageName"
+                :checked="design === null"
+                @change="chooseDesign(null)"
+              > Whole project
+            </label>
+          </div>
+          <p
+            v-if="design"
+            class="mt-2 text-xs text-text-muted"
+          >
+            Leaves out the {{ leftOut }}.
+          </p>
+        </fieldset>
         <fieldset class="mb-5">
           <legend class="text-sm font-semibold text-text">
             Plan for
@@ -242,7 +325,7 @@ const generateReason = computed(() => {
                 :name="scopeName"
                 :checked="scope === 'all'"
                 @change="chooseScope('all')"
-              > The whole system
+              > Everything
             </label>
             <label class="flex cursor-pointer items-center gap-2">
               <input
@@ -341,7 +424,7 @@ const generateReason = computed(() => {
           >
             <p>{{ readiness.blockedReason }}</p>
             <p class="mt-2 text-text-muted">
-              You can still export the design itself as architecture.json.
+              You can still export the project itself as {{ projectFile }}.
             </p>
             <Button
               class="mt-3"
@@ -349,7 +432,7 @@ const generateReason = computed(() => {
               size="sm"
               @click="exportArchitecture"
             >
-              <FileJson aria-hidden="true" /> Export architecture.json
+              <FileJson aria-hidden="true" /> Export {{ projectFile }}
             </Button>
           </div>
 
@@ -371,7 +454,7 @@ const generateReason = computed(() => {
                   id="plan-files-title"
                   class="text-sm font-semibold text-text"
                 >
-                  Technical plan
+                  Files in the ZIP
                 </h3>
                 <ul
                   class="mt-3 grid gap-2.5"
@@ -396,15 +479,19 @@ const generateReason = computed(() => {
 
               <section
                 class="min-w-0"
-                aria-labelledby="plan-artifacts-title"
+                :aria-labelledby="readiness.artifacts.length > 0 ? 'plan-artifacts-title' : 'plan-use-title'"
               >
                 <h3
+                  v-if="readiness.artifacts.length > 0"
                   id="plan-artifacts-title"
                   class="text-sm font-semibold text-text"
                 >
-                  Optional reference artifacts
+                  Optional reference files
                 </h3>
-                <ul class="mt-3 grid divide-y divide-line">
+                <ul
+                  v-if="readiness.artifacts.length > 0"
+                  class="mt-3 grid divide-y divide-line"
+                >
                   <li
                     v-for="artifact in readiness.artifacts"
                     :key="artifact.id"
@@ -455,10 +542,11 @@ const generateReason = computed(() => {
                   </li>
                 </ul>
                 <div
-                  v-if="!readiness.artifacts.every(artifactAvailable)"
+                  v-if="elsewhere.length > 0"
                   class="mt-1 flex flex-wrap gap-2"
                 >
                   <DisabledReason
+                    v-if="elsewhere.includes('cloud')"
                     v-slot="{ describedBy }"
                     :reason="props.cloudReason"
                   >
@@ -473,6 +561,7 @@ const generateReason = computed(() => {
                     </Button>
                   </DisabledReason>
                   <DisabledReason
+                    v-if="elsewhere.includes('pipeline')"
                     v-slot="{ describedBy }"
                     :reason="props.pipelineReason"
                   >
@@ -493,7 +582,10 @@ const generateReason = computed(() => {
                     aria-hidden="true"
                   />
                   <div>
-                    <p class="font-semibold">
+                    <p
+                      id="plan-use-title"
+                      class="font-semibold"
+                    >
                       Use with any coding agent
                     </p>
                     <p class="mt-1">

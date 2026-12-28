@@ -13,8 +13,9 @@ account and no backend, and your projects stay on your device until you export o
   and custom components can be placed too; the plan describes them, and the simulation does not model them.
 - **Decisions:** record technologies, engineering patterns, quality requirements and architecture
   decisions. What you leave open stays marked as open.
-- **Design review:** errors, warnings and open decisions, many with a one-step fix.
-- **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
+- **Review:** each design, architecture, cloud or pipeline, has its own errors, warnings and open decisions,
+  many with a one-step fix.
+- **Plan package:** a ZIP for one design or for the whole project, with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
   JSON copy of the design and an SVG diagram for each architecture, cloud or pipeline page that is not empty.
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
@@ -131,6 +132,9 @@ pnpm --filter @cascade/web test:e2e
 # Write a plan package, as a folder or a .zip
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip
 
+# Write the plan of one design: architecture, cloud or pipeline
+dotnet run --project engine/src/Cascade.Cli -- plan packages/model/fixtures/readiness/delivery.cascade.json --design pipeline --out pipeline.zip
+
 # Write a change plan: the updated plan plus what changed since an earlier design
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/fixtures/compare/after.cascade.json --since packages/model/fixtures/compare/before.cascade.json --out change.zip
 
@@ -192,7 +196,7 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
   generated per project, in this browser only. It is not part of exports, share links or backups.
 - Technology choices for services, workers and gateways cover four languages: C# (on .NET), TypeScript (on Node.js),
   Python and Java. Ready-made pipeline steps cover the same four. The service catalog covers Azure, AWS and
-  Google Cloud, and the infrastructure reference covers Azure only.
+  Google Cloud, and the Bicep reference covers Azure only.
 
 | Limit | Value |
 |---|---|

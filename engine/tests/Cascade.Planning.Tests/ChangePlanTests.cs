@@ -228,7 +228,7 @@ public sealed class ChangePlanTests
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(id);
                 Assert.Equal("2167a7a875a58e67fc6982233c0c05f880493a3f2fe6653d43315d958edbac9b", Hash(Change(Load(Before), Load(After))));
-                Assert.Equal("0efb0349e4e3344d36c120580c580dc4e40afed1cbb98397053b538ebfe03f22", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
+                Assert.Equal("13ed3644408d333ce4ef2a68b10950028fad6b0b1d9c465c23cdc090fb0dc769", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
             }
         }
         finally

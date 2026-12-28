@@ -19,63 +19,72 @@
       "title": "Invalid connection",
       "scope": "model",
       "severity": "error",
-      "rationale": "Each connection kind has a fixed meaning (HTTP call, publish, consume, database or cache access) that only certain components can take part in."
+      "rationale": "Each connection kind has a fixed meaning (HTTP call, publish, consume, database or cache access) that only certain components can take part in.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E004",
       "title": "Duplicate slug",
       "scope": "model",
       "severity": "error",
-      "rationale": "Slugs name components in the plan package and in resource names of the reference files, so they must be unique."
+      "rationale": "Slugs name components in the plan package and in resource names of the reference files, so they must be unique.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E005",
       "title": "Synchronous call cycle",
       "scope": "model",
       "severity": "error",
-      "rationale": "An operation that calls itself, directly or through other operations, never finishes: each request goes round the loop until it times out, keeping a worker busy at every step."
+      "rationale": "An operation that calls itself, directly or through other operations, never finishes: each request goes round the loop until it times out, keeping a worker busy at every step.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E006",
       "title": "Step uses the wrong connection",
       "scope": "model",
       "severity": "error",
-      "rationale": "Each step must use a connection of its own component that fits what the step does: a call needs an HTTP connection, a publish a broker connection, a query a database connection, and a cache read or write a cache connection."
+      "rationale": "Each step must use a connection of its own component that fits what the step does: a call needs an HTTP connection, a publish a broker connection, a query a database connection, and a cache read or write a cache connection.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E007",
       "title": "Trigger does not match its component",
       "scope": "model",
       "severity": "error",
-      "rationale": "Message-triggered operations run for messages arriving over one of their component\u0027s consume connections; workers have no HTTP endpoints."
+      "rationale": "Message-triggered operations run for messages arriving over one of their component\u0027s consume connections; workers have no HTTP endpoints.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E008",
       "title": "Contract of the wrong kind",
       "scope": "model",
       "severity": "error",
-      "rationale": "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the contract the wrong role in the design."
+      "rationale": "Messages use message contracts, while HTTP requests and responses use request, response or entity contracts. Mixing them up gives the contract the wrong role in the design.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E009",
       "title": "Duplicate HTTP route",
       "scope": "model",
       "severity": "error",
-      "rationale": "A method and path can be served by only one operation, both within a service and across the services behind one gateway."
+      "rationale": "A method and path can be served by only one operation, both within a service and across the services behind one gateway.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E010",
       "title": "Call target is not an HTTP operation",
       "scope": "model",
       "severity": "error",
-      "rationale": "A call can only reach an operation that answers HTTP requests. Message handlers run when messages arrive and cannot be called directly, and external APIs have no operations in the design."
+      "rationale": "A call can only reach an operation that answers HTTP requests. Message handlers run when messages arrive and cannot be called directly, and external APIs have no operations in the design.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E011",
       "title": "Traffic source cannot reach its operation",
       "scope": "model",
       "severity": "error",
-      "rationale": "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere."
+      "rationale": "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E012",
@@ -89,280 +98,455 @@
       "title": "Duplicate connection",
       "scope": "model",
       "severity": "error",
-      "rationale": "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and in the plan package."
+      "rationale": "Two connections of the same kind between the same components (and channel) are indistinguishable to steps and in the plan package.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W001",
       "title": "Consumed channel has no publisher",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Consumers of a channel nobody publishes to never receive a message."
+      "rationale": "Consumers of a channel nobody publishes to never receive a message.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W002",
       "title": "Consumed messages are not handled",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A consume connection delivers messages to its component, which needs an operation triggered by that connection to process them."
+      "rationale": "A consume connection delivers messages to its component, which needs an operation triggered by that connection to process them.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W003",
       "title": "Queue has no consumer",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Messages published to a queue nobody consumes accumulate until it overflows. A topic without subscriptions discards them instead, which is normal for events no one needs yet."
+      "rationale": "Messages published to a queue nobody consumes accumulate until it overflows. A topic without subscriptions discards them instead, which is normal for events no one needs yet.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W004",
       "title": "Component has no operations",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages."
+      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W005",
       "title": "Connection not used by any operation",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan."
+      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan.",
+      "area": "architecture"
     },
     {
       "code": "CAS-I001",
       "title": "Draft connection",
       "scope": "model",
       "severity": "info",
-      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen."
+      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W006",
       "title": "Unconnected component",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A component with no connections takes no part in the simulated system."
+      "rationale": "A component with no connections takes no part in the simulated system.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W007",
       "title": "Gateway has no routes",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A gateway\u0027s routes come from its outgoing HTTP connections; without one it rejects every request."
+      "rationale": "A gateway\u0027s routes come from its outgoing HTTP connections; without one it rejects every request.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W008",
       "title": "Traffic source has no target operation",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A traffic source sends its simulated requests to one operation; until it names one, it generates no load."
+      "rationale": "A traffic source sends its simulated requests to one operation; until it names one, it generates no load.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E101",
       "title": "Active scenario has no traffic",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "The simulation is driven entirely by traffic profiles; a scenario without one has nothing to simulate."
+      "rationale": "The simulation is driven entirely by traffic profiles; a scenario without one has nothing to simulate.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E102",
       "title": "Invalid latency distribution",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "A latency range needs its minimum at or below its maximum, and a log-normal latency needs a median above zero that is at or below its 99th percentile. Otherwise the simulation cannot pick a value."
+      "rationale": "A latency range needs its minimum at or below its maximum, and a log-normal latency needs a median above zero that is at or below its 99th percentile. Otherwise the simulation cannot pick a value.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E103",
       "title": "Probability out of range",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "Probabilities are fractions between 0 and 1."
+      "rationale": "Probabilities are fractions between 0 and 1.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E104",
       "title": "Fault starts after the scenario ends",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "A fault that starts at or after the end of its scenario never takes effect."
+      "rationale": "A fault that starts at or after the end of its scenario never takes effect.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E105",
       "title": "Fault targets the wrong kind of component",
       "scope": "simulation",
       "severity": "error",
-      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source (which models clients rather than infrastructure) or to a draft connection (which is not simulated)."
+      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source (which models clients rather than infrastructure) or to a draft connection (which is not simulated).",
+      "area": "architecture"
     },
     {
       "code": "CAS-W101",
       "title": "Fault outlasts the scenario",
       "scope": "simulation",
       "severity": "warning",
-      "rationale": "A fault that would end after the scenario is cut off, so its recovery is never observed."
+      "rationale": "A fault that would end after the scenario is cut off, so its recovery is never observed.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W102",
       "title": "Traffic profile sends no requests",
       "scope": "simulation",
       "severity": "warning",
-      "rationale": "A profile whose rates are all zero generates no load."
+      "rationale": "A profile whose rates are all zero generates no load.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W103",
       "title": "Draft connection is not simulated",
       "scope": "simulation",
       "severity": "warning",
-      "rationale": "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections."
+      "rationale": "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections.",
+      "area": "architecture"
     },
     {
       "code": "CAS-E014",
       "title": "Pipeline stages wait for each other",
       "scope": "model",
       "severity": "error",
-      "rationale": "A stage runs only after the stages it waits for. When stages wait for each other in a loop, none of them can start."
+      "rationale": "A stage runs only after the stages it waits for. When stages wait for each other in a loop, none of them can start.",
+      "area": "pipeline"
     },
     {
       "code": "CAS-W009",
       "title": "Deploy stage has no environment",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A deploy stage without an environment does not say where it deploys, so the coding agent would have to guess its target, approvals and settings."
+      "rationale": "A deploy stage without an environment does not say where it deploys, so the coding agent would have to guess its target, approvals and settings.",
+      "area": "pipeline"
     },
     {
       "code": "CAS-W010",
       "title": "Production deploys without approval",
       "scope": "model",
       "severity": "warning",
-      "rationale": "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first."
+      "rationale": "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first.",
+      "area": "pipeline",
+      "sources": [
+        "https://github.com/OWASP/www-project-top-10-ci-cd-security-risks/blob/main/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms.md"
+      ],
+      "verifiedOn": "2026-12-28"
     },
     {
       "code": "CAS-W013",
       "title": "Stage waits for one that does not run",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A stage is skipped when a stage it waits for did not run. If the two run for different triggers, the later one never runs for some of its own."
+      "rationale": "A stage is skipped when a stage it waits for did not run. If the two run for different triggers, the later one never runs for some of its own.",
+      "area": "pipeline",
+      "sources": [
+        "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax"
+      ],
+      "verifiedOn": "2026-12-28"
     },
     {
       "code": "CAS-W014",
       "title": "Proposed changes are deployed",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A proposed change has not been reviewed yet. A stage that deploys it runs unreviewed code with the access of the environment."
+      "rationale": "A proposed change has not been reviewed yet. A stage that deploys it runs unreviewed code with the access of the environment.",
+      "area": "pipeline"
     },
     {
       "code": "CAS-W015",
       "title": "Failure stage waits for nothing",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A stage that runs only after a failure reacts to the stages it waits for. Without any, it never runs."
+      "rationale": "A stage that runs only after a failure reacts to the stages it waits for. Without any, it never runs.",
+      "area": "pipeline"
     },
     {
       "code": "CAS-W016",
       "title": "Unknown pipeline step",
       "scope": "model",
       "severity": "warning",
-      "rationale": "The design names a pipeline step that this version does not know, for example because it was made with a newer one. The plan can only repeat its name."
+      "rationale": "The design names a pipeline step that this version does not know, for example because it was made with a newer one. The plan can only repeat its name.",
+      "area": "pipeline"
     },
     {
       "code": "CAS-W011",
       "title": "Technology does not fit",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A library or host made for one language cannot be used from another, and a data access library supports only some databases. The coding agent would have to guess which choice you meant."
+      "rationale": "A library or host made for one language cannot be used from another, and a data access library supports only some databases. The coding agent would have to guess which choice you meant.",
+      "area": "architecture"
     },
     {
       "code": "CAS-W012",
       "title": "Hosting does not match the deployment target",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A service of one cloud does not run on another, and a messaging client works only with the brokers it was made for. The coding agent would have to guess which choice you meant."
+      "rationale": "A service of one cloud does not run on another, and a messaging client works only with the brokers it was made for. The coding agent would have to guess which choice you meant.",
+      "area": "cloud"
+    },
+    {
+      "code": "CAS-W017",
+      "title": "Component has no cloud service",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "The cloud design does not say where the component runs, so the coding agent would have to choose a service for it.",
+      "area": "cloud"
+    },
+    {
+      "code": "CAS-W018",
+      "title": "Service is used nowhere",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "The service is switched off in every environment, so the plan describes something that is never created.",
+      "area": "cloud"
+    },
+    {
+      "code": "CAS-W019",
+      "title": "Production can run with too few copies",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "With a single copy, the app stops when that copy or its zone fails. Microsoft advises at least 2 replicas for Azure Container Apps to spread them over zones, and Google advises considering at least 3 minimum instances for a highly available Cloud Run service.",
+      "area": "cloud",
+      "sources": [
+        "https://learn.microsoft.com/azure/reliability/reliability-container-apps",
+        "https://docs.cloud.google.com/run/docs/configuring/min-instances"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-I003",
+      "title": "Service stands alone",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "Nothing runs on the service and it connects to nothing, so the plan cannot say what it is for.",
+      "area": "cloud"
+    },
+    {
+      "code": "CAS-I004",
+      "title": "No monitoring service",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "Without monitoring, users may notice a failure before you do. The guidance of all three clouds asks for monitoring data, such as metrics and logs, from the parts of a system.",
+      "area": "cloud",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel06-bp01.html",
+        "https://learn.microsoft.com/azure/well-architected/operational-excellence/observability",
+        "https://docs.cloud.google.com/architecture/framework/reliability/observability"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-I005",
+      "title": "Handling of credentials is not described",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "A password in code or a configuration file is easy to disclose and hard to change. AWS advises short-lived credentials where the workload supports them, and a secrets service for the rest.",
+      "area": "cloud",
+      "sources": [
+        "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec02-bp03.html"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-W020",
+      "title": "Stage has no steps",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A stage without steps does nothing, so the plan cannot say what it is for.",
+      "area": "pipeline"
+    },
+    {
+      "code": "CAS-W021",
+      "title": "Deploy stage deploys nothing",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A stage that only gets the code or signs in can succeed without changing the environment, which looks like a deployment that worked.",
+      "area": "pipeline"
+    },
+    {
+      "code": "CAS-W022",
+      "title": "Deployment does not wait for tests",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Untested code can reach an environment. Microsoft advises checks before a deployment, such as code reviews and security scans, and testing in an environment that mirrors production.",
+      "area": "pipeline",
+      "sources": [
+        "https://learn.microsoft.com/azure/well-architected/operational-excellence/safe-deployments"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-W023",
+      "title": "Container image is not scanned",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "Known vulnerabilities in an image reach every place it runs. NIST advises checks during the build that stop images with serious ones.",
+      "area": "pipeline",
+      "sources": [
+        "https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-190.pdf"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-I006",
+      "title": "Production is the first deployment",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "The first time a change runs in an environment is then in front of users. Microsoft advises deploying to a staging environment that mirrors production first.",
+      "area": "pipeline",
+      "sources": [
+        "https://learn.microsoft.com/azure/well-architected/operational-excellence/safe-deployments"
+      ],
+      "verifiedOn": "2026-12-28"
+    },
+    {
+      "code": "CAS-I007",
+      "title": "Nothing checks production after a deployment",
+      "scope": "model",
+      "severity": "info",
+      "rationale": "A deployment can finish while the app does not work. Microsoft advises health checks during a deployment, and stopping and recovering as soon as a problem is found.",
+      "area": "pipeline",
+      "sources": [
+        "https://learn.microsoft.com/azure/well-architected/operational-excellence/safe-deployments"
+      ],
+      "verifiedOn": "2026-12-28"
     },
     {
       "code": "CAS-P001",
       "title": "Dual write",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "An operation that writes to its database and publishes directly can commit one without the other when it fails in between. A transactional outbox stores the message in the same transaction and publishes it afterwards."
+      "rationale": "An operation that writes to its database and publishes directly can commit one without the other when it fails in between. A transactional outbox stores the message in the same transaction and publishes it afterwards.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P002",
       "title": "Non-idempotent consumer",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "At-least-once delivery redelivers messages after timeouts and crashes. Without an inbox of processed message ids, a consumer applies the same message more than once."
+      "rationale": "At-least-once delivery redelivers messages after timeouts and crashes. Without an inbox of processed message ids, a consumer applies the same message more than once.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P003",
       "title": "Missing dead-letter queue",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "A message that keeps failing is either redelivered forever or dropped. A dead-letter queue keeps it for inspection once it reaches its delivery limit."
+      "rationale": "A message that keeps failing is either redelivered forever or dropped. A dead-letter queue keeps it for inspection once it reaches its delivery limit.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P004",
       "title": "Unsafe retry policy",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Retries that all wait the same fixed time arrive together in waves that keep a struggling dependency down; waiting longer after each attempt, with some randomness, spreads them out. More than 5 attempts multiply the load during an outage."
+      "rationale": "Retries that all wait the same fixed time arrive together in waves that keep a struggling dependency down; waiting longer after each attempt, with some randomness, spreads them out. More than 5 attempts multiply the load during an outage.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P005",
       "title": "Missing or inverted timeout",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Every synchronous call needs a timeout, and a callee\u0027s outbound timeouts must be shorter than the timeout its caller applies; otherwise the caller gives up while the callee still waits, and the work is wasted."
+      "rationale": "Every synchronous call needs a timeout, and a callee\u0027s outbound timeouts must be shorter than the timeout its caller applies; otherwise the caller gives up while the callee still waits, and the work is wasted.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P006",
       "title": "Retry amplification",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "When two layers of a synchronous chain both retry, attempts multiply: 3 retries at each of two layers send up to 9 requests to the deepest dependency during an outage. Retry at one layer only."
+      "rationale": "When two layers of a synchronous chain both retry, attempts multiply: 3 retries at each of two layers send up to 9 requests to the deepest dependency during an outage. Retry at one layer only.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P007",
       "title": "No circuit breaker on external call",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Third-party APIs fail outside your control. Without a circuit breaker, every request keeps waiting on a dependency that is known to be down."
+      "rationale": "Third-party APIs fail outside your control. Without a circuit breaker, every request keeps waiting on a dependency that is known to be down.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P008",
       "title": "Shared database",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "A database used by more than one component couples their schemas and deployments. Give each component its own database, or expose the data through the owning service."
+      "rationale": "A database used by more than one component couples their schemas and deployments. Give each component its own database, or expose the data through the owning service.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P009",
       "title": "Deep synchronous chain",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Each synchronous hop adds latency and multiplies the chance of failure. Chains deeper than 3 calls, or operations calling more than 5 dependencies, are better split with asynchronous messaging."
+      "rationale": "Each synchronous hop adds latency and multiplies the chance of failure. Chains deeper than 3 calls, or operations calling more than 5 dependencies, are better split with asynchronous messaging.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P010",
       "title": "Single point of failure",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "A service on a user-facing path with one replica takes the path down whenever it restarts or crashes."
+      "rationale": "A service on a user-facing path with one replica takes the path down whenever it restarts or crashes.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P011",
       "title": "Unbounded queue",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "A queue set to the largest size allowed effectively never fills, so under overload it keeps growing until memory runs out instead of turning work away. Give queues a realistic size and decide what happens when they are full."
+      "rationale": "A queue set to the largest size allowed effectively never fills, so under overload it keeps growing until memory runs out instead of turning work away. Give queues a realistic size and decide what happens when they are full.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P012",
       "title": "Message contract mismatch",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Consumers must expect the contract, and the version, that publishers send on a channel. Change a message contract by publishing a new version alongside the old one until every consumer has moved."
+      "rationale": "Consumers must expect the contract, and the version, that publishers send on a channel. Change a message contract by publishing a new version alongside the old one until every consumer has moved.",
+      "area": "architecture"
     },
     {
       "code": "CAS-P013",
       "title": "Cache entries live too long",
       "scope": "practice",
       "severity": "warning",
-      "rationale": "Cached data diverges from its source of truth until it expires. TTLs beyond a day serve stale data for long after a change."
+      "rationale": "Cached data diverges from its source of truth until it expires. TTLs beyond a day serve stale data for long after a change.",
+      "area": "architecture"
     }
   ]
 }

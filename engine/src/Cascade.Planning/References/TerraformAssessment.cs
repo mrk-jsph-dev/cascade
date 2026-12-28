@@ -111,6 +111,7 @@ internal sealed record TerraformAssessment(ArtifactStatus Status, string Reason,
             return uncovered.Count > 0 ? Unsupported($"The Terraform files cover {QualifiedTerraform.CoveredServices}, not {ReferenceArtifacts.Names(uncovered)}.")
                 : gaps.Count > 0 ? Unsupported($"The Terraform files can describe nothing in this design. {gaps[0]}")
                 : shared.Count > 0 ? Unsupported($"The Terraform files describe one component per service, but {ReferenceArtifacts.Names(shared)} share one.")
+                : document.Nodes.Count == 0 ? Unsupported("The Terraform files cover services that run a part of a system. This design names no such parts.")
                 : Needs("Choose hosting for at least one component.");
         }
 

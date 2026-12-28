@@ -5,8 +5,12 @@
 import { serializeDocument, type CascadeDocument } from '@cascade/model'
 import type { CatalogBundle } from './catalog'
 import type { DesignComparison } from './comparison'
-import { NO_REFERENCES, type ArchiveBytes, type PlanPreview, type PlanReferences } from './plan'
-import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type SimulationSummary, type SliceStatus, type ValidationReport } from './protocol'
+import { NO_REFERENCES, type ArchiveBytes, type PlanPreview, type PlanSelection } from './plan'
+import { PROTOCOL_VERSION, type EngineRequest, type EngineResponse, type SimulationSummary, type SliceStatus, type ValidationReport, type PlanRequest } from './protocol'
+
+function planRequest({ references = NO_REFERENCES, design, earlier }: PlanSelection): PlanRequest {
+  return { references: { ...references }, ...(design ? { design } : {}), ...(earlier ? { earlier: serializeDocument(earlier) } : {}) }
+}
 
 export class EngineUnavailableError extends Error {}
 
@@ -113,16 +117,16 @@ class EngineClient {
   }
 
   /**
-   * Archive name, readiness and file list of the plan package for `doc`, with the optional `references` it asks for.
-   * With `earlier` it is a change plan: the same package plus what changed since that design.
+   * Archive name, readiness and file list of the plan package that `selection` asks for. With an
+   * earlier design it is a change plan: the same package plus what changed since then.
    */
-  planPreview(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES, earlier?: CascadeDocument): Promise<PlanPreview> {
-    return this.request<PlanPreview>(requestId => ({ type: 'plan.preview', requestId, document: serializeDocument(doc), references, earlier: earlier && serializeDocument(earlier) }))
+  planPreview(doc: CascadeDocument, selection: PlanSelection = {}): Promise<PlanPreview> {
+    return this.request<PlanPreview>(requestId => ({ type: 'plan.preview', requestId, document: serializeDocument(doc), options: planRequest(selection) }))
   }
 
   /** The plan package's deterministic ZIP archive. Rejects when the design has blocking errors or, for a change plan, nothing to plan. */
-  planArchive(doc: CascadeDocument, references: PlanReferences = NO_REFERENCES, earlier?: CascadeDocument): Promise<ArchiveBytes> {
-    return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), references, earlier: earlier && serializeDocument(earlier) }))
+  planArchive(doc: CascadeDocument, selection: PlanSelection = {}): Promise<ArchiveBytes> {
+    return this.request<ArchiveBytes>(requestId => ({ type: 'plan.archive', requestId, document: serializeDocument(doc), options: planRequest(selection) }))
   }
 
   /** What differs between two versions of a design. */

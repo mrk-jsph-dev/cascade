@@ -1,4 +1,5 @@
 using Cascade.Packaging;
+using Cascade.Planning.Labels;
 using Cascade.Planning.Readiness;
 
 namespace Cascade.Planning.Package;
@@ -9,10 +10,10 @@ namespace Cascade.Planning.Package;
 /// </summary>
 public static class PlanPackageBuilder
 {
-    /// <summary>Suffix of the package root directory and archive name.</summary>
+    /// <summary>Suffix of the package root directory and archive name of a plan for the whole project.</summary>
     public const string NameSuffix = "-technical-and-non-functional-plan";
 
-    /// <summary>Suffix of the root directory and archive name of a change plan.</summary>
+    /// <summary>Suffix of the root directory and archive name of a change plan, after the design it is about, if it is about one.</summary>
     public const string ChangeNameSuffix = "-change-plan";
 
     /// <summary>Builds the package without reference artifacts, validating <paramref name="document"/> first.</summary>
@@ -45,8 +46,22 @@ public static class PlanPackageBuilder
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(options);
 
+        DesignArea? area = PlanScope.Resolve(document, options.Design);
         PackageReadiness readiness = PlanReadiness.Package(document, report, options);
-        PlanChanges? changes = earlier is null ? null : PlanChanges.Between(earlier, document);
+        CascadeDocument planned = PlanScope.Narrow(document, area);
+        PlanChanges? changes = null;
+        if (earlier is not null)
+        {
+            if (readiness.Exportable && area is { } one && !DesignAreas.Of(earlier).Contains(one))
+            {
+                string name = PlanLabels.Area(one).ToLowerInvariant();
+                readiness = readiness with { Exportable = false, BlockedReason = $"The earlier design has no {name} design, so there is nothing to compare this {name} plan with." };
+            }
+
+            earlier = PlanScope.Narrow(earlier, area);
+            changes = PlanChanges.Between(earlier, planned, area);
+        }
+
         if (readiness.Exportable && changes is { HasWork: false })
         {
             readiness = readiness with
@@ -58,29 +73,39 @@ public static class PlanPackageBuilder
             };
         }
 
-        string root = Names.SlugFromText(document.Name, "project") + (earlier is null ? NameSuffix : ChangeNameSuffix);
+        string root = Names.SlugFromText(document.Name, "project") + Suffix(document, area, changes is not null);
         IReadOnlyList<PlanFile> files = [];
         if (readiness.Exportable)
         {
             IReadOnlyList<PlanFile> references = new References.ReferenceArtifacts(document).Files(options);
-            files = new PlanDocuments(document, readiness, references, changes is null ? null : (changes, earlier!)).Write();
+            files = new PlanDocuments(planned, readiness, references, changes is null ? null : (changes, earlier!), area, document).Write();
         }
 
         return new PlanPackage
         {
             Root = root,
             FileName = root + ".zip",
+            Design = area,
             Readiness = readiness,
             Files = files,
             Changes = changes,
         };
     }
 
+    // Plans of one project's designs go into folders of their own, so one never overwrites another.
+    private static string Suffix(CascadeDocument document, DesignArea? area, bool change)
+    {
+        IReadOnlyList<DesignArea> areas = area is { } one ? [one] : DesignAreas.Of(document);
+        return area is null && areas.Contains(DesignArea.Architecture)
+            ? change ? ChangeNameSuffix : NameSuffix
+            : $"-{string.Join("-and-", areas.Select(a => PlanLabels.Area(a).ToLowerInvariant()))}{(change ? ChangeNameSuffix : "-plan")}";
+    }
+
     /// <summary>The archive name, readiness and file list, for showing before export.</summary>
     public static PlanPreview Preview(PlanPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        return new PlanPreview { FileName = package.FileName, Readiness = package.Readiness, Files = [.. package.Files.Select(f => f.Path)], Changes = package.Changes };
+        return new PlanPreview { FileName = package.FileName, Design = package.Design, Readiness = package.Readiness, Files = [.. package.Files.Select(f => f.Path)], Changes = package.Changes };
     }
 
     /// <summary>The deterministic ZIP archive: every file under <see cref="PlanPackage.Root"/>.</summary>

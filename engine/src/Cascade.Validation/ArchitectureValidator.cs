@@ -18,7 +18,7 @@ public static class ArchitectureValidator
         var practice = new List<PracticeRuleResult>();
         foreach (ValidationRule rule in RuleCatalog.Rules)
         {
-            var report = new RuleReport(rule.Descriptor, issues);
+            var report = new RuleReport(rule.Descriptor, document, issues);
             rule.Evaluate(context, report);
             if (rule.Descriptor.Scope == RuleScope.Practice)
             {

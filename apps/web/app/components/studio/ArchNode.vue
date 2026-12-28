@@ -81,7 +81,8 @@ const nameStyle = computed(() => {
     </span>
     <span class="min-w-0 flex-1">
       <span
-        class="block truncate text-sm font-semibold text-text"
+        class="text-sm font-semibold text-text"
+        :class="info ? 'block truncate' : 'line-clamp-2 leading-[18px]'"
         :style="nameStyle"
         data-node-name
       >{{ props.data.name }}</span>

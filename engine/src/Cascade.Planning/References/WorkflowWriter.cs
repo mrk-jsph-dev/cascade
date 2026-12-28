@@ -159,7 +159,9 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 yaml.Append("        run: dotnet test --configuration Release\n");
                 break;
             case PipelineAction.DependencyAudit:
-                yaml.Append("        run: dotnet package list --vulnerable --include-transitive\n");
+                // `dotnet package list --vulnerable` exits with 0 whatever it finds. Restore audits the same
+                // packages and reports NU1901 to NU1904 by severity, which as errors fail the step.
+                yaml.Append("        run: dotnet restore -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low \"-p:WarningsAsErrors=NU1900%3BNU1901%3BNU1902%3BNU1903%3BNU1904\"\n");
                 break;
             case PipelineAction.SetupRuntime:
                 WriteSetup(yaml, ToolOf(step));

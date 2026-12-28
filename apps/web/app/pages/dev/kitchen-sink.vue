@@ -122,7 +122,7 @@ useShortcut({
           @click="undoCount++"
         />
         <span class="text-xs text-text-muted">Undo pressed {{ undoCount }}×</span>
-        <DisabledReason reason="Fix the blocking errors in Design review first.">
+        <DisabledReason reason="Fix the blocking errors in the review first.">
           <template #default="{ describedBy }">
             <Button
               disabled

@@ -30,7 +30,7 @@ definePageMeta({ shortcutSheet: false })
 const steps = [
   { id: 'how-place', title: 'Place and connect components', term: 'Architecture model', text: `Place gateways, services, workers, message brokers, databases, caches, external APIs and traffic sources on a canvas and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs, AI components such as agents and model providers, and custom components can be placed too; the plan describes them, and the simulation does not model them. ${CONNECTION_RULE_SENTENCE}` },
   { id: 'how-detail', title: 'Add detail where you know it', term: 'Technologies, patterns and quality requirements', text: 'Optionally choose technologies, engineering patterns and quality requirements per component or for the whole system. Anything you leave open stays marked as open.' },
-  { id: 'how-review', title: 'Review open decisions', term: 'Design review', text: 'Design review lists errors, warnings and the decisions that are still open, many with a one-step fix.' },
+  { id: 'how-review', title: 'Review open decisions', term: 'Review', text: 'The review lists errors, warnings and the decisions that are still open, many with a one-step fix.' },
   { id: 'how-plan', title: 'Generate plan', term: 'Technical plan package', text: PLAN_PACKAGE_SENTENCE },
 ]
 const howTabs = steps.map((step, index) => ({ id: step.id, label: `${index + 1}. ${step.title}` }))

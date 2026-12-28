@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { fromMore, importDocument } from './helpers'
+import { fromMore, importDocument, planWholeProject } from './helpers'
 
 // The optional Terraform files in the plan export, for each cloud, against the static build with the
 // real engine. The archive must equal `cascade plan --include terraform` byte for byte.
@@ -13,13 +13,14 @@ const REPO = resolve(import.meta.dirname, '../../../..')
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const fixture = (name: string) => JSON.parse(readFileSync(join(REPO, `packages/model/fixtures/${name}.cascade.json`), 'utf8')) as { id: string, name: string }
 
-const plan = (page: Page) => page.getByRole('dialog', { name: 'Generate plan package' })
+const plan = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
 const terraform = (page: Page) => plan(page).getByRole('checkbox', { name: 'Infrastructure files (Terraform)' })
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 
 async function openPlan(page: Page): Promise<void> {
   await page.getByTestId('generate-plan').click()
   await expect(plan(page).getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+  await planWholeProject(page)
 }
 
 for (const [cloud, include] of [['aws', 'terraform'], ['gcp', 'terraform'], ['azure', 'infrastructure,terraform']] as const) {
@@ -35,7 +36,7 @@ for (const [cloud, include] of [['aws', 'terraform'], ['gcp', 'terraform'], ['az
     await (await exported).saveAs(documentPath)
 
     await openPlan(page)
-    const files = plan(page).getByRole('list', { name: 'Technical plan' })
+    const files = plan(page).getByRole('list', { name: 'Files in the ZIP' })
     await expect(terraform(page)).toBeEnabled()
     await expect(terraform(page)).not.toBeChecked()
     await expect(files).not.toContainText('reference/terraform')
@@ -71,7 +72,7 @@ for (const width of [1440, 850, 320]) {
     await importDocument(page, fixture('delivery/terraform-aws'))
     await openPlan(page)
     await terraform(page).check()
-    await expect(plan(page).getByRole('list', { name: 'Technical plan' })).toContainText('reference/terraform/main.tf')
+    await expect(plan(page).getByRole('list', { name: 'Files in the ZIP' })).toContainText('reference/terraform/main.tf')
     await terraform(page).scrollIntoViewIfNeeded()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.evaluate(async () => {

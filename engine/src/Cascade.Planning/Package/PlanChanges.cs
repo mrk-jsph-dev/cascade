@@ -34,14 +34,22 @@ public sealed record PlanChanges
     /// <summary>Whether anything differs at all.</summary>
     internal bool HasDifferences => HasWork || NotDecided.Count > 0 || Layout is not { Moved: 0, Restyled: 0, Reordered: 0 };
 
-    /// <summary>Compares the designs as a plan states them.</summary>
-    internal static PlanChanges Between(CascadeDocument earlier, CascadeDocument document)
+    /// <summary>
+    /// Compares the designs as a plan states them. For a plan of one design, both are already narrowed
+    /// to it, and the components it refers to are not changes of their own.
+    /// </summary>
+    internal static PlanChanges Between(CascadeDocument earlier, CascadeDocument document, DesignArea? design = null)
     {
         DesignComparison comparison = DesignComparer.Compare(PlanDocuments.Canonical(earlier), PlanDocuments.Canonical(document));
         var toPlan = new List<ComparisonArea>();
         var notDecided = new List<ComparisonArea>();
         foreach (ComparisonArea area in comparison.Areas)
         {
+            if (design is DesignArea.Cloud or DesignArea.Pipeline && Outside(area))
+            {
+                continue;
+            }
+
             if (NotDecisions.Contains(area.Title))
             {
                 notDecided.Add(area);
@@ -68,6 +76,9 @@ public sealed record PlanChanges
             NotesNotCompared = comparable ? 0 : notes.Length,
         };
     }
+
+    // What a cloud or pipeline design only refers to, or takes over from the project.
+    private static bool Outside(ComparisonArea area) => area.Title is "Components" or "System and applications" or "Simulation" or "Other settings";
 
     private static void Add(List<ComparisonArea> areas, ComparisonArea area, bool modeling)
     {

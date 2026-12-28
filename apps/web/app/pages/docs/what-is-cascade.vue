@@ -11,7 +11,7 @@
     <p>
       Choose <strong>Open the canvas</strong> to start from a blank canvas. Add a component to save the
       project locally. Select a component to rename, connect or refine it, or open
-      <strong>Design review</strong> to see errors, warnings and open decisions. The Outline view
+      <strong>Architecture review</strong> to see errors, warnings and open decisions. The Outline view
       lets you select, edit, and connect components without dragging. On the canvas, hold Alt while
       moving a component to bypass snapping.
     </p>
@@ -31,14 +31,13 @@
         marked as not decided rather than being filled in silently.
       </li>
       <li>
-        <strong>Review open decisions.</strong> Design review checks the design as you edit it:
+        <strong>Review open decisions.</strong> The review checks the design as you edit it:
         missing pieces, settings that contradict each other, and patterns known to lose data or
         overload a system. Many issues come with a fix you can apply in one step.
       </li>
       <li>
-        <strong>Generate plan.</strong> Generate plan downloads a ZIP with Markdown documents, a
-        JSON copy of the design and, for each architecture, cloud or pipeline page that is not empty, an SVG diagram
-        with a Mermaid text version.
+        <strong>Generate plan.</strong> Generate plan downloads a ZIP for the design that is open or for the whole project:
+        Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version.
         The set of documents depends on what you have specified, and a design with blocking errors
         cannot be exported as a plan. Business requirements are not included; supply them separately.
         The package includes <code>PLAN-PROMPT.md</code>, written for whichever coding agent you
@@ -65,8 +64,9 @@
         <strong>Cloud design and Pipeline.</strong> A cloud page records the services a system runs
         on, for Azure, AWS or Google Cloud, and how they connect. A pipeline page records the stages that build, test and deploy it, what starts them and their order. The plan package can then include reference files to adapt: a GitHub Actions workflow,
         Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
-        Both open from the project menu, neither needs an architecture, and the package describes them in
-        <code>deployment.md</code> and <code>pipeline.md</code>.
+        Both open from the project menu, and neither needs an architecture. Each has its own review and its own plan,
+        described in <code>cloud-design.md</code> or <code>pipeline.md</code>. A plan for the whole project describes the
+        cloud in <code>deployment.md</code>.
       </li>
     </ul>
     <p>
@@ -82,8 +82,7 @@
       lists every component and connection as text.
     </p>
     <p>
-      <strong>Cascade does not replace engineering review.</strong> A design that passes Design
-      review can still be wrong for your requirements. See
+      <strong>Cascade does not replace engineering review.</strong> A design that passes its review can still be wrong for your requirements. See
       <NuxtLink to="/docs/who-reviews-what">Who reviews what</NuxtLink>.
     </p>
 

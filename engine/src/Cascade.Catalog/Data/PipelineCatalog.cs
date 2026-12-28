@@ -9,6 +9,9 @@ public sealed record PipelineCatalog
     /// <summary>Date the practices were reviewed, ISO 8601.</summary>
     public required string SnapshotDate { get; init; }
 
+    /// <summary>The platforms offered by name, in order.</summary>
+    public required IReadOnlyList<PipelinePlatformEntry> Platforms { get; init; }
+
     /// <summary>Headings of the palette, in order.</summary>
     public required IReadOnlyList<PipelinePracticeGroup> Groups { get; init; }
 

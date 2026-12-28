@@ -12,7 +12,7 @@ import {
 import { findService, serviceColor, serviceEntry, serviceName, serviceSubtitle } from './cloudServices'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 import { KIND_ICON, NODE_KIND_INFO } from './nodeKinds'
-import { carry, chipBlocks, edgeHandles, projectNodes, type ArchFlowNode, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
+import { nodeStatus, summarizeIssues, carry, chipBlocks, edgeHandles, projectNodes, type ArchFlowNode, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
 import type { Component } from 'vue'
 
 /** Drag data of a palette entry. The value is `service:<catalog id>` or `other:<the user's words>`. */
@@ -42,22 +42,26 @@ function projectServices(input: ProjectionInput): FlowNode[] {
   const { doc, editable } = input
   const catalog = input.catalog ?? null
   const services = new Map(doc.design.delivery.services.map(s => [s.id, s]))
+  const { services: issues } = summarizeIssues(input.issues)
   return (layoutOf(doc, input.pageId).services ?? []).flatMap(({ serviceId, x, y }) => {
     const service = services.get(serviceId)
     if (!service) return []
     const name = serviceName(doc, service, catalog)
     const subtitle = serviceSubtitle(doc, service, catalog)
     const chips = input.annotations?.nodes.get(serviceId)
+    // A service without findings says nothing: most of what makes a cloud design right is not checked here.
+    const found = issues.get(serviceId)
+    const status = found && found.errors + found.warnings > 0 ? nodeStatus(found, input.validated) : null
     return [carry<ArchFlowNode>({
       id: serviceId,
       type: 'arch',
       position: { x, y },
-      data: { kind: 'cloudService', glyph: serviceGlyph(serviceEntry(catalog, service.mappingId)?.icon), name, color: serviceColor(service, catalog), subtitle, status: null, chips },
+      data: { kind: 'cloudService', glyph: serviceGlyph(serviceEntry(catalog, service.mappingId)?.icon), name, color: serviceColor(service, catalog), subtitle, status, chips },
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       draggable: editable,
       connectable: editable,
-      ariaLabel: `${name}, ${subtitle}${chipText(chips)}`,
+      ariaLabel: `${name}, ${subtitle}${status ? `, ${status.label}` : ''}${chipText(chips)}`,
     }, input.previousNodes.get(serviceId))]
   })
 }

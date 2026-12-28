@@ -12,8 +12,9 @@ import { EXAMPLE_DOCUMENT } from '~/landing/exampleDocument'
 
 useSeoMeta({ title: 'Projects · Cascade' })
 
-// The menu's code would put the page over its JavaScript budget, so it downloads when it is asked for.
+// Their code would put the page over its JavaScript budget, so they download when they are asked for.
 const NewProjectMenu = lazyDialog('The new project menu', () => import('~/components/project/NewProjectMenu.vue'))
+const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
 const menuAsked = ref(false)
 const menuReady = ref(false)
 
@@ -232,6 +233,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
     </main>
 
     <ConfirmDialog
+      v-if="pendingDelete"
       v-model:open="deleteOpen"
       :title="`Delete “${pendingDelete?.name ?? ''}”?`"
       description="The project and its saved versions are removed from this browser. Export it first if you may need it again."

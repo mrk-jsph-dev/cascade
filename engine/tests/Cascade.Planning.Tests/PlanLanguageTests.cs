@@ -8,7 +8,7 @@ namespace Cascade.Planning.Tests;
 /// <summary>
 /// A plan is read by people who never saw the tool it came from: its documents and diagrams use the
 /// designer's names and the plan's own references, never the model's ids or the tool's name.
-/// architecture.json is the exception, because importing it again needs the ids and the format name.
+/// The data file is the exception, because importing it again needs the ids and the format name.
 /// </summary>
 public sealed class PlanLanguageTests
 {
@@ -35,11 +35,13 @@ public sealed class PlanLanguageTests
     {
         string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, path));
         string[] ids = [.. Ids(JsonNode.Parse(text)).Distinct(StringComparer.Ordinal).Where(id => !PlainWords.Contains(id))];
-        PlanPackage package = PlanPackageBuilder.Build(
-            CascadeDocumentSerializer.Deserialize(text),
-            new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true, IncludeTerraform = true });
+        CascadeDocument document = CascadeDocumentSerializer.Deserialize(text);
+        DesignArea?[] designs = [null, .. DesignAreas.Of(document).Select(a => (DesignArea?)a)];
+        IEnumerable<PlanFile> files = designs.SelectMany(d => PlanPackageBuilder.Build(
+            document,
+            new PlanOptions { Design = d, IncludeInfrastructure = true, IncludePipeline = true, IncludeTerraform = true }).Files);
 
-        foreach (PlanFile file in package.Files.Where(f => f.Path != "architecture.json"))
+        foreach (PlanFile file in files.Where(f => f.Path is not ("architecture.json" or "design.json")))
         {
             Assert.DoesNotContain("cascade", file.Content, StringComparison.OrdinalIgnoreCase);
             Assert.All(ids, id => Assert.DoesNotMatch($@"(?<![\w-]){Regex.Escape(id)}(?![\w-])", file.Content));

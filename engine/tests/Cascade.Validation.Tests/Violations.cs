@@ -127,6 +127,18 @@ internal static class Violations
                 [{"id":"st-a","name":"Build","kind":"build","dependsOn":[],"steps":[{"id":"sp-a","action":"time-travel"}]}]
                 """);
         }),
+        ["CAS-W017"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-container-apps","decision":D,"nodeIds":["n-orders"],"environments":[]}]"""),
+        ["CAS-W018"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-dns","decision":D,"nodeIds":[],"environments":[{"environmentId":"env-prod","used":false}]}]"""),
+        ["CAS-W019"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-container-apps","decision":D,"nodeIds":[],"scaling":{"minReplicas":1,"maxReplicas":3},"environments":[]}]"""),
+        ["CAS-I003"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-dns","decision":D,"nodeIds":[],"environments":[]},{"id":"s-b","mappingId":"azure-blob-storage","decision":D,"nodeIds":[],"environments":[]}]"""),
+        ["CAS-I004"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-dns","decision":D,"nodeIds":[],"environments":[]}]"""),
+        ["CAS-I005"] = () => Cloud("""[{"id":"s-a","mappingId":"azure-postgresql-flexible","decision":D,"nodeIds":[],"environments":[]}]"""),
+        ["CAS-W020"] = () => Pipeline("""[{"id":"st-a","name":"Build","kind":"build","dependsOn":[],"steps":[]}]"""),
+        ["CAS-W021"] = () => Pipeline("""[{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[{"id":"sp-a","action":"checkout"},{"id":"sp-b","action":"aws-login"}]}]"""),
+        ["CAS-W022"] = () => Pipeline("""[{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[{"id":"sp-a","action":"deploy-app"}]}]"""),
+        ["CAS-W023"] = () => Pipeline("""[{"id":"st-a","name":"Build","kind":"build","dependsOn":[],"steps":[{"id":"sp-a","action":"image-build","nodeId":"n-orders"}]}]"""),
+        ["CAS-I006"] = () => Pipeline("""[{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[{"id":"sp-a","action":"deploy-app"}]}]"""),
+        ["CAS-I007"] = () => Pipeline("""[{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"environmentId":"env-prod","steps":[{"id":"sp-a","action":"deploy-app"}]}]"""),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 
         // Practice
@@ -157,6 +169,27 @@ internal static class Violations
         ["CAS-P012"] = () => Examples.Ecommerce_(d => d.Operation("n-inventory", "op-reserve-stock")["trigger"]!["contractId"] = "c-payment-completed"),
         ["CAS-P013"] = () => Examples.Ecommerce_(d => d.NodeById("n-orders-cache")["spec"]!["ttlMs"] = 90_000_000),
     };
+
+    private const string Production = """[{"id":"env-prod","name":"Production","kind":"production","approval":"manual"}]""";
+
+    /// <summary>The e-commerce example with a confirmed Azure cloud, one production environment and <paramref name="services"/>; <c>D</c> stands for a confirmed decision.</summary>
+    internal static CascadeDocument Cloud(string services, string connections = "[]") => Examples.Ecommerce_(d =>
+    {
+        JsonNode delivery = d["design"]!["delivery"]!;
+        delivery["target"] = "azure";
+        delivery["targetDecision"] = JsonNode.Parse("""{"status":"confirmed","source":"user"}""");
+        delivery["environments"] = JsonNode.Parse(Production);
+        delivery["services"] = JsonNode.Parse(services.Replace("\"decision\":D", "\"decision\":{\"status\":\"confirmed\",\"source\":\"user\"}", StringComparison.Ordinal));
+        delivery["connections"] = JsonNode.Parse(connections);
+    });
+
+    /// <summary>The e-commerce example with a test environment, a production environment and <paramref name="stages"/>.</summary>
+    internal static CascadeDocument Pipeline(string stages) => Examples.Ecommerce_(d =>
+    {
+        JsonNode delivery = d["design"]!["delivery"]!;
+        delivery["environments"] = JsonNode.Parse("""[{"id":"env-test","name":"Test","kind":"test","approval":"none"},{"id":"env-prod","name":"Production","kind":"production","approval":"manual"}]""");
+        delivery["pipeline"]!["stages"] = JsonNode.Parse(stages);
+    });
 
     public static JsonNode Draft(string id, string source, string target) =>
         new JsonObject

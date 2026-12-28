@@ -29,6 +29,8 @@ export interface ShortcutDefinition {
   allowInInputs?: boolean
   allowInDialogs?: boolean
   when?: (event: KeyboardEvent) => boolean
+  /** Whether the shortcut sheet lists it now, for a key that means nothing on some pages. Listed unless this says no. */
+  listed?: () => boolean
 }
 
 interface ParsedKeys {
@@ -189,6 +191,7 @@ export function useShortcutList() {
   return computed(() => {
     const groups = new Map<string, ShortcutDefinition[]>()
     for (const shortcut of registry.values()) {
+      if (shortcut.listed?.() === false) continue
       const list = groups.get(shortcut.group) ?? []
       list.push(shortcut)
       groups.set(shortcut.group, list)

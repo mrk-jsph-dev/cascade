@@ -8,6 +8,9 @@ public sealed record PlanPreview
     /// <summary>Archive file name.</summary>
     public required string FileName { get; init; }
 
+    /// <summary>The design the plan is about, or null when it covers the whole project.</summary>
+    public DesignArea? Design { get; init; }
+
     /// <summary>Package readiness.</summary>
     public required PackageReadiness Readiness { get; init; }
 

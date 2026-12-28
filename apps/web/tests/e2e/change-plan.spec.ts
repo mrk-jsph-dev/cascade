@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument } from './helpers'
+import { fromMore, importDocument, planWholeProject } from './helpers'
 
 // The change plan from the Generate plan dialog, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -16,7 +16,7 @@ const BEFORE = JSON.parse(readFileSync(BEFORE_PATH, 'utf8'))
 const AFTER = JSON.parse(readFileSync(AFTER_PATH, 'utf8'))
 const FILE_NAME = 'e-commerce-platform-change-plan.zip'
 
-const dialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Generate plan package' })
+const dialog = (page: Page): Locator => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
 const generate = (page: Page): Locator => dialog(page).getByRole('button', { name: 'Generate ZIP' })
 const fileName = (page: Page): Locator => dialog(page).getByTestId('plan-file-name')
 const changes = (page: Page): Locator => dialog(page).getByTestId('plan-changes')
@@ -24,7 +24,7 @@ const sha256 = (path: string): string => createHash('sha256').update(readFileSyn
 
 async function openDialog(page: Page): Promise<void> {
   await page.getByTestId('generate-plan').click()
-  await expect(fileName(page)).toBeVisible({ timeout: 60_000 })
+  await planWholeProject(page)
 }
 
 async function download(page: Page, name: string): Promise<string> {
@@ -64,7 +64,7 @@ test('a generated plan is remembered, and the next one can cover only what chang
   test.setTimeout(120_000)
   await importDocument(page, BEFORE)
   await openDialog(page)
-  await expect(dialog(page).getByRole('radio', { name: 'The whole system' })).toBeChecked()
+  await expect(dialog(page).getByRole('radio', { name: 'Everything', exact: true })).toBeChecked()
   await download(page, 'full.zip')
   await expect(dialog(page).getByTestId('plan-remembered')).toHaveText(/This design is remembered in this browser/)
 
@@ -82,7 +82,7 @@ test('a generated plan is remembered, and the next one can cover only what chang
   await expect(dialog(page).getByRole('combobox', { name: 'Since' })).toContainText('Full plan (generated ')
   await expect(changes(page)).toContainText('E-commerce Platform 2')
   await expect(fileName(page)).toHaveText('e-commerce-platform-2-change-plan.zip')
-  await expect(dialog(page).getByRole('list', { name: 'Technical plan' }).getByRole('listitem')).toContainText(['README.md', 'PLAN-PROMPT.md', 'CHANGES.md'])
+  await expect(dialog(page).getByRole('list', { name: 'Files in the ZIP' }).getByRole('listitem')).toContainText(['README.md', 'PLAN-PROMPT.md', 'CHANGES.md'])
   await download(page, 'change.zip')
   await expect(dialog(page).getByTestId('plan-remembered')).toBeVisible()
   await page.keyboard.press('Escape')
@@ -100,7 +100,7 @@ test('a change plan from a file is byte for byte the one of the command line', a
   await openDialog(page)
   await onlyChanges(page)
   // Nothing is remembered, so only the file is left to choose.
-  await expect(dialog(page).getByRole('combobox', { name: 'Since' })).toHaveText('An architecture.json file')
+  await expect(dialog(page).getByRole('combobox', { name: 'Since' })).toHaveText('A design file from an earlier plan')
   await expect(generate(page)).toHaveAccessibleDescription('Choose the earlier design first.')
 
   await chooseFile(page, 'not a design', 'notes.txt')
@@ -204,8 +204,8 @@ test('works by keyboard, is accessible and fits every width', async ({ page }) =
   const opener = page.getByTestId('generate-plan')
   await opener.focus()
   await page.keyboard.press('Enter')
-  await expect(fileName(page)).toBeVisible({ timeout: 60_000 })
-  await dialog(page).getByRole('radio', { name: 'The whole system' }).focus()
+  await planWholeProject(page)
+  await dialog(page).getByRole('radio', { name: 'Everything', exact: true }).focus()
   await page.keyboard.press('ArrowDown')
   await expect(dialog(page).getByRole('radio', { name: 'Only what changed' })).toBeChecked()
   await chooseFile(page, JSON.stringify(BEFORE))

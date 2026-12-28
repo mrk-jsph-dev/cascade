@@ -7,7 +7,8 @@ internal sealed class DuplicateIdRule() : ValidationRule(
     "Duplicate id",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Ids identify entities across the document; a duplicate makes every reference to it ambiguous.")
+    "Ids identify entities across the document; a duplicate makes every reference to it ambiguous.",
+    null)
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -73,7 +74,8 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
     "Missing reference",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it.")
+    "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it.",
+    null)
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -766,7 +768,8 @@ internal sealed class LimitsRule() : ValidationRule(
     "Document too large",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory.")
+    "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory.",
+    null)
 {
     public const int MaxNodes = 100;
     public const int MaxEdges = 300;

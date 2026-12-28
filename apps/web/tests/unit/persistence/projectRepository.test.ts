@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBlankDocument, serializeDocument, type CascadeDocument } from '@cascade/model'
+import { recordedDesigns } from '~/studio/designArea'
+import { designCounts } from '~/utils/designCounts'
 import { openDatabase, type CascadeDatabase } from '~/persistence/db'
 import {
   AUTOSAVE_REVISION_INTERVAL_MS, MAX_AUTOSAVE_REVISIONS, MAX_BACKUP_REVISIONS, MAX_PLAN_REVISIONS, ProjectRepository, suffixedName,
@@ -41,6 +43,19 @@ describe('ProjectRepository', () => {
     expect(project.sizeBytes).toBe(serializeDocument(doc).length)
     expect(await repo.list()).toEqual([project])
     expect(await repo.open(doc.id)).toEqual({ status: 'ok', project, document: doc, migratedFrom: null })
+  })
+
+  it.each([
+    ['cloud-only', ['cloud'], /^2 cloud services · 1 page$/],
+    ['pipeline-only', ['pipeline'], /^3 pipeline stages · 1 page$/],
+    ['delivery', ['architecture', 'cloud', 'pipeline'], /component.*connection.*cloud service.*pipeline stage/],
+  ])('records which designs %s holds, and counts only those', async (name, designs, counts) => {
+    const doc = JSON.parse(readShared(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
+    const project = await repo.create(doc)
+    expect(project.designs).toEqual(designs)
+    expect(designCounts(doc)).toMatch(counts)
+    // A project saved before the designs were recorded is read from its counts.
+    expect(recordedDesigns({ ...project, designs: undefined })).toEqual(designs)
   })
 
   it('refuses to create a project whose id exists', async () => {

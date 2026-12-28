@@ -91,13 +91,15 @@ export async function settled(page: Page): Promise<void> {
 
 /** Opens the cloud design from the project menu: its page, or a new one. */
 export async function openCloud(page: Page): Promise<void> {
-  await fromMore(page, 'Cloud design')
+  await page.getByTestId('project-menu').click()
+  await page.getByTestId('menu-cloud').click()
   await expect(page.getByTestId('cloud-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
 }
 
 /** Opens the pipeline from the project menu: its page, or a new one with the design's stages. */
 export async function openPipeline(page: Page): Promise<void> {
-  await fromMore(page, 'Pipeline')
+  await page.getByTestId('project-menu').click()
+  await page.getByTestId('menu-pipeline').click()
   await expect(page.getByTestId('pipeline-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
   await expect(page.locator('.vue-flow[aria-label="Pipeline canvas"], [aria-label="Pipeline canvas"]').first()).toBeVisible()
 }
@@ -113,4 +115,19 @@ export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
   await page.getByRole('option', { name: cloud, exact: true }).click()
   await expect(select).toHaveText(cloud)
   return details
+}
+
+/** In the open plan dialog, plans every design of the project; a project with one design has no such choice. */
+export async function planWholeProject(page: Page): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+  await expect(dialog.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+  const whole = dialog.getByRole('radio', { name: 'Whole project' })
+  if (await whole.count() > 0) await whole.check()
+  await expect(dialog.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+}
+
+/** Opens a section of the sidebar that starts folded; one that is open stays open. */
+export async function unfold(page: Page, title: string): Promise<void> {
+  const section = page.locator('#design-details details').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+  if (await section.getAttribute('open') === null) await section.locator('summary').click()
 }

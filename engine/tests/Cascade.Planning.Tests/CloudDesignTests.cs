@@ -35,10 +35,10 @@ public sealed class CloudDesignTests
 
         Assert.Contains("Ready for planning.", Content(package, "README.md"), StringComparison.Ordinal);
         Assert.Contains("![Cloud diagram of the page “Cloud”](cloud.svg)", Content(package, "README.md"), StringComparison.Ordinal);
-        Assert.Contains("S a cloud service", Content(package, "README.md"), StringComparison.Ordinal);
-        Assert.Contains("This design describes cloud services; see [deployment.md](deployment.md).", Content(package, "technical-design.md"), StringComparison.Ordinal);
+        Assert.Contains("S is a cloud service", Content(package, "README.md"), StringComparison.Ordinal);
+        Assert.Contains("| S2 | Work queue | Amazon Simple Queue Service | Confirmed |\n", Content(package, "cloud-design.md"), StringComparison.Ordinal);
         Assert.DoesNotContain(package.Files, f => f.Path == "architecture.svg");
-        Assert.Contains("  S1 -->|\"sends work\"| S2", Content(package, "architecture-diagrams.md"), StringComparison.Ordinal);
+        Assert.Contains("  S1 -->|\"sends work\"| S2", Content(package, "diagrams.md"), StringComparison.Ordinal);
     }
 
     [Fact]

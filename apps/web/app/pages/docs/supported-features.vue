@@ -16,7 +16,7 @@
         and a link cannot be withdrawn or updated after you send it. Larger designs can be sent as
         an exported file.
       </li>
-      <li>Offline use after the first visit, including Design review and simulation once a project has been opened.</li>
+      <li>Offline use after the first visit, including the reviews and simulation once a project has been opened.</li>
       <li>
         A backup of every project in one file, or several when there are more than 500 projects or
         64 MB, restored through the same import. Backups hold each project's current version, not
@@ -76,7 +76,7 @@
         A summary first lists what is kept, converted or cleared.
       </li>
       <li>
-        Design review with one-step fixes, the list of open decisions, a practice score, and an
+        A review for each design (architecture, cloud and pipeline) with one-step fixes, the list of open decisions, a practice score, and an
         Outline view of the whole design as text.
       </li>
     </ul>
@@ -84,17 +84,16 @@
     <h3>Plan package</h3>
     <ul>
       <li>
-        Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, for
-        each architecture, cloud or pipeline page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
+        Generate plan downloads a ZIP for the design that is open or for the whole project: Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
         you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
       </li>
       <li>
         A change plan covers only what changed since an earlier design: a plan you generated in this
-        browser, a version you named, or the <code>architecture.json</code> of an earlier plan. It holds
+        browser, a version you named, or the <code>architecture.json</code> or <code>design.json</code> of an earlier plan. It holds
         the whole updated plan, a list of the changes in <code>CHANGES.md</code> and a prompt that asks
         the agent to plan the change, not a rebuild. Simulation and modeling settings, pages and layout are
-        listed apart, as nothing to build. Notes cannot be compared with an <code>architecture.json</code>,
+        listed apart, as nothing to build. Notes cannot be compared with such a file,
         which leaves them out.
       </li>
       <li>The package states its readiness and includes <code>PLAN-PROMPT.md</code> for the coding agent you use.</li>
@@ -154,7 +153,7 @@
         <code>deployment.md</code> gives the page, the date and the limits noted there.
       </li>
       <li>
-        On Google Cloud, message brokers map to Pub/Sub. It has its own API, so design review warns
+        On Google Cloud, message brokers map to Pub/Sub. It has its own API, so the review warns
         when a component that uses the broker has a RabbitMQ client. On Azure, brokers map to
         Service Bus, and the same warning applies there. The catalog has a Pub/Sub client and a
         Service Bus client for each language.
@@ -165,7 +164,9 @@
         a match is named, and services named in your own words stay.
       </li>
       <li>
-        The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
+        A cloud plan holds <code>cloud-design.md</code> and a pipeline plan <code>pipeline.md</code>, each with
+        <code>design.json</code>, a copy you can import. A plan for the whole project holds
+        <code>deployment.md</code> and <code>pipeline.md</code>.
         Three optional references can be added to it when the design supports them: a Bicep template,
         a GitHub Actions workflow and Terraform files. They are examples to adapt:
         Cascade's own tests check representative examples with Bicep, actionlint, Terraform and OpenTofu, but

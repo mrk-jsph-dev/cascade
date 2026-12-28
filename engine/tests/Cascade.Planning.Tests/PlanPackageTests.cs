@@ -220,10 +220,10 @@ public sealed partial class PlanPackageTests
     [InlineData("python-services", "25f575c97a6f1f38f462823a7aa22cb6be45d651402deb93fdb2e49ba712171c")]
     [InlineData("java-services", "d1b1e291d693ff857dfec4121e87fae48470f20813ffc43431b37f195049f217")]
     [InlineData("shared-steps", "e52eb75b5f48768e41266a9eebe55767b46e92d65f479d629eff90d4db7dbdab")]
-    [InlineData("aws-services", "b13212493415975b9c441d2f7c4c5899f58a8bc96f5c7f03004cb39dd7c4a1eb")]
-    [InlineData("gcp-services", "b448f3f40c38fbfa4255f7905c95ab580e35b156cecac2d061a3b46efa2b126a")]
-    [InlineData("cloud-azure", "cb9bd83bb506c48b2dac61eb95f897ce0ba373a39a13d963da0efdb1ab5c0f7d")]
-    [InlineData("cloud-only", "0dd5f176a4e2003d66a34e45e0fb440246f2ce706e4c477e874bbf0cbba5fda7")]
+    [InlineData("aws-services", "aad68f03cda924c8bbc0a56caf7cf18a23d57b90b35f2ff1babccf58a06e8252")]
+    [InlineData("gcp-services", "c483e4ae3d36ba418bdcfc91e07029c5105666d141ebb00c446aa3718c0434d7")]
+    [InlineData("cloud-azure", "d656c9323ce0427e47c93bed634ec3e723f3182709edbf7f3ef1d64887623165")]
+    [InlineData("cloud-only", "e51e9718735bbb022e138ba78de7e6b218e5ab6eb5a590295782f056e2aff741")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

@@ -24,6 +24,7 @@ import { addAnnotation, EDIT_ANNOTATION, moveAnnotations, moveArrowEnd, type Arr
 import { CONNECT_STATE, type ConnectPreview } from '~/studio/connectionIntent'
 import { technologyUnavailableReason, type SelectionAction } from '~/studio/actionBar'
 import { findNode, layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
+import { areaOfPage } from '~/studio/areaReview'
 import { revealOffset, type PaneInsets } from '~/studio/reveal'
 import { routePoints, targetBox, type TargetBox } from '~/studio/arrowRouting'
 import { useCatalog, useChoiceLabels } from '~/composables/useCatalog'
@@ -124,7 +125,7 @@ function rebuild(): void {
   const input = {
     doc: doc.value,
     pageId: pageId.value,
-    issues: props.showIssues ? studio.validation.report.value?.issues ?? [] : [],
+    issues: props.showIssues ? (studio.validation.report.value?.issues ?? []).filter(issue => issue.area === areaOfPage(doc.value, studio.page.value?.kind)) : [],
     validated: props.showIssues && studio.validation.validated.value === doc.value,
     compact: true,
     choiceLabels: choiceLabels.value,
@@ -900,10 +901,10 @@ function visibleFlowArea(rect: DOMRect): { x: number, y: number, width: number, 
 }
 
 /** Fits the architecture into the pane area clear of the floating controls, with a margin. */
-function fitClear(): void {
+async function fitClear(): Promise<void> {
   const insets = chromeInsets()
   const px = (value: number) => `${value + 24}px` as const
-  void flow?.fitView({ padding: { top: px(insets.top), right: px(insets.right), bottom: px(insets.bottom), left: px(insets.left) }, maxZoom: 1 })
+  await flow?.fitView({ padding: { top: px(insets.top), right: px(insets.right), bottom: px(insets.bottom), left: px(insets.left) }, maxZoom: 1 })
 }
 
 /**
@@ -1466,6 +1467,40 @@ useShortcut({ ...shortcut('studio.nudge-down'), when: canNudge, handler: event =
 // The first fit waits for both measured nodes and a non-zero viewport size.
 const nodesReady = shallowRef(false)
 const { width: paneWidth, height: paneHeight } = useElementSize(root)
+
+/** The view before the pane narrowed, to go back to if nobody has moved it since. */
+let beforeNarrow: { from: { x: number, y: number, zoom: number }, to: { x: number, y: number, zoom: number } } | undefined
+
+/**
+ * Opening the sidebar takes the right part of the pane. Content that was in full view stays in
+ * full view: it moves left just far enough, or is fitted when the pane has become too narrow.
+ * When the pane widens again, the earlier view comes back.
+ */
+watch(paneWidth, async (width, before) => {
+  if (!flow || pageEmpty.value || !before || !width) return
+  const view = flow.getViewport()
+  const same = (a: { x: number, y: number, zoom: number }) => Math.abs(a.x - view.x) < 1 && Math.abs(a.y - view.y) < 1 && Math.abs(a.zoom - view.zoom) < 0.001
+  if (width > before) {
+    if (beforeNarrow && same(beforeNarrow.to)) void flow.setViewport(beforeNarrow.from)
+    beforeNarrow = undefined
+    return
+  }
+  const cards = adapter.value.placed(studio.page.value)
+  const left = Math.min(...cards.map(c => c.x)) * view.zoom + view.x
+  const right = (Math.max(...cards.map(c => c.x)) + NODE_WIDTH) * view.zoom + view.x
+  const insets = chromeInsets()
+  if (left < 0 || right > before || right <= width - insets.right) return
+  if (right - left <= width - insets.left - insets.right) {
+    const to = { ...view, x: view.x - (right - (width - insets.right)) }
+    beforeNarrow = { from: beforeNarrow?.from ?? view, to }
+    void flow.setViewport(to)
+    return
+  }
+  const from = beforeNarrow?.from ?? view
+  await fitClear()
+  beforeNarrow = { from, to: flow.getViewport() }
+})
+
 // A blank sketch already has its viewport. Fit only a graph present when the canvas opens.
 let fitted = placedCards().length === 0 && (studio.page.value?.annotations.length ?? 0) === 0
 
@@ -1565,7 +1600,7 @@ function onMenuCloseAutoFocus(event: Event): void {
 }
 const connectSourceName = computed(() => (connectSource.value ? nameOf(connectSource.value) : undefined))
 
-defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup: requestGroupRename, cancelPending, fitView: () => fitClear() })
+defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup: requestGroupRename, cancelPending, fitView: () => void fitClear() })
 </script>
 
 <template>

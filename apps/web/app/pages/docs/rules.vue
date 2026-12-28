@@ -8,14 +8,23 @@ import rules from '~/docs/rules.json'
 const SET = rules as { validation: RuleDescriptor[] }
 
 const GROUPS: ReadonlyArray<{ id: string, title: string, intro: string, rules: RuleDescriptor[] }> = [
-  { id: 'design', title: 'Design', intro: 'Structural problems in the architecture itself.', rules: byScope('model') },
+  { id: 'design', title: 'Design', intro: 'Structural problems in the architecture, and problems that any design can have.', rules: byScope('model').filter(rule => !delivery(rule)) },
+  { id: 'cloud', title: 'Cloud design', intro: 'What a cloud design leaves out or contradicts. None of these checks looks at a cloud account.', rules: SET.validation.filter(rule => rule.area === 'cloud') },
+  { id: 'pipeline', title: 'Pipeline', intro: 'Stages, their order and what they deploy. Cascade does not run the pipeline.', rules: SET.validation.filter(rule => rule.area === 'pipeline') },
   { id: 'simulation', title: 'Simulation inputs', intro: 'Settings a simulation run needs to produce meaningful results.', rules: byScope('simulation') },
   { id: 'practices', title: 'Recommended practices', intro: 'Patterns whose absence makes a distributed system lose data or fail under load. They are warnings and never block anything.', rules: byScope('practice') },
 ]
 
+function delivery(rule: RuleDescriptor): boolean {
+  return rule.area === 'cloud' || rule.area === 'pipeline'
+}
+
 function byScope(scope: RuleScope): RuleDescriptor[] {
   return SET.validation.filter(rule => rule.scope === scope)
 }
+
+/** The site a source is on, as the link's text. */
+const host = (url: string) => new URL(url).hostname
 
 const SEVERITY: Record<RuleDescriptor['severity'], string> = { error: 'Error', warning: 'Warning', info: 'Information' }
 
@@ -29,7 +38,7 @@ function blocks(rule: RuleDescriptor): string {
 <template>
   <DocsArticle path="/docs/rules">
     <p>
-      Validation runs on every edit and shows its results in Design review on the Design page.
+      Validation runs on every edit and shows its results in the review of the design they concern: Architecture, Cloud or Pipeline review.
       Every issue has a stable code, so you can look it up here.
     </p>
     <ul>
@@ -57,6 +66,15 @@ function blocks(rule: RuleDescriptor): string {
           <dd>
             {{ SEVERITY[rule.severity] }} · {{ blocks(rule) }}.
             {{ rule.rationale }}
+            <template v-if="rule.sources?.length">
+              Source, read {{ rule.verifiedOn }}:
+              <template
+                v-for="(url, index) in rule.sources"
+                :key="url"
+              >
+                {{ index > 0 ? ', ' : '' }}<a :href="url">{{ host(url) }}</a>
+              </template>.
+            </template>
           </dd>
         </template>
       </dl>
