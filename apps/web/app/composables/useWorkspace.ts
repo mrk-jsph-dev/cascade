@@ -101,11 +101,14 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
     }
   }
 
-  /** Stores a copy of `source` (a template) as a new project and returns it. */
-  function createFrom(source: CascadeDocument, overrides: Partial<Pick<CascadeDocument, 'name' | 'description' | 'style'>> = {}) {
+  /** Loads a template and stores a copy of it as a new project, which it returns. */
+  function createFrom(load: () => Promise<CascadeDocument>) {
     return run('create the project', async () => {
+      const source = await load().catch(() => {
+        throw new Error('The template did not load. Check the connection, then try again.')
+      })
       const { repository, ensurePersistence } = await storage()
-      const document = { ...repository.copyOf(source), ...overrides }
+      const document = repository.copyOf(source)
       const project = await repository.create(document)
       await ensurePersistence()
       return project

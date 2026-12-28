@@ -45,8 +45,8 @@
       <tbody>
         <tr>
           <td>Stakeholders and product owners</td>
-          <td>Whether the components and their interactions match what the system must do.</td>
-          <td>The Design canvas and its Outline view</td>
+          <td>Whether the design matches what the system must do.</td>
+          <td>The canvas and its Outline view</td>
         </tr>
         <tr>
           <td>Architects</td>

@@ -51,6 +51,6 @@ describe('link metadata with a known origin', () => {
     await vi.waitFor(() => expect(document.title).toBe('Flash sale system design: rate limits, stock reservation and queues · Cascade docs'))
     const data = JSON.parse(document.head.querySelector('script[type="application/ld+json"]')!.textContent!)
     expect(data['@type']).toBe('BreadcrumbList')
-    expect(data.itemListElement[1]).toMatchObject({ name: 'Flash sale pattern guide', item: 'https://example.test/docs/pattern-flash-sale' })
+    expect(data.itemListElement[1]).toMatchObject({ name: 'Flash sale guide', item: 'https://example.test/docs/pattern-flash-sale' })
   })
 })

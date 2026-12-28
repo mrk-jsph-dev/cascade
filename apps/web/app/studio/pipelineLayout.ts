@@ -4,7 +4,7 @@ import type { PipelineStage, StagePosition } from '@cascade/model'
 import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 
 const COLUMN_STEP = NODE_WIDTH + 100
-const ROW_STEP = NODE_HEIGHT + 58
+export const ROW_STEP = NODE_HEIGHT + 58
 
 /**
  * Stages in columns: each holds the stages whose dependencies all sit in earlier columns, in

@@ -4,7 +4,7 @@ import { backToProjects, choosePicker, fitCanvas, fromMore, openLibrary, openSid
 
 test('opening and leaving a fresh sketch creates no saved project', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('main').getByRole('link', { name: 'Open the canvas' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Design an architecture' }).click()
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('complementary')).toHaveCount(0)

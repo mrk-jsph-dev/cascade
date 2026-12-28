@@ -117,6 +117,7 @@ const approvals = computed(() => environments.value.some(e => e.approval === 'ma
         >
           {{ summary }}
         </p>
+        <PipelineHiddenStages class="mb-2" />
         <SelectField
           label="Platform"
           :value="platform"
