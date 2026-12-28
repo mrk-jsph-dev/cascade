@@ -84,6 +84,11 @@
         so the same reviewers are asked. Decide whether that is what you want.
       </li>
       <li>
+        <strong>Release one version at a time.</strong> A run does not wait for the check or the
+        rollback of another run, so a newer version could reach production while an older one is
+        rolled back.
+      </li>
+      <li>
         Create the container app for each environment, the registry and the sign-in for the pipeline
         first.
       </li>

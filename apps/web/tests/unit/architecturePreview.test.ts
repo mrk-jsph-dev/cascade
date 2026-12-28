@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { createBlankDocument, type CascadeDocument } from '@cascade/model'
-import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
+import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry, serviceIdWords } from '~/utils/architecturePreview'
 
 const require = createRequire(import.meta.url)
 const example = JSON.parse(readFileSync(require.resolve('@cascade/model/examples/ecommerce.cascade.json'), 'utf8')) as CascadeDocument
@@ -55,5 +55,35 @@ describe('previewGeometry', () => {
     const { stages } = load('pipeline-only').design.delivery.pipeline
     expect(previewGeometry(load('pipeline-only')).nodes.map(n => n.name)).toEqual(stages.map(s => s.name))
     expect(previewGeometry(load('delivery'), 'pipeline').nodes).toHaveLength(load('delivery').design.delivery.pipeline.stages.length)
+  })
+})
+
+describe('serviceIdWords', () => {
+  it.each([
+    ['gcp-vpc', 'VPC'],
+    ['azure-container-apps', 'Container Apps'],
+    ['gcp-cloud-run-functions', 'Cloud Run functions'],
+    ['azure-functions-flex-consumption', 'Functions Flex Consumption'],
+    ['aws-rds-postgresql', 'RDS PostgreSQL'],
+  ])('tells %s as "%s"', (id, words) => {
+    expect(serviceIdWords(id)).toBe(words)
+  })
+
+  it('writes each word as the catalog does', () => {
+    const catalog = JSON.parse(readFileSync(new URL('../../../../catalog/providers.json', import.meta.url), 'utf8')) as { targets: Array<{ services?: Array<{ id: string, label: string }> }> }
+    const services = catalog.targets.flatMap(target => target.services ?? [])
+    expect(services.length).toBeGreaterThan(70)
+    const different = services.flatMap(({ id, label }) => serviceIdWords(id).split(' ')
+      // The first word starts a name, so it is a capital even where the catalog has it further on.
+      .filter((word, index) => index > 0 || word !== word[0]!.toUpperCase() + word.slice(1).toLowerCase())
+      .filter(word => label.toLowerCase().includes(word.toLowerCase()) && !label.includes(word))
+      .map(word => `${id}: ${word} (${label})`))
+    // "Platform" is a capital in Identity Platform and not here; one rule cannot write both.
+    expect(different).toEqual(['google-gemini-platform: Platform (Gemini platform (Google Cloud))'])
+    // A word in capitals in the catalog must not become an ordinary word here.
+    const capitals = services.flatMap(({ id, label }) => serviceIdWords(id).split(' ')
+      .filter(word => (label.match(/\b[A-Z]{2,}\b/g) ?? []).some(c => c !== word && c.toLowerCase() === word.toLowerCase()))
+      .map(word => `${id}: ${word} (${label})`))
+    expect(capitals).toEqual([])
   })
 })
