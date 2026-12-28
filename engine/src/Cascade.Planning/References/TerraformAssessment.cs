@@ -116,7 +116,8 @@ internal sealed record TerraformAssessment(ArtifactStatus Status, string Reason,
         }
 
         var hosted = resources.Select(r => r.NodeId).ToHashSet(StringComparer.Ordinal);
-        undecided.AddRange(document.Nodes.Where(n => Cascade.Catalog.Resolution.HostingSemantics.Of(n) is not null && !hosted.Contains(n.Id)).Select(n => n.Name));
+        // A mobile app runs on its users' phones, so no cloud service is missing for it.
+        undecided.AddRange(document.Nodes.Where(n => n is not MobileAppNode && Cascade.Catalog.Resolution.HostingSemantics.Of(n) is not null && !hosted.Contains(n.Id)).Select(n => n.Name));
         var leftOut = new List<string>();
         AddList(leftOut, "Services the files do not cover", uncovered);
         AddList(leftOut, "Components without a chosen service", undecided);

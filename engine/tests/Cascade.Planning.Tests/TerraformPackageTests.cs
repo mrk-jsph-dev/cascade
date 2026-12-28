@@ -58,8 +58,8 @@ public sealed class TerraformPackageTests
     [InlineData("terraform-names-aws", "38e6ae28899f90103782812d394583a7b4327f200bd4f4fa0727fe5e65535d45")]
     [InlineData("terraform-names-gcp", "50df15da0f4c9fd1627cb42a72da721816ffb679f6748abaeea3f5f0bba9e14b")]
     [InlineData("terraform-names-azure", "0740307649c57f65eb3c2f129a25be9146700ba0aa6ebefedec9dce336b1935e")]
-    [InlineData("aws-services", "26960449cfeddb4ec9f39642210e8947229d15bb281e2958182941192a24e057")]
-    [InlineData("gcp-services", "826c10a9c8e2521838473a12cc204b0e4121283243749932551cdc384073d8fb")]
+    [InlineData("aws-services", "ce07cfdc8e92c4e8447717c00ec93a20f02e2241ab9c15a02d75eac402de37f1")]
+    [InlineData("gcp-services", "fddff3f02705e2ab4e5f694213e1e2a02d15ccbe72c272a486c1aec0fc60329b")]
     [InlineData("cloud-azure", "b9e9fbc596127e42f22d0fee55585911d9a7b4873a73d8f637b394a937e72d5b")]
     public void The_archive_with_terraform_files_matches_its_golden_hash(string name, string expected)
     {
@@ -194,7 +194,6 @@ public sealed class TerraformPackageTests
     [Theory]
     [InlineData("aws-services", "- Services the files do not cover: ")]
     [InlineData("aws-services", "AWS Lambda (Report Function)")]
-    [InlineData("aws-services", "- Components without a chosen service: Mobile App.")]
     [InlineData("aws-services", "- Message Broker on Amazon MQ: the Terraform provider for AWS would keep its password as plain text in the state file.")]
     [InlineData("gcp-services", "Cloud Run (Support Tools)")]
     [InlineData("terraform-aws", "- Topic notifications.sent of Message Broker: Amazon SQS has queues only.")]
@@ -210,6 +209,10 @@ public sealed class TerraformPackageTests
         string readme = Text(Fixtures.Load(name), "README.md");
         Assert.Contains(expected, readme[readme.IndexOf("### In the design, but not in the files", StringComparison.Ordinal)..], StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_readme_does_not_ask_for_a_service_for_a_mobile_app() =>
+        Assert.DoesNotContain("Mobile App", Text(Fixtures.Load("aws-services"), "README.md"), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("terraform-aws", "n-status", "Status page: ECS Express Mode always has an HTTP address, and the design gives it none.")]

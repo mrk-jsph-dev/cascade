@@ -146,6 +146,8 @@ public sealed class SchemaVersionArchiveTests
             "Supports Valkey 7.2 to 9.1. [Source](https://docs.cloud.google.com/memorystore/docs/valkey/supported-versions), checked 2026-12-25."),
         ("It has its own API, so check that your message client supports it. By default it delivers each message at least once, in no fixed order. [Source](https://docs.cloud.google.com/pubsub/docs/subscription-overview), checked 2026-12-28.",
             "It has its own API, so RabbitMQ clients do not work with it. By default it delivers each message at least once, in no fixed order. [Source](https://docs.cloud.google.com/pubsub/docs/subscription-overview), checked 2026-12-25."),
+        // A mobile app is no longer listed as a component without a service.
+        (" (Article Index).\n", " (Article Index).\n- Components without a chosen service: Mobile App.\n"),
         // A long name on a service's or a stage's card takes two lines instead of being cut.
         ("<text x=\"705\" y=\"343.9\" font-family=\"Inter, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#202923\">Mail provider we <tspan x=\"705\" dy=\"18\">already pay for</tspan></text>\n  <text x=\"705\" y=\"378.2\"",
             "<text x=\"705\" y=\"352.9\" font-family=\"Inter, sans-serif\" font-size=\"14\" font-weight=\"600\" fill=\"#202923\">Mail provider we alre…</text>\n  <text x=\"705\" y=\"370.2\""),

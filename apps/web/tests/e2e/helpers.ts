@@ -107,6 +107,51 @@ export async function openPipeline(page: Page): Promise<void> {
 /** A card on the canvas: a component's, or on a cloud page a service's, on a pipeline page a stage's. */
 export const card = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch').filter({ has: page.getByText(name, { exact: true }) }).first()
 
+/**
+ * Hovers a canvas card whose position the test measures next. While the canvas still fits its cards,
+ * Playwright's hover can scroll the canvas element. The canvas undoes that when the scroll event
+ * arrives, up to a frame later, and a position measured in between is wrong.
+ */
+export async function hoverCard(card: Locator): Promise<void> {
+  await card.hover()
+  await expect.poll(() => card.evaluate((element) => {
+    const canvas = element.closest('.vue-flow')!
+    return [canvas.scrollLeft, canvas.scrollTop]
+  })).toEqual([0, 0])
+}
+
+/**
+ * Checks that the canvas undoes a scroll of its element and shows the whole focused card. Four zoom
+ * steps leave an edge of the card in view: whether focus alone then scrolls differs by browser, so the
+ * test scrolls. Eight put the card fully outside, where the focus itself makes the browser scroll.
+ */
+export async function expectFocusKeepsCanvasInPlace(page: Page, from: Locator, to: Locator, zoomSteps: 4 | 8): Promise<void> {
+  const level = page.getByRole('button', { name: /^Zoom \d+%/ })
+  for (let step = 0; step < zoomSteps; step++) {
+    const before = await level.textContent()
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
+    await expect(level).not.toHaveText(before!)
+  }
+  // The label shows the level at once, while the canvas still animates towards it.
+  const viewport = page.locator('.vue-flow__viewport')
+  await expect.poll(() => viewport.evaluate(pane => `${Math.round(new DOMMatrix(getComputedStyle(pane).transform).a * 1000) / 10}%`)).toBe((await level.textContent())!.trim())
+  await from.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }))
+  await to.evaluate((element: HTMLElement, scrolls: boolean) => {
+    element.focus({ preventScroll: !scrolls })
+    if (!scrolls) element.closest('.vue-flow')!.scrollLeft = 100
+  }, zoomSteps === 8)
+  await expect(to).toBeFocused()
+  await expect.poll(() => to.evaluate((element) => {
+    const canvas = element.closest('.vue-flow')!
+    const card = element.getBoundingClientRect()
+    const pane = canvas.getBoundingClientRect()
+    return {
+      scroll: [canvas.scrollLeft, canvas.scrollTop],
+      visible: card.left >= pane.left && card.right <= pane.right && card.top >= pane.top && card.bottom <= pane.bottom,
+    }
+  })).toEqual({ scroll: [0, 0], visible: true })
+}
+
 /** Chooses the main cloud in the cloud page's Details, with nothing selected. */
 export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
   const details = await openSidebar(page, 'Details')

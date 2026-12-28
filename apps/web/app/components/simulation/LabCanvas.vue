@@ -10,6 +10,7 @@ import GroupNode from '~/components/studio/GroupNode.vue'
 import { useMotionPreference } from '~/composables/useMotionPreference'
 import { EdgeField, NodeField, type RunBuffer } from '~/simulation/runBuffer'
 import { nodeRunStatus } from '~/simulation/nodeStatus'
+import { undoBrowserScroll } from '~/studio/browserScroll'
 import { isDescribedKind } from '~/studio/kindCatalog'
 import { projectEdges, projectNodes, type ArchFlowNode, type FlowNode } from '~/studio/projection'
 import LabEdge, { type LabEdgeData, type LabFlowEdge } from './LabEdge.vue'
@@ -152,6 +153,11 @@ function clearArea(paneWidth: number) {
   return { top, bottom: '160px', left: '40px', right: '40px' } as const
 }
 
+function onBrowserScroll(event: Event): void {
+  const { top, right, bottom, left } = clearArea(width.value)
+  undoBrowserScroll(event, flow, { top: parseInt(top), right: parseInt(right), bottom: parseInt(bottom), left: parseInt(left) })
+}
+
 // Fit once per displayed document, after the nodes are initialized and the pane has a size. The
 // resizable panels lay out after mount, so the pane is briefly zero-sized, and a fit computed
 // then clamps to the minimum zoom; the extra frame lets the flow's own measurement catch up.
@@ -184,6 +190,7 @@ function onViewportChange(viewport: { zoom: number }): void {
   <div
     ref="container"
     class="lab-canvas size-full"
+    @scroll.capture="onBrowserScroll"
   >
     <VueFlow
       v-model:nodes="flowNodes"
