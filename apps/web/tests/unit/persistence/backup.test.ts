@@ -46,7 +46,7 @@ describe('ProjectRepository.backup', () => {
     await repo.create(newer)
 
     const backup = await repo.backup()
-    expect(backup).toMatchObject({ files: [{ fileName: 'cascade-backup-2026-12-16.json' }], included: 2, skipped: [] })
+    expect(backup).toMatchObject({ files: [{ fileName: 'cascade-backup-2026-12-16.json' }], included: 2, skipped: [], newer: [] })
     const entries = await entriesOf(backup.files[0]!.text)
     expect(entries.map(entry => entry.name)).toEqual(['Newer', 'Older'])
   })
@@ -59,6 +59,16 @@ describe('ProjectRepository.backup', () => {
     const backup = await repo.backup()
     expect(backup.included).toBe(1)
     expect(backup.skipped).toEqual(['Bad'])
+  })
+
+  it('names projects of a newer version apart from damaged ones', async () => {
+    await repo.create(blank('Good'))
+    const bad = await repo.create(blank('Bad'))
+    const newer = await repo.create(blank('Newer'))
+    await db.documents.update(bad.id, { text: '{ not json' })
+    await db.documents.update(newer.id, { text: JSON.stringify({ format: 'cascade.architecture', schemaVersion: 99 }) })
+
+    expect(await repo.backup()).toMatchObject({ included: 1, skipped: ['Bad'], newer: ['Newer'] })
   })
 
   it('reports every project as skipped, with nothing included, when all are damaged', async () => {

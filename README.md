@@ -7,6 +7,10 @@ device until you export or share them.
 
 ![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
 
+| Cloud design | Pipeline design |
+|---|---|
+| ![A cloud page for Azure from the template "Containerized web app on Azure": a web app and a database in a virtual network, with a registry, Key Vault and Azure Monitor](.github/assets/cloud-design.png) | ![A pipeline page from the template "Tagged release": test, build image, deploy to staging, check, deploy to production, check, and roll back after a failure](.github/assets/pipeline-design.png) |
+
 ## Features
 
 - **Architecture design:** place and connect gateways, services, workers, message brokers, databases, caches and
@@ -20,8 +24,9 @@ device until you export or share them.
   decisions. What you leave open stays marked as open.
 - **Review:** each design, architecture, cloud or pipeline, has its own errors, warnings and open decisions,
   many with a one-step fix.
-- **Plan package:** a ZIP for one design or for the whole project, with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
-  JSON copy of the design and an SVG diagram for each architecture, cloud or pipeline page that is not empty.
+- **Plan package:** a ZIP for one design or for the whole project, with Markdown documents, a prompt for your
+  coding agent (`PLAN-PROMPT.md`), a JSON copy of the design and an SVG diagram for each architecture, cloud or
+  pipeline page that is not empty.
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
   asks your agent to plan the change, not a rebuild.
@@ -213,9 +218,9 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 
 ## Versioning
 
-Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). From 1.0.0, every later 1.x version opens projects, backups and share links made by 1.0.0 or later. Plan
-package file names and references keep their meaning.
-[VERSIONING.md](VERSIONING.md) has the release steps.
+Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). From 1.0.0, every
+later 1.x version opens projects, backups and share links made by 1.0.0 or later. Plan package file names and
+references keep their meaning. [VERSIONING.md](VERSIONING.md) has the release steps.
 
 | Change | Version |
 |---|---|

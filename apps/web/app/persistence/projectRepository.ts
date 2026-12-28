@@ -36,6 +36,8 @@ const MAX_NAME_LENGTH = 80
 export type OpenResult
   = | { status: 'ok', project: ProjectRecord, document: CascadeDocument, migratedFrom: number | null }
     | { status: 'missing' }
+    /** A newer version of the app saved the document. It is sound, so no older revision is offered in its place. */
+    | { status: 'newer' }
     /** The stored document failed validation; `recoverable` is the newest revision that passes. */
     | { status: 'damaged', error: ImportError, recoverable: RevisionRecord | null }
 
@@ -66,6 +68,8 @@ export interface Backup {
   included: number
   /** Names of projects left out because their stored document is damaged. */
   skipped: string[]
+  /** Names of projects left out because a newer version of the app saved them. */
+  newer: string[]
 }
 
 export interface BackupFailure {
@@ -183,6 +187,7 @@ export class ProjectRepository {
     if (!project || !record) return { status: 'missing' }
 
     const result = await importDocument(record.text)
+    if (!result.ok && result.error.code === 'newer-version') return { status: 'newer' }
     if (!result.ok) return { status: 'damaged', error: result.error, recoverable: await this.newestValidRevision(projectId) }
 
     let saved = project
@@ -387,18 +392,19 @@ export class ProjectRepository {
     const records = await this.db.documents.bulkGet(projects.map(project => project.id))
     const documents: CascadeDocument[] = []
     const skipped: string[] = []
+    const newer: string[] = []
     for (const [index, project] of projects.entries()) {
       const record = records[index]
       const result = record ? await importDocument(record.text) : null
       if (result?.ok) documents.push(result.document)
-      else skipped.push(project.name)
+      else (result?.error.code === 'newer-version' ? newer : skipped).push(project.name)
     }
     const now = this.now()
     const texts = serializeBackups(documents, { provenance: this.provenance, now })
     const files = texts.map((text, index) => ({ fileName: backupFileName(now, { index, count: texts.length }), text }))
     // Only once the files exist: a failure above must leave the reminder counters as they were.
     await this.markExported(documents.map(document => document.id))
-    return { files, included: documents.length, skipped }
+    return { files, included: documents.length, skipped, newer }
   }
 
   /**

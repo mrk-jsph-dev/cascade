@@ -4,7 +4,7 @@
 // The link version covers this wrapping only; the document inside keeps its own schema version.
 import type { CascadeDocument } from './generated/types'
 import { importDocument } from './importDocument'
-import { CURRENT_SCHEMA_VERSION, MAX_IMPORT_BYTES } from './limits'
+import { MAX_IMPORT_BYTES } from './limits'
 
 /** Version of the wrapping this module writes, and the only one it reads. */
 export const SHARE_LINK_VERSION = 1
@@ -113,11 +113,5 @@ export async function decodeShareLink(fragment: string): Promise<ShareLinkResult
   const result = await importDocument(json)
   if (result.ok) return { ok: true, document: result.document }
   if (result.error.code === 'too-large') return fail('too-large')
-  return fail(result.error.code === 'unsupported-version' && isNewerDocument(json) ? 'newer-version' : 'damaged')
-}
-
-/** Tells a schema version from the future apart from one that never existed. */
-function isNewerDocument(json: string): boolean {
-  const { schemaVersion } = JSON.parse(json) as { schemaVersion?: unknown }
-  return Number.isInteger(schemaVersion) && (schemaVersion as number) > CURRENT_SCHEMA_VERSION
+  return fail(result.error.code === 'newer-version' ? 'newer-version' : 'damaged')
 }
