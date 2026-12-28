@@ -119,7 +119,7 @@ test.describe('starting with the cloud', () => {
     await place(page, 'A server in the office', { x: 700, y: 300 })
     await expect(card(page, 'A server in the office')).toBeVisible()
     await page.getByRole('link', { name: 'Simulate' }).click()
-    await expect(page.getByRole('button', { name: 'Run simulation' }).first()).toHaveAccessibleDescription('A cloud design is not simulated. Add components on an architecture page to simulate them.')
+    await expect(page.getByRole('button', { name: 'Run simulation' }).first()).toHaveAccessibleDescription('Cloud and pipeline pages are not simulated. Add components on an architecture page to simulate them.')
   })
 
   test('is saved, reopened and undone like any page', async ({ page }) => {
@@ -382,11 +382,12 @@ test('a tab that cannot edit says why it opens no cloud design', async ({ page, 
   const second = await context.newPage()
   await second.goto(page.url())
   const reason = 'This project has no cloud page yet, and editing is unavailable here.'
-  await fromMore(second, 'Pipeline')
-  await expect(second.getByTestId('pipeline-open-cloud')).toBeDisabled()
-  await expect(second.getByTestId('pipeline-open-cloud')).toHaveAccessibleDescription(reason)
-  await second.getByTestId('pipeline-dialog').getByRole('button', { name: 'Close' }).click()
-  await expect(second.getByTestId('pipeline-dialog')).toBeHidden()
+  await second.getByTestId('project-menu').click()
+  for (const [item, kind] of [['menu-cloud', 'cloud'], ['menu-pipeline', 'pipeline']] as const) {
+    await expect(second.getByTestId(item)).toBeDisabled()
+    await expect(second.getByTestId(item)).toContainText(`This project has no ${kind} page yet, and editing is unavailable here.`)
+  }
+  await second.keyboard.press('Escape')
   await second.getByTestId('generate-plan').click()
   const open = second.getByRole('dialog', { name: 'Generate plan package' }).getByRole('button', { name: 'Open Cloud design' })
   await expect(open).toBeDisabled({ timeout: 60_000 })

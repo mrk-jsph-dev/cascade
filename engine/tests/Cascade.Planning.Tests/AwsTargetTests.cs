@@ -152,7 +152,7 @@ public sealed class AwsTargetTests
         ProviderMapping mapping = new() { Semantics = "service", MappingId = "example-run", Label = "Example Run", Container = true, Source = "https://example.com/run", VerifiedOn = "2026-12-25" };
         CloudServiceEntry service = new() { Id = "example-run", Label = "Example Run", Category = "compute", Icon = "service", Runs = ["service"], Container = true, Source = "https://example.com/run", VerifiedOn = "2026-12-25", Note = "Runs containers." };
         DeploymentTargetEntry extra = new() { Id = "example", Label = "Example Cloud", Status = SupportStatus.Supported, RequiredTransports = [], Mappings = [mapping], Services = [service] };
-        CatalogSet With(DeploymentTargetEntry target) => new(embedded.Dependencies, embedded.Providers with { Targets = [.. embedded.Providers.Targets, target] }, embedded.Practices);
+        CatalogSet With(DeploymentTargetEntry target) => new(embedded.Dependencies, embedded.Providers with { Targets = [.. embedded.Providers.Targets, target] }, embedded.Practices, embedded.Pipeline);
         CascadeDocument document = Fixtures.Mutate("aws-services", json => Resource(json, "n-api")["mappingId"] = "example-run");
 
         Assert.Equal(

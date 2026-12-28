@@ -7,7 +7,7 @@ using Cascade.Catalog.Practices;
 namespace Cascade.Catalog;
 
 /// <summary>
-/// The three catalog files as one consistent set, read from resources embedded at build time.
+/// The four catalog files as one consistent set, read from resources embedded at build time.
 /// </summary>
 /// <remarks>
 /// The files are parsed once per process and are immutable afterwards. Loading checks the
@@ -21,11 +21,12 @@ public sealed class CatalogSet
 
     /// <summary>Creates a set from parsed files and checks it.</summary>
     /// <exception cref="CatalogFormatException">The files are inconsistent.</exception>
-    public CatalogSet(DependencyCatalog dependencies, ProviderCatalog providers, PracticesBaseline practices)
+    public CatalogSet(DependencyCatalog dependencies, ProviderCatalog providers, PracticesBaseline practices, PipelineCatalog pipeline)
     {
         Dependencies = dependencies;
         Providers = providers;
         Practices = practices;
+        Pipeline = pipeline;
         CatalogIntegrity.Check(this);
     }
 
@@ -41,16 +42,20 @@ public sealed class CatalogSet
     /// <summary>Practices baseline.</summary>
     public PracticesBaseline Practices { get; }
 
-    /// <summary>Parses a set from the three files' UTF-8 JSON.</summary>
+    /// <summary>Practices a pipeline step can name.</summary>
+    public PipelineCatalog Pipeline { get; }
+
+    /// <summary>Parses a set from the four files' UTF-8 JSON.</summary>
     /// <exception cref="CatalogFormatException">A file is malformed or the set is inconsistent.</exception>
-    public static CatalogSet Parse(ReadOnlySpan<byte> catalogJson, ReadOnlySpan<byte> providersJson, ReadOnlySpan<byte> practicesJson) =>
+    public static CatalogSet Parse(ReadOnlySpan<byte> catalogJson, ReadOnlySpan<byte> providersJson, ReadOnlySpan<byte> practicesJson, ReadOnlySpan<byte> pipelineJson) =>
         new(
             Read(catalogJson, CatalogJsonContext.Default.DependencyCatalog, "catalog.json"),
             Read(providersJson, CatalogJsonContext.Default.ProviderCatalog, "providers.json"),
-            Read(practicesJson, CatalogJsonContext.Default.PracticesBaseline, "practices.json"));
+            Read(practicesJson, CatalogJsonContext.Default.PracticesBaseline, "practices.json"),
+            Read(pipelineJson, CatalogJsonContext.Default.PipelineCatalog, "pipeline.json"));
 
     private static CatalogSet LoadEmbedded() =>
-        Parse(Resource("catalog.json"), Resource("providers.json"), Resource("practices.json"));
+        Parse(Resource("catalog.json"), Resource("providers.json"), Resource("practices.json"), Resource("pipeline.json"));
 
     private static byte[] Resource(string name)
     {

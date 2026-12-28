@@ -44,7 +44,7 @@ const AnnotationNode = defineAsyncComponent(() => import('./AnnotationNode.vue')
 /**
  * The editable canvas of a page: a projection of the document (see studio/projection.ts). What its
  * cards are, and the commands that change them, come from the page's adapter (see canvasAdapter.ts):
- * an architecture page holds components, a cloud page cloud services.
+ * an architecture page holds components, a cloud page cloud services, a pipeline page stages.
  * The flow keeps only transient state (sizes, selection, positions mid-drag); every change to the
  * architecture is a command applied through the studio's store, after which the projection is
  * rebuilt from the new document.
@@ -257,6 +257,7 @@ function followAttachedArrows(nodes: readonly FlowNode[]): void {
       ...page.layout,
       nodes: page.layout.nodes.map(p => (moving.has(p.nodeId) ? { ...p, ...moving.get(p.nodeId)! } : p)),
       ...(page.layout.services ? { services: page.layout.services.map(p => (moving.has(p.serviceId) ? { ...p, ...moving.get(p.serviceId)! } : p)) } : {}),
+      ...(page.layout.stages ? { stages: page.layout.stages.map(p => (moving.has(p.stageId) ? { ...p, ...moving.get(p.stageId)! } : p)) } : {}),
     },
     annotations: page.annotations.map((a) => {
       const at = moving.get(`${ANNOTATION_NODE_PREFIX}${a.id}`)
@@ -554,7 +555,7 @@ const ghost = shallowRef<{ x: number, y: number } | null>(null)
 
 function arm(kind: string): void {
   armed.value = kind
-  emit('announce', `Placing ${adapter.value.addLabel(kind)}. Click where it goes, or press Enter to place it in the centre of the view. Escape cancels.`)
+  emit('announce', `Placing ${adapter.value.addLabel(kind)}. ${adapter.value.placeHint ? `To place it, ${adapter.value.placeHint}` : 'Click where it goes, or press Enter to place it in the centre of the view. Escape cancels.'}`)
 }
 
 /** Places the armed component centred on a pane point, on the 10 px grid and clear of other cards. */
@@ -563,9 +564,28 @@ function placeAt(clientX: number, clientY: number): void {
   if (!kind || !flow) return
   armed.value = null
   ghost.value = null
+  const card = cardAt(clientX, clientY)
+  if (card && addToCard(kind, card)) return
   const point = flow.screenToFlowPosition({ x: clientX, y: clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
   add(kind, nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, pageId.value))
+}
+
+/** The card at a point of the window, seen through nothing that covers it. */
+function cardAt(clientX: number, clientY: number): string | undefined {
+  const id = globalThis.document.elementFromPoint(clientX, clientY)?.closest('.vue-flow__node')?.getAttribute('data-id')
+  return id && isComponentNodeId(id) ? id : undefined
+}
+
+/** Adds a palette value to a card that takes it, and selects the card. False when it makes a card of its own. */
+function addToCard(value: string, cardId: string): boolean {
+  const into = adapter.value.addTo?.(value, cardId, doc.value)
+  if (!into) return false
+  if (studio.execute(into.command)) {
+    selectCard(cardId)
+    emit('announce', into.message)
+  }
+  return true
 }
 
 function focusCard(id: string | undefined): void {
@@ -586,9 +606,10 @@ async function placeArmed(): Promise<void> {
 /**
  * The component search, open at a pane point. `source` makes it the create-and-connect search for
  * a connection released there. Focus returns to what had it when the search closes without a
- * choice; a choice selects the new component instead.
+ * choice; a choice selects the new component instead. Opened by its key while one card is selected,
+ * it also adds to that card (`into`) what the card can take.
  */
-const search = shallowRef<{ x: number, y: number, clientX: number, clientY: number, source?: string, opener: Element | null } | null>(null)
+const search = shallowRef<{ x: number, y: number, clientX: number, clientY: number, source?: string, into?: string, opener: Element | null } | null>(null)
 /** The last pointer position over the canvas, so `/` can open the search under the pointer. */
 let lastPointer: { clientX: number, clientY: number } | null = null
 
@@ -601,8 +622,10 @@ function openSearch(at?: { clientX: number, clientY: number }, source?: string):
     return
   }
   armed.value = null
+  const [only, ...others] = selectedCards()
+  const into = !at && adapter.value.addTo && others.length === 0 ? only : undefined
   const point = at ?? lastPointer ?? { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }
-  search.value = { x: point.clientX - rect.left, y: point.clientY - rect.top, clientX: point.clientX, clientY: point.clientY, source, opener: globalThis.document.activeElement }
+  search.value = { x: point.clientX - rect.left, y: point.clientY - rect.top, clientX: point.clientX, clientY: point.clientY, source, into, opener: globalThis.document.activeElement }
 }
 
 function closeSearch(): void {
@@ -617,6 +640,11 @@ async function chooseFromSearch(kind: string): Promise<void> {
   const page = studio.page.value
   if (!open || !flow || !page) return
   search.value = null
+  if (open.into && addToCard(kind, open.into)) {
+    await nextTick()
+    focusCard(open.into)
+    return
+  }
   const point = flow.screenToFlowPosition({ x: open.clientX, y: open.clientY })
   const snap = (value: number) => Math.round(value / 10) * 10
   const position = nextFreePosition(doc.value, { x: snap(point.x - NODE_WIDTH / 2), y: snap(point.y - NODE_HEIGHT / 2) }, undefined, pageId.value)
@@ -763,12 +791,33 @@ function onDragOver(event: DragEvent): void {
   if (!studio.editable.value || !event.dataTransfer?.types.includes(adapter.value.dragType)) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'copy'
+  const { cardDragType } = adapter.value
+  markDropCard(cardDragType && event.dataTransfer.types.includes(cardDragType) ? cardAt(event.clientX, event.clientY) : undefined)
+}
+
+/**
+ * Marks the card a palette drag would add to. The attribute is set on the element directly: the
+ * pointer moves far more often than the cards change, and rebuilding them for it would be waste.
+ */
+let dropCard: Element | null = null
+function markDropCard(id?: string): void {
+  if (id === (dropCard?.getAttribute('data-id') ?? undefined)) return
+  dropCard?.removeAttribute('data-drop-target')
+  dropCard = id ? root.value?.querySelector(`.vue-flow__node[data-id="${CSS.escape(id)}"]`) ?? null : null
+  dropCard?.setAttribute('data-drop-target', '')
+}
+
+function onDragLeave(event: DragEvent): void {
+  if (!(event.relatedTarget instanceof Node && root.value?.contains(event.relatedTarget))) markDropCard()
 }
 
 function onDrop(event: DragEvent): void {
+  markDropCard()
   const kind = event.dataTransfer?.getData(adapter.value.dragType)
   if (!kind || !adapter.value.accepts(kind) || !flow) return
   event.preventDefault()
+  const card = cardAt(event.clientX, event.clientY)
+  if (card && addToCard(kind, card)) return
   const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })
   add(kind, { x: point.x - NODE_WIDTH / 2, y: point.y - NODE_HEIGHT / 2 })
 }
@@ -1459,7 +1508,7 @@ function onViewportChange(next: { x: number, y: number, zoom: number }): void {
 
 watch(studio.reveal, (request) => {
   if (!request || !flow) return
-  const cardId = request.nodeId ?? request.serviceId ?? (request.edgeId ? adapter.value.sourceOf(doc.value, request.edgeId) : undefined)
+  const cardId = request.nodeId ?? request.serviceId ?? request.stageId ?? (request.edgeId ? adapter.value.sourceOf(doc.value, request.edgeId) : undefined)
   const position = placedCards().find(p => p.id === cardId)
   if (position) void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, { zoom: Math.max(flow.getViewport().zoom, 0.8), duration: motion.reduced.value ? 0 : 200 })
 })
@@ -1484,7 +1533,7 @@ const menuOpen = computed({
 })
 const menuReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
 const menuName = computed(() => (menu.value ? nameOf(menu.value.nodeId) : undefined))
-/** The component the menu is for; a cloud service has no technology or requirements of its own. */
+/** The component the menu is for; other cards have no technology or requirements of their own. */
 const menuNode = computed(() => (menu.value && adapter.value.arrowTarget === 'component' ? findNode(doc.value, menu.value.nodeId) : undefined))
 let menuAction: (() => void) | undefined
 /** A key combination as the menu shows it: ⌘D on Apple platforms, Ctrl+D elsewhere. */
@@ -1526,6 +1575,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
     :data-tool="canvasTool"
     @keydown="onEdgeKeydown"
     @dragover="onDragOver"
+    @dragleave="onDragLeave"
     @drop="onDrop"
   >
     <VueFlow
@@ -1761,7 +1811,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       :key="renaming.nodeId"
       :node-id="renaming.nodeId"
       :name="renaming.name"
-      :optional="adapter.arrowTarget === 'service'"
+      :optional="adapter.optionalName"
       :box="renaming.box"
       @rename="onRename"
       @close="endRename"
@@ -1772,6 +1822,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
       :at="search"
       :pane="{ width: paneWidth, height: paneHeight }"
       :source="search.source"
+      :into="search.into"
       :choose="chooseFromSearch"
       :choose-existing="chooseExisting"
       :close="closeSearch"
@@ -1803,7 +1854,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
         data-testid="placement-banner"
       >
         <span class="font-semibold">Placing {{ adapter.addLabel(armed) }}:</span>
-        click where it goes, or press Enter for the centre of the view. Escape cancels.
+        {{ adapter.placeHint ?? 'click where it goes, or press Enter for the centre of the view. Escape cancels.' }}
       </p>
     </div>
     <div
@@ -1830,7 +1881,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
     <!-- The welcome shows only on an empty page (no components and no shapes), and steps aside
          while a component is being chosen or placed, or a shape drawn. -->
     <slot
-      v-if="pageEmpty && adapter.arrowTarget === 'service' && !search && !armed && !drawTool"
+      v-if="pageEmpty && adapter.ownWelcome && !search && !armed && !drawTool"
       name="welcome"
     />
     <CanvasWelcome
@@ -1851,6 +1902,13 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
 </template>
 
 <style scoped>
+/* The card a dragged step would be added to. */
+.studio-canvas :deep(.vue-flow__node[data-drop-target]) {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--color-mint);
+  outline-offset: 3px;
+}
+
 .studio-canvas :deep(.vue-flow) {
   background: transparent;
   /* A held finger selects (long-press) rather than opening the browser's callout or text selection. */

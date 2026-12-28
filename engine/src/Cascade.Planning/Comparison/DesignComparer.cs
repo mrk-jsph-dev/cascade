@@ -153,7 +153,8 @@ public static class DesignComparer
             _values.Placements("node", "nodeId", was["layout"]?["nodes"], now["layout"]?["nodes"], InBoth("nodes"), "Component shown", values);
             _values.Placements("group", "groupId", was["layout"]?["groups"], now["layout"]?["groups"], InBoth("groups"), "Boundary shown", values);
             _values.Placements("service", "serviceId", was["layout"]?["services"], now["layout"]?["services"], InBoth("design.delivery.services"), "Cloud service shown", values);
-            _values.Object("layout", was["layout"] as JsonObject, now["layout"] as JsonObject, string.Empty, values, "nodes", "groups", "services");
+            _values.Placements("stage", "stageId", was["layout"]?["stages"], now["layout"]?["stages"], InBoth("design.delivery.pipeline.stages"), "Pipeline stage shown", values);
+            _values.Object("layout", was["layout"] as JsonObject, now["layout"] as JsonObject, string.Empty, values, "nodes", "groups", "services", "stages");
         }
 
         private HashSet<string> InBoth(string list)

@@ -1,17 +1,24 @@
 using System.Text;
+using Cascade.Catalog;
 using Cascade.Packaging;
 using Cascade.Planning.Labels;
+using static System.FormattableString;
 
 namespace Cascade.Planning.References;
 
 /// <summary>
 /// Writes the GitHub Actions reference workflow: one job per stage, in document order, with
-/// <c>needs</c> from the stage dependencies and the stage's environment. It runs only on manual
-/// dispatch, because Cascade does not know the repository's branches. Actions are pinned to the
-/// commits <see cref="QualifiedHosting"/> lists, and only jobs that sign in to a cloud get
-/// <c>id-token: write</c>.
+/// <c>needs</c> from the stage dependencies and the stage's environment. Without triggers in the
+/// design it runs only on manual dispatch, because Cascade does not know the repository's branches.
+/// Actions are pinned to the commits <see cref="QualifiedHosting"/> lists, and only jobs that sign in
+/// to a cloud get <c>id-token: write</c>.
 /// </summary>
-internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<TemplateParameter> templateParameters)
+/// <remarks>
+/// GitHub evaluates <c>${{ }}</c> wherever it appears, names included, so the designer's text is
+/// written with that opening broken up. The one exception is a custom command, which the designer
+/// wrote as code. Conditions compare the event's name and never a branch or tag.
+/// </remarks>
+internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<TemplateParameter> templateParameters) : IPipelineExporter
 {
     /// <summary>Repository variable with the resource group the deploy step targets.</summary>
     public const string ResourceGroupVariable = "AZURE_RESOURCE_GROUP";
@@ -31,6 +38,38 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
     /// <inheritdoc cref="GcpProjectVariable"/>
     public const string GcpProviderVariable = "GCP_WORKLOAD_IDENTITY_PROVIDER";
 
+    /// <summary>Repository variable with the region of the Cloud Run services.</summary>
+    public const string GcpRegionVariable = "GCP_REGION";
+
+    /// <summary>Repository variable with the service account that deploys to Cloud Run.</summary>
+    public const string GcpServiceAccountVariable = "GCP_SERVICE_ACCOUNT";
+
+    /// <summary>Repository variable with the ECS cluster of the services.</summary>
+    public const string EcsClusterVariable = "ECS_CLUSTER";
+
+    /// <summary>Practices with a ready-made step.</summary>
+    public static readonly IReadOnlyList<string> Written =
+    [
+        PipelineAction.Checkout, PipelineAction.SetupDotnet, PipelineAction.DotnetBuild, PipelineAction.DotnetTest, PipelineAction.DependencyAudit,
+        PipelineAction.SetupRuntime, PipelineAction.Build, PipelineAction.Test, PipelineAction.Audit, PipelineAction.SecretScan,
+        PipelineAction.ImageBuild, PipelineAction.ImageScan, PipelineAction.BillOfMaterials, PipelineAction.ImagePush,
+        PipelineAction.AzureLogin, PipelineAction.AwsLogin, PipelineAction.GcpLogin, PipelineAction.DeployInfrastructure, PipelineAction.DeployApp, PipelineAction.Run,
+    ];
+
+    /// <inheritdoc/>
+    public PipelinePlatform Platform => PipelinePlatform.GitHubActions;
+
+    /// <inheritdoc/>
+    public string? Gap(PipelineStep step) => step.Action switch
+    {
+        PipelineAction.DeployApp => ContainerSteps.HostOf(document, step).Gap,
+        PipelineAction.Other => "it is described in the designer's own words",
+        _ when Written.Contains(step.Action) => null,
+        _ when CatalogSet.Embedded.Pipeline.Find(step.Action) is null => "Cascade does not know this practice",
+        _ => "there is no ready-made step for it",
+    };
+
+    /// <inheritdoc/>
     public string Write()
     {
         Cascade.Model.Delivery delivery = document.Design.Delivery;
@@ -39,24 +78,35 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
         var yaml = new StringBuilder()
             .Append("# Example workflow for the design \"").Append(Escape.CommentLine(document.Name)).Append("\".\n")
             .Append("# It is an example to adapt, not a tested pipeline. See reference/README.md.\n")
-            .Append("name: ").Append(Escape.YamlString("Delivery: " + document.Name)).Append('\n')
-            .Append("on:\n  workflow_dispatch:\n")
+            .Append("name: ").Append(Text("Delivery: " + document.Name)).Append('\n');
+        WriteTriggers(yaml, delivery.Pipeline.Triggers ?? []);
+        yaml
             .Append("permissions:\n  contents: read\n")
             .Append("jobs:\n");
         foreach (PipelineStage stage in stages)
         {
             yaml.Append("  ").Append(jobIds[stage.Id]).Append(":\n")
-                .Append("    name: ").Append(Escape.YamlString(stage.Name)).Append('\n');
+                .Append("    name: ").Append(Text(stage.Name)).Append('\n');
             string[] needs = [.. stage.DependsOn.Where(jobIds.ContainsKey).Select(d => jobIds[d])];
             if (needs.Length > 0)
             {
                 yaml.Append("    needs: [").Append(string.Join(", ", needs)).Append("]\n");
             }
 
+            if (Condition(stage, delivery.Pipeline.Triggers ?? []) is { } condition)
+            {
+                yaml.Append("    if: ").Append(condition).Append('\n');
+            }
+
             yaml.Append("    runs-on: ubuntu-latest\n");
             if (stage.EnvironmentId is { } environmentId && delivery.Environments.FirstOrDefault(e => e.Id == environmentId) is { } environment)
             {
-                yaml.Append("    environment: ").Append(Escape.YamlString(environment.Name)).Append('\n');
+                yaml.Append("    environment: ").Append(Text(environment.Name)).Append('\n');
+                if (delivery.Pipeline.Triggers is { Count: > 0 })
+                {
+                    // Runs can now start by themselves; two of them must not deploy the same stage at once.
+                    yaml.Append("    concurrency:\n      group: ").Append("delivery-").Append(jobIds[stage.Id]).Append("\n      cancel-in-progress: false\n");
+                }
             }
 
             if (stage.Steps.Any(s => s.Action is PipelineAction.AzureLogin or PipelineAction.AwsLogin or PipelineAction.GcpLogin))
@@ -67,18 +117,31 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
             yaml.Append("    steps:\n");
             // Every job starts on a clean machine, so each installs a tool's dependencies once.
             var installed = new HashSet<PipelineTool>();
-            foreach (PipelineStep step in stage.Steps)
+            for (int i = 0; i < stage.Steps.Count; i++)
             {
-                WriteStep(yaml, step, installed);
+                WriteStep(yaml, stage.Steps[i], installed, Invariant($"{jobIds[stage.Id]}-{i + 1}"));
+                // Cloud Run does not accept a federated identity itself, only a service account it acts as.
+                if (stage.Steps[i].Action == PipelineAction.GcpLogin
+                    && stage.Steps.Any(s => s.Action == PipelineAction.DeployApp && ContainerSteps.HostOf(document, s).Host == AppHost.CloudRunService))
+                {
+                    yaml.Append("          service_account: ${{ vars.").Append(GcpServiceAccountVariable).Append(" }}\n");
+                }
             }
         }
 
         return yaml.ToString();
     }
 
-    private void WriteStep(StringBuilder yaml, PipelineStep step, HashSet<PipelineTool> installed)
+    private void WriteStep(StringBuilder yaml, PipelineStep step, HashSet<PipelineTool> installed, string place)
     {
-        yaml.Append("      - name: ").Append(Escape.YamlString(step.Name ?? PlanLabels.Step(step.Action, step.Tool))).Append('\n');
+        yaml.Append("      - name: ").Append(Text(StepName(step))).Append('\n');
+        if (Gap(step) is not null)
+        {
+            WriteUnfinished(yaml, step);
+            return;
+        }
+
+        string prefix = ContainerSteps.Prefix(document, step);
         switch (step.Action)
         {
             case PipelineAction.Checkout:
@@ -141,10 +204,176 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
                 yaml.Append("        # Custom command from the design, not verified.\n")
                     .Append("        run: ").Append(Escape.YamlString(step.Command ?? string.Empty)).Append('\n');
                 break;
+            case PipelineAction.SecretScan:
+                yaml.Append("        run: docker run --rm --volume \"$PWD:/src:ro\" ").Append(QualifiedHosting.GitleaksImage).Append(" dir /src --redact --no-banner\n");
+                break;
+            case PipelineAction.ImageBuild:
+                yaml.Append("        run: docker build --file \"$DOCKERFILE\" --tag \"$IMAGE:$GITHUB_SHA\" .\n");
+                WriteVariables(yaml, ("DOCKERFILE", prefix + "DOCKERFILE"), ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                break;
+            case PipelineAction.ImageScan:
+                WriteRun(yaml, [SaveImage, $"docker run --rm --volume \"$RUNNER_TEMP/image.tar:/image.tar:ro\" {QualifiedHosting.OsvScannerImage} scan image --archive /image.tar"]);
+                WriteVariables(yaml, ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                break;
+            case PipelineAction.BillOfMaterials:
+                string list = $"bill-of-materials-{place}{(prefix.Length > 0 ? "-" + prefix[..^1].Replace('_', '-').ToLowerInvariant() : string.Empty)}";
+                WriteRun(yaml, [SaveImage, $"docker run --rm --volume \"$RUNNER_TEMP/image.tar:/image.tar:ro\" {QualifiedHosting.SyftImage} scan docker-archive:/image.tar --output spdx-json > \"$RUNNER_TEMP/{list}.spdx.json\""]);
+                WriteVariables(yaml, ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                yaml.Append("      - name: \"Keep the bill of materials\"\n        uses: ").Append(QualifiedHosting.UploadArtifactAction)
+                    .Append("\n        with:\n          name: ").Append(list)
+                    .Append("\n          path: ${{ runner.temp }}/").Append(list).Append(".spdx.json\n          if-no-files-found: error\n");
+                break;
+            case PipelineAction.ImagePush:
+                WriteRun(yaml, [RegistryLogin(), "docker push \"$IMAGE:$GITHUB_SHA\""]);
+                WriteVariables(yaml, ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                break;
+            case PipelineAction.DeployApp:
+                WriteDeployment(yaml, ContainerSteps.HostOf(document, step).Host!.Value, prefix, place);
+                break;
             default:
                 throw new InvalidOperationException($"Unexpected pipeline action {step.Action}.");
         }
     }
+
+    private const string SaveImage = "docker save \"$IMAGE:$GITHUB_SHA\" --output \"$RUNNER_TEMP/image.tar\"";
+
+    // The registry's address is the part of the image's name before the first slash.
+    private string RegistryLogin() => document.Design.Delivery.Target switch
+    {
+        DeliveryTarget.Azure => "az acr login --name \"${IMAGE%%.*}\"",
+        DeliveryTarget.Aws => "aws ecr get-login-password | docker login --username AWS --password-stdin \"${IMAGE%%/*}\"",
+        DeliveryTarget.Gcp => "gcloud auth configure-docker \"${IMAGE%%/*}\" --quiet",
+        _ => throw new InvalidOperationException("The registry is not known without a cloud."),
+    };
+
+    private static void WriteDeployment(StringBuilder yaml, AppHost host, string prefix, string place)
+    {
+        switch (host)
+        {
+            case AppHost.ContainerApp:
+                yaml.Append("        run: az containerapp update --name \"$SERVICE\" --resource-group \"$").Append(ResourceGroupVariable).Append("\" --image \"$IMAGE:$GITHUB_SHA\"\n");
+                WriteVariables(yaml, ("SERVICE", prefix + "SERVICE"), (ResourceGroupVariable, ResourceGroupVariable), ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                break;
+            case AppHost.CloudRunService:
+                yaml.Append("        run: gcloud run services update \"$SERVICE\" --region \"$").Append(GcpRegionVariable).Append("\" --project \"$").Append(GcpProjectVariable).Append("\" --image \"$IMAGE:$GITHUB_SHA\"\n");
+                WriteVariables(yaml, ("SERVICE", prefix + "SERVICE"), (GcpRegionVariable, GcpRegionVariable), (GcpProjectVariable, GcpProjectVariable), ("IMAGE", prefix + "IMAGE_REPOSITORY"));
+                break;
+            case AppHost.EcsService:
+                // The running task definition with only its image changed.
+                string id = "task-" + place;
+                yaml.Append("        id: ").Append(id).Append("\n        uses: ").Append(QualifiedHosting.EcsRenderAction)
+                    .Append("\n        with:\n          task-definition-family: ${{ vars.").Append(prefix).Append("TASK_FAMILY }}")
+                    .Append("\n          container-name: ${{ vars.").Append(prefix).Append("CONTAINER }}")
+                    .Append("\n          image: ${{ vars.").Append(prefix).Append("IMAGE_REPOSITORY }}:${{ github.sha }}\n")
+                    .Append("      - name: \"Update the ECS service\"\n        uses: ").Append(QualifiedHosting.EcsDeployAction)
+                    .Append("\n        with:\n          task-definition: ${{ steps.").Append(id).Append(".outputs.task-definition }}")
+                    .Append("\n          cluster: ${{ vars.").Append(EcsClusterVariable).Append(" }}")
+                    .Append("\n          service: ${{ vars.").Append(prefix).Append("SERVICE }}")
+                    .Append("\n          wait-for-service-stability: true\n");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(host));
+        }
+    }
+
+    // A step that stops the run until someone writes it. The script holds the catalog's words or a well-formed id, never the
+    // designer's text.
+    private static void WriteUnfinished(StringBuilder yaml, PipelineStep step) =>
+        yaml.Append("        run: |\n          echo \"::error::This step is not written yet: ")
+            .Append(PlanLabels.StepAction(step.Action))
+            .Append(". Replace it, or remove it.\"\n          exit 1\n");
+
+    private static void WriteVariables(StringBuilder yaml, params ReadOnlySpan<(string Name, string Variable)> variables)
+    {
+        yaml.Append("        env:\n");
+        foreach ((string name, string variable) in variables)
+        {
+            yaml.Append("          ").Append(name).Append(": ${{ vars.").Append(variable).Append(" }}\n");
+        }
+    }
+
+    private static void WriteTriggers(StringBuilder yaml, IReadOnlyList<PipelineTrigger> triggers)
+    {
+        if (triggers.Count == 0)
+        {
+            yaml.Append("on:\n  workflow_dispatch:\n");
+            return;
+        }
+
+        yaml.Append("on:\n");
+        PipelineTrigger? pushed = triggers.FirstOrDefault(t => t.Kind == PipelineTriggerKind.BranchUpdated);
+        PipelineTrigger? tagged = triggers.FirstOrDefault(t => t.Kind == PipelineTriggerKind.TagCreated);
+        if (triggers.FirstOrDefault(t => t.Kind == PipelineTriggerKind.ChangeProposed) is { } proposed)
+        {
+            yaml.Append("  pull_request:\n");
+            WritePatterns(yaml, "branches", proposed.Branches);
+        }
+
+        if (pushed is not null || tagged is not null)
+        {
+            // Both are pushes to GitHub. With only one of the two filters, the other kind does not start
+            // a run, so a filter that allows everything stands for a trigger without limits.
+            yaml.Append("  push:\n");
+            WritePatterns(yaml, "branches", pushed is null ? null : pushed.Branches ?? ["**"]);
+            WritePatterns(yaml, "tags", tagged is null ? null : tagged.Tags ?? ["**"]);
+        }
+
+        if (triggers.FirstOrDefault(t => t.Kind == PipelineTriggerKind.Schedule)?.Schedule is { } schedule)
+        {
+            yaml.Append("  schedule:\n    - cron: ").Append(Escape.YamlString(schedule)).Append('\n');
+        }
+
+        if (triggers.Any(t => t.Kind == PipelineTriggerKind.Manual))
+        {
+            yaml.Append("  workflow_dispatch:\n");
+        }
+    }
+
+    private static void WritePatterns(StringBuilder yaml, string key, IReadOnlyList<string>? patterns)
+    {
+        if (patterns is { Count: > 0 })
+        {
+            yaml.Append("    ").Append(key).Append(": [").Append(string.Join(", ", patterns.Select(Escape.YamlString))).Append("]\n");
+        }
+    }
+
+    /// <summary>The job's <c>if</c>, or null when it runs for every trigger after success.</summary>
+    private static string? Condition(PipelineStage stage, IReadOnlyList<PipelineTrigger> triggers)
+    {
+        // Without a status function GitHub adds success(), which skips a job after a failed or skipped one.
+        string? after = stage.RunWhen switch
+        {
+            StageCondition.Failure => "failure()",
+            StageCondition.Always => "!cancelled()",
+            _ => null,
+        };
+        PipelineTriggerKind[] kinds = [.. triggers.Select(t => t.Kind).Where(k => stage.RunsOn?.Contains(k) == true)];
+        string? on = stage.RunsOn is null || kinds.Length == triggers.Count ? null : kinds is [var only] ? Event(only) : string.Join(" || ", kinds.Select(k => $"({Event(k)})"));
+        // An expression that starts with an exclamation mark would be a YAML tag, so it needs its braces.
+        return (after, on is "" ? "false" : on) switch
+        {
+            (null, null) => null,
+            (null, _) => on,
+            (_, null) => $"${{{{ {after} }}}}",
+            _ => $"${{{{ {after} && ({on}) }}}}",
+        };
+    }
+
+    private static string Event(PipelineTriggerKind kind) => kind switch
+    {
+        PipelineTriggerKind.ChangeProposed => "github.event_name == 'pull_request'",
+        PipelineTriggerKind.BranchUpdated => "github.event_name == 'push' && github.ref_type == 'branch'",
+        PipelineTriggerKind.TagCreated => "github.event_name == 'push' && github.ref_type == 'tag'",
+        PipelineTriggerKind.Schedule => "github.event_name == 'schedule'",
+        PipelineTriggerKind.Manual => "github.event_name == 'workflow_dispatch'",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    // Steps for several components would otherwise look the same in the run.
+    private string StepName(PipelineStep step) =>
+        step.Name ?? PlanLabels.Step(step.Action, step.Tool) + (document.Nodes.FirstOrDefault(n => n.Id == step.NodeId) is { } node ? ": " + node.Name : string.Empty);
+
+    private static string Text(string text) => Escape.YamlString(text.Replace("${{", "$ {{", StringComparison.Ordinal));
 
     // The workflow is available only when each of these steps names its tool.
     private static PipelineTool ToolOf(PipelineStep step) => step.Tool ?? throw new InvalidOperationException($"Pipeline action {step.Action} has no build tool.");

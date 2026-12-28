@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "generated-16",
   "name": "Generated 16 ![image](https://example.test/x.png)",
   "description": "Search",

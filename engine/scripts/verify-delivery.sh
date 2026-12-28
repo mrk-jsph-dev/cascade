@@ -27,6 +27,9 @@ designs=(
   "$repo/packages/model/fixtures/readiness/gcp-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
   "$repo/packages/model/fixtures/delivery/edge-names.cascade.json"
+  "$repo/packages/model/fixtures/delivery/pipeline-azure.cascade.json"
+  "$repo/packages/model/fixtures/delivery/pipeline-aws.cascade.json"
+  "$repo/packages/model/fixtures/delivery/pipeline-gcp.cascade.json"
 )
 
 step() { printf '\n== %s\n' "$*"; }
@@ -65,6 +68,14 @@ placeholder() {
   esac
 }
 
+lint_workflow() {
+  if command -v actionlint > /dev/null; then
+    actionlint "$1/delivery.yml"
+  else
+    docker run --rm -v "$1:/repo" -w /repo rhysd/actionlint:1.7.12 delivery.yml
+  fi
+}
+
 for design in "${designs[@]}"; do
   name=$(basename "$design" .cascade.json)
   out="$work/$name"
@@ -87,17 +98,22 @@ for design in "${designs[@]}"; do
       variables+=("$variable=$(placeholder "$variable")")
     done < <(grep -o "readEnvironmentVariable('[A-Z0-9_]*')" "$infra/main.bicepparam" | sed -E "s/readEnvironmentVariable\('(.*)'\)/\1/")
     env "${variables[@]}" "$bicep" build-params "$infra/main.bicepparam" --stdout > /dev/null
-  elif [ "$name" != aws-services ] && [ "$name" != gcp-services ]; then
+  elif ! [[ "$name" =~ ^(aws-services|gcp-services|pipeline-aws|pipeline-gcp)$ ]]; then
     echo "error: $name has no infrastructure template; only the AWS and Google Cloud designs may leave it out." >&2
     exit 1
   fi
 
   step "actionlint ($name)"
-  if command -v actionlint > /dev/null; then
-    actionlint "$reference/github-workflows/delivery.yml"
-  else
-    docker run --rm -v "$reference/github-workflows:/repo" -w /repo rhysd/actionlint:1.7.12 delivery.yml
-  fi
+  lint_workflow "$reference/github-workflows"
 done
+
+# A linter that is missing or skips files would report every workflow as fine.
+step "actionlint refuses a broken workflow"
+mkdir -p "$work/broken"
+sed 's/needs: \[/needs: [no-such-job, /' "$reference/github-workflows/delivery.yml" > "$work/broken/delivery.yml"
+if lint_workflow "$work/broken" > /dev/null; then
+  echo "error: actionlint accepted a workflow that waits for a job that does not exist." >&2
+  exit 1
+fi
 
 step "delivery references verified"

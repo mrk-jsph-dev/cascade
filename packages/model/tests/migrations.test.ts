@@ -108,7 +108,7 @@ describe('migrateDocument', () => {
       { nodeId: 'n-agent', decision: { status: 'delegated' } },
     ])
     const before = structuredClone(v5)
-    const result = migrateDocument(v5)
+    const result = migrateDocument(v5, MIGRATIONS.slice(0, 6))
     expect(result).toMatchObject({ fromVersion: 5, toVersion: 6 })
     // Compared as text, because the property order has to be the schema's.
     expect(JSON.stringify(result.document)).toBe(JSON.stringify({
@@ -132,6 +132,13 @@ describe('migrateDocument', () => {
     expect(v5).toEqual(before)
     expect(migrateDocument(delivery('nonsense')).document).toMatchObject({ design: { delivery: { services: 'nonsense' } } })
     expect(migrateDocument(delivery([1])).document).toMatchObject({ design: { delivery: { services: [1] } } })
+  })
+
+  it('upgrades version 6 by changing the version number and nothing else', () => {
+    const text = readText('fixtures/full.v6.cascade.json')
+    const result = migrateDocument(JSON.parse(text))
+    expect(result).toMatchObject({ fromVersion: 6, toVersion: 7 })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(text.replace('"schemaVersion": 6,', '"schemaVersion": 7,'))
   })
 
   it('upgrades the version 5 fixture to the current one', () => {

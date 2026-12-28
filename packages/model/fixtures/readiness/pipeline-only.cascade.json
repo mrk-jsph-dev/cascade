@@ -1,0 +1,175 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 7,
+  "id": "fixture-pipeline-only",
+  "name": "Pipeline only",
+  "description": "",
+  "style": null,
+  "createdAt": "2026-12-15T09:00:00.000Z",
+  "updatedAt": "2026-12-15T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [],
+  "edges": [],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "p-pipeline",
+      "name": "Pipeline",
+      "kind": "pipeline",
+      "layout": {
+        "nodes": [],
+        "stages": [
+          {
+            "stageId": "st-build",
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "simulation": {
+    "scenarios": []
+  },
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "delegated"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "services": [],
+      "connections": [],
+      "pipeline": {
+        "customPlatform": "Our own build server",
+        "platformDecision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "triggers": [
+          {
+            "kind": "branch-updated",
+            "branches": [
+              "main"
+            ]
+          },
+          {
+            "kind": "tag-created",
+            "tags": [
+              "v*"
+            ]
+          },
+          {
+            "kind": "schedule",
+            "schedule": "0 3 * * 1"
+          }
+        ],
+        "stages": [
+          {
+            "id": "st-build",
+            "name": "Build",
+            "kind": "build",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "st-build-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-build-2",
+                "action": "other",
+                "name": "Compile the firmware"
+              },
+              {
+                "id": "st-build-3",
+                "action": "sign-artifact"
+              }
+            ]
+          },
+          {
+            "id": "st-ship",
+            "name": "Ship",
+            "kind": "custom",
+            "dependsOn": [
+              "st-build"
+            ],
+            "runsOn": [
+              "tag-created"
+            ],
+            "steps": [
+              {
+                "id": "st-ship-1",
+                "action": "run",
+                "command": "make ship"
+              }
+            ]
+          },
+          {
+            "id": "st-tell",
+            "name": "Tell the team",
+            "kind": "custom",
+            "dependsOn": [
+              "st-build"
+            ],
+            "runWhen": "failure",
+            "steps": [
+              {
+                "id": "st-tell-1",
+                "action": "notify",
+                "notes": "Only the build team."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

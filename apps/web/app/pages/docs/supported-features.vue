@@ -85,7 +85,7 @@
     <ul>
       <li>
         Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, for
-        each architecture or cloud page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
+        each architecture, cloud or pipeline page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what
         you have specified, and a design with blocking errors cannot be exported as a plan. Business
         requirements are not included; supply them separately.
       </li>
@@ -106,7 +106,7 @@
     <ul>
       <li>
         A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how
-        they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include reference files to
+        they connect. A pipeline page records the stages that build, test and deploy it, what starts them and their order. The plan package can then include reference files to
         adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
       </li>
       <li>
@@ -116,8 +116,26 @@
         what each tool expects. For anything else, add your own command as a custom step.
       </li>
       <li>
-        Both open from the project menu. New project asks whether to start with an architecture, a
-        cloud page or a template. A cloud design does not need an architecture.
+        Both are pages of a project and open from the project menu. New project asks whether to start with
+        an architecture, a cloud page, a pipeline page or a template. Neither a cloud design nor a pipeline
+        needs an architecture.
+      </li>
+      <li>
+        A project has one pipeline, of up to 30 stages with up to 20 steps each. Start empty or let Cascade suggest
+        stages from the design's languages, cloud and environments. An arrow means that a stage waits for another
+        one. You choose what starts the pipeline and, for each stage, which of those starts it runs for and
+        whether it also runs after a failure.
+      </li>
+      <li>
+        Steps come from a list of common delivery practices, each with a source, or are your own: a command or a step
+        named in your words. The workflow file can include source and build steps, unit tests, dependency, secret and image
+        scans, a software bill of materials, container images, cloud sign-in and app deployment. The list marks the steps it
+        cannot write. The plan describes them all the same, and in the workflow file they stop the run with an
+        error until you write them.
+      </li>
+      <li>
+        The app deployment step changes the image of a service that already runs on Azure Container Apps,
+        Amazon ECS on Fargate or Cloud Run. It has not been run against a cloud account.
       </li>
       <li>
         A design has one main cloud, which you can change at the top of a cloud page. Its services come from the catalog, which covers common ones
@@ -203,11 +221,11 @@
         </tr>
         <tr>
           <td>Services of other clouds, and pipelines on other platforms</td>
-          <td>The catalog covers Azure, AWS and Google Cloud only; name anything else in your own words. Pipeline supports GitHub Actions only.</td>
+          <td>The catalog covers Azure, AWS and Google Cloud only; name anything else in your own words. Another pipeline platform can be named too, but the workflow file is for GitHub Actions only.</td>
         </tr>
         <tr>
-          <td>A ready-made deploy step for AWS and Google Cloud, or for Terraform</td>
-          <td>Not available. Add your own deploy command as a custom step; the plan says when one is missing.</td>
+          <td>A workflow that runs the Terraform files, or deploys to services other than those three</td>
+          <td>The steps can be planned, but the workflow file stops at them until you write them. Your own command can be added as a custom step.</td>
         </tr>
         <tr>
           <td>Azure SQL Database and Azure Managed Redis in the Bicep template</td>

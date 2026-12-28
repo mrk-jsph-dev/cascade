@@ -140,7 +140,7 @@ public sealed partial class GeneratedDesignTests
     }
 
     // Links are relative to the linking file's folder, as Markdown viewers resolve them. The only web
-    // pages linked are the sources the provider catalog records for hosting services.
+    // pages linked are the sources the catalogs record for hosting services and pipeline practices.
     private static void AssertLinksResolve(PlanFile file, HashSet<string> paths)
     {
         int slash = file.Path.LastIndexOf('/');
@@ -148,6 +148,11 @@ public sealed partial class GeneratedDesignTests
         foreach (Match link in MarkdownLink().Matches(file.Content))
         {
             if (file.Path == "deployment.md" && CatalogSet.Embedded.Providers.Targets.Any(t => t.Mappings.Any(m => m.Source == link.Groups[1].Value) || t.Services?.Any(s => s.Source == link.Groups[1].Value) == true))
+            {
+                continue;
+            }
+
+            if (file.Path == "pipeline.md" && CatalogSet.Embedded.Pipeline.Practices.Any(p => p.Source == link.Groups[1].Value))
             {
                 continue;
             }
@@ -229,6 +234,6 @@ public sealed partial class GeneratedDesignTests
     [GeneratedRegex(@"^  ([CS]\d+)\[")]
     private static partial Regex ChartedComponent();
 
-    [GeneratedRegex(@"^(flowchart LR|  [CS]\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+|  S\d+ -->(\|""[^""`<>%]*""\|)? S\d+)$")]
+    [GeneratedRegex(@"^(flowchart LR|  [CS]\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+|  S\d+ -->(\|""[^""`<>%]*""\|)? S\d+|  stage\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  stage\d+ --> stage\d+)$")]
     private static partial Regex ChartLine();
 }

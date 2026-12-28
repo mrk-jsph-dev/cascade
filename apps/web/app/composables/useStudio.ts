@@ -1,4 +1,4 @@
-import { createBlankDocument, createId, createPage, loadDocumentSchemaValidator, timestamp, type CascadeDocument } from '@cascade/model'
+import { createBlankDocument, createId, createPage, loadDocumentSchemaValidator, timestamp, type CascadeDocument, type Page, type PageKind } from '@cascade/model'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, inject, onBeforeUnmount, provide, shallowRef, watch, type ComputedRef, type InjectionKey } from 'vue'
 import { toast } from 'vue-sonner'
@@ -27,7 +27,13 @@ export interface StudioSelection {
    */
   serviceIds?: readonly string[]
   connectionIds?: readonly string[]
+  /** Pipeline stages and the arrows between them, on a pipeline page. See `waitId` for the arrows' ids. */
+  stageIds?: readonly string[]
+  waitIds?: readonly string[]
 }
+
+/** What a new project opens with. */
+export type StartPage = Exclude<PageKind, 'planning'>
 
 export const EMPTY_SELECTION: StudioSelection = { nodeIds: [], edgeIds: [] }
 
@@ -36,6 +42,7 @@ export interface RevealRequest {
   nodeId?: string
   edgeId?: string
   serviceId?: string
+  stageId?: string
   seq: number
 }
 
@@ -45,7 +52,7 @@ export interface RevealRequest {
  * descendants (see useStudioContext). `hasOtherCopy` tells that the user already exported the open
  * document, so leaving with a failed save needs no question.
  */
-export function useStudio(projectId: string, options: { sketch?: boolean, startPage?: 'architecture' | 'cloud', compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
+export function useStudio(projectId: string, options: { sketch?: boolean, startPage?: StartPage, compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
   const versions = useVersions()
   const open = useOpenProject(projectId)
   const tier = useLayoutTier()
@@ -95,10 +102,11 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
     if (store.value) store.value.readOnly.value = !value
   })
 
-  /** A new project: an empty architecture page, or an empty cloud page when it starts with the cloud. */
+  /** A new project: an empty page of the kind it starts with. */
   function blankDocument(): CascadeDocument {
     const blank = createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
-    return options.startPage === 'cloud' ? { ...blank, pages: [createPage(createId(), 'Cloud', 'cloud')] } : blank
+    if (options.startPage === undefined || options.startPage === 'architecture') return blank
+    return { ...blank, pages: [createPage(createId(), options.startPage === 'cloud' ? 'Cloud' : 'Pipeline', options.startPage)] }
   }
 
   async function load(): Promise<void> {
@@ -257,19 +265,19 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   }
 
   /**
-   * Selects a component, connection or cloud service and asks the canvas to bring it into view. When the page
+   * Selects a component, connection, cloud service or pipeline stage and asks the canvas to bring it into view. When the page
    * shown does not show it, the first page that does is opened first (findings and overlays cover
    * the whole model, not one page).
    */
-  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string }): void {
+  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string, stageId?: string }): void {
     const current = document.value
-    if (target.serviceId) {
-      const { serviceId } = target
-      const shown = (p: { layout: { services?: ReadonlyArray<{ serviceId: string }> } }) => !!p.layout.services?.some(s => s.serviceId === serviceId)
+    const { serviceId, stageId } = target
+    if (serviceId || stageId) {
+      const shown = ({ layout }: Page) => !!(serviceId ? layout.services?.some(s => s.serviceId === serviceId) : layout.stages?.some(s => s.stageId === stageId))
       const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)
       if (other) showPage(other.id)
-      selection.value = { nodeIds: [], edgeIds: [], serviceIds: [serviceId] }
-      reveal.value = { serviceId, seq: (reveal.value?.seq ?? 0) + 1 }
+      selection.value = { nodeIds: [], edgeIds: [], ...(serviceId ? { serviceIds: [serviceId] } : { stageIds: [stageId!] }) }
+      reveal.value = { serviceId, stageId, seq: (reveal.value?.seq ?? 0) + 1 }
       return
     }
     if (current) {

@@ -9,7 +9,7 @@ namespace Cascade.Planning.Tests;
 
 /// <summary>
 /// Later schema versions changed only architecture.json in the archive of an existing design: version 5
-/// its version number, and version 6 also how hosting is written. With the earlier form of that file
+/// its version number, version 6 also how hosting is written, and version 7 only the number again. With the earlier form of that file
 /// put back, each archive has the hash it had under that version.
 /// </summary>
 public sealed class SchemaVersionArchiveTests
@@ -61,6 +61,62 @@ public sealed class SchemaVersionArchiveTests
         PlanPackage version5 = package with { Files = [.. package.Files.Select(f => f.Path == "architecture.json" ? f with { Content = Earlier(f.Content, 5) } : f)] };
 
         Assert.Equal(version5Hash, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(version5))));
+    }
+
+    // Every fixture that can be exported, with every reference file it offers.
+    [Theory]
+    [InlineData("ai-assistant", false, "d7b04ea3220c1ed389d652cf0f00df9592bf4ec87ad05c37df0b227d7b0b14e1")]
+    [InlineData("aws-services", false, "73765a2a24b256611751c4c8f6af85b185964fd57a5d2ef6ac8e7dd4d2d414d1")]
+    [InlineData("aws-services", true, "7feb66f9e8dcf79ba1ce536eb3771f6edecaf44dadec5db7fc05bfd8a1314b9a")]
+    [InlineData("cloud-azure", false, "dc7e5ed05e9022ff3fdbe514c648477a1963f4ed48e65be2d7f967f2b20cd56e")]
+    [InlineData("cloud-azure", true, "14287e71db86b075b5907c5859a0220dd275545e51fa4bc5d2d1936035eb9aa9")]
+    [InlineData("cloud-only", false, "bb57eb2ea5d3be1d4cb45a5ea5395586168f312d2ec3c91c5fdbafdf3287fb87")]
+    [InlineData("complex", false, "4ac7c93588aeb7d4626486960e711ba2bddb5cde376fff4b95219487cfc3dafd")]
+    [InlineData("configured", false, "a6c13233e4fc0110cd48069d7ca91010a34600ede233457eca2279ea4869bb3c")]
+    [InlineData("delegated-only", false, "a56601f49bff4f3bdbf10fcb7553c6f09f4a08ecb4fcd2278b4e195e80d51288")]
+    [InlineData("delivery-open", false, "f6cdee0888a13635748889c40d5572d18e4f9ec6993c04dc3f419b3bdbbe1254")]
+    [InlineData("delivery", false, "2a640f915e11ef42e5c978c3bfb378fcf905bc653f998dc7dec972435f5f1099")]
+    [InlineData("delivery", true, "f4724f2c98b8cccb3981f26817a203b6e702a2d713c0109ae32b13c3f4d0a599")]
+    [InlineData("draft-only", false, "5cedbc0a827a723aa2ef61fda24a7d49117050e401c62a1e8ce3d07b5796d89b")]
+    [InlineData("empty", false, "c2953146a079dca21389f39c87aa16425876109e0cdb0f25600399455e26018b")]
+    [InlineData("gcp-services", false, "f56ecfd7cddc4613699e879c8f380e77dcbf45d1edd6cc91e9bb1070f414c7e9")]
+    [InlineData("gcp-services", true, "8821466d6d3db9abf02bcec2776e30df017e218edb61e89678abfaa5a5e880da")]
+    [InlineData("java-services", false, "1e6e18502733fdcf12a86b15bcaf2e00f39edc36570429ad956706b174a36ce6")]
+    [InlineData("java-services", true, "e52f71fcc04b715d8f6eeab26b5ac199ac21e6f570b9218452d5504f80dbd772")]
+    [InlineData("node-services", false, "b95f371aa62e187ded1fc21102db6098cb5e8f7c0e4d48cb74670e9fee55b798")]
+    [InlineData("node-services", true, "0dc3d687d0036629ba4f61512522463ba8a2e49823579677d4c65f2243a96371")]
+    [InlineData("open-scopes", false, "ff00634ee3669eb3a8c95db49d17b83a585407994bce26f113ea7090e6f89ee7")]
+    [InlineData("python-services", false, "e16304e3c87707108a70066a3c77ad6bf9331487c9128542fc56a2d2297119dd")]
+    [InlineData("python-services", true, "35420021658107b242f74a528fe9055d1bc32eaeec71fe2ecfc29c1375414dce")]
+    [InlineData("shared-steps", false, "cc8fefdc5c325fab48236501837e500f540d07f8052ff9611c5f5ee187a8665d")]
+    [InlineData("shared-steps", true, "0906721df434bf9ee027e69a7ed2dd23067a1a9d0dec49b399fe23cf1dc34bf9")]
+    [InlineData("simple-ready", false, "b739195b0520b398d53b4781315ae979297819309c11f489c92da7d25f4144c9")]
+    [InlineData("style-null", false, "ed87056dc9e758ff4a52f8d84e82162e399f66e92b3ee9eb119302794fa2b9e2")]
+    [InlineData("edge-names", false, "06720c329522235609309f44b76fadbed0340e7761a2335cc78ebffc28d3e965")]
+    [InlineData("edge-names", true, "4efe58737e54ad98ca600a97977029f4bf6dad3bc87ad3dbecc0d2ce1913d680")]
+    [InlineData("terraform-aws", false, "f0bc6827fb05626983c990c8c85b8be6ca2a838c94d6920326a3c384b71cb878")]
+    [InlineData("terraform-aws", true, "561526eb92efe0042849212a209602b40d2ff3cb184453cad4717129e4ad676b")]
+    [InlineData("terraform-azure", false, "af9a9034b6ad06e50564734c455bd31d7d53c53b761cdd373b3fb3922d3936b9")]
+    [InlineData("terraform-azure", true, "1d065215c924e4d7c5c8a6b228cd8ef6aadfd135438f727b34d70a27b349b539")]
+    [InlineData("terraform-gcp", false, "b651b500202d9032ce1d76627c9af15471621b41f4ac281cd485493e37e94982")]
+    [InlineData("terraform-gcp", true, "7a50476f95ad9f220f98512bad0246d197b433c0d5f54faaf45ba13ee00d81c6")]
+    [InlineData("terraform-names-aws", false, "bb5835f7c59a00bbd704e8c5cf7d8a4870b320b2c2ac33720a0aa1eee276324f")]
+    [InlineData("terraform-names-aws", true, "d8c47455e44dd1cc6bc77bef334108df14ab4d38b6cf5b324198eb18a8cfb483")]
+    [InlineData("terraform-names-azure", false, "31f545dcc0f5e0cbff3b154ff01bea1301e50ed870821df477616eb5d558f747")]
+    [InlineData("terraform-names-azure", true, "8f6eeba5dd14b5e72f6d51d03e1906700a1bfe9b13690a97a308f810bc27fb63")]
+    [InlineData("terraform-names-gcp", false, "ac696b12fc5ef9a5072f3a29bef1e0b1a30676f0edb59754ed2478f209c5f51d")]
+    [InlineData("terraform-names-gcp", true, "ba7b1189db8278c965c0b46f68624d0cd01f7e6b29d5d0ea1ee82a0f62793012")]
+    [InlineData("topics", false, "2d8accff2f5e826c0b98d44627cd31e0893bc114016eb2cbf5566da7c47f872f")]
+    [InlineData("topics", true, "16fb7f714bb883aaf2692965b3f814662fee169bdc41f2d99862b64a955e50f4")]
+    public void Only_the_version_number_differs_from_the_version_6_archive(string name, bool references, string version6Hash)
+    {
+        PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load(name), new PlanOptions { IncludeInfrastructure = references, IncludePipeline = references, IncludeTerraform = references });
+        PlanFile json = Assert.Single(package.Files, f => f.Path == "architecture.json");
+        string old = json.Content.Replace("\"schemaVersion\": 7,", "\"schemaVersion\": 6,", StringComparison.Ordinal);
+        Assert.NotEqual(json.Content, old);
+        PlanPackage version6 = package with { Files = [.. package.Files.Select(f => f == json ? f with { Content = old } : f)] };
+
+        Assert.Equal(version6Hash, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(version6))));
     }
 
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

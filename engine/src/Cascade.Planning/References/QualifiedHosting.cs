@@ -37,6 +37,18 @@ internal static class QualifiedHosting
     /// <summary>OSV-Scanner's own image, by digest. Its GitHub action asks not to be used directly as a step.</summary>
     public const string OsvScannerImage = "ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612";
 
+    /// <summary>Gitleaks' own image, by digest.</summary>
+    public const string GitleaksImage = "ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f";
+
+    /// <summary>Syft's own image, by digest.</summary>
+    public const string SyftImage = "ghcr.io/anchore/syft:v1.58.0@sha256:1be4f32a53fdf0e20751603b88a26853044648089a017cc5cad7f5778a9fda03";
+
+    public const string UploadArtifactAction = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2";
+
+    public const string EcsRenderAction = "aws-actions/amazon-ecs-render-task-definition@312c0ac6c469114106a46ec75c89d84f232c0ddc # v1.9.2";
+
+    public const string EcsDeployAction = "aws-actions/amazon-ecs-deploy-task-definition@9063232df05ea8445e5f7a43715a5e9b8a5cfa9f # v2.6.5";
+
     public const string AzureLoginAction = "azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1";
 
     public const string AwsLoginAction = "aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3";

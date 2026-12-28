@@ -24,6 +24,8 @@ const props = defineProps<{
   historyReason?: string
   /** Why the cloud design cannot be opened, if it cannot. */
   cloudReason?: string
+  /** Why the pipeline cannot be opened, if it cannot. */
+  pipelineReason?: string
 }>()
 const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], cloud: [], pipeline: [], history: [] }>()
 
@@ -191,10 +193,15 @@ function onCloseAutoFocus(event: Event): void {
           >{{ props.cloudReason }}</span></span>
         </DropdownMenuItem>
         <DropdownMenuItem
+          :disabled="!!props.pipelineReason"
           data-testid="menu-pipeline"
           @select="emit('pipeline')"
         >
-          <GitBranch aria-hidden="true" /> Pipeline
+          <GitBranch aria-hidden="true" />
+          <span>Pipeline<span
+            v-if="props.pipelineReason"
+            class="block text-2xs text-text-muted"
+          >{{ props.pipelineReason }}</span></span>
         </DropdownMenuItem>
         <DropdownMenuItem
           :disabled="!!props.historyReason"
