@@ -16,6 +16,9 @@ import { EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL } from '~/utils/
  * inspected; nothing is stored, simulated or sent anywhere. Connection handles are not drawn,
  * because nothing can be connected here.
  *
+ * On a narrow canvas a connection's label is about 10 px high in a gap too small for a 24 px
+ * target, so it is text there, and the outline gives the details the inspector would.
+ *
  * Before the script runs (and without JavaScript) the static fallback illustration is shown;
  * `data-demo-ready` marks the moment the live example has taken its place.
  */
@@ -173,6 +176,18 @@ onMounted(() => {
   void document.fonts.ready.then(() => {
     fontsLoaded.value = true
   })
+})
+
+// Connections cannot be inspected on a narrow canvas, so an open one closes when the page narrows.
+// Focus on its label or in its inspector, which both go away, moves to the card it starts from.
+const inspectorPanel = useTemplateRef<HTMLElement>('inspectorPanel')
+watch(narrow, (value) => {
+  if (!value) return
+  const focused = document.activeElement as HTMLElement | null
+  const lost = inspectorPanel.value?.contains(focused) ? selectedEdge.value?.id : focused?.dataset.edgeId
+  if (selection.value?.type === 'edge') selection.value = null
+  const from = example.value.lines.find(line => line.id === lost)?.from
+  if (from) void nextTick(() => elementFor({ type: 'node', id: from })?.focus())
 })
 
 function select(next: Selection) {
@@ -432,27 +447,39 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
             <span class="truncate text-xs text-text-muted">{{ node.subtitle }}</span>
           </span>
         </button>
-        <button
+        <template
           v-for="c in connectors"
           :key="c.line.id"
-          type="button"
-          :data-edge-id="c.line.id"
-          :aria-label="lineName(c.line)"
-          :aria-pressed="selection?.id === c.line.id"
-          class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus"
-          :class="[c.line.dashed ? 'text-messaging' : 'text-mint', selection?.id === c.line.id ? 'ring-2 ring-mint' : undefined]"
-          :style="{ transform: labelTransform(c.label) }"
-          data-edge-label
-          @pointerdown.stop="pressMoved = false"
-          @click="onEdgeClick($event, c.line.id)"
         >
-          {{ narrow ? c.line.short ?? c.line.label : c.line.label }}
-        </button>
+          <span
+            v-if="narrow"
+            class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap"
+            :class="c.line.dashed ? 'text-messaging' : 'text-mint'"
+            :style="{ transform: labelTransform(c.label) }"
+            data-edge-label
+          ><span aria-hidden="true">{{ c.line.short ?? c.line.label }}</span><span class="sr-only">{{ lineName(c.line) }}</span></span>
+          <button
+            v-else
+            type="button"
+            :data-edge-id="c.line.id"
+            :aria-label="lineName(c.line)"
+            :aria-pressed="selection?.id === c.line.id"
+            class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus"
+            :class="[c.line.dashed ? 'text-messaging' : 'text-mint', selection?.id === c.line.id ? 'ring-2 ring-mint' : undefined]"
+            :style="{ transform: labelTransform(c.label) }"
+            data-edge-label
+            @pointerdown.stop="pressMoved = false"
+            @click="onEdgeClick($event, c.line.id)"
+          >
+            {{ c.line.label }}
+          </button>
+        </template>
       </div>
     </div>
 
     <section
       v-if="ready && (selectedNode || selectedEdge)"
+      ref="inspectorPanel"
       :aria-labelledby="ids.inspector"
       class="absolute inset-x-3 top-3 z-10 rounded-xl float-surface sm:inset-x-auto sm:top-4 sm:right-4 sm:w-[300px]"
       data-testid="landing-inspector"
@@ -591,7 +618,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
             <li
               v-for="line in example.lines"
               :key="line.id"
-              class="flex min-w-0 items-baseline gap-3 py-1 text-[16px] sm:text-sm"
+              class="flex min-w-0 items-baseline gap-x-3 py-1 text-[16px] max-sm:flex-wrap sm:text-sm"
             >
               <span
                 class="min-w-14 shrink-0 font-mono text-xs"
@@ -600,10 +627,17 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
               >{{ line.short ?? line.label }}</span>
               <!-- A long pair of names wraps rather than being cut off. -->
               <span
-                class="min-w-0 text-text"
+                class="min-w-0 flex-1 text-text"
                 aria-hidden="true"
               >{{ nameOf(line.from) }} → {{ nameOf(line.to) }}</span>
               <span class="sr-only">{{ lineName(line) }}</span>
+              <span
+                v-if="narrow"
+                class="w-full text-text-muted"
+              ><template
+                v-for="fact in line.facts"
+                :key="fact.label"
+              >{{ fact.label }}: {{ fact.value }}. </template>{{ line.description }}</span>
             </li>
           </ul>
         </div>
