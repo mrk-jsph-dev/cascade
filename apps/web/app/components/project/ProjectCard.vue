@@ -2,10 +2,10 @@
 import { Copy, Download, Trash2 } from '@lucide/vue'
 import { useTimeAgo } from '@vueuse/core'
 import { ARCHITECTURE_STYLES, type CascadeDocument } from '@cascade/model'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import type { ProjectRecord } from '~/persistence/db'
 import { formatBytes } from '~/persistence/quota'
-import { AREA_LABEL, recordedDesigns, type DesignArea } from '~/studio/designArea'
+import { AREA_LABEL, designAreas, recordedDesigns, type DesignArea } from '~/studio/designArea'
 import { Badge } from '~/components/ui/badge'
 import { plural } from '~/utils/designCounts'
 
@@ -28,10 +28,18 @@ const updated = useTimeAgo(() => new Date(props.project.updatedAt))
 const styleLabel = computed(() => props.project.style === null
   ? 'Style not chosen'
   : ARCHITECTURE_STYLES.find(style => style.value === props.project.style)?.label ?? props.project.style)
-const designs = computed(() => recordedDesigns(props.project))
+// A project last saved before its designs were recorded says what it holds once its document is read.
+const opened = shallowRef<CascadeDocument | null>(null)
+async function readPreview(): Promise<CascadeDocument | null> {
+  return opened.value = await props.preview()
+}
+const designs = computed(() => (props.project.designs || !opened.value ? recordedDesigns(props.project) : designAreas(opened.value)))
 /** What the project holds: its design, the name read out before the count, the count and its word. */
 const counts = computed(() => {
-  const { nodeCount, edgeCount, serviceCount = 0, stageCount = 0 } = props.project
+  const { nodeCount, edgeCount } = props.project
+  const delivery = opened.value?.design.delivery
+  const serviceCount = props.project.serviceCount ?? delivery?.services.length ?? 0
+  const stageCount = props.project.stageCount ?? delivery?.pipeline.stages.length ?? 0
   const all: Array<[area: DesignArea, name: string, count: number, word: string]> = [
     ['architecture', 'Components', nodeCount, 'component'],
     ['architecture', 'Connections', edgeCount, 'connection'],
@@ -46,7 +54,7 @@ const ACTIONS = [['Export', Download, 'export'], ['Duplicate', Copy, 'duplicate'
 <template>
   <article class="group relative grid grid-cols-[minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)_auto] lg:items-center">
     <div class="aspect-[2/1] rounded-md border border-line p-2 transition-colors group-focus-within:border-control-border group-hover:border-control-border">
-      <ArchitecturePreview :document="props.preview" />
+      <ArchitecturePreview :document="readPreview" />
     </div>
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1">

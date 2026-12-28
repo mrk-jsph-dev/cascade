@@ -79,6 +79,7 @@ lint_workflow() {
   fi
 }
 
+workflow=
 for design in "${designs[@]}"; do
   name=$(basename "$design" .cascade.json)
   out="$work/$name"
@@ -118,6 +119,10 @@ done
 
 # A linter that is missing or skips files would report every workflow as fine.
 step "actionlint refuses a broken workflow"
+if [ -z "$workflow" ]; then
+  echo "error: none of the designs has a workflow, so there is nothing to break." >&2
+  exit 1
+fi
 mkdir -p "$work/broken"
 sed 's/needs: \[/needs: [no-such-job, /' "$workflow" > "$work/broken/delivery.yml"
 if lint_workflow "$work/broken" > /dev/null; then

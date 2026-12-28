@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { importDocument, openSidebar, settleToasts } from './helpers'
+import { expectFocusKeepsCanvasInPlace, hoverCard, importDocument, openSidebar, settleToasts } from './helpers'
 
 // Semantic design editing in the Design workspace: the connection popover, technology picker,
 // project structure, quality requirements, overlays and the design review, against the static
@@ -93,11 +93,18 @@ test('a connection can be selected and its popover opened with the keyboard', as
   await expect(page.getByRole('button', { name: 'Edit connection Publish' })).toBeFocused()
 })
 
+for (const zoomSteps of [4, 8] as const) {
+  test(`focus on a card outside the view pans to it and leaves the canvas unscrolled, ${zoomSteps} zoom steps in`, async ({ page }) => {
+    await openWallet(page)
+    await expectFocusKeepsCanvasInPlace(page, node(page, 'Statement Worker'), node(page, 'Statements DB'), zoomSteps)
+  })
+}
+
 test('a drop with no allowed kind becomes a draft, whose toast passes axe, and the draft records its purpose', async ({ page }) => {
   await openWallet(page)
   const database = node(page, 'Ledger DB')
   const target = node(page, 'Statements DB')
-  await database.hover()
+  await hoverCard(database)
   // The handle is a strip on the card edge; its target extends outward, so press just outside.
   const handle = (await database.locator('.vue-flow__handle-right').boundingBox())!
   const box = (await target.boundingBox())!

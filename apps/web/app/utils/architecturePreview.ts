@@ -44,11 +44,28 @@ interface Drawing {
 
 const STAGE_TONE: Record<PipelineStage['kind'], ComponentTone> = { build: 'storage', test: 'compute', scan: 'neutral', deploy: 'messaging', custom: 'neutral' }
 
-/** A service's name without the catalog: an id such as `azure-container-apps` is told by its words. */
+/** Words of service ids that the catalog's names do not write as one capital and small letters. */
+const SERVICE_WORDS: Record<string, string> = {
+  agentcore: 'AgentCore', ai: 'AI', alb: 'ALB', api: 'API', cdn: 'CDN', cloudfront: 'CloudFront', cloudwatch: 'CloudWatch', db: 'DB', dns: 'DNS',
+  dynamodb: 'DynamoDB', ecs: 'ECS', elasticache: 'ElastiCache', functions: 'functions', id: 'ID', mq: 'MQ', opensearch: 'OpenSearch',
+  otel: 'OpenTelemetry', pool: 'pool', postgresql: 'PostgreSQL',
+  pubsub: 'Pub/Sub', rabbitmq: 'RabbitMQ', rds: 'RDS', sql: 'SQL', sqlserver: 'SQL Server', vpc: 'VPC', worker: 'worker', yarp: 'YARP',
+}
+
+/** The words of a service id without its cloud: `azure-container-apps` becomes "Container Apps". */
+export function serviceIdWords(id: string): string {
+  const words = id.replace(/^(azure|aws|gcp|google)-/, '').split('-').map(word => SERVICE_WORDS[word] ?? capitalized(word))
+  return [capitalized(words[0]!), ...words.slice(1)].join(' ')
+}
+
+function capitalized(word: string): string {
+  return word.replace(/^./, first => first.toUpperCase())
+}
+
+/** A service's name without the catalog, which only the engine has: the design's own name, else the words of its id. */
 function plainServiceName(doc: CascadeDocument, service: CloudService): string {
   return givenServiceName(doc, service) ?? service.customService
-    ?? service.mappingId?.replace(/^(azure|aws|gcp|google)-/, '').replaceAll('-', ' ').replace(/^./, first => first.toUpperCase())
-    ?? UNNAMED_SERVICE
+    ?? (service.mappingId === undefined ? UNNAMED_SERVICE : serviceIdWords(service.mappingId))
 }
 
 /** What one design draws. A service's color depends on the catalog, which only the engine has, so services share one. */

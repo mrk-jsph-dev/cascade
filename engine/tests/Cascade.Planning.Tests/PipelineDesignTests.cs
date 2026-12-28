@@ -14,10 +14,10 @@ public sealed class PipelineDesignTests
     private static readonly PlanOptions WithWorkflow = new() { IncludePipeline = true };
 
     [Theory]
-    [InlineData("pipeline-azure", "ea9477cdff3a8ee8d1e5315e6707afe23d38d28b6462fbd89eea13cc57b83adb")]
-    [InlineData("pipeline-aws", "a169194e0ecb8a691e9c9090996ef532670945e32d97978cba10c47107362c3a")]
-    [InlineData("pipeline-gcp", "62af1fa2dcfd8e8470869cc87a41b3718a96a1c9bcc904fcd9bb1d330f8314d2")]
-    [InlineData("pipeline-only", "1b91229830a4360ef122e0690eea67d65079c065e15367633854a48f637a1b11")]
+    [InlineData("pipeline-azure", "b6266b789e1d1a3be4363ded30f00a332121a370b8f49f4979fca582355cef08")]
+    [InlineData("pipeline-aws", "60e44e04c6b2a35e564eb8b13a4db2db9500e7fea018bba109008e68c9273d37")]
+    [InlineData("pipeline-gcp", "7471aa1c162eca1509353faf84ea4649290dc0d474b49a5f40934d1d3160e216")]
+    [InlineData("pipeline-only", "b5f89c53c0beb9ff7b8f2c77c9503a220bd7272bd0a9d87ac83367e371e3cce0")]
     public void The_archive_matches_its_golden_hash(string name, string expected) =>
         Assert.Equal(expected, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), WithWorkflow)))));
 
@@ -30,7 +30,7 @@ public sealed class PipelineDesignTests
         Assert.Contains("- Branch updated: main, release/\\*", text, StringComparison.Ordinal);
         Assert.Contains("- Schedule: 30 4 \\* \\* 1-5 (cron, UTC)", text, StringComparison.Ordinal);
         Assert.Contains("- Runs for: Tag created", text, StringComparison.Ordinal);
-        Assert.Contains("- Runs only when a stage before it failed", text, StringComparison.Ordinal);
+        Assert.Contains("- Runs only when a stage it waits for failed", text, StringComparison.Ordinal);
         Assert.Contains("Deploy app version, for Notification API. Note: Update the API before the gateway.", text, StringComparison.Ordinal);
         Assert.Contains("needs GitHub Enterprise", text, StringComparison.Ordinal);
         Assert.Contains("[Source](https://google.github.io/osv-scanner/usage/scan-image)", text, StringComparison.Ordinal);
@@ -39,6 +39,15 @@ public sealed class PipelineDesignTests
         Assert.Contains(">After a failure · Producti…</text>", drawing, StringComparison.Ordinal);
         Assert.Contains("stage5[\"Deploy to Production<br/>Production #183; 3 steps\"]", File(package, "architecture-diagrams.md"), StringComparison.Ordinal);
         Assert.Contains("  stage4 --> stage5\n", File(package, "architecture-diagrams.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_readme_warns_only_when_stages_share_an_environment()
+    {
+        const string Warning = "- Order between runs: more than one stage uses Production, and a run does not wait for the other stages of another run.";
+        CascadeDocument document = Fixtures.Load("pipeline-aws");
+        Assert.Contains(Warning, File(PlanPackageBuilder.Build(document, WithWorkflow), "reference/README.md"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Order between runs", File(PlanPackageBuilder.Build(Fixtures.Load("delivery"), WithWorkflow), "reference/README.md"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -329,7 +329,7 @@ internal sealed partial class PlanDocuments
 
             if (stage.RunWhen is { } condition)
             {
-                md.Bullet(condition == StageCondition.Failure ? "Runs only when a stage before it failed" : "Runs whether or not the stages before it succeeded");
+                md.Bullet(condition == StageCondition.Failure ? "Runs only when a stage it waits for failed" : "Runs whether or not the stages before it succeeded");
             }
 
             if (document.Groups.FirstOrDefault(g => g.Id == stage.GroupId) is { } group)
