@@ -159,7 +159,7 @@ internal sealed class BicepWriter
     {
         Node node = hosted.Node;
         string image = Parameter(new TemplateParameter($"{id}Image", "string", $"Container image of {node.Name}, including its registry and tag."));
-        string slug = ResourceSlug(node.Slug, ContainerAppSlugLength, _containerAppNames);
+        string slug = ResourceSlug(Slug(node), ContainerAppSlugLength, _containerAppNames);
         var text = new StringBuilder()
             .Append("// ").Append(BicepText.Comment(node.Name)).Append('\n')
             .Append("resource ").Append(id).Append(" 'Microsoft.App/containerApps@").Append(QualifiedHosting.ContainerAppsApiVersion).Append("' = {\n")
@@ -207,7 +207,7 @@ internal sealed class BicepWriter
         _resources
             .Append("// ").Append(BicepText.Comment(node.Name)).Append('\n')
             .Append("resource ").Append(id).Append(" 'Microsoft.DBforPostgreSQL/flexibleServers@").Append(QualifiedHosting.PostgreSqlApiVersion).Append("' = {\n")
-            .Append("  name: '${namePrefix}-").Append(node.Slug).Append("'\n")
+            .Append("  name: '${namePrefix}-").Append(Slug(node)).Append("'\n")
             .Append("  location: location\n")
             .Append("  sku: {\n    name: ").Append(sku).Append("\n    tier: ").Append(tier).Append("\n  }\n")
             .Append("  properties: {\n")
@@ -218,7 +218,7 @@ internal sealed class BicepWriter
             .Append("  }\n}\n\n")
             .Append("resource ").Append(Identifier(node.Slug + "-database")).Append(" 'Microsoft.DBforPostgreSQL/flexibleServers/databases@").Append(QualifiedHosting.PostgreSqlApiVersion).Append("' = {\n")
             .Append("  parent: ").Append(id).Append('\n')
-            .Append("  name: '").Append(node.Slug).Append("'\n")
+            .Append("  name: '").Append(Slug(node)).Append("'\n")
             .Append("}\n\n");
     }
 
@@ -241,7 +241,8 @@ internal sealed class BicepWriter
         // Namespace names are 6 to 50 characters: a short slug gets a suffix so the shortest prefix
         // still fits, and a long one is shortened so the longest prefix does. The padded name is the
         // one claimed, so a one-letter broker "x" and a broker whose slug is "x-bus" stay distinct.
-        string padded = NamePrefixMinLength + 1 + broker.Slug.Length < 6 ? broker.Slug + "-bus" : broker.Slug;
+        string slug = Slug(broker);
+        string padded = NamePrefixMinLength + 1 + slug.Length < 6 ? slug + "-bus" : slug;
         string name = ResourceSlug(padded, ServiceBusSlugLength, _serviceBusNames);
         _resources
             .Append("// ").Append(BicepText.Comment(broker.Name)).Append('\n')
@@ -283,7 +284,7 @@ internal sealed class BicepWriter
                     _resources
                         .Append("resource ").Append(Identifier($"{channelId}-{consumer.Slug}")).Append(" 'Microsoft.ServiceBus/namespaces/topics/subscriptions@").Append(QualifiedHosting.ServiceBusApiVersion).Append("' = {\n")
                         .Append("  parent: ").Append(channelId).Append('\n')
-                        .Append("  name: '").Append(consumer.Slug).Append("'\n")
+                        .Append("  name: '").Append(Slug(consumer)).Append("'\n")
                         .Append("  properties: {\n    maxDeliveryCount: ").Append(maxDeliveries).Append("\n  }\n")
                         .Append("}\n\n");
                 }
@@ -303,8 +304,11 @@ internal sealed class BicepWriter
         return name;
     }
 
+    // The schema's slugs come back unchanged. The CLI also takes documents that were not checked against it.
+    private static string Slug(Node node) => Names.SlugFromText(node.Slug, "component");
+
     /// <summary>A camel-case identifier from a slug-like name, unique in the template.</summary>
-    private string Identifier(string slug) => Unique(Names.Camel(Names.FromSlug(slug)));
+    private string Identifier(string slug) => Unique(BicepText.Identifier(Names.Camel(Names.FromSlug(slug))));
 
     /// <summary>
     /// <paramref name="baseName"/>, or the first free numbered variant of it. Parameters, resources and

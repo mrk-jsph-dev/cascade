@@ -48,7 +48,8 @@ describe('importDocument', () => {
   })
 
   it('rejects documents from a newer schema version', async () => {
-    await expectError(text({ ...full(), schemaVersion: 99 }), 'unsupported-version', /newer version of Cascade/)
+    await expectError(text({ ...full(), schemaVersion: 99 }), 'newer-version', /newer version of Cascade/)
+    await expectError(text({ ...full(), schemaVersion: 99.5 }), 'unsupported-version', /Unknown schema version/)
   })
 
   it('rejects unknown properties, including prototype keys', async () => {

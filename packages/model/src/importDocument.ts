@@ -12,6 +12,8 @@ export type ImportErrorCode
     | 'too-deep'
     | 'not-json'
     | 'not-cascade'
+    /** Written by a newer version of Cascade: nothing is wrong with it. */
+    | 'newer-version'
     | 'unsupported-version'
     | 'schema'
     | 'integrity'
@@ -104,7 +106,7 @@ export async function importDocument(text: string): Promise<ImportResult> {
     migrated = migrateDocument(parsed)
   }
   catch (error) {
-    if (error instanceof UnsupportedVersionError) return fail('unsupported-version', error.message)
+    if (error instanceof UnsupportedVersionError) return fail(error.newer ? 'newer-version' : 'unsupported-version', error.message)
     throw error
   }
 

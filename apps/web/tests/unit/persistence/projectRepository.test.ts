@@ -223,6 +223,22 @@ describe('ProjectRepository', () => {
     expect(backups[0]!.text).toContain('"schemaVersion":1}')
   })
 
+  it('calls a document of a newer version newer, not damaged, and offers no older revision', async () => {
+    const doc = blank()
+    await repo.create(doc)
+    await repo.checkpoint(doc.id, 'Older')
+    const text = JSON.stringify({ ...doc, schemaVersion: 99 })
+    await db.documents.update(doc.id, { text })
+
+    expect(await repo.open(doc.id)).toEqual({ status: 'newer' })
+    expect((await repo.export(doc.id)).text).toBe(text)
+    expect((await db.documents.get(doc.id))!.text).toBe(text)
+
+    // A version that never existed is damage: the older revision is offered.
+    await db.documents.update(doc.id, { text: JSON.stringify({ ...doc, schemaVersion: 'x' }) })
+    expect(await repo.open(doc.id)).toMatchObject({ status: 'damaged', error: { code: 'unsupported-version' }, recoverable: { label: 'Older' } })
+  })
+
   it('remembers the design of each generated plan, up to a limit, and keeps other versions', async () => {
     const doc = blank()
     await repo.create(doc)

@@ -106,6 +106,9 @@ internal static class ReferenceReadme
             AddContainerRows(rows, document, exporter);
         }
 
+        // Without a step that deploys the template, only the parameters file reads the template's values.
+        bool templateApart = pipeline && infrastructure && workflowParameters is null;
+        bool workflowReads = pipeline && !(templateApart && rows.Count == 0);
         foreach (TemplateParameter parameter in infrastructure ? templateParameters : workflowParameters ?? [])
         {
             rows.Add((parameter.EnvironmentVariable, parameter.Secure ? "Secret" : "Variable", $"{M.Text(parameter.Description)} Template parameter {M.Id(parameter.Name)}."));
@@ -114,8 +117,9 @@ internal static class ReferenceReadme
         if (rows.Count > 0)
         {
             md.Heading(2, "Placeholders")
-                .Paragraph(pipeline
-                    ? "Names are placeholders: rename them consistently if the repository uses others. The workflow reads each from a GitHub variable or secret of the same name; set environment-specific values on the GitHub environment."
+                .Paragraph(workflowReads
+                    ? $"Names are placeholders: rename them consistently if the repository uses others. The workflow reads each from a GitHub variable or secret of the same name{(templateApart ? ", except the template parameters" : string.Empty)}; set environment-specific values on the GitHub environment."
+                        + (templateApart ? $" This workflow does not deploy the template: {M.Id("infra/main.bicepparam")} reads the template parameters from environment variables of the same name. Set them before building or deploying with that file." : string.Empty)
                     : "Names are placeholders: rename them consistently if the repository uses others. Set each as an environment variable before building or deploying with the parameters file.")
                 .Line("| Name | Kind | What it is |")
                 .Line("|---|---|---|");

@@ -51,6 +51,17 @@ internal static class BicepText
         return builder.Append('\'').ToString();
     }
 
+    /// <summary>
+    /// <paramref name="name"/> as a Bicep identifier. A document given to the CLI is not checked against
+    /// the schema, so the slugs and channel names behind it can hold anything: every character an
+    /// identifier cannot have is left out, and a name that starts with none of its letters gets one.
+    /// </summary>
+    public static string Identifier(string name)
+    {
+        string kept = string.Concat(name.Where(char.IsAsciiLetterOrDigit));
+        return kept.Length > 0 && char.IsAsciiLetter(kept[0]) ? kept : "x" + kept;
+    }
+
     /// <summary>A comment line's text: control characters and Unicode line breaks become spaces.</summary>
     public static string Comment(string value) => Escape.CommentLine(value);
 

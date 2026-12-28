@@ -26,12 +26,13 @@ node apps/web/scripts/notices.mjs     # needs the .NET wasm-tools workload for t
 - A newer Cascade opens every project file, backup and stored project an older version wrote. Files
   from an older schema version are migrated when they are opened.
 - An older Cascade refuses a file with a newer schema version and says to update; it never opens
-  part of one.
+  part of one. From 1.5.1 it also says so for a stored project, and does not call it damaged.
 - The schema allows no unknown properties or values, so once a schema version has been deployed it
   is frozen. Any new field, component kind or enum value, even an optional one, needs a new
   `schemaVersion`, a migration in `packages/model/src/migrations.ts` and a fixture of the previous
   version in `packages/model/fixtures/`.
-- Schema version 5 was first deployed with Cascade 1.0.0 and is frozen. Versions 6 and 7 came with later releases.
+- Schema version 5 was first deployed with Cascade 1.0.0 and is frozen. Version 6 was
+  added in 1.1.0 and version 7 in 1.3.0.
 
 ## Adding a component kind
 

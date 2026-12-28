@@ -68,4 +68,24 @@ public sealed class CloudAndPipelineTemplateTests
 
         Assert.Equal(unwritten, workflow.Split("This step is not written yet").Length - 1);
     }
+
+    /// <summary>The guide names what the workflow reads, so each of those names has to be in the workflow, and no other.</summary>
+    [Theory]
+    [InlineData("build-and-deploy-container")]
+    [InlineData("tagged-release")]
+    public void The_guide_says_which_values_the_workflow_does_not_read(string name)
+    {
+        PlanPackage package = PlanPackageBuilder.Build(Load(name), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true });
+        string guide = Content(package, "reference/README.md");
+        string workflow = Content(package, ReferenceArtifacts.WorkflowPath);
+        string parameters = Content(package, "reference/infra/main.bicepparam");
+        (string Name, bool Template)[] values = [.. guide.Split('\n')
+            .Where(line => line.EndsWith('|') && (line.Contains("| Variable |", StringComparison.Ordinal) || line.Contains("| Secret |", StringComparison.Ordinal)))
+            .Select(line => (line.Split('`')[1], line.Contains("Template parameter", StringComparison.Ordinal)))];
+
+        Assert.Contains(values, v => v.Template);
+        Assert.Contains("of the same name, except the template parameters;", guide, StringComparison.Ordinal);
+        Assert.All(values, v => Assert.Equal(!v.Template, workflow.Contains($"vars.{v.Name} ", StringComparison.Ordinal) || workflow.Contains($"secrets.{v.Name} ", StringComparison.Ordinal)));
+        Assert.All(values.Where(v => v.Template), v => Assert.Contains($"'{v.Name}'", parameters, StringComparison.Ordinal));
+    }
 }
