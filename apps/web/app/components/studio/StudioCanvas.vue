@@ -26,6 +26,7 @@ import { technologyUnavailableReason, type SelectionAction } from '~/studio/acti
 import { findNode, layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
 import { areaOfPage } from '~/studio/areaReview'
 import { revealOffset, type PaneInsets } from '~/studio/reveal'
+import { undoBrowserScroll } from '~/studio/browserScroll'
 import { routePoints, targetBox, type TargetBox } from '~/studio/arrowRouting'
 import { useCatalog, useChoiceLabels } from '~/composables/useCatalog'
 import { ANNOTATION_NODE_PREFIX, arrowBox, GROUP_NODE_PREFIX, RENAME_GROUP, isComponentNodeId, type CanvasAnnotations, type CanvasState, type FlowEdge, type FlowNode } from '~/studio/projection'
@@ -1609,6 +1610,7 @@ defineExpose({ add, arm, armed, placeArmed, openSearch, startRename, renameGroup
     class="studio-canvas relative size-full overflow-hidden"
     :data-tool="canvasTool"
     @keydown="onEdgeKeydown"
+    @scroll.capture="undoBrowserScroll($event, flow, chromeInsets())"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"

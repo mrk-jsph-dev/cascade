@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
+import { expectFocusKeepsCanvasInPlace } from './helpers'
 
 // Simulation Lab flows against the static build, with the real engine in its worker.
 //
@@ -255,3 +256,15 @@ test('the zoom buttons reach the level they show, one whole step at a time', asy
     await expect(level).toHaveText(`${percent}%`)
   }
 })
+
+for (const zoomSteps of [4, 8] as const) {
+  test(`focus on a component outside the view leaves the simulation canvas unscrolled, ${zoomSteps} zoom steps in`, async ({ page }) => {
+    await page.goto('/templates')
+    await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
+    await expect(page).toHaveURL(/\/design$/)
+    await page.goto(page.url().replace(/design$/, 'simulate'))
+    const component = (name: string) => page.locator('.vue-flow__node-arch', { hasText: name })
+    await expect(component('Statements DB')).toBeVisible()
+    await expectFocusKeepsCanvasInPlace(page, component('Statement Worker'), component('Statements DB'), zoomSteps)
+  })
+}

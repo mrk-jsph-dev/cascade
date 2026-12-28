@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { openLibrary, openSidebar, showView, viewOption } from './helpers'
+import { hoverCard, openLibrary, openSidebar, showView, viewOption } from './helpers'
 
 // Design studio flows against the static build, with the real engine validating in its worker.
 // Components are selected through the Outline view, which lists every component as a button
@@ -194,7 +194,7 @@ test('a reversed connection drawn on the canvas is flipped with a message, and d
   const database = page.locator('.vue-flow__node-arch').filter({ hasText: 'Orders DB' })
   const service = page.locator('.vue-flow__node-arch').filter({ hasText: 'Inventory Service' })
   const drawFromDatabase = async () => {
-    await database.hover()
+    await hoverCard(database)
     // The handle is a strip on the card edge; its target extends outward, so press just outside.
     const handle = await database.locator('.vue-flow__handle-right').boundingBox()
     const target = await service.boundingBox()

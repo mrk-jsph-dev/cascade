@@ -174,6 +174,11 @@ internal static class ReferenceReadme
             }
 
             md.Bullet($"Approvals: GitHub applies a manual approval through the environment's protection rules (repository settings), not through the workflow file.{(PipelineDesignUse.InUse(document) ? " Required reviewers in a private repository need GitHub Enterprise; on the Free, Pro and Team plans they work in public repositories only." : string.Empty)}");
+            if (EnvironmentsWithSeveralStages(document) is { Length: > 0 } environments)
+            {
+                md.Bullet($"Order between runs: more than one stage uses {string.Join(", ", environments)}, and a run does not wait for the other stages of another run. A release can therefore deploy while an earlier one is still being checked or rolled back. Start a release only when the last one has finished.");
+            }
+
             if (signsIn)
             {
                 md.Bullet("The federated credential that lets the workflow sign in to Azure with OpenID Connect.");
@@ -194,6 +199,13 @@ internal static class ReferenceReadme
 
         return md.ToString();
     }
+
+    // A workflow with triggers gives each stage its own concurrency group, and one without has none. A group that
+    // several stages share is no remedy: a newer job replaces the one that waits in it, which could be the rollback.
+    private static string[] EnvironmentsWithSeveralStages(CascadeDocument document) =>
+        [.. document.Design.Delivery.Environments
+            .Where(e => document.Design.Delivery.Pipeline.Stages.Count(s => s.EnvironmentId == e.Id) > 1)
+            .Select(e => M.Text(e.Name))];
 
     // What the cloud design records and the template does not describe.
     private static void WriteLeftOut(M md, CascadeDocument document)
