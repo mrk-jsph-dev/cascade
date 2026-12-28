@@ -1,6 +1,7 @@
 // IndexedDB schema (Dexie). Each project has one current document and a bounded history of
 // revisions; run records and their data chunks are kept per project so deleting a project
 // removes everything it owns in one transaction.
+import type { DesignArea } from '~/studio/designArea'
 import Dexie, { type EntityTable } from 'dexie'
 import type { ArchitectureStyle } from '@cascade/model'
 import type { SimulationSummary } from '~/engine/protocol'
@@ -26,6 +27,8 @@ export interface ProjectRecord {
   serviceCount?: number
   /** Pipeline stages in the design, in the same way. */
   stageCount?: number
+  /** The designs the project holds; absent on projects last saved before it was recorded. */
+  designs?: DesignArea[]
   /**
    * Saves since the project was last exported or included in a backup (absent: none), and when
    * the first of them happened. They drive the backup reminder; a project that was just created,

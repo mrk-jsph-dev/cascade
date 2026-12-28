@@ -17,8 +17,8 @@ async function openWithBrokenDownloads(page: Page): Promise<() => Promise<void>>
 
 test('a dialog that cannot be downloaded says so, and can be closed and retried', async ({ page }) => {
   const restore = await openWithBrokenDownloads(page)
-  const opener = page.getByRole('button', { name: 'Generate plan', exact: true })
-  const failure = page.getByRole('dialog', { name: 'Generate plan did not load' })
+  const opener = page.getByRole('button', { name: /^Generate \w+ plan$/ })
+  const failure = page.getByRole('dialog', { name: 'The plan dialog did not load' })
 
   await opener.click()
   await expect(failure.getByRole('alert')).toContainText('Check your connection, then try again.')
@@ -32,14 +32,14 @@ test('a dialog that cannot be downloaded says so, and can be closed and retried'
 
   await restore()
   await failure.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('dialog', { name: 'Generate plan package' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /^Generate \w+ plan$/ })).toBeVisible()
   await expect(failure).toBeHidden()
 })
 
 test('after a failed retry, Reload saves the project and recovers', async ({ page }) => {
   const restore = await openWithBrokenDownloads(page)
-  await page.getByRole('button', { name: 'Generate plan', exact: true }).click()
-  const failure = page.getByRole('dialog', { name: 'Generate plan did not load' })
+  await page.getByRole('button', { name: /^Generate \w+ plan$/ }).click()
+  const failure = page.getByRole('dialog', { name: 'The plan dialog did not load' })
   await expect(failure.getByRole('button', { name: 'Reload page' })).toBeHidden()
   await failure.getByRole('button', { name: 'Try again' }).click()
   await expect(failure.getByRole('alert')).toContainText('It still did not load.')
@@ -48,8 +48,8 @@ test('after a failed retry, Reload saves the project and recovers', async ({ pag
   await failure.getByRole('button', { name: 'Reload page' }).click()
   await expect(failure).toBeHidden()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
-  await page.getByRole('button', { name: 'Generate plan', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Generate plan package' })).toBeVisible()
+  await page.getByRole('button', { name: /^Generate \w+ plan$/ }).click()
+  await expect(page.getByRole('dialog', { name: /^Generate \w+ plan$/ })).toBeVisible()
 })
 
 test('a popover and the shortcut list say when they cannot be downloaded, and load on a retry', async ({ page }) => {

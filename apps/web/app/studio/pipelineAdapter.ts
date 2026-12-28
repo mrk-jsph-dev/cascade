@@ -12,7 +12,7 @@ import {
 import { STAGE_KIND_LABEL } from './deliveryLabels'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 import { findPractice, findStage, STAGE_COLOR, STAGE_ICON, stageSubtitle } from './pipelineStages'
-import { carry, edgeHandles, nodeStatus, projectNodes, type ArchFlowNode, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
+import { carry, edgeHandles, nodeStatus, projectNodes, summarizeIssues, type ArchFlowNode, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
 import { waitId } from './selectionState'
 
 /**
@@ -39,30 +39,15 @@ function parse(value: string): StageChoice | undefined {
 
 const isStep = (choice: StageChoice | undefined): choice is StepChoice => choice !== undefined && !('stage' in choice)
 
-/** The findings about each stage, which name it by its place in the design. */
-function stageIssues(input: ProjectionInput): Map<number, { errors: number, warnings: number }> {
-  const found = new Map<number, { errors: number, warnings: number }>()
-  for (const { severity, target } of input.issues) {
-    const index = /^\/design\/delivery\/pipeline\/stages\/(\d+)(?:\/|$)/.exec(target.path)?.[1]
-    if (index === undefined || severity === 'info') continue
-    const entry = found.get(Number(index)) ?? { errors: 0, warnings: 0 }
-    if (severity === 'error') entry.errors++
-    else entry.warnings++
-    found.set(Number(index), entry)
-  }
-  return found
-}
-
 function projectStages(input: ProjectionInput): FlowNode[] {
   const { doc, editable } = input
-  const issues = stageIssues(input)
+  const { stages: issues } = summarizeIssues(input.issues)
   const { stages } = doc.design.delivery.pipeline
   return (layoutOf(doc, input.pageId).stages ?? []).flatMap(({ stageId, x, y }) => {
-    const index = stages.findIndex(s => s.id === stageId)
-    const stage = stages[index]
+    const stage = stages.find(s => s.id === stageId)
     if (!stage) return []
     const subtitle = stageSubtitle(doc, stage)
-    const status = nodeStatus(issues.get(index), input.validated)
+    const status = nodeStatus(issues.get(stageId), input.validated)
     return [carry<ArchFlowNode>({
       id: stageId,
       type: 'arch',

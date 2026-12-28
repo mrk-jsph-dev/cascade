@@ -52,15 +52,15 @@ public sealed class TerraformPackageTests
 
     // Pinned like the other references; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("terraform-aws", "b1e68919219da743f0bf4e64c1ae8e337985218264608312f06439e05d58f098")]
-    [InlineData("terraform-gcp", "45ff55902af9c2dab6b26ac7bbf6cc771ca0759c6d1ddc95c3c5f36e3882d6b8")]
+    [InlineData("terraform-aws", "be0d37c312d15d6891c1bc9d9af0a72c75b05b7b68ebe0eb20b5dcbada785730")]
+    [InlineData("terraform-gcp", "9fc0e8edf085c7b320c1c7a6d4c8d93a1bf2a1e48ca22fdc0d3dd501a746c5fa")]
     [InlineData("terraform-azure", "8db96a827db1f1631c419358d4e762d1e0813ff9e353f7bf0083a4b240de7a87")]
-    [InlineData("terraform-names-aws", "813fb169f8cbba610b7ec7637ca8c6cb98899893664ae1dc5b90f2f7f750c466")]
-    [InlineData("terraform-names-gcp", "3ffe9a846288063a0832862a423f9803a380d03c8cca7222f64730d646ff227a")]
+    [InlineData("terraform-names-aws", "38e6ae28899f90103782812d394583a7b4327f200bd4f4fa0727fe5e65535d45")]
+    [InlineData("terraform-names-gcp", "50df15da0f4c9fd1627cb42a72da721816ffb679f6748abaeea3f5f0bba9e14b")]
     [InlineData("terraform-names-azure", "0740307649c57f65eb3c2f129a25be9146700ba0aa6ebefedec9dce336b1935e")]
-    [InlineData("aws-services", "19a46df070b94a2ca2076c0362970e502b57051256d0b36d095f9b5e1c4532f7")]
-    [InlineData("gcp-services", "42f4ad44281476b1f5346bc4bb4c3db0b8d259d3d72d8ed1de328b65256139ca")]
-    [InlineData("cloud-azure", "a1cdcda284e73f10151817430d2b1b1c60181466c3171b0e8e76649ce7846e57")]
+    [InlineData("aws-services", "26960449cfeddb4ec9f39642210e8947229d15bb281e2958182941192a24e057")]
+    [InlineData("gcp-services", "826c10a9c8e2521838473a12cc204b0e4121283243749932551cdc384073d8fb")]
+    [InlineData("cloud-azure", "b9e9fbc596127e42f22d0fee55585911d9a7b4873a73d8f637b394a937e72d5b")]
     public void The_archive_with_terraform_files_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), All));

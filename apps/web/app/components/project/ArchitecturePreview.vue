@@ -3,11 +3,13 @@ import type { CascadeDocument } from '@cascade/model'
 import { useIntersectionObserver } from '@vueuse/core'
 import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
+import { designAreas, type DesignArea } from '~/studio/designArea'
+import { plural } from '~/utils/designCounts'
 import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
 
 /**
- * Static, non-interactive drawing of a document's components and connections at their saved
- * positions: one SVG, never a live canvas, so a list of many projects stays light. It is drawn
+ * Static, non-interactive drawing of one design of a document, its cards and connections at their
+ * saved positions: one SVG, never a live canvas, so a list of many projects stays light. It is drawn
  * only once it scrolls into view. Exposed to assistive technology as one image whose name
  * summarizes the content; names are drawn as SVG text nodes, never as markup.
  */
@@ -16,6 +18,8 @@ const props = withDefaults(defineProps<{
   document: CascadeDocument | (() => Promise<CascadeDocument | null>)
   /** Draw component names; long names are shortened so a thumbnail stays legible. */
   labels?: boolean
+  /** The design to draw; by default the project's first. */
+  area?: DesignArea
 }>(), { labels: true })
 
 const loaded = shallowRef<CascadeDocument | null>(typeof props.document === 'function' ? null : props.document)
@@ -36,12 +40,14 @@ const { stop } = useIntersectionObserver(root, ([entry]) => {
   }
 }, { rootMargin: '200px' })
 
-const geometry = computed(() => (loaded.value ? previewGeometry(loaded.value) : null))
+const geometry = computed(() => (loaded.value ? previewGeometry(loaded.value, props.area) : null))
 const arrowId = `${useId()}-arrow`
 const description = computed(() => {
-  if (!loaded.value) return 'Architecture diagram'
-  const { nodes, edges } = loaded.value
-  return `Architecture diagram: ${nodes.length} component${nodes.length === 1 ? '' : 's'}, ${edges.length} connection${edges.length === 1 ? '' : 's'}`
+  if (!loaded.value || !geometry.value) return 'Diagram'
+  const { nodes, edges } = geometry.value
+  const area = props.area ?? designAreas(loaded.value)[0]!
+  const [title, card, line] = { architecture: ['Architecture', 'component', 'connection'], cloud: ['Cloud', 'service', 'connection'], pipeline: ['Pipeline', 'stage', 'arrow'] }[area] as [string, string, string]
+  return `${title} diagram: ${plural(nodes.length, card)}, ${plural(edges.length, line)}`
 })
 // About eight bold characters fit the label area of a node box at this font size.
 const short = (name: string) => (name.length > 8 ? `${name.slice(0, 7)}…` : name)

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, GitBranch, History, Link, Pencil } from '@lucide/vue'
-import { nextTick, ref, useId, useTemplateRef } from 'vue'
+import { Blocks, Check, ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, GitBranch, History, Link, Pencil } from '@lucide/vue'
+import { nextTick, ref, useId, useTemplateRef, type Component } from 'vue'
 import NewProjectItems from '~/components/project/NewProjectItems.vue'
 import { Button } from '~/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
+import { AREA_LABEL, type DesignArea } from '~/studio/designArea'
 import { displayName } from '~/studio/fieldRules'
 
 /**
@@ -22,12 +23,12 @@ const props = defineProps<{
   copyReason?: string
   /** Why Version history is unavailable, if it is. */
   historyReason?: string
-  /** Why the cloud design cannot be opened, if it cannot. */
-  cloudReason?: string
-  /** Why the pipeline cannot be opened, if it cannot. */
-  pipelineReason?: string
+  /** The designs a project can hold: whether this one has each, which is on screen, and why one cannot be opened. */
+  designs: ReadonlyArray<{ area: DesignArea, added: boolean, shown: boolean, reason?: string }>
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], cloud: [], pipeline: [], history: [] }>()
+const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], design: [area: DesignArea], history: [] }>()
+
+const DESIGN_ICON: Record<DesignArea, Component> = { architecture: Blocks, cloud: Cloud, pipeline: GitBranch }
 
 const hintId = useId()
 const errorId = useId()
@@ -161,6 +162,9 @@ function onCloseAutoFocus(event: Event): void {
         class="w-64"
         @close-auto-focus="onCloseAutoFocus"
       >
+        <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
+          This project
+        </DropdownMenuLabel>
         <DropdownMenuItem
           :disabled="!!props.renameReason"
           @select="renamePending = true"
@@ -182,28 +186,6 @@ function onCloseAutoFocus(event: Event): void {
           >{{ props.copyReason }}</span></span>
         </DropdownMenuItem>
         <DropdownMenuItem
-          :disabled="!!props.cloudReason"
-          data-testid="menu-cloud"
-          @select="emit('cloud')"
-        >
-          <Cloud aria-hidden="true" />
-          <span>Cloud design<span
-            v-if="props.cloudReason"
-            class="block text-2xs text-text-muted"
-          >{{ props.cloudReason }}</span></span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          :disabled="!!props.pipelineReason"
-          data-testid="menu-pipeline"
-          @select="emit('pipeline')"
-        >
-          <GitBranch aria-hidden="true" />
-          <span>Pipeline<span
-            v-if="props.pipelineReason"
-            class="block text-2xs text-text-muted"
-          >{{ props.pipelineReason }}</span></span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
           :disabled="!!props.historyReason"
           @select="emit('history')"
         >
@@ -220,6 +202,34 @@ function onCloseAutoFocus(event: Event): void {
           <Download aria-hidden="true" /> Export project
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
+            Designs in this project
+          </DropdownMenuLabel>
+          <DropdownMenuItem
+            v-for="design in props.designs"
+            :key="design.area"
+            :disabled="!!design.reason"
+            :aria-current="design.shown ? 'page' : undefined"
+            :data-testid="`menu-${design.area}`"
+            @select="emit('design', design.area)"
+          >
+            <component
+              :is="DESIGN_ICON[design.area]"
+              aria-hidden="true"
+            />
+            <span class="min-w-0 flex-1">{{ design.added ? AREA_LABEL[design.area] : `Add ${AREA_LABEL[design.area].toLowerCase()}` }}<span
+              v-if="design.reason"
+              class="block text-2xs text-text-muted"
+            >{{ design.reason }}</span></span>
+            <Check
+              v-if="design.shown"
+              class="ml-auto text-mint"
+              aria-hidden="true"
+            />
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           v-if="props.copyReason"
           disabled
@@ -234,6 +244,9 @@ function onCloseAutoFocus(event: Event): void {
           <NewProjectItems compact />
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
+          App
+        </DropdownMenuLabel>
         <DropdownMenuItem @select="emit('projects')">
           <FolderOpen aria-hidden="true" /> Local projects
         </DropdownMenuItem>

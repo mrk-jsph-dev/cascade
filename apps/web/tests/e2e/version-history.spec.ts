@@ -255,7 +255,7 @@ test('versions can be compared and restored offline', async ({ page, context }) 
   })
   // Reloading under the service worker lets it keep the engine's files, which it caches on first use.
   await page.reload()
-  await page.getByRole('button', { name: /^Design review/ }).click()
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
   await context.setOffline(true)
   await page.reload()

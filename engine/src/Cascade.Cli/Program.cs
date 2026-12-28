@@ -18,7 +18,7 @@ using Cascade.Validation;
 //   cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]
 //   cascade validate <document.cascade.json> [--fail-on error|warning]
 //   cascade simulate <document.cascade.json> [--scenario ID] [--events N]
-//   cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]
+//   cascade plan <document.cascade.json> --out <dir|file.zip> [--design all|architecture|cloud|pipeline] [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]
 //   cascade compare <before.cascade.json> <after.cascade.json>
 //   cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]
 //   cascade rules [--out file.json]
@@ -121,14 +121,14 @@ static int SimulateDocument(string path, CliOptions options)
     return 0;
 }
 
-// Writes the technical and non-functional plan package; prints its root, file count, size and SHA-256.
+// Writes the plan package of the project, or of the design --design names; prints its root, file count, size and SHA-256.
 // The archive bytes equal the browser engine's for the same document. With --since it is a change plan:
 // the same package plus what changed since that earlier design.
 static int PlanDocument(string path, CliOptions options)
 {
     string output = options.GetString("--out") ?? throw new UsageException("--out is required");
     CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(path));
-    PlanOptions include = PlanOptionsFrom(options.GetString("--include"));
+    PlanOptions include = PlanOptionsFrom(options.GetString("--include")) with { Design = DesignFrom(options.GetString("--design")) };
     PlanPackage package = options.GetString("--since") is { } earlier
         ? PlanPackageBuilder.BuildChange(CascadeDocumentSerializer.Deserialize(File.ReadAllBytes(earlier)), document, include)
         : PlanPackageBuilder.Build(document, include);
@@ -185,6 +185,16 @@ static int PageImagesOf(string path, CliOptions options)
     return 0;
 }
 
+// "--design cloud" asks for the plan of that design only; "all", the default, for the whole project.
+static DesignArea? DesignFrom(string? design) => design switch
+{
+    null or "all" => null,
+    "architecture" => DesignArea.Architecture,
+    "cloud" => DesignArea.Cloud,
+    "pipeline" => DesignArea.Pipeline,
+    _ => throw new UsageException($"--design takes all, architecture, cloud or pipeline, got '{design}'"),
+};
+
 // "--include infrastructure,pipeline,terraform" asks for the optional reference artifacts; each is included only
 // when it is available for the design, exactly as in the browser's export dialog.
 static PlanOptions PlanOptionsFrom(string? include)
@@ -228,7 +238,7 @@ static int Usage()
         "usage: cascade bench-sim [--seed N] [--rate R] [--events N] [--duration-s S]\n" +
         "       cascade validate <document.cascade.json> [--fail-on error|warning]\n" +
         "       cascade simulate <document.cascade.json> [--scenario ID] [--events N]\n" +
-        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]\n" +
+        "       cascade plan <document.cascade.json> --out <dir|file.zip> [--design all|architecture|cloud|pipeline] [--include infrastructure,pipeline,terraform] [--since <earlier.cascade.json>]\n" +
         "       cascade compare <before.cascade.json> <after.cascade.json>\n" +
         "       cascade images <document.cascade.json> --out <file.svg|file.zip> [--page ID]\n" +
         "       cascade rules [--out file.json]");

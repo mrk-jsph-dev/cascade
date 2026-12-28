@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fitCanvas, fromMore, importDocument, openCloud, openPipeline, openSidebar, settleToasts, showView, tools } from './helpers'
+import { card, chooseCloud, fitCanvas, fromMore, importDocument, openCloud, openPipeline, openSidebar, settleToasts, showView, tools, unfold } from './helpers'
 
 // The pipeline page: designing stages, their steps, order and triggers on their own or from an
 // architecture, against the static build with the real engine.
@@ -82,6 +82,7 @@ test.describe('starting with the pipeline', () => {
     const details = await openSidebar(page, 'Details')
     await details.getByRole('combobox', { name: 'Platform' }).click()
     await page.getByRole('option', { name: 'GitHub Actions', exact: true }).click()
+    await unfold(page, 'What starts it')
     await details.locator('[data-trigger="change-proposed"] input').first().check()
     await details.locator('[data-trigger="branch-updated"] input').first().check()
     const branches = details.getByRole('textbox', { name: 'Branches', exact: true })
@@ -101,7 +102,7 @@ test.describe('starting with the pipeline', () => {
     await expect(details.getByRole('checkbox', { name: 'Branch updated' })).toBeDisabled()
     await details.getByRole('combobox', { name: 'Condition' }).click()
     await page.getByRole('option', { name: 'Always, even after a failure' }).click()
-    await expect(card(page, 'Deploy')).toContainText('Always · Development · 1 step')
+    await expect(card(page, 'Deploy')).toContainText('Always · Development · 2 steps')
 
     // With a stage selected, what is chosen in Add becomes its step.
     await choose(page, 'custom command')
@@ -115,7 +116,7 @@ test.describe('starting with the pipeline', () => {
     await details.getByTestId('add-step').click()
     await page.getByRole('combobox', { name: 'Search steps' }).fill('Call the service desk')
     await page.keyboard.press('Enter')
-    await expect(details.locator('[data-step="other"]')).toContainText('Call the service desk')
+    await expect(details.locator('[data-step="other"]').last()).toContainText('Call the service desk')
     await expectAccessible(page)
 
     const { path, doc } = await exported(page)
@@ -128,9 +129,9 @@ test.describe('starting with the pipeline', () => {
 
     // The browser and the CLI write the same archive, workflow included.
     await page.getByTestId('generate-plan').click()
-    const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+    const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
     await expect(plan.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
-    const files = plan.getByRole('list', { name: 'Technical plan' })
+    const files = plan.getByRole('list', { name: 'Files in the ZIP' })
     await expect(files).toContainText('pipeline.md')
     await expect(files).toContainText('pipeline.svg')
     await plan.getByRole('checkbox', { name: 'Pipeline workflow' }).check()
@@ -259,6 +260,7 @@ test('an approval is set on the environment, and a stage without one is told why
   await choose(page, 'manual approval')
   const details = await openSidebar(page, 'Details')
   await details.getByRole('button', { name: 'Whole pipeline' }).click()
+  await unfold(page, 'Environments')
   await expect(details.getByRole('combobox', { name: 'Deploys' }).first()).toHaveText('Manual approval')
   await expect(details.getByText(/GitHub asks for an approval only when/)).toBeVisible()
 })
@@ -287,11 +289,11 @@ test('another platform is recorded in own words, and no file is offered for it',
   await openPipeline(page)
   const details = await openSidebar(page, 'Details')
   await details.getByRole('combobox', { name: 'Platform' }).click()
-  await page.getByRole('option', { name: 'Other', exact: true }).click()
+  await page.getByRole('option', { name: 'Other, in your own words', exact: true }).click()
   await details.getByRole('textbox', { name: 'Platform name' }).fill('Our build server')
   await details.getByRole('textbox', { name: 'Platform name' }).press('Enter')
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
   await expect(plan.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
   await expect(plan.getByRole('checkbox', { name: 'Pipeline workflow' })).toBeDisabled()
 })
@@ -377,9 +379,11 @@ test('the cloud page and the pipeline page share the environments', async ({ pag
   await importDocument(page, read('delivery'))
   await openCloud(page)
   const details = await openSidebar(page, 'Details')
-  await details.getByLabel('Name').first().fill('Sandbox')
+  await unfold(page, 'Environments')
+  await details.getByLabel('Name', { exact: true }).first().fill('Sandbox')
   await details.getByRole('button', { name: 'Open pipeline' }).click()
   await expect(details.getByText('What starts it')).toBeVisible()
+  await unfold(page, 'Environments')
   await expect(details.getByLabel('Name', { exact: true }).first()).toHaveValue('Sandbox')
   await expect(card(page, 'Deploy to Development')).toContainText('Sandbox')
 })

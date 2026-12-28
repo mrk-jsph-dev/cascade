@@ -14,7 +14,7 @@ const REPO = resolve(import.meta.dirname, '../../../..')
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const FILE_NAME = 'digital-wallet-technical-and-non-functional-plan.zip'
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Generate plan package' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
 
 async function openWallet(page: Page, width = 1440): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
@@ -74,7 +74,7 @@ test('the browser plan archive matches the native CLI byte for byte and the dial
     await expect(dialog(page).getByRole('checkbox', { name })).toBeDisabled()
   }
   await expect(dialog(page).getByText('No account or API key required')).toBeVisible()
-  const listed = await dialog(page).getByRole('list', { name: 'Technical plan' }).getByRole('listitem').allTextContents()
+  const listed = await dialog(page).getByRole('list', { name: 'Files in the ZIP' }).getByRole('listitem').allTextContents()
   expect(listed.slice(0, 3)).toEqual(['README.md', 'PLAN-PROMPT.md', 'technical-design.md'])
   expect(listed).toContain('architecture.json')
   await expectAccessible(page, '[role="dialog"]')
@@ -102,9 +102,9 @@ test('the browser plan archive matches the native CLI byte for byte and the dial
 
 test('Design review opens the export, and Cancel returns focus to it', async ({ page }) => {
   await openWallet(page)
-  await page.getByRole('button', { name: /^Design review/ }).first().click()
-  const review = page.getByRole('complementary', { name: 'Design review' })
-  const button = review.getByRole('button', { name: 'Generate plan' })
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).first().click()
+  const review = page.getByRole('complementary', { name: /^(Architecture|Cloud|Pipeline) review$/ })
+  const button = review.getByRole('button', { name: /^Generate \w+ plan$/ })
   await expect(button).toBeEnabled()
   await button.click()
   await expect(dialog(page).getByTestId('plan-file-name')).toHaveText(FILE_NAME, { timeout: 60_000 })
@@ -136,7 +136,7 @@ test('a contradiction blocks the package, explains why, and still exports the de
 
   await page.getByTestId('generate-plan').click()
   const blocked = dialog(page).getByRole('alert')
-  await expect(blocked).toContainText('You can still export the design itself as architecture.json.', { timeout: 60_000 })
+  await expect(blocked).toContainText('You can still export the project itself as architecture.json.', { timeout: 60_000 })
   await expect(dialog(page).getByTestId('plan-readiness')).toContainText('Blocked')
   const generate = dialog(page).getByRole('button', { name: 'Generate ZIP' })
   await expect(generate).toBeDisabled()

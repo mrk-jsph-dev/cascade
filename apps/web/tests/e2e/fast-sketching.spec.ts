@@ -164,10 +164,10 @@ test.describe('tool keys and selection', () => {
     await blank(page)
     await page.keyboard.press('?')
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-    for (const text of ['Place a Service', 'Place a Cache', 'Pan tool', 'Select all components', 'Connect: picker with a selection, Connect mode without']) {
+    for (const text of ['Place a Service', 'Place a Cache', 'Pan tool', 'Select everything on the page', 'Connect: picker with a selection, Connect mode without']) {
       await expect(sheet).toContainText(text)
     }
-    await expect(sheet.getByTestId('canvas-gestures')).toContainText('A drag on empty canvas selects a box of components; it does not pan.')
+    await expect(sheet.getByTestId('canvas-gestures')).toContainText('A drag on empty canvas selects the cards in a box; it does not pan.')
   })
 })
 

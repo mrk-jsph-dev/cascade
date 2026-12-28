@@ -117,6 +117,23 @@ internal static class ArchitectureSvg
         return text;
     }
 
+    /// <summary>The text on one line, or on two broken between words, the second cut to fit.</summary>
+    private static (string First, string? Second) Wrap(string text, double fontSize, double width)
+    {
+        if (TextLength(text, fontSize) <= width)
+        {
+            return (text, null);
+        }
+
+        int end = -1;
+        for (int space = text.IndexOf(' ', StringComparison.Ordinal); space > 0 && TextLength(text[..space], fontSize) <= width; space = text.IndexOf(' ', space + 1))
+        {
+            end = space;
+        }
+
+        return end < 0 ? (Fit(text, fontSize, width), null) : (text[..end], Fit(text[(end + 1)..].TrimStart(), fontSize, width));
+    }
+
     private static double TextLength(string text, double fontSize) => text.EnumerateRunes().Sum(LetterWidth) * fontSize;
 
     // In units of the font size.
@@ -144,25 +161,30 @@ internal static class ArchitectureSvg
         AppendCard(svg, node.Name, Subtitle(document, node), DiagramIcons.Of(node), node.Color ?? DefaultColor(node), node.Style, x, y);
 
     private static void AppendCard(StringBuilder svg, CascadeDocument document, CloudService service, int x, int y) =>
-        AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), CloudDesign.Color(service), null, x, y);
+        AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), CloudDesign.Color(service), null, x, y, twoLines: true);
 
     private static void AppendCard(StringBuilder svg, CascadeDocument document, PipelineStage stage, int x, int y) =>
-        AppendCard(svg, stage.Name, StageCard.Subtitle(document, stage), DiagramIcons.OfStage(stage.Kind), StageCard.Color(stage.Kind), null, x, y);
+        AppendCard(svg, stage.Name, StageCard.Subtitle(document, stage), DiagramIcons.OfStage(stage.Kind), StageCard.Color(stage.Kind), null, x, y, twoLines: true);
 
-    private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, int x, int y)
+    private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, int x, int y, bool twoLines = false)
     {
         (string stroke, string fill) = Palette(color);
         int nameSize = FontPx(label?.FontSize, 14);
         double nameLine = label?.FontSize is null ? 20 : nameSize * 1.25;
-        double top = y + ((BoxHeight - nameLine - 16) / 2);
+        (string first, string? second) = twoLines ? Wrap(name, nameSize, TextWidth) : (Fit(name, nameSize, TextWidth), null);
+        // A name on two lines is set tighter, so that it and the second line fit the card.
+        nameLine = second is null ? nameLine : 18;
+        double nameHeight = second is null ? nameLine : nameLine * 2;
+        double top = y + ((BoxHeight - nameHeight - 16) / 2);
+        string nameText = second is null ? Xml(first) : Invariant($"{Xml(first)} <tspan x=\"{x + TextX}\" dy=\"{nameLine:0.##}\">{Xml(second)}</tspan>");
 
         // The card's soft shadow, as an offset shape: filters are not drawn by every viewer.
         svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y + 2}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"{Ink}\" fill-opacity=\"0.07\"/>\n"));
         svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\"/>\n"));
         svg.Append(Invariant($"  <rect x=\"{x + TileInset}\" y=\"{y + ((BoxHeight - TileSize) / 2)}\" width=\"{TileSize}\" height=\"{TileSize}\" rx=\"6\" fill=\"{fill}\"/>\n"));
         svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + 10} {y + 26}) scale(0.8333)\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{icon}</g>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{Xml(Fit(name, nameSize, TextWidth))}</text>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameLine + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(subtitle, 12, TextWidth))}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{nameText}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameHeight + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(subtitle, 12, TextWidth))}</text>\n"));
     }
 
     // A card's second line, as the canvas shows it: the technology chosen for a described component,

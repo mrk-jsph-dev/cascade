@@ -115,8 +115,8 @@ test('an imported misfit stays, is named as one, and is reported in Design revie
   await importDocument(page, doc)
   const panel = await openTechnology(page, 'Notification API')
   await expect(row(panel, 'data-access')).toContainText('EF Core (for another language)')
-  await page.getByRole('button', { name: /^Design review/ }).first().click()
-  await expect(page.getByRole('complementary', { name: 'Design review' })).toContainText('EF Core is for .NET, but Notification API uses Node.js.', { timeout: 60_000 })
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).first().click()
+  await expect(page.getByRole('complementary', { name: /^(Architecture|Cloud|Pipeline) review$/ })).toContainText('EF Core is for .NET, but Notification API uses Node.js.', { timeout: 60_000 })
 })
 
 test('stored hosting that does not fit stays selected and named, and a long unknown one stays inside the panel', async ({ page }, info) => {

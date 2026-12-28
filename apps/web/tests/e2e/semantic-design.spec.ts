@@ -49,7 +49,7 @@ async function openInspectorFor(page: Page, name: string, surface: 'complementar
 
 test('one sidebar holds Details, Review and Quality; the review badge sits in the bottom right', async ({ page }) => {
   await openWallet(page)
-  await expect(page.getByTestId('canvas-status')).toHaveText(/^\s*Design review/)
+  await expect(page.getByTestId('canvas-status')).toHaveText(/^\s*Architecture review/)
   await openSidebar(page, 'Details')
   expect(await page.getByRole('tablist', { name: 'Sidebar' }).getByRole('tab').allTextContents()).toEqual([
     'Details', expect.stringMatching(/^Review/), 'Quality',
@@ -287,14 +287,14 @@ test('the design review lists open decisions that focus their target and keeps p
   await page.keyboard.press('Escape')
   await expect(node(page, 'Fraud Screening')).not.toHaveClass(/selected/)
 
-  await page.getByRole('button', { name: /^Design review/ }).click()
-  const review = page.getByRole('region', { name: 'Design review' })
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
+  const review = page.getByRole('region', { name: /^(Architecture|Cloud|Pipeline) review$/ })
   await expect(review.getByText(/^\d+ open decisions?$/)).toBeVisible()
   await expect(page.getByTestId('canvas-hint')).toHaveText(/open decisions?: choose one in the sidebar\.$/)
   await expect(node(page, 'Fraud Screening').locator('[data-tone="open"]')).toHaveText('Hosting · undecided')
-  const generate = review.getByRole('button', { name: 'Generate plan' })
+  const generate = review.getByRole('button', { name: /^Generate \w+ plan$/ })
   await expect(generate).toBeEnabled()
-  await expect(review.getByTestId('review-readiness')).toContainText('not production validation')
+  await expect(review.getByTestId('review-readiness')).toContainText('Nothing was tested in a running system.')
   await expectAccessible(page, '#design-details')
 
   await review.getByRole('button', { name: /Hosting · Fraud Screening/ }).click()

@@ -3,10 +3,11 @@
 import { ARCHITECTURE_STYLES, type CascadeDocument, type CloudService, type Decision, type Delivery } from '@cascade/model'
 import type { ValidationIssue } from '~/engine/protocol'
 import { blocksPlan } from '~/validation/issueRules'
+import { designAreas, type DesignArea } from './designArea'
 import { CAPABILITY_LABEL, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
 
 /**
- * contradiction: the model has blocking errors. conceptual-draft: no components and no cloud services yet, or some
+ * contradiction: the model has blocking errors. conceptual-draft: nothing drawn yet, or some
  * connections have no chosen meaning. configured: every connection has a kind, but decisions are
  * open. planning-ready: nothing is open; delegated decisions do not count as open, because the
  * coding agent settles them while planning.
@@ -78,7 +79,11 @@ function serviceTitle(service: CloudService, names: ReadonlyMap<string, string>)
   return service.name ?? (service.nodeIds.map(id => names.get(id) ?? id).join(', ') || service.customService || service.mappingId || 'not chosen')
 }
 
-export function assessReadiness(doc: CascadeDocument, issues: readonly ValidationIssue[]): Readiness {
+/**
+ * How ready one design of `doc` is, or the whole project without `area`. Decisions and errors of the
+ * other designs do not count.
+ */
+export function assessReadiness(doc: CascadeDocument, issues: readonly ValidationIssue[], area?: DesignArea): Readiness {
   const open: OpenItem[] = []
   const names = new Map(doc.nodes.map(node => [node.id, node.name]))
   let delegated = 0
@@ -88,54 +93,70 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
     if (state) open.push({ ...item, state })
   }
 
-  const styleLabel = doc.style === null ? 'Architecture style' : `Architecture style: ${ARCHITECTURE_STYLES.find(s => s.value === doc.style)?.label ?? doc.style}`
-  visit(doc.design.system.styleDecision, { key: 'style', label: styleLabel })
-
+  const areas = area ? [area] : designAreas(doc)
   let drafts = 0
-  for (const edge of doc.edges) {
-    if (edge.kind !== 'draft') continue
-    drafts++
-    const ends = `${names.get(edge.source.nodeId) ?? edge.source.nodeId} → ${names.get(edge.target.nodeId) ?? edge.target.nodeId}`
-    open.push({ key: `edge:${edge.id}`, label: `Draft connection ${ends}`, state: 'draft', target: { edgeId: edge.id } })
+  if (areas.includes('architecture')) {
+    const styleLabel = doc.style === null ? 'Architecture style' : `Architecture style: ${ARCHITECTURE_STYLES.find(s => s.value === doc.style)?.label ?? doc.style}`
+    visit(doc.design.system.styleDecision, { key: 'style', label: styleLabel })
+
+    for (const edge of doc.edges) {
+      if (edge.kind !== 'draft') continue
+      drafts++
+      const ends = `${names.get(edge.source.nodeId) ?? edge.source.nodeId} → ${names.get(edge.target.nodeId) ?? edge.target.nodeId}`
+      open.push({ key: `edge:${edge.id}`, label: `Draft connection ${ends}`, state: 'draft', target: { edgeId: edge.id } })
+    }
+
+    for (const app of doc.design.applications) {
+      const nodeId = app.nodeIds.length === 1 ? app.nodeIds[0] : undefined
+      visit(app.organizationDecision, { key: `app:${app.id}`, label: `Code organization of ${app.name}`, ...(nodeId ? { target: { nodeId } } : {}) })
+    }
+    const scoped = (scope: Parameters<typeof scopeTarget>[0]) => {
+      const target = scopeTarget(scope)
+      return { where: scopeName(doc, scope), ...(target ? { target } : {}) }
+    }
+    for (const item of doc.design.technologies) {
+      const { where, ...target } = scoped(item.scope)
+      visit(item.decision, { key: `technology:${item.id}`, label: `${CAPABILITY_LABEL[item.capability]} · ${where}`, ...target })
+    }
+    for (const item of doc.design.patterns) {
+      const { where, ...target } = scoped(item.scope)
+      visit(item.decision, { key: `pattern:${item.id}`, label: `${PATTERN_LABEL[item.pattern]} · ${where}`, ...target })
+    }
+    for (const item of doc.design.qualityRequirements) {
+      const { where, ...target } = scoped(item.scope)
+      visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
+    }
   }
 
-  for (const app of doc.design.applications) {
-    const nodeId = app.nodeIds.length === 1 ? app.nodeIds[0] : undefined
-    visit(app.organizationDecision, { key: `app:${app.id}`, label: `Code organization of ${app.name}`, ...(nodeId ? { target: { nodeId } } : {}) })
-  }
-  const scoped = (scope: Parameters<typeof scopeTarget>[0]) => {
-    const target = scopeTarget(scope)
-    return { where: scopeName(doc, scope), ...(target ? { target } : {}) }
-  }
-  for (const item of doc.design.technologies) {
-    const { where, ...target } = scoped(item.scope)
-    visit(item.decision, { key: `technology:${item.id}`, label: `${CAPABILITY_LABEL[item.capability]} · ${where}`, ...target })
-  }
-  for (const item of doc.design.patterns) {
-    const { where, ...target } = scoped(item.scope)
-    visit(item.decision, { key: `pattern:${item.id}`, label: `${PATTERN_LABEL[item.pattern]} · ${where}`, ...target })
-  }
-  for (const item of doc.design.qualityRequirements) {
-    const { where, ...target } = scoped(item.scope)
-    visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
-  }
-
-  const delivery = doc.design.delivery
-  if (deliveryInUse(delivery)) {
-    visit(delivery.targetDecision, { key: 'delivery:target', label: 'Deployment target' })
+  const { delivery } = doc.design
+  const whole = area === undefined && deliveryInUse(delivery)
+  if (whole || area === 'cloud') {
+    // A pipeline on its own has no cloud to decide on.
+    if (areas.includes('cloud') || areas.includes('architecture')) visit(delivery.targetDecision, { key: 'delivery:target', label: area === 'cloud' ? 'Cloud' : 'Deployment target' })
     for (const service of delivery.services) {
       const [nodeId, ...others] = service.nodeIds
-      visit(service.decision, nodeId !== undefined && others.length === 0
-        ? { key: `hosting:${service.id}`, label: `Hosting · ${names.get(nodeId) ?? nodeId}`, target: { nodeId } }
-        : { key: `hosting:${service.id}`, label: `Cloud service · ${serviceTitle(service, names)}`, target: { serviceId: service.id } })
+      const onlyNode = nodeId !== undefined && others.length === 0 ? nodeId : undefined
+      const target = onlyNode === undefined || area === 'cloud' ? { serviceId: service.id } : { nodeId: onlyNode }
+      visit(service.decision, onlyNode === undefined
+        ? { key: `hosting:${service.id}`, label: `Cloud service · ${serviceTitle(service, names)}`, target }
+        : { key: `hosting:${service.id}`, label: area === 'cloud' ? `Service · ${serviceTitle(service, names)}` : `Hosting · ${names.get(onlyNode) ?? onlyNode}`, target })
     }
+  }
+  // Likewise, a cloud on its own has no pipeline to decide on.
+  if ((whole && (areas.includes('pipeline') || areas.includes('architecture'))) || area === 'pipeline') {
     visit(delivery.pipeline.platformDecision, { key: 'delivery:pipeline', label: 'Pipeline platform' })
   }
 
-  const contradictions = issues.filter(blocksPlan).length
+  const contradictions = issues.filter(issue => blocksPlan(issue) && (!area || issue.area === area)).length
+  const started = {
+    architecture: doc.nodes.length > 0,
+    cloud: delivery.services.length > 0,
+    pipeline: delivery.pipeline.stages.length > 0,
+  }
+  const begun = area ? started[area] : Object.values(started).some(Boolean)
   const level: ReadinessLevel = contradictions > 0
     ? 'contradiction'
-    : (doc.nodes.length === 0 && delivery.services.length === 0) || drafts > 0
+    : !begun || drafts > 0
         ? 'conceptual-draft'
         : open.length > 0 ? 'configured' : 'planning-ready'
   return { level, open, delegated, contradictions }

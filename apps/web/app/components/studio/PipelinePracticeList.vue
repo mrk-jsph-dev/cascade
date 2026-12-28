@@ -4,7 +4,8 @@ import { PencilLine } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { usePipelineDesign } from '~/composables/usePipelineDesign'
 import { ownWords } from '~/studio/cardText'
-import { STAGE_KIND_LABEL } from '~/studio/deliveryLabels'
+import { pipelineLanguages } from '~/studio/deliveryCommands'
+import { STAGE_KIND_LABEL, TOOL_ACTIONS } from '~/studio/deliveryLabels'
 import { PIPELINE_DRAG_TYPE, pipelineValue, STEP_DRAG_TYPE } from '~/studio/pipelineAdapter'
 import type { StageChoice } from '~/studio/pipelineCommands'
 import { findStage, practiceGlyph, STAGE_ICON, stageSubtitle } from '~/studio/pipelineStages'
@@ -27,6 +28,9 @@ const props = defineProps<{
 const emit = defineEmits<{ choose: [value: string], chooseExisting: [stageId: string], close: [], ready: [] }>()
 const { studio, doc, catalog, catalogFailed, catalogReason, cloud, editReason, exported } = usePipelineDesign()
 const query = ref('')
+
+/** Steps that only a .NET project uses; the steps that take a tool are for the other languages. */
+const DOTNET_ONLY = new Set(['setup-dotnet', 'dotnet-build', 'dotnet-test', 'dependency-audit'])
 
 const STAGE_DETAIL: Record<PipelineStage['kind'], string> = {
   build: 'Gets the code and builds it.',
@@ -62,9 +66,17 @@ const options = computed<CardChoice[]>(() => {
       .map(stage => ({ key: `stage-${stage}`, ...draggable({ stage }), label: STAGE_KIND_LABEL[stage], detail: STAGE_DETAIL[stage], icon: STAGE_ICON[stage] })))
   }
   const targets = catalog.value?.providers.targets ?? []
-  for (const group of catalog.value?.pipeline.groups ?? []) {
+  // The design's own languages first: a step of another one is seldom what is looked for.
+  const languages = pipelineLanguages(doc.value, catalog.value)
+  const later = (id: string) => (DOTNET_ONLY.has(id) ? !languages.includes('dotnet') : TOOL_ACTIONS.has(id) && languages.length > 0 && languages.every(l => l === 'dotnet'))
+  const kind = props.into ? findStage(doc.value, props.into)?.kind : undefined
+  const inGroup = (id: string) => catalog.value!.pipeline.practices.some(p => p.group === id && p.stageKind === kind)
+  // For a chosen stage, the groups with steps for its kind come first.
+  const groups = [...catalog.value?.pipeline.groups ?? []].sort((a, b) => Number(inGroup(b.id)) - Number(inGroup(a.id)))
+  for (const group of groups) {
     section(group.label, catalog.value!.pipeline.practices
       .filter(p => p.group === group.id && stepFits(p.id, cloud.value, targets))
+      .sort((a, b) => Number(later(a.id)) - Number(later(b.id)))
       .map(p => ({
         key: p.id,
         ...draggable({ practice: p.id }),

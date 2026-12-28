@@ -132,6 +132,15 @@ public static class PlanLabels
         _ => throw new ArgumentOutOfRangeException(nameof(edge)),
     };
 
+    /// <summary>One of the designs of a project.</summary>
+    public static string Area(DesignArea area) => area switch
+    {
+        DesignArea.Architecture => "Architecture",
+        DesignArea.Cloud => "Cloud",
+        DesignArea.Pipeline => "Pipeline",
+        _ => throw new ArgumentOutOfRangeException(nameof(area)),
+    };
+
     /// <summary>Deployment target.</summary>
     public static string Target(DeliveryTarget target) => target switch
     {

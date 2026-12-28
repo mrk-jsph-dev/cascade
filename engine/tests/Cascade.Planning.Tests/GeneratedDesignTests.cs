@@ -44,7 +44,18 @@ public sealed partial class GeneratedDesignTests
     public void The_design_exports_a_complete_consistent_package_or_is_refused_with_a_reason(string path)
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(Root, path)));
-        PlanPackage package = PlanPackageBuilder.Build(document);
+        AssertCompleteOrRefused(document, null);
+        foreach (DesignArea area in DesignAreas.Of(document))
+        {
+            AssertCompleteOrRefused(document, area);
+        }
+    }
+
+    private static void AssertCompleteOrRefused(CascadeDocument document, DesignArea? design)
+    {
+        CascadeDocument original = document;
+        var options = new PlanOptions { Design = design };
+        PlanPackage package = PlanPackageBuilder.Build(document, options);
         if (!package.Readiness.Exportable)
         {
             Assert.Empty(package.Files);
@@ -55,7 +66,9 @@ public sealed partial class GeneratedDesignTests
 
         var paths = package.Files.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
         Assert.Equal(package.Files.Count, paths.Count);
-        foreach (string required in new[] { "README.md", "PLAN-PROMPT.md", "technical-design.md", "architecture.json", "AGENTS-SNIPPET.md" })
+        bool architecture = package.Design is null ? DesignAreas.Of(document).Contains(DesignArea.Architecture) : package.Design == DesignArea.Architecture;
+        string data = architecture ? "architecture.json" : "design.json";
+        foreach (string required in (string[])["README.md", "PLAN-PROMPT.md", data, "AGENTS-SNIPPET.md", .. architecture ? ["technical-design.md"] : Array.Empty<string>()])
         {
             Assert.Contains(required, paths);
         }
@@ -77,16 +90,22 @@ public sealed partial class GeneratedDesignTests
 
         // The canonical copy is the document without its visual-only parts (annotations and saved
         // viewports), and the README counts the open decisions it lists.
-        CascadeDocument copy = CascadeDocumentSerializer.Deserialize(package.Files.Single(f => f.Path == "architecture.json").Content);
+        CascadeDocument copy = CascadeDocumentSerializer.Deserialize(package.Files.Single(f => f.Path == data).Content);
+        Assert.DoesNotContain(ArchitectureValidator.Validate(copy).Issues, i => i is { Severity: IssueSeverity.Error, Scope: RuleScope.Model });
+        if (package.Design is { } only)
+        {
+            Assert.Equal([only], DesignAreas.Of(copy));
+        }
+
+        document = package.Design is null ? document : copy;
         Assert.Equal(document.Nodes.Select(n => n.Id), copy.Nodes.Select(n => n.Id));
         Assert.Equal(document.Edges.Select(e => e.Id), copy.Edges.Select(e => e.Id));
         Assert.Equal(document.Design.Decisions.Count, copy.Design.Decisions.Count);
         Assert.All(copy.Pages, p => Assert.Empty(p.Annotations));
         Assert.Contains($"| Open decisions | {package.Readiness.Design.Open.Count}", package.Files.Single(f => f.Path == "README.md").Content, StringComparison.Ordinal);
         AssertTargetsFollowDecisions(document, package);
-
         AssertEveryComponentIsCharted(document, package, paths);
-        Assert.Equal(PlanPackageBuilder.CreateArchive(package), PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(document)));
+        Assert.Equal(PlanPackageBuilder.CreateArchive(package), PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(original, options)));
     }
 
     [Theory]
@@ -147,7 +166,7 @@ public sealed partial class GeneratedDesignTests
         string folder = slash < 0 ? string.Empty : file.Path[..(slash + 1)];
         foreach (Match link in MarkdownLink().Matches(file.Content))
         {
-            if (file.Path == "deployment.md" && CatalogSet.Embedded.Providers.Targets.Any(t => t.Mappings.Any(m => m.Source == link.Groups[1].Value) || t.Services?.Any(s => s.Source == link.Groups[1].Value) == true))
+            if (file.Path is "deployment.md" or "cloud-design.md" && CatalogSet.Embedded.Providers.Targets.Any(t => t.Mappings.Any(m => m.Source == link.Groups[1].Value) || t.Services?.Any(s => s.Source == link.Groups[1].Value) == true))
             {
                 continue;
             }
@@ -197,13 +216,15 @@ public sealed partial class GeneratedDesignTests
     // components and connections match the page it draws.
     private static void AssertEveryComponentIsCharted(CascadeDocument document, PlanPackage package, HashSet<string> paths)
     {
-        if (!paths.Contains("architecture-diagrams.md"))
+        bool architecture = paths.Contains("architecture.json");
+        string chartFile = architecture ? "architecture-diagrams.md" : "diagrams.md";
+        if (!paths.Contains(chartFile))
         {
             Assert.DoesNotContain(paths, p => p.EndsWith(".svg", StringComparison.Ordinal));
             return;
         }
 
-        string text = package.Files.Single(f => f.Path == "architecture-diagrams.md").Content;
+        string text = package.Files.Single(f => f.Path == chartFile).Content;
         var charted = new HashSet<string>(StringComparer.Ordinal);
         int charts = 0;
         foreach (Match chart in MermaidBlock().Matches(text))
@@ -221,7 +242,7 @@ public sealed partial class GeneratedDesignTests
 
         Assert.Equal(paths.Count(p => p.EndsWith(".svg", StringComparison.Ordinal)), charts);
         IEnumerable<string> services = document.Pages.Any(p => p.Kind == PageKind.Cloud) ? document.Design.Delivery.Services.Select((_, i) => $"S{i + 1}") : [];
-        Assert.Equal(document.Nodes.Select((_, i) => $"C{i + 1}").Concat(services).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
+        Assert.Equal((architecture ? document.Nodes.Select((_, i) => $"C{i + 1}") : []).Concat(services).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
     }
 
     // A link is an unescaped "](" ; designer text arrives escaped as "\](".

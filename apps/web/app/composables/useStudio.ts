@@ -269,9 +269,18 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
    * shown does not show it, the first page that does is opened first (findings and overlays cover
    * the whole model, not one page).
    */
-  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string, stageId?: string }): void {
+  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string, stageId?: string, cloudConnectionId?: string }): void {
     const current = document.value
-    const { serviceId, stageId } = target
+    const { serviceId, stageId, cloudConnectionId } = target
+    const connection = cloudConnectionId ? current?.design.delivery.connections.find(c => c.id === cloudConnectionId) : undefined
+    if (connection) {
+      const shown = ({ layout }: Page) => [connection.from, connection.to].every(id => layout.services?.some(s => s.serviceId === id))
+      const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)
+      if (other) showPage(other.id)
+      selection.value = { nodeIds: [], edgeIds: [], connectionIds: [connection.id] }
+      reveal.value = { serviceId: connection.from, seq: (reveal.value?.seq ?? 0) + 1 }
+      return
+    }
     if (serviceId || stageId) {
       const shown = ({ layout }: Page) => !!(serviceId ? layout.services?.some(s => s.serviceId === serviceId) : layout.stages?.some(s => s.stageId === stageId))
       const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)

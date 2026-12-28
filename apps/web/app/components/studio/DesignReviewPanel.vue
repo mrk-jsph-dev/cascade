@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { ChevronRight, CircleCheck, Cable, Download, Info, ListChecks, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, Cable, ChevronRight, CircleCheck, CircleDashed, Download, Info, ListChecks, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
+import { areaIssues, countProblems, GENERATE_LABEL, REVIEW_TITLE } from '~/studio/areaReview'
+import { AREA_LABEL, designAreas, type DesignArea } from '~/studio/designArea'
+import { READINESS_NOTE, reviewChecks, type CheckState } from '~/studio/designReview'
 import { currentIssues } from '~/studio/projection'
 import { READINESS_LABEL, type OpenItem, type Readiness } from '~/studio/readiness'
 
 /**
- * The design review: open decisions that keep the design from being planning-ready, a summary of
- * the supported checks, and the detailed validation list. Model readiness is shown here; the
- * readiness of an exported plan package and of optional reference artifacts is assessed at export.
+ * The review of one design of the project: the open decisions that keep it from being
+ * planning-ready, a summary of the checks that apply to it, and the issues found. Model readiness is
+ * shown here; the readiness of an exported plan package and of optional reference files is assessed
+ * at export.
  */
-const props = defineProps<{ readiness: Readiness }>()
-const emit = defineEmits<{ close: [], showContracts: [], showTarget: [], generatePlan: [event: MouseEvent] }>()
+const props = defineProps<{ readiness: Readiness, area: DesignArea }>()
+const emit = defineEmits<{ close: [], showContracts: [], showTarget: [], showOverview: [], openDesign: [area: DesignArea], generatePlan: [event: MouseEvent] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
@@ -22,53 +26,40 @@ const STATE_TEXT: Record<OpenItem['state'], string> = {
   draft: 'Choose what this connection means',
 }
 
-const issues = computed(() => currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
-const checked = computed(() => studio.validation.validated.value === doc.value)
-
-interface CheckGroup {
-  key: string
-  title: string
-  summary: string
-  ok: boolean
+const CHECK_ICON: Record<CheckState, { icon: typeof CircleCheck, tone: string }> = {
+  ok: { icon: CircleCheck, tone: 'text-mint' },
+  open: { icon: TriangleAlert, tone: 'text-decision' },
+  none: { icon: CircleDashed, tone: 'text-text-muted' },
 }
 
-const groups = computed<CheckGroup[]>(() => {
-  const drafts = doc.value.edges.filter(e => e.kind === 'draft').length
-  const edgeIssues = issues.value.filter(i => i.target.edgeId && i.severity !== 'info').length
-  const practice = issues.value.filter(i => i.scope === 'practice' && i.severity !== 'info').length
-  const technologies = doc.value.design.technologies
-  const chosen = technologies.filter(t => t.decision.status === 'confirmed').length
-  const pending = !checked.value ? 'Checking…' : undefined
-  return [
-    {
-      key: 'connections',
-      title: 'Architecture connections',
-      summary: pending ?? (edgeIssues + drafts === 0
-        ? 'Supported relationship types'
-        : [edgeIssues ? `${edgeIssues} with issues` : '', drafts ? `${drafts} draft${drafts === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')),
-      ok: !pending && edgeIssues + drafts === 0,
-    },
-    {
-      key: 'stack',
-      title: 'Technical stack',
-      summary: pending ?? (practice > 0
-        ? `${practice} practice finding${practice === 1 ? '' : 's'}`
-        : technologies.length === 0 ? 'No technologies chosen yet' : `${chosen} of ${technologies.length} chosen · no modeled conflict detected`),
-      ok: !pending && practice === 0,
-    },
-  ]
-})
+const all = computed(() => currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
+const checked = computed(() => studio.validation.validated.value === doc.value)
+const checks = computed(() => reviewChecks(doc.value, areaIssues(doc.value, all.value, props.area), props.area)
+  .map(check => (checked.value ? check : { ...check, summary: 'Checking…', state: 'none' as const })))
+
+/** The project's other designs. Opening one without a page adds its page, which a read-only tab cannot do. */
+const others = computed(() => (checked.value ? designAreas(doc.value) : []).filter(area => area !== props.area).map(area => ({
+  area,
+  issues: countProblems(areaIssues(doc.value, all.value, area)),
+  opens: studio.editable.value || doc.value.pages.some(page => page.kind === area),
+})))
+const issueText = (count: number) => (count === 0 ? 'no issues' : `${count} issue${count === 1 ? '' : 's'}`)
+
+/** The cloud and the platform are chosen in the Details panel, which shows them when nothing is selected. */
+const opens = (item: OpenItem) => !!item.target || item.key.startsWith('delivery:')
 
 function focus(item: OpenItem): void {
-  if (!item.target) return
-  studio.focus(item.target)
-  emit('showTarget')
+  if (item.target) {
+    studio.focus(item.target)
+    emit('showTarget')
+  }
+  else if (opens(item)) emit('showOverview')
 }
 </script>
 
 <template>
   <SidePanel
-    title="Design review"
+    :title="REVIEW_TITLE[props.area]"
     :icon="CircleCheck"
     closable
     @close="emit('close')"
@@ -109,10 +100,10 @@ function focus(item: OpenItem): void {
             :key="item.key"
           >
             <component
-              :is="item.target ? 'button' : 'div'"
-              :type="item.target ? 'button' : undefined"
+              :is="opens(item) ? 'button' : 'div'"
+              :type="opens(item) ? 'button' : undefined"
               class="flex w-full items-center gap-3 py-2.5 text-left"
-              :class="item.target ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus' : ''"
+              :class="opens(item) ? 'rounded-md hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus' : ''"
               :data-open-decision="item.key"
               @click="focus(item)"
             >
@@ -126,7 +117,7 @@ function focus(item: OpenItem): void {
                 <span class="block text-xs text-text-muted">{{ STATE_TEXT[item.state] }}</span>
               </span>
               <ChevronRight
-                v-if="item.target"
+                v-if="opens(item)"
                 class="size-4 shrink-0 text-text-muted"
                 aria-hidden="true"
               />
@@ -138,35 +129,41 @@ function focus(item: OpenItem): void {
       <section
         aria-label="Checks"
         class="grid divide-y divide-line border-y border-line"
+        data-testid="review-checks"
       >
         <div
-          v-for="group in groups"
-          :key="group.key"
+          v-for="check in checks"
+          :key="check.key"
           class="flex items-center gap-3 py-2.5"
         >
           <component
-            :is="group.ok ? CircleCheck : TriangleAlert"
+            :is="CHECK_ICON[check.state].icon"
             class="size-4 shrink-0"
-            :class="group.ok ? 'text-mint' : 'text-decision'"
+            :class="CHECK_ICON[check.state].tone"
             aria-hidden="true"
           />
           <span class="min-w-0 flex-1">
-            <span class="block text-sm font-semibold text-text">{{ group.title }}</span>
-            <span class="block text-xs text-text-muted">{{ group.summary }}</span>
+            <span class="block text-sm font-semibold text-text">{{ check.title }}</span>
+            <span class="block text-xs break-words text-text-muted">{{ check.summary }}</span>
           </span>
         </div>
       </section>
 
       <div
-        class="flex gap-2.5 rounded-lg bg-mint-soft p-3 text-sm"
+        class="flex gap-2.5 rounded-lg p-3 text-sm"
+        :class="props.readiness.level === 'contradiction' ? 'bg-failure/5' : 'bg-mint-soft'"
         data-testid="review-readiness"
       >
         <Info
-          class="mt-0.5 size-4 shrink-0 text-mint"
+          class="mt-0.5 size-4 shrink-0"
+          :class="props.readiness.level === 'contradiction' ? 'text-failure' : 'text-mint'"
           aria-hidden="true"
         />
         <div class="grid gap-1">
-          <p class="font-semibold text-mint">
+          <p
+            class="font-semibold"
+            :class="props.readiness.level === 'contradiction' ? 'text-failure' : 'text-mint'"
+          >
             {{ READINESS_LABEL[props.readiness.level] }}
           </p>
           <p class="text-text">
@@ -174,7 +171,10 @@ function focus(item: OpenItem): void {
               Nothing is open.
             </template>
             <template v-else-if="props.readiness.level === 'contradiction'">
-              Resolve the blocking validation errors below first.
+              Resolve the blocking errors below first.
+            </template>
+            <template v-else-if="props.readiness.open.length === 0">
+              Nothing is drawn yet.
             </template>
             <template v-else>
               Open decisions can be passed to the coding agent.
@@ -182,15 +182,45 @@ function focus(item: OpenItem): void {
             <template v-if="props.readiness.delegated > 0">
               {{ props.readiness.delegated === 1 ? 'One decision is' : `${props.readiness.delegated} decisions are` }} left to the coding agent.
             </template>
-            This is design readiness, not production validation.
+            {{ READINESS_NOTE[props.area] }}
           </p>
         </div>
       </div>
 
       <ValidationPanel
+        :area="props.area"
         @show-contracts="emit('showContracts')"
         @show-target="emit('showTarget')"
+        @show-overview="emit('showOverview')"
       />
+
+      <section
+        v-if="others.length > 0"
+        aria-label="Other designs in this project"
+        class="grid gap-1 border-t border-line pt-3 text-xs text-text-muted"
+        data-testid="review-others"
+      >
+        <template
+          v-for="other in others"
+          :key="other.area"
+        >
+          <button
+            v-if="other.opens"
+            type="button"
+            class="inline-flex w-fit items-center gap-1 rounded-sm hover:text-text"
+            @click="emit('openDesign', other.area)"
+          >
+            {{ AREA_LABEL[other.area] }}: {{ issueText(other.issues) }}
+            <ArrowRight
+              class="size-3"
+              aria-hidden="true"
+            />
+          </button>
+          <p v-else>
+            {{ AREA_LABEL[other.area] }}: {{ issueText(other.issues) }}
+          </p>
+        </template>
+      </section>
     </div>
     <template #footer>
       <Button
@@ -198,7 +228,7 @@ function focus(item: OpenItem): void {
         class="w-full"
         @click="emit('generatePlan', $event)"
       >
-        <Download aria-hidden="true" /> Generate plan
+        <Download aria-hidden="true" /> {{ GENERATE_LABEL[props.area] }}
       </Button>
     </template>
   </SidePanel>

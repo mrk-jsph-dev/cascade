@@ -31,7 +31,7 @@ public sealed class AwsTargetTests
 
         Assert.Contains("| Message Broker | Amazon MQ for RabbitMQ | Confirmed |", text, StringComparison.Ordinal);
         Assert.Contains("- **AWS Lambda**: A function can run for up to 30 minutes", text, StringComparison.Ordinal);
-        Assert.Equal(15, text.Split('\n').Count(l => l.Contains("[Source](https://docs.aws.amazon.com/", StringComparison.Ordinal) && l.EndsWith("checked 2026-12-25.", StringComparison.Ordinal)));
+        Assert.Equal(15, text.Split('\n').Count(l => l.Contains("[Source](https://docs.aws.amazon.com/", StringComparison.Ordinal) && (l.EndsWith("checked 2026-12-25.", StringComparison.Ordinal) || l.EndsWith("checked 2026-12-28.", StringComparison.Ordinal))));
         Assert.Contains("No AWS service was matched to these: Mobile App.", text, StringComparison.Ordinal);
         Assert.DoesNotContain("do not match the target", text, StringComparison.Ordinal);
     }
@@ -39,7 +39,7 @@ public sealed class AwsTargetTests
     [Fact]
     public void Only_the_workflow_is_offered_and_it_signs_in_with_a_role()
     {
-        PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("aws-services"), Both);
+        PlanPackage package = PlanPackageBuilder.Build(Fixtures.WithDeployCommand("aws-services"), Both);
 
         Assert.Equal(ArtifactStatus.Unsupported, package.Readiness.Artifacts[0].Status);
         Assert.Equal("The infrastructure template covers Azure only. deployment.md describes your AWS design.", package.Readiness.Artifacts[0].Reason);

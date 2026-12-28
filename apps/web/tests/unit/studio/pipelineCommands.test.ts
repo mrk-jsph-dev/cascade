@@ -197,7 +197,7 @@ describe('when it runs', () => {
     run(store, setStageTriggers(a, ['branch-updated', 'change-proposed']))
     expect(stageOf(store, a)).not.toHaveProperty('runsOn')
     run(store, setStageCondition(a, 'failure'))
-    expect(stageSubtitle(store.document.value, stageOf(store, a))).toBe('After a failure · Production · 1 step')
+    expect(stageSubtitle(store.document.value, stageOf(store, a))).toBe('After a failure · Production · 2 steps')
   })
 
   it('accepts only branches, tags and schedules the schema takes', () => {

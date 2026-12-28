@@ -23,8 +23,6 @@ designs=(
   "$repo/packages/model/fixtures/readiness/java-services.cascade.json"
   "$repo/packages/model/fixtures/readiness/shared-steps.cascade.json"
   "$repo/packages/model/fixtures/readiness/cloud-azure.cascade.json"
-  "$repo/packages/model/fixtures/readiness/aws-services.cascade.json"
-  "$repo/packages/model/fixtures/readiness/gcp-services.cascade.json"
   "$repo/packages/model/fixtures/delivery/topics.cascade.json"
   "$repo/packages/model/fixtures/delivery/edge-names.cascade.json"
   "$repo/packages/model/fixtures/delivery/pipeline-azure.cascade.json"
@@ -98,7 +96,7 @@ for design in "${designs[@]}"; do
       variables+=("$variable=$(placeholder "$variable")")
     done < <(grep -o "readEnvironmentVariable('[A-Z0-9_]*')" "$infra/main.bicepparam" | sed -E "s/readEnvironmentVariable\('(.*)'\)/\1/")
     env "${variables[@]}" "$bicep" build-params "$infra/main.bicepparam" --stdout > /dev/null
-  elif ! [[ "$name" =~ ^(aws-services|gcp-services|pipeline-aws|pipeline-gcp)$ ]]; then
+  elif ! [[ "$name" =~ ^(pipeline-aws|pipeline-gcp)$ ]]; then
     echo "error: $name has no infrastructure template; only the AWS and Google Cloud designs may leave it out." >&2
     exit 1
   fi

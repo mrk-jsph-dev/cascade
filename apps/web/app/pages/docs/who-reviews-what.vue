@@ -11,10 +11,10 @@
     <h2>What Cascade checks for you</h2>
     <ul>
       <li>
-        <strong>Design review</strong> finds design errors (for example a connection to a component that
+        <strong>The review</strong> of each design finds design errors (for example a connection to a component that
         cannot receive it, or an operation with no route) and warns about patterns that lose data or
         overload a system, and lists the decisions that are still open. Errors in the design itself
-        block the plan package and simulation; errors that concern only simulation block only
+        block its plan and the plan for the whole project, and errors in the architecture block simulation; errors that concern only simulation block only
         simulation runs. Warnings never block.
       </li>
       <li>
@@ -54,7 +54,7 @@
             Component boundaries, synchronous versus message-based communication, data ownership,
             and the resilience settings (timeouts, retries, circuit breakers, delivery limits).
           </td>
-          <td>Design inspectors and Design review</td>
+          <td>Design inspectors and Architecture review</td>
         </tr>
         <tr>
           <td>Whoever hands the plan to a coding agent</td>
@@ -63,7 +63,7 @@
             any item Cascade proposed that nobody has confirmed yet. Supply the business
             requirements alongside it; the package does not contain them.
           </td>
-          <td>Design review and Generate plan</td>
+          <td>The review of each design and Generate plan</td>
         </tr>
         <tr>
           <td>Engineers</td>

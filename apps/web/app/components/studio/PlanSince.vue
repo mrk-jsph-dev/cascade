@@ -10,7 +10,7 @@ import type { VersionSummary } from '~/persistence/projectRepository'
 
 /**
  * Chooses the earlier design a change plan starts from: one this browser remembers from a generated
- * plan, a named version, or the architecture.json of an earlier plan. The model is that design, or
+ * plan, a named version, or the design file (architecture.json or design.json) of an earlier plan. The model is that design, or
  * null while none is chosen or readable.
  */
 const props = defineProps<{ projectId: string }>()
@@ -26,7 +26,7 @@ const fileName = ref<string | null>(null)
 const time = (version: VersionSummary) => new Date(version.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const options = computed(() => [
   ...versions.value.map(v => ({ value: String(v.id), label: `${v.label} (${v.kind === 'plan' ? 'generated ' : ''}${time(v)})` })),
-  { value: FILE, label: 'An architecture.json file' },
+  { value: FILE, label: 'A design file from an earlier plan' },
 ])
 
 onMounted(async () => {
@@ -93,7 +93,7 @@ const otherProject = computed(() => choice.value === FILE && earlier.value !== n
         v-model="choice"
         label="Since"
         :options="options"
-        help="Plans you generated and versions you named in this browser, or the architecture.json file from an earlier plan ZIP."
+        help="Plans you generated and versions you named in this browser, or the architecture.json or design.json file from an earlier plan ZIP."
       />
     </div>
     <div

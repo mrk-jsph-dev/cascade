@@ -6,9 +6,10 @@
 
 import type { CatalogBundle } from './catalog'
 import type { DesignComparison } from './comparison'
+import type { DesignArea } from '~/studio/designArea'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 11
+export const PROTOCOL_VERSION = 12
 
 /** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
 export const EVENT_RECORD_SIZE = 29
@@ -125,15 +126,31 @@ export interface RuleDescriptor {
   severity: IssueSeverity
   /** Why the rule exists and what goes wrong without it, in plain language. */
   rationale: string
+  /** The design the rule is about; without it, an issue belongs to the design its target is in. */
+  area?: DesignArea
+  /** Official pages the rationale rests on, and when they were read. Only for claims from outside the design. */
+  sources?: string[]
+  verifiedOn?: string
 }
 
 export interface ValidationIssue {
   code: string
   severity: IssueSeverity
   scope: RuleScope
-  target: { nodeId?: string, edgeId?: string, path: string }
+  /** The design the issue belongs to. */
+  area: DesignArea
+  target: { nodeId?: string, edgeId?: string, serviceId?: string, cloudConnectionId?: string, stageId?: string, path: string }
   message: string
   fix?: { label: string, command: string, arguments: Record<string, string> }
+}
+
+/** What a plan covers, as the worker receives it. */
+export interface PlanRequest {
+  references: PlanReferences
+  /** The design to plan; without it, the whole project. */
+  design?: DesignArea
+  /** The design a change plan starts from, serialized; without it, everything is planned. */
+  earlier?: string
 }
 
 export type EngineRequest
@@ -144,9 +161,8 @@ export type EngineRequest
     | { type: 'ack', runId: number, seq: number }
     | { type: 'cancel', runId: number }
     | { type: 'catalog', requestId: number }
-    /** `earlier` is the design a change plan starts from; without it the plan is for the whole system. */
-    | { type: 'plan.preview', requestId: number, document: string, references: PlanReferences, earlier?: string }
-    | { type: 'plan.archive', requestId: number, document: string, references: PlanReferences, earlier?: string }
+    | { type: 'plan.preview', requestId: number, document: string, options: PlanRequest }
+    | { type: 'plan.archive', requestId: number, document: string, options: PlanRequest }
     | { type: 'compare', requestId: number, before: string, after: string }
     | { type: 'page.svg', requestId: number, document: string, pageId: string }
     | { type: 'page.images', requestId: number, document: string }

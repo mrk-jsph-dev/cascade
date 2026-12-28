@@ -148,6 +148,12 @@ internal static class CatalogIntegrity
     private static void CheckPipeline(CatalogSet set)
     {
         PipelineCatalog pipeline = set.Pipeline;
+        Unique(pipeline.Platforms.Select(p => p.Id), "pipeline platform");
+        foreach (PipelinePlatformEntry platform in pipeline.Platforms)
+        {
+            RequireSource($"Platform {platform.Id}", platform.Source, platform.VerifiedOn);
+        }
+
         Unique(pipeline.Groups.Select(g => g.Id), "pipeline group");
         Unique(pipeline.Practices.Select(p => p.Id), "pipeline practice");
         foreach (PipelinePractice practice in pipeline.Practices)

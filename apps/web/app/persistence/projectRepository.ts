@@ -9,6 +9,7 @@ import {
   backupFileName, copyDocument, exportFileName, importDocument, readBackup, serializeBackups, serializeDocument, timestamp, utf8Length,
   type BackupEntry, type CascadeDocument, type ImportError, type Provenance,
 } from '@cascade/model'
+import { designAreas } from '~/studio/designArea'
 import type { CascadeDatabase, ProjectRecord, RevisionKind, RevisionRecord } from './db'
 import type { Settings } from './settings'
 
@@ -116,6 +117,7 @@ function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
     edgeCount: document.edges.length,
     ...(services > 0 ? { serviceCount: services } : {}),
     ...(stages > 0 ? { stageCount: stages } : {}),
+    designs: designAreas(document),
   }
 }
 

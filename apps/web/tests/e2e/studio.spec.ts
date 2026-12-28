@@ -7,10 +7,10 @@ import { openLibrary, openSidebar, showView, viewOption } from './helpers'
 // regardless of where the canvas is panned, so the tests do not depend on canvas geometry.
 
 const inspector = (page: Page) => page.getByRole('complementary', { name: 'Details' })
-const validation = (page: Page) => page.getByRole('region', { name: 'Validation' })
+const validation = (page: Page) => page.getByRole('region', { name: 'Issues', exact: true })
 
 async function openCheck(page: Page): Promise<void> {
-  if (!await validation(page).isVisible()) await page.getByRole('button', { name: /^Design review/ }).click()
+  if (!await validation(page).isVisible()) await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
 }
 
 async function openInspector(page: Page): Promise<void> {

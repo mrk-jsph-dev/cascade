@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ARCHITECTURE_STYLES, type ArchitectureStyle } from '@cascade/model'
 import { Network } from '@lucide/vue'
-import { computed, ref, useTemplateRef, watch, type ComponentPublicInstance } from 'vue'
+import { computed, ref, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import type { StatusKind } from '~/components/common/StatusBadge.vue'
 import { Button } from '~/components/ui/button'
-import { Label } from '~/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { setStyle, updateDocumentInfo } from '~/studio/commands'
-import { description as descriptionRule, displayName } from '~/studio/fieldRules'
+import { displayName } from '~/studio/fieldRules'
+import { areaOfPage } from '~/studio/areaReview'
 import { currentIssues } from '~/studio/projection'
 import { assessReadiness, describeDecision, READINESS_LABEL, type ReadinessLevel } from '~/studio/readiness'
 
@@ -21,18 +21,12 @@ const studio = useStudioContext()
 const doc = useStudioDocument()
 const disabled = computed(() => !studio.editable.value)
 
-const description = ref(doc.value.description)
-const descriptionError = ref<string | null>(null)
-watch(() => doc.value.description, (value) => {
-  description.value = value
-})
-
 const styleDecision = computed(() => doc.value.design.system.styleDecision)
 const styleProvenance = computed(() => describeDecision(styleDecision.value))
 
 // Readiness waits for a report on the current document, like the canvas markers, so an edit
 // never shows the previous report's contradictions.
-const readiness = computed(() => assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value)))
+const readiness = computed(() => assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value), areaOfPage(doc.value, studio.page.value?.kind)))
 const READINESS_STATUS: Record<ReadinessLevel, StatusKind> = {
   'contradiction': 'failed',
   'conceptual-draft': 'neutral',
@@ -49,11 +43,6 @@ const decisionsButton = useTemplateRef<ComponentPublicInstance>('decisionsButton
 function openDecisions(): void {
   decisionsMounted.value = true
   decisionsOpen.value = true
-}
-
-function commitDescription(): void {
-  descriptionError.value = descriptionRule(description.value)
-  if (!descriptionError.value && description.value !== doc.value.description) studio.execute(updateDocumentInfo({ description: description.value }))
 }
 </script>
 
@@ -131,25 +120,7 @@ function commitDescription(): void {
               </Button>
             </div>
           </div>
-          <div class="grid gap-1.5 pt-1">
-            <Label for="architecture-description">Description</Label>
-            <textarea
-              id="architecture-description"
-              v-model="description"
-              rows="4"
-              class="rounded-md border border-control-border bg-canvas px-3 py-2 text-sm text-text placeholder:text-text-muted disabled:opacity-60"
-              :disabled="disabled"
-              :aria-invalid="descriptionError ? 'true' : undefined"
-              @change="commitDescription"
-            />
-            <p
-              v-if="descriptionError"
-              class="text-2xs text-failure"
-              role="alert"
-            >
-              {{ descriptionError }}
-            </p>
-          </div>
+          <ProjectDescription />
         </InspectorSection>
         <InspectorSection title="Readiness">
           <StatusBadge

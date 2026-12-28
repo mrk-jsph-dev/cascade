@@ -7,7 +7,8 @@ internal sealed class PipelineCycleRule() : ValidationRule(
     "Pipeline stages wait for each other",
     RuleScope.Model,
     IssueSeverity.Error,
-    "A stage runs only after the stages it waits for. When stages wait for each other in a loop, none of them can start.")
+    "A stage runs only after the stages it waits for. When stages wait for each other in a loop, none of them can start.",
+    DesignArea.Pipeline)
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -68,7 +69,8 @@ internal sealed class DeployWithoutEnvironmentRule() : ValidationRule(
     "Deploy stage has no environment",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "A deploy stage without an environment does not say where it deploys, so the coding agent would have to guess its target, approvals and settings.")
+    "A deploy stage without an environment does not say where it deploys, so the coding agent would have to guess its target, approvals and settings.",
+    DesignArea.Pipeline)
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -88,7 +90,10 @@ internal sealed class ProductionWithoutApprovalRule() : ValidationRule(
     "Production deploys without approval",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first.")
+    "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first.",
+    DesignArea.Pipeline,
+    ["https://github.com/OWASP/www-project-top-10-ci-cd-security-risks/blob/main/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms.md"],
+    "2026-12-28")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
