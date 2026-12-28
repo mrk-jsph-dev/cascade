@@ -28,7 +28,7 @@ public sealed class PackageReadinessTests
     {
         PackageReadiness readiness = Package(name);
 
-        Assert.Equal(["infrastructure", "pipeline"], readiness.Artifacts.Select(a => a.Id));
+        Assert.Equal(["infrastructure", "pipeline", "terraform"], readiness.Artifacts.Select(a => a.Id));
         Assert.All(readiness.Artifacts, a =>
         {
             Assert.Equal(ArtifactStatus.NeedsConfiguration, a.Status);
@@ -36,6 +36,7 @@ public sealed class PackageReadinessTests
         });
         Assert.Equal("No deployment design yet. Set one up in Cloud design.", readiness.Artifacts[0].Reason);
         Assert.Equal("No pipeline design yet. Set one up in Pipeline.", readiness.Artifacts[1].Reason);
+        Assert.Equal("No deployment design yet. Set one up in Cloud design.", readiness.Artifacts[2].Reason);
     }
 
     [Fact]

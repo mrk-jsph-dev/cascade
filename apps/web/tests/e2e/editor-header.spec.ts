@@ -55,6 +55,23 @@ test.describe('editor frame', () => {
     expect((await download).suggestedFilename()).toMatch(/\.cascade\.json$/)
   })
 
+  test('after the first save, New project asks what to start with', async ({ page }) => {
+    await blank(page)
+    await firstSave(page)
+    for (const [width, height] of [[1440, 900], [320, 640]] as const) {
+      await page.setViewportSize({ width, height })
+      await projectMenu(page).click()
+      const choices = page.getByRole('group', { name: 'New project' }).getByRole('menuitem')
+      await expect(choices).toHaveText(['Architecture', 'Cloud', 'From a template'])
+      for (const choice of await choices.all()) await expect(choice).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(choices).toHaveCount(0)
+    }
+    await projectMenu(page).click()
+    await page.getByRole('menuitem', { name: 'Cloud', exact: true }).click()
+    await expect(page.getByTestId('cloud-empty')).toBeVisible()
+  })
+
   test('after the first save, Rename edits the project name in place and Local projects leaves for the list', async ({ page }) => {
     await blank(page)
     await firstSave(page)

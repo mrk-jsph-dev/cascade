@@ -21,7 +21,7 @@ export interface PlanReadinessAssessment {
 export type ArtifactStatus = 'unsupported' | 'reference-template' | 'needs-configuration' | 'validated' | 'needs-external-validation'
 
 export interface ReferenceArtifact {
-  id: 'infrastructure' | 'pipeline'
+  id: keyof PlanReferences
   label: string
   status: ArtifactStatus
   reason?: string
@@ -33,9 +33,10 @@ export interface ReferenceArtifact {
 export interface PlanReferences {
   infrastructure: boolean
   pipeline: boolean
+  terraform: boolean
 }
 
-export const NO_REFERENCES: Readonly<PlanReferences> = Object.freeze({ infrastructure: false, pipeline: false })
+export const NO_REFERENCES: Readonly<PlanReferences> = Object.freeze({ infrastructure: false, pipeline: false, terraform: false })
 
 /** Whether the engine can emit the artifact for this design (the export may still leave it out). */
 export function artifactAvailable(artifact: ReferenceArtifact): boolean {

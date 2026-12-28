@@ -94,7 +94,7 @@ describe('PlanExportDialog preview failures', () => {
     checkbox.click()
     await flushPromises()
 
-    expect(planPreview).toHaveBeenLastCalledWith(DOC, { infrastructure: true, pipeline: false }, undefined)
+    expect(planPreview).toHaveBeenLastCalledWith(DOC, { infrastructure: true, pipeline: false, terraform: false }, undefined)
     expect(document.body.querySelector('[data-testid="plan-preview-error"]')?.textContent).toContain('The file list could not be updated: Preview failed.')
     expect(document.body.textContent).toContain('PLAN-PROMPT.md')
     expect(generateButton().disabled).toBe(true)
