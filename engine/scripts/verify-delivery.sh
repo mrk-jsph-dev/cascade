@@ -3,7 +3,8 @@
 # delivery-references workflow does:
 #   plan --include infrastructure,pipeline → bicep build → bicep lint (strict rules) →
 #   bicep build-params (placeholder values) → actionlint.
-# The template covers Azure only, so the AWS and Google Cloud designs get the workflow check alone.
+# The template covers Azure only, so the AWS and Google Cloud designs and the one that deploys nothing
+# get the workflow check alone. A cloud template without a pipeline gets the Bicep checks alone.
 #
 #   engine/scripts/verify-delivery.sh <work-dir>
 #
@@ -28,6 +29,10 @@ designs=(
   "$repo/packages/model/fixtures/delivery/pipeline-azure.cascade.json"
   "$repo/packages/model/fixtures/delivery/pipeline-aws.cascade.json"
   "$repo/packages/model/fixtures/delivery/pipeline-gcp.cascade.json"
+  "$repo/packages/model/templates/web-app-azure.cascade.json"
+  "$repo/packages/model/templates/pull-request-checks.cascade.json"
+  "$repo/packages/model/templates/build-and-deploy-container.cascade.json"
+  "$repo/packages/model/templates/tagged-release.cascade.json"
 )
 
 step() { printf '\n== %s\n' "$*"; }
@@ -96,19 +101,25 @@ for design in "${designs[@]}"; do
       variables+=("$variable=$(placeholder "$variable")")
     done < <(grep -o "readEnvironmentVariable('[A-Z0-9_]*')" "$infra/main.bicepparam" | sed -E "s/readEnvironmentVariable\('(.*)'\)/\1/")
     env "${variables[@]}" "$bicep" build-params "$infra/main.bicepparam" --stdout > /dev/null
-  elif ! [[ "$name" =~ ^(pipeline-aws|pipeline-gcp)$ ]]; then
-    echo "error: $name has no infrastructure template; only the AWS and Google Cloud designs may leave it out." >&2
+  elif ! [[ "$name" =~ ^(pipeline-aws|pipeline-gcp|pull-request-checks)$ ]]; then
+    echo "error: $name has no infrastructure template; only the AWS and Google Cloud designs and the pull request checks may leave it out." >&2
     exit 1
   fi
 
-  step "actionlint ($name)"
-  lint_workflow "$reference/github-workflows"
+  if [ -f "$reference/github-workflows/delivery.yml" ]; then
+    step "actionlint ($name)"
+    lint_workflow "$reference/github-workflows"
+    workflow="$reference/github-workflows/delivery.yml"
+  elif [ "$name" != web-app-azure ]; then
+    echo "error: $name has no workflow; only the Azure cloud template may leave it out." >&2
+    exit 1
+  fi
 done
 
 # A linter that is missing or skips files would report every workflow as fine.
 step "actionlint refuses a broken workflow"
 mkdir -p "$work/broken"
-sed 's/needs: \[/needs: [no-such-job, /' "$reference/github-workflows/delivery.yml" > "$work/broken/delivery.yml"
+sed 's/needs: \[/needs: [no-such-job, /' "$workflow" > "$work/broken/delivery.yml"
 if lint_workflow "$work/broken" > /dev/null; then
   echo "error: actionlint accepted a workflow that waits for a job that does not exist." >&2
   exit 1

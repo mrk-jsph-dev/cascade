@@ -176,8 +176,8 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
             No projects yet.
           </h2>
           <p class="max-w-md text-base text-text-muted">
-            Start with New project above, or explore a template to see how components and
-            connections work together. You can also drop a .cascade.json file (up to {{ maxImportMb }} MB)
+            A project holds an architecture, a cloud or a pipeline, or several of them. Start with
+            New project above or from a template. You can also drop a .cascade.json file (up to {{ maxImportMb }} MB)
             or a Cascade backup anywhere on this page.
           </p>
           <div class="flex flex-wrap gap-3">

@@ -15,10 +15,10 @@
         connects the selected component, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes, and in the
         Simulation Lab <kbd>k</kbd> plays or pauses.
       </li>
-      <li>Components can be added from the palette by activating them, not only by dragging.</li>
+      <li>Components, cloud services and stages can be added from the palette by activating them, not only by dragging.</li>
       <li>
-        Connections can be created through the Connect dialog, which lists every other component and
-        says which connection kinds are allowed, instead of dragging between handles.
+        Connections can be created without dragging: components through the Connect dialog, which says which
+        connection kinds are allowed, and services and stages in their Details.
       </li>
       <li>Status is always shown as text as well as colour.</li>
       <li>
@@ -35,9 +35,9 @@
     <h2>Known limitations</h2>
     <ul>
       <li>
-        <strong>The canvas is visual.</strong> Its layout and the lines between components are not
+        <strong>The canvas is visual.</strong> Its layout and the lines between cards are not
         conveyed to screen readers. The <strong>Outline</strong> view on the Design page lists every
-        component with its outgoing connections as structured text, and the inspectors show and edit
+        component, service or stage with its connections as structured text, and the inspectors show and edit
         each one's settings.
       </li>
       <li>
@@ -45,8 +45,8 @@
         numbers on the metric cards, and every event is listed as text in the event log.
       </li>
       <li>
-        Arranging components on the canvas is designed for a pointer. Positions do not change how the
-        design behaves; they only affect where components appear, including in the plan's diagram.
+        Arranging cards on the canvas is designed for a pointer. Positions do not change how the
+        design behaves; they only affect where cards appear, including in the plan's diagram.
       </li>
       <li>
         Below 1024 px wide, the Design page stays editable, but editing simulation scenarios needs a

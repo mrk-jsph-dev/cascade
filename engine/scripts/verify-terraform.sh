@@ -57,13 +57,13 @@ clean() {
 }
 
 designs() {
-  local fixtures="$repo/packages/model/fixtures"
+  local fixtures="$repo/packages/model/fixtures" templates="$repo/packages/model/templates"
   echo "$fixtures/delivery/terraform-$1.cascade.json"
   echo "$fixtures/delivery/terraform-names-$1.cascade.json"
   case $1 in
-    aws) echo "$fixtures/readiness/aws-services.cascade.json" ;;
-    gcp) echo "$fixtures/readiness/gcp-services.cascade.json" ;;
-    azure) printf '%s\n' "$fixtures/readiness/cloud-azure.cascade.json" "$fixtures/delivery/topics.cascade.json" "$fixtures/delivery/edge-names.cascade.json" ;;
+    aws) printf '%s\n' "$fixtures/readiness/aws-services.cascade.json" "$templates/web-app-aws.cascade.json" ;;
+    gcp) printf '%s\n' "$fixtures/readiness/gcp-services.cascade.json" "$templates/web-app-google-cloud.cascade.json" ;;
+    azure) printf '%s\n' "$templates/web-app-azure.cascade.json" "$fixtures/readiness/cloud-azure.cascade.json" "$fixtures/delivery/topics.cascade.json" "$fixtures/delivery/edge-names.cascade.json" ;;
   esac
 }
 

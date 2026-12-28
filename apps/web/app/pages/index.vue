@@ -4,23 +4,25 @@
 // tests/unit/publicCopy.test.ts scans this file for phrases the copy must never use.
 //
 // The page fills exactly one screen and never scrolls: the introduction beside (below 1024 px,
-// above) a framed example architecture the visitor can move and inspect. The longer explanations live in two drawers, How it works and About Cascade. Their text
+// above) a framed example the visitor can move and inspect. A switch in the introduction
+// chooses which design the example shows, and the text and links below it follow. The longer explanations live in two drawers, How it works and About Cascade. Their text
 // is part of the prerendered HTML and, before the script runs or without JavaScript, they are
 // ordinary sections below the canvas, so their anchors (#how, #who, #optional, #privacy,
 // #limitations) work either way. With the script, an anchor in the address opens the drawer at
 // that tab; opening and closing replace the address rather than adding history entries.
 import { ArrowRight, Cpu, EyeOff, HardDrive, Info, ShieldCheck, TriangleAlert, Users, Wrench } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { AREA_LABEL, DESIGN_AREAS, type DesignArea } from '~/studio/designArea'
 import {
-  ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, HOW_DRAWER_TITLE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
+  ABOUT_DRAWER_TITLE, ABOUT_TABS, CONNECTION_RULE_SENTENCE, DELIVERY_SENTENCE, DESIGNS_SENTENCE, HOW_DRAWER_TITLE, PLAN_PACKAGE_SENTENCE, SIMULATION_SENTENCE,
 } from '~/utils/publicCopy'
 
 const REPOSITORY_URL = 'https://github.com/mrk-jsph-dev/cascade'
 
-const description = 'Place and connect components, optionally add technologies and quality requirements, review open decisions, and download a technical plan package for your coding agent. Free, no account, runs in your browser.'
-usePageSeo({ title: 'Cascade: map your software architecture and generate a technical plan', description })
+const description = 'Design a software architecture, a cloud or a delivery pipeline, each on its own or together. Review what is still open and download a technical plan for your coding agent. Free, no account, runs in your browser.'
+usePageSeo({ title: 'Cascade: design an architecture, a cloud or a pipeline and plan it', description })
 useStructuredData(webApplication(description, useRuntimeConfig().public.siteUrl))
 // `?` lists the current page's shortcuts; this page has none, so the sheet stays closed here.
 definePageMeta({ shortcutSheet: false })
@@ -28,22 +30,25 @@ definePageMeta({ shortcutSheet: false })
 // The shipped flow in order. Plain-language title first; the technical term stays visible as a
 // secondary label. Every sentence here has an entry in the local copy ledger.
 const steps = [
-  { id: 'how-place', title: 'Place and connect components', term: 'Architecture model', text: `Place gateways, services, workers, message brokers, databases, caches, external APIs and traffic sources on a canvas and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs, AI components such as agents and model providers, and custom components can be placed too; the plan describes them, and the simulation does not model them. ${CONNECTION_RULE_SENTENCE}` },
-  { id: 'how-detail', title: 'Add detail where you know it', term: 'Technologies, patterns and quality requirements', text: 'Optionally choose technologies, engineering patterns and quality requirements per component or for the whole system. Anything you leave open stays marked as open.' },
-  { id: 'how-review', title: 'Review open decisions', term: 'Review', text: 'The review lists errors, warnings and the decisions that are still open, many with a one-step fix.' },
-  { id: 'how-plan', title: 'Generate plan', term: 'Technical plan package', text: PLAN_PACKAGE_SENTENCE },
+  { id: 'how-place', title: 'Place and connect', term: 'Architecture, cloud or pipeline', text: [DESIGNS_SENTENCE, `In an architecture you place gateways, services, workers, message brokers, databases, caches, external APIs and traffic sources and connect them. Web and mobile apps, functions, identity providers, object storage, CDNs, AI components such as agents and model providers, and custom components can be placed too; the plan describes them, and the simulation does not model them. ${CONNECTION_RULE_SENTENCE}`, DELIVERY_SENTENCE] },
+  { id: 'how-detail', title: 'Add detail where you know it', term: 'Decisions', text: ['Record technologies, engineering patterns and quality requirements for an architecture, what differs per environment for a cloud, and the steps of each stage for a pipeline. Decisions you leave open stay marked as open.'] },
+  { id: 'how-review', title: 'Review open decisions', term: 'Review', text: ['Each design has its own review. It lists errors, warnings and the decisions that are still open, many with a one-step fix.'] },
+  { id: 'how-plan', title: 'Generate plan', term: 'Technical plan package', text: [PLAN_PACKAGE_SENTENCE] },
 ]
 const howTabs = steps.map((step, index) => ({ id: step.id, label: `${index + 1}. ${step.title}` }))
 
-// Optional modes beside the plan flow. Neither is required to generate a plan.
-const optional = [
-  { title: 'Simulate (optional)', term: 'A model, not a measurement', text: `${SIMULATION_SENTENCE} The same scenario and seed always replay the same run.` },
-  { title: 'Cloud and pipeline (optional)', term: 'References to adapt, not deployments', text: DELIVERY_SENTENCE },
-]
+// The introduction for each design: what you do there, and where its links lead.
+const area = ref<DesignArea>('architecture')
+const intros: Record<DesignArea, { text: string, start: string, to: string, templates: string }> = {
+  architecture: { text: 'Place and connect components, and record the technical decisions you have made and the ones still open.', start: 'Design an architecture', to: '/app/sketch', templates: '/templates?design=architecture' },
+  cloud: { text: 'Place the services your system runs on, for Azure, AWS or Google Cloud, connect them and record what differs per environment.', start: 'Design a cloud', to: '/app/sketch?start=cloud', templates: '/templates?design=cloud' },
+  pipeline: { text: 'Place the stages that build, test and deploy your system, and set their steps, their order and what starts them.', start: 'Design a pipeline', to: '/app/sketch?start=pipeline', templates: '/templates?design=pipeline' },
+}
+const intro = computed(() => intros[area.value])
 
 const audiences = [
-  { icon: Wrench, title: 'Engineers and architects', text: 'Record the technical design and its open decisions, then give the plan package to the coding agent you use, together with your business requirements.' },
-  { icon: Users, title: 'Stakeholders', text: 'Review the design on the canvas or as a text outline of every component and connection.' },
+  { icon: Wrench, title: 'Engineers and architects', text: 'Record the design and its open decisions, then give the plan package to the coding agent you use, together with your business requirements.' },
+  { icon: Users, title: 'Stakeholders', text: 'Review the design on the canvas or as a text outline.' },
 ]
 const aboutTabs = Object.entries(ABOUT_TABS).map(([id, label]) => ({ id, label }))
 
@@ -152,28 +157,51 @@ function toggle(name: DrawerName) {
         >
           <h1
             id="landing-title"
-            class="text-4xl leading-[1.02] font-bold tracking-tight text-text sm:text-5xl sm:max-lg:row-span-2 xl:text-6xl short-screen:text-5xl"
+            class="text-4xl leading-[1.02] font-bold tracking-tight text-text sm:text-5xl sm:max-lg:row-span-3 xl:text-6xl short-screen:text-5xl"
           >
             Map it before<br>
             you <span class="text-mint">vibe it.</span>
           </h1>
+          <!-- It works only with the script; until then its space is kept, so nothing moves. -->
+          <div
+            role="group"
+            aria-label="Example to show"
+            class="flex w-fit gap-1 rounded-lg border border-line p-1"
+            :class="interactive ? undefined : 'invisible'"
+          >
+            <button
+              v-for="option in DESIGN_AREAS"
+              :key="option"
+              type="button"
+              :aria-pressed="area === option"
+              class="h-8 rounded-md px-3 text-sm font-medium max-sm:text-[16px]"
+              :class="area === option ? 'bg-mint-soft text-mint' : 'text-text-muted hover:text-text'"
+              @click="area = option"
+            >
+              {{ AREA_LABEL[option] }}
+            </button>
+          </div>
+          <!-- Phones have no room for the paragraph below; the shortest ones have none for this line either. -->
+          <p class="hidden text-base leading-relaxed text-text-muted [@media(max-width:639px)_and_(min-height:660px)]:block">
+            Design it, then hand your coding agent the plan.
+          </p>
           <p class="text-base leading-relaxed text-text-muted max-sm:hidden">
-            Place and connect components, record the technical decisions you have made and the
-            ones still open, and generate a plan package for your coding agent. Cascade runs
-            locally in your browser with no account.
+            {{ intro.text }} Then generate a plan for your coding agent. Cascade runs locally in
+            your browser with no account.
           </p>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               size="lg"
               as-child
             >
-              <NuxtLink to="/app/sketch">
-                Open the canvas <ArrowRight aria-hidden="true" />
+              <NuxtLink :to="intro.to">
+                {{ intro.start }} <ArrowRight aria-hidden="true" />
               </NuxtLink>
             </Button>
+            <!-- On the smallest screens the example needs this line's height; the header links there too. -->
             <NuxtLink
-              to="/templates"
-              class="flex items-center gap-1.5 text-base font-semibold text-mint hover:underline"
+              :to="intro.templates"
+              class="flex items-center gap-1.5 text-base font-semibold text-mint hover:underline max-[380px]:hidden"
             >
               Explore templates <ArrowRight
                 class="size-4"
@@ -182,7 +210,10 @@ function toggle(name: DrawerName) {
             </NuxtLink>
           </div>
         </section>
-        <LandingCanvas class="min-h-0 rounded-2xl border border-line" />
+        <LandingCanvas
+          :area="area"
+          class="min-h-0 rounded-2xl border border-line"
+        />
       </main>
 
       <footer class="flex h-10 shrink-0 items-center gap-x-3 overflow-hidden border-t border-line px-3 text-xs whitespace-nowrap text-text-muted sm:gap-x-5 sm:px-8">
@@ -247,7 +278,12 @@ function toggle(name: DrawerName) {
           >
             {{ step.title }}
           </h3>
-          <p>{{ step.text }}</p>
+          <p
+            v-for="text in step.text"
+            :key="text"
+          >
+            {{ text }}
+          </p>
         </section>
       </template>
     </LandingDrawer>
@@ -307,21 +343,10 @@ function toggle(name: DrawerName) {
             id="optional-title"
             class="text-lg font-semibold text-text"
           >
-            {{ ABOUT_TABS.optional }}
+            Simulation (optional)
           </h3>
-          <div
-            v-for="mode in optional"
-            :key="mode.title"
-            class="grid gap-1"
-          >
-            <h4 class="font-semibold text-text">
-              {{ mode.title }}
-            </h4>
-            <p class="text-xs">
-              {{ mode.term }}
-            </p>
-            <p>{{ mode.text }}</p>
-          </div>
+          <p>{{ SIMULATION_SENTENCE }} The same scenario and seed always replay the same run.</p>
+          <p>It works on an architecture, and no plan needs it.</p>
         </section>
         <section
           v-bind="panel('privacy')"

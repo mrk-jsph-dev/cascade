@@ -345,7 +345,9 @@ internal sealed class WorkflowWriter(CascadeDocument document, IReadOnlyList<Tem
         // Without a status function GitHub adds success(), which skips a job after a failed or skipped one.
         string? after = stage.RunWhen switch
         {
-            StageCondition.Failure => "failure()",
+            // failure() is also true when a job further back failed. A rollback must not start for a deployment
+            // that never ran, so one of the stages this one waits for has to be the one that failed.
+            StageCondition.Failure => "failure() && contains(needs.*.result, 'failure')",
             StageCondition.Always => "!cancelled()",
             _ => null,
         };

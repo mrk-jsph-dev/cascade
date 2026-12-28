@@ -50,7 +50,7 @@ test('the guide filter narrows the side navigation and says when nothing matches
   const nav = page.getByRole('navigation', { name: 'Documentation' })
   const filter = nav.getByRole('searchbox', { name: 'Find a guide' })
   await filter.fill('wallet')
-  await expect(nav.getByRole('link', { name: 'Digital wallet pattern guide' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Digital wallet guide' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Glossary' })).toHaveCount(0)
   await filter.fill('zzzz')
   await expect(nav.getByRole('status')).toHaveText('No guide matches “zzzz”.')

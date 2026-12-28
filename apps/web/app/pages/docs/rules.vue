@@ -8,8 +8,8 @@ import rules from '~/docs/rules.json'
 const SET = rules as { validation: RuleDescriptor[] }
 
 const GROUPS: ReadonlyArray<{ id: string, title: string, intro: string, rules: RuleDescriptor[] }> = [
-  { id: 'design', title: 'Design', intro: 'Structural problems in the architecture, and problems that any design can have.', rules: byScope('model').filter(rule => !delivery(rule)) },
-  { id: 'cloud', title: 'Cloud design', intro: 'What a cloud design leaves out or contradicts. None of these checks looks at a cloud account.', rules: SET.validation.filter(rule => rule.area === 'cloud') },
+  { id: 'design', title: 'Architecture and general', intro: 'Structural problems in the architecture, and problems that any design can have.', rules: byScope('model').filter(rule => !delivery(rule)) },
+  { id: 'cloud', title: 'Cloud', intro: 'What a cloud design leaves out or contradicts. None of these checks looks at a cloud account.', rules: SET.validation.filter(rule => rule.area === 'cloud') },
   { id: 'pipeline', title: 'Pipeline', intro: 'Stages, their order and what they deploy. Cascade does not run the pipeline.', rules: SET.validation.filter(rule => rule.area === 'pipeline') },
   { id: 'simulation', title: 'Simulation inputs', intro: 'Settings a simulation run needs to produce meaningful results.', rules: byScope('simulation') },
   { id: 'practices', title: 'Recommended practices', intro: 'Patterns whose absence makes a distributed system lose data or fail under load. They are warnings and never block anything.', rules: byScope('practice') },

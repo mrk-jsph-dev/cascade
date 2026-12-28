@@ -390,15 +390,16 @@ export const EXAMPLE_DOCUMENT: CascadeDocument = {
 
 /**
  * Positions for narrow screens, where the wide left-to-right layout would shrink below legibility:
- * the same graph stacked top to bottom in two columns.
+ * the same graph stacked top to bottom in two columns, its rows close enough to fit the smallest
+ * screen above the controls.
  */
 export const NARROW_LAYOUT: Readonly<Record<string, { x: number, y: number }>> = {
   'n-gateway': { x: 230, y: 0 },
-  'n-orders-db': { x: 0, y: 130 },
-  'n-orders': { x: 230, y: 130 },
-  'n-broker': { x: 230, y: 260 },
-  'n-payments': { x: 0, y: 400 },
-  'n-inventory': { x: 230, y: 400 },
+  'n-orders-db': { x: 0, y: 92 },
+  'n-orders': { x: 230, y: 92 },
+  'n-broker': { x: 230, y: 184 },
+  'n-payments': { x: 0, y: 276 },
+  'n-inventory': { x: 230, y: 276 },
 }
 
 /**
