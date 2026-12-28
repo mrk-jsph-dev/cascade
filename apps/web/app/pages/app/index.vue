@@ -101,30 +101,17 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
           aria-hidden="true"
           @change="onFileChange"
         >
-        <!-- One click starts with the architecture; the arrow beside it offers the cloud design too. -->
-        <div
-          v-if="status !== 'unavailable'"
-          class="flex"
-        >
-          <Button
-            size="lg"
-            class="rounded-r-none"
-            as-child
-          >
-            <NuxtLink to="/app/sketch">
-              <Plus aria-hidden="true" />
-              New project
-            </NuxtLink>
-          </Button>
+        <!-- Asks what the project starts with. The menu takes this button's place once it has loaded. -->
+        <template v-if="status !== 'unavailable'">
           <Button
             v-if="!menuReady"
             size="lg"
-            class="ml-px rounded-l-none px-2.5"
-            aria-label="Choose what the new project starts with"
             aria-haspopup="menu"
             aria-expanded="false"
             @click="menuAsked = true"
           >
+            <Plus aria-hidden="true" />
+            New project
             <ChevronDown aria-hidden="true" />
           </Button>
           <NewProjectMenu
@@ -132,7 +119,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
             @ready="menuReady = true"
             @close="menuAsked = false"
           />
-        </div>
+        </template>
         <DisabledReason
           v-else
           reason="Browser storage is unavailable."

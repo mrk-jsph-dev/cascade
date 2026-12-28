@@ -17,6 +17,7 @@
   <!-- Readiness fixtures shared with the web app's readiness.ts tests, release and generated designs built through the editor's commands, the gallery's examples and starter template; copied next to the test assembly. -->
   <ItemGroup>
     <None Include="../../../packages/model/fixtures/readiness/*.json" LinkBase="fixtures/readiness" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../packages/model/fixtures/delivery/*.json" LinkBase="fixtures/delivery" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/annotations.cascade.json" Link="fixtures/annotations.cascade.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/designer-text.json" Link="fixtures/designer-text.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../packages/model/fixtures/compare/*.json" LinkBase="fixtures/compare" CopyToOutputDirectory="PreserveNewest" />

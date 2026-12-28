@@ -1311,7 +1311,6 @@ async function exportProject(): Promise<void> {
           :cloud-reason="cloudReason"
           @rename="renameProject"
           @projects="navigateTo('/app')"
-          @create="navigateTo('/app/sketch')"
           @duplicate="duplicateProject"
           @export="exportProject"
           @share="openShare"
@@ -1515,6 +1514,10 @@ async function exportProject(): Promise<void> {
               <LazyCloudWelcome :compact="!canvasWide" />
             </template>
           </StudioCanvas>
+          <LazyCloudSwitcher
+            v-if="cloudPage && cloud"
+            class="absolute top-2 left-2 z-5 canvas-wide:top-[21px] canvas-wide:left-1/2 canvas-wide:-translate-x-1/2"
+          />
           <LazyCloudServicePanel
             v-if="canvasWide && selectionPanelOpen && selectedService"
             :service="selectedService"

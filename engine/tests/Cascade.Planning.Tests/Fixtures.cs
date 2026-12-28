@@ -8,7 +8,11 @@ internal static class Fixtures
 {
     public static readonly string Root = Path.Combine(AppContext.BaseDirectory, "fixtures", "readiness");
 
-    public static string Text(string name) => File.ReadAllText(Path.Combine(Root, $"{name}.cascade.json"));
+    private static readonly string DeliveryRoot = Path.Combine(AppContext.BaseDirectory, "fixtures", "delivery");
+
+    /// <summary>A readiness fixture, or the delivery fixture with that name.</summary>
+    public static string Text(string name) =>
+        File.ReadAllText(Path.Combine(File.Exists(Path.Combine(Root, $"{name}.cascade.json")) ? Root : DeliveryRoot, $"{name}.cascade.json"));
 
     public static CascadeDocument Load(string name) => CascadeDocumentSerializer.Deserialize(Text(name));
 

@@ -9,7 +9,7 @@ public sealed class DeliveryPackageTests
     private static readonly PlanOptions Both = new() { IncludeInfrastructure = true, IncludePipeline = true };
 
     [Fact]
-    public void A_complete_delivery_design_makes_both_references_available_but_includes_them_only_on_request()
+    public void A_complete_delivery_design_makes_every_reference_available_but_includes_only_what_is_asked_for()
     {
         PlanPackage plain = PlanPackageBuilder.Build(Fixtures.Load("delivery"));
         PlanPackage full = PlanPackageBuilder.Build(Fixtures.Load("delivery"), Both);
@@ -19,7 +19,7 @@ public sealed class DeliveryPackageTests
             Assert.Equal(ArtifactStatus.NeedsExternalValidation, a.Status);
             Assert.False(a.Included);
         });
-        Assert.All(full.Readiness.Artifacts, a => Assert.True(a.Included));
+        Assert.Equal(["infrastructure", "pipeline"], full.Readiness.Artifacts.Where(a => a.Included).Select(a => a.Id));
         Assert.DoesNotContain(plain.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
         Assert.Equal(
             ["reference/README.md", "reference/infra/main.bicep", "reference/infra/main.bicepparam", "reference/github-workflows/delivery.yml"],

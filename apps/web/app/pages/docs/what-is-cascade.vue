@@ -47,7 +47,8 @@
         is marked as a draft. When every hosted component
         is mapped to Azure Container Apps, Azure Service Bus or Azure Database for PostgreSQL, you
         can also include a Bicep reference template. A GitHub Actions pipeline for Azure, AWS or Google Cloud can
-        add a workflow reference. They are examples to adapt, not tested deployments.
+        add a workflow reference, and a confirmed cloud design Terraform files for its core services.
+        They are examples to adapt, not tested deployments.
       </li>
     </ol>
 
@@ -63,8 +64,8 @@
       <li>
         <strong>Cloud design and Pipeline.</strong> A cloud page records the services a system runs
         on, for Azure, AWS or Google Cloud, and how they connect. Pipeline records the environments and the GitHub Actions
-        stages. The plan package can then include a workflow reference file to adapt, and for Azure
-        a Bicep one; Cascade does not deploy or run them.
+        stages. The plan package can then include reference files to adapt: a GitHub Actions workflow,
+        Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
         Both open from the project menu, a cloud design does not need an architecture, and the package describes them in
         <code>deployment.md</code> and <code>pipeline.md</code>.
       </li>

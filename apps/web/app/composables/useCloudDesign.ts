@@ -29,7 +29,7 @@ export function useCloudDesign() {
     if (!bundle || !target) return
     const change = switchCloud(doc.value, target, bundle)
     if (studio.execute({ label: 'Choose cloud', apply: current => switchCloud(current, target, bundle).doc })) {
-      toast(describeSwitch(target, change) ?? `${target.label} chosen.`)
+      toast(describeSwitch(target, change) ?? `${target.label} chosen.`, { action: { label: 'Undo', onClick: () => void studio.travel('undo') } })
     }
   }
 

@@ -106,8 +106,8 @@
     <ul>
       <li>
         A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how
-        they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include a workflow reference file to
-        adapt, and for Azure a Bicep one; Cascade does not deploy or run them.
+        they connect. Pipeline records the environments and the GitHub Actions stages. The plan package can then include reference files to
+        adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
       </li>
       <li>
         Ready-made steps set up the runtime, build, test and check dependencies for .NET, Node.js
@@ -116,11 +116,11 @@
         what each tool expects. For anything else, add your own command as a custom step.
       </li>
       <li>
-        Both open from the project menu, and a new project can start with a cloud page. A cloud
-        design does not need an architecture.
+        Both open from the project menu. New project asks whether to start with an architecture, a
+        cloud page or a template. A cloud design does not need an architecture.
       </li>
       <li>
-        A design has one main cloud. Its services come from the catalog, which covers common ones
+        A design has one main cloud, which you can change at the top of a cloud page. Its services come from the catalog, which covers common ones
         and not every service the provider offers. Any other service can be added in your own
         words; the plan marks it as your choice, not checked against the catalog. Each choice can
         be decided, left open or left to the coding agent.
@@ -148,12 +148,21 @@
       </li>
       <li>
         The plan package then includes <code>deployment.md</code> and <code>pipeline.md</code>.
-        Two optional references can be added to it: a Bicep template and a GitHub Actions workflow,
-        when the design supports them. The template needs Azure, and every component must run on a service
+        Three optional references can be added to it when the design supports them: a Bicep template,
+        a GitHub Actions workflow and Terraform files. They are examples to adapt:
+        Cascade's own tests check representative examples with Bicep, actionlint, Terraform and OpenTofu, but
+        Cascade has never deployed them. Check yours with the tools listed in their README.
+      </li>
+      <li>
+        The Bicep template needs Azure, and every component must run on a service
         it covers, one component per service. It leaves out services that run no component; its
-        README lists them. They are examples to adapt:
-        Cascade's own tests build and lint representative examples with Bicep and actionlint, but
-        Cascade has never deployed or run them. Check yours with the tools listed in their README.
+        README lists them.
+      </li>
+      <li>
+        The Terraform files work for Azure, AWS and Google Cloud, with Terraform or OpenTofu 1.11 or later. They cover
+        containers, PostgreSQL, SQL Server, Valkey or Redis caches, object storage and messaging. They
+        can cover part of a design; their README lists what they leave out. Your network,
+        images, sizes and passwords are values you fill in.
       </li>
     </ul>
 
@@ -189,7 +198,7 @@
           <td>Infrastructure reference for serverless functions</td>
           <td>
             Recorded in the plan: Azure Functions, AWS Lambda or Cloud Run functions. The optional
-            Bicep template does not cover Azure Functions; it stays disabled with the reason.
+            Terraform files leave them out, and the Bicep template stays disabled with the reason.
           </td>
         </tr>
         <tr>
@@ -197,12 +206,16 @@
           <td>The catalog covers Azure, AWS and Google Cloud only; name anything else in your own words. Pipeline supports GitHub Actions only.</td>
         </tr>
         <tr>
-          <td>Infrastructure files and a ready-made deploy step for AWS and Google Cloud</td>
+          <td>A ready-made deploy step for AWS and Google Cloud, or for Terraform</td>
           <td>Not available. Add your own deploy command as a custom step; the plan says when one is missing.</td>
         </tr>
         <tr>
-          <td>Infrastructure reference for Azure SQL Database and Azure Managed Redis</td>
-          <td>Recorded in the plan, but the optional Bicep template does not cover them; it stays disabled with the reason.</td>
+          <td>Azure SQL Database and Azure Managed Redis in the Bicep template</td>
+          <td>Not covered; the template stays disabled with the reason. The Terraform files cover both.</td>
+        </tr>
+        <tr>
+          <td>Amazon MQ, networks, DNS, sign-in, web hosting and AI services in the Terraform files</td>
+          <td>Recorded in the plan and listed as left out. The files take your existing network as values.</td>
         </tr>
         <tr>
           <td>Deploying or creating cloud resources</td>

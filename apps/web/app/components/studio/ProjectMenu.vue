@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, GitBranch, History, Link, Pencil } from '@lucide/vue'
 import { nextTick, ref, useId, useTemplateRef } from 'vue'
+import NewProjectItems from '~/components/project/NewProjectItems.vue'
 import { Button } from '~/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { displayName } from '~/studio/fieldRules'
 
 /**
@@ -24,7 +25,7 @@ const props = defineProps<{
   /** Why the cloud design cannot be opened, if it cannot. */
   cloudReason?: string
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], create: [], duplicate: [], export: [], share: [], cloud: [], pipeline: [], history: [] }>()
+const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], cloud: [], pipeline: [], history: [] }>()
 
 const hintId = useId()
 const errorId = useId()
@@ -213,15 +214,19 @@ function onCloseAutoFocus(event: Event): void {
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          :disabled="!!props.copyReason"
-          @select="emit('create')"
+          v-if="props.copyReason"
+          disabled
         >
           <FilePlus2 aria-hidden="true" />
-          <span>New project<span
-            v-if="props.copyReason"
-            class="block text-2xs text-text-muted"
-          >{{ props.copyReason }}</span></span>
+          <span>New project<span class="block text-2xs text-text-muted">{{ props.copyReason }}</span></span>
         </DropdownMenuItem>
+        <DropdownMenuGroup v-else>
+          <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
+            New project
+          </DropdownMenuLabel>
+          <NewProjectItems compact />
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuItem @select="emit('projects')">
           <FolderOpen aria-hidden="true" /> Local projects
         </DropdownMenuItem>

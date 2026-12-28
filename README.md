@@ -21,8 +21,9 @@ account and no backend, and your projects stay on your device until you export o
   asks your agent to plan the change, not a rebuild.
 - **Cloud design (optional):** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
   their connections and what differs per environment. Start from an architecture or from the cloud.
-- **Deployment references (optional):** Bicep and GitHub Actions files to adapt, when the cloud and pipeline
-  design supports them. Bicep is for Azure only. Cascade never deploys or runs them.
+- **Deployment references (optional):** Terraform, Bicep and GitHub Actions files to adapt, when the cloud and
+  pipeline design supports them. Terraform covers core services of all three clouds and lists what it leaves
+  out; Bicep is for Azure only. Cascade never deploys or runs them.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
   replayable. They are models, not benchmarks.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
@@ -59,7 +60,7 @@ flowchart LR
 | `packages/model/` | Document schema, generated types and validator, migrations, import, templates and examples |
 | `engine/src/` | C# projects: Model, Validation, Simulation, Catalog, Planning, Packaging, Wasm (browser host) and Cli |
 | `engine/tests/` | Engine tests |
-| `engine/scripts/` | `verify-delivery.sh`, which checks the Bicep and workflow references |
+| `engine/scripts/` | `verify-delivery.sh` and `verify-terraform.sh`, which check the Bicep, workflow and Terraform references |
 | `catalog/` | Technologies, versions, advisories, deployment targets and practices |
 | `.github/workflows/` | CI, deployment and reference checks |
 
@@ -74,6 +75,7 @@ flowchart LR
 | .NET SDK | 10.0.403 or later 10.0 release, with the `wasm-tools` workload | Engine |
 | Docker | – | Updating the visual test screenshots only |
 | Bicep CLI and actionlint | 0.49.2 and 1.7.12 | `verify-delivery.sh` only; actionlint can run in Docker |
+| Terraform, OpenTofu and TFLint | 1.17.3, 1.13.13 and 0.66.0 | `verify-terraform.sh` only |
 
 ### Run it
 
@@ -158,7 +160,7 @@ Response headers and the Content Security Policy come from `apps/web/staticwebap
 |---|---|---|
 | `ci` | Pull requests to `main` | Engine, model and web checks, reference checks and CodeQL, for the areas that changed |
 | `ci-cd` | Manually | All checks, browser tests (Chromium, Firefox, WebKit) and visual regression; on `main` it then deploys and releases |
-| `delivery-references` | Weekly, manually, and when the engine changes | Bicep build and lint, and actionlint, on representative designs |
+| `delivery-references` | Weekly, manually, and when the engine changes | Bicep build and lint, actionlint, and Terraform and OpenTofu checks without a cloud, on representative designs |
 
 Pull requests skip the browser tests to stay fast, so run them locally before changing the interface.
 
