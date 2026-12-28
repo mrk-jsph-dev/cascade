@@ -5,9 +5,10 @@
 import { createId, createPage, MAX_ANNOTATIONS_PER_PAGE, MAX_PAGES } from '@cascade/model'
 import type { Annotation, ArrowEnd, CascadeDocument, ColorToken, Page, PageKind, ShapeStyle } from '@cascade/model'
 import type { InjectionKey, ShallowRef } from 'vue'
-import { withArrowEnds } from './arrowRouting'
+import { targetBox, withArrowEnds } from './arrowRouting'
 import { canonicalAnnotation, mergeShapeStyle } from './styles'
 import { placeAllServices } from './cloudLayout'
+import { placeAllStages } from './pipelineLayout'
 import { CommandError, type Command, type IdSource } from './commands'
 import { clampCoordinate, layoutOf, pageOf, pruneDangling, refitGroups, replacePage, setPositions, uniqueName } from './documentEdits'
 
@@ -24,13 +25,14 @@ function expectPage(doc: CascadeDocument, pageId: string): Page {
 const size = (value: number) => Math.max(MIN_ANNOTATION_SIZE, Math.min(MAX_ANNOTATION_SIZE, Math.round(value)))
 
 /** Default name for a new page of each kind. */
-const PAGE_NAME: Record<PageKind, string> = { architecture: 'Page', planning: 'Planning', cloud: 'Cloud' }
+const PAGE_NAME: Record<PageKind, string> = { architecture: 'Page', planning: 'Planning', cloud: 'Cloud', pipeline: 'Pipeline' }
 
-const ADD_PAGE_LABEL: Record<PageKind, string> = { architecture: 'Add page', planning: 'Add planning page', cloud: 'Add cloud page' }
+const ADD_PAGE_LABEL: Record<PageKind, string> = { architecture: 'Add page', planning: 'Add planning page', cloud: 'Add cloud page', pipeline: 'Add pipeline page' }
 
 /**
  * Adds an empty page. The first cloud page starts with every service the design already has (such as
- * the hosting recorded for its components), laid out like the architecture where it can be.
+ * the hosting recorded for its components), laid out like the architecture where it can be; the first
+ * pipeline page starts with every stage, each to the right of the ones it waits for.
  */
 export function addPage(kind: PageKind, newId: IdSource = createId, name?: string): { command: Command, pageId: string } {
   const pageId = newId()
@@ -43,6 +45,7 @@ export function addPage(kind: PageKind, newId: IdSource = createId, name?: strin
         const pageName = name ?? uniqueName(PAGE_NAME[kind], doc.pages.map(p => p.name))
         const page = createPage(pageId, pageName, kind)
         if (kind === 'cloud' && !doc.pages.some(p => p.kind === 'cloud')) page.layout.services = placeAllServices(doc)
+        if (kind === 'pipeline' && !doc.pages.some(p => p.kind === 'pipeline')) page.layout.stages = placeAllStages(doc.design.delivery.pipeline.stages)
         return refitGroups({ ...doc, pages: [...doc.pages, page] })
       },
     },
@@ -265,7 +268,7 @@ export function setNoteLink(pageId: string, annotationId: string, linkPageId: st
  */
 export function moveAnnotations(pageId: string, moves: ReadonlyArray<{ id: string, dx: number, dy: number }>, movedNodeIds: ReadonlySet<string> = new Set()): Command {
   const byId = new Map(moves.map(m => [m.id, m]))
-  const movesWith = (end: ArrowEnd | undefined) => end && (end.kind === 'component' ? movedNodeIds.has(end.id) : byId.has(end.id)) ? end : undefined
+  const movesWith = (end: ArrowEnd | undefined) => end && (end.kind === 'shape' ? byId.has(end.id) : movedNodeIds.has(end.id)) ? end : undefined
   return {
     label: moves.length === 1 ? 'Move shape' : `Move ${moves.length} shapes`,
     apply(doc) {
@@ -288,12 +291,9 @@ export function moveAnnotations(pageId: string, moves: ReadonlyArray<{ id: strin
 
 export type ArrowSide = 'start' | 'end'
 
-/** The target an arrow end may attach to, or why not: it must be another box shape or a component on the page. */
+/** The target an arrow end may attach to, or why not: it must be another box shape or a card on the page. */
 function checkAttach(page: Page, arrow: Annotation, side: ArrowSide, target: ArrowEnd): void {
-  const onPage = target.kind === 'component'
-    ? page.layout.nodes.some(p => p.nodeId === target.id)
-    : page.annotations.some(a => a.id === target.id && a.shape !== 'arrow')
-  if (!onPage) throw new CommandError('An arrow attaches to a component or a shape on its page.')
+  if (!targetBox(page, target)) throw new CommandError('An arrow attaches to a card or a shape on its page.')
   const other = side === 'start' ? arrow.end : arrow.start
   if (other && other.kind === target.kind && other.id === target.id) throw new CommandError('An arrow cannot start and end on the same shape.')
 }

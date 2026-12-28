@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "generated-19",
   "name": "Generated 19 Payments API",
   "description": "Kundenkonto",

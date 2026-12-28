@@ -96,21 +96,22 @@ test('a template link to New project opens a stored copy of the template', async
 
 test('New project on Projects asks what to start with, by mouse and by keyboard', async ({ page }) => {
   const button = page.getByRole('main').getByRole('button', { name: 'New project' })
-  for (const [choice, url] of [['Architecture', /\/design/], ['Cloud', /\/design/], ['From a template', /\/templates$/]] as const) {
+  for (const [choice, url] of [['Architecture', /\/design/], ['Cloud', /\/design/], ['Pipeline', /\/design/], ['From a template', /\/templates$/]] as const) {
     await page.goto('/app')
     await button.click()
-    await expect(page.getByRole('menuitem')).toHaveCount(3)
+    await expect(page.getByRole('menuitem')).toHaveCount(4)
     await page.getByRole('menuitem', { name: new RegExp(`^${choice}`) }).click()
     await expect(page).toHaveURL(url)
     if (choice === 'Architecture') await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
     if (choice === 'Cloud') await expect(page.getByTestId('cloud-empty')).toBeVisible()
+    if (choice === 'Pipeline') await expect(page.getByTestId('pipeline-empty')).toBeVisible()
   }
 
   await page.goto('/app')
   await button.focus()
   await page.keyboard.press('Enter')
   const items = page.getByRole('menuitem')
-  await expect(items).toHaveCount(3)
+  await expect(items).toHaveCount(4)
   await page.keyboard.press('Escape')
   await expect(items).toHaveCount(0)
   await expect(button).toBeFocused()

@@ -689,7 +689,7 @@ export function nextFreePosition(
   pageId?: string,
 ): { x: number, y: number } {
   const layout = layoutOf(doc, pageId)
-  const placed = [...layout.nodes, ...layout.services ?? []]
+  const placed = [...layout.nodes, ...layout.services ?? [], ...layout.stages ?? []]
   if (near) {
     // Searches outward from `near`, row by row, for a spot where the new card overlaps no
     // existing one (with a gap), so an added component never hides another. With `within` (the

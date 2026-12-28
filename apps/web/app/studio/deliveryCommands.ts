@@ -1,18 +1,10 @@
-// Editing the pipeline design: how changes reach each environment. The dialog edits a draft and
-// applies it with setDelivery as one undoable command; the store rejects a draft that breaks the
-// schema or the integrity rules (dangling stage or environment references, and so on).
-import { createId, type CascadeDocument, type Delivery, type PipelineStage, type PipelineStep } from '@cascade/model'
+// What pipeline stages are made of: the steps a new stage starts with, the tools they use, and which
+// stages can wait for which. The commands that change a design with them are in pipelineCommands.ts.
+import { createId, type CascadeDocument, type PipelineStage, type PipelineStep } from '@cascade/model'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
-import type { Command, IdSource } from './commands'
+import type { IdSource } from './commands'
 import { CODE_KINDS, languageOf } from './componentLanguage'
 import { TOOL_ACTIONS, TOOL_LANGUAGE, type PipelineTool } from './deliveryLabels'
-
-export function setDelivery(delivery: Delivery): Command {
-  return {
-    label: 'Change pipeline',
-    apply: (doc: CascadeDocument) => ({ ...doc, design: { ...doc.design, delivery } }),
-  }
-}
 
 export const needsTool = (action: PipelineStep['action']) => TOOL_ACTIONS.has(action)
 
@@ -31,18 +23,19 @@ const SHARED_STEPS: Partial<Record<PipelineStage['kind'], PipelineStep['action']
   scan: ['setup-runtime', 'audit'],
 }
 
-const DEFAULT_DEPLOY: PipelineStep['action'][] = ['checkout', 'azure-login', 'deploy-infrastructure']
-
 /**
  * The languages a new stage gets steps for, in catalog order: every one the services, workers and
  * gateways use. A component whose language is open may turn out to be .NET, so it counts as .NET.
+ * Without such components, the tools of the pipeline's own steps say what it builds.
  * Without the catalog no language is known, so there are none.
  */
 export function pipelineLanguages(doc: CascadeDocument, catalog: CatalogBundle | null): string[] {
   const code = doc.nodes.filter(n => CODE_KINDS.has(n.kind))
   if (!catalog) return []
-  if (code.length === 0) return ['dotnet']
-  const used = new Set(code.map(n => languageOf(n, doc, catalog) ?? 'dotnet'))
+  const used = new Set(code.length > 0
+    ? code.map(n => languageOf(n, doc, catalog) ?? 'dotnet')
+    : doc.design.delivery.pipeline.stages.flatMap(s => s.steps).flatMap(s => (s.tool ? [TOOL_LANGUAGE[s.tool].id] : [])))
+  if (used.size === 0) return ['dotnet']
   return catalog.dependencies.languages.map(l => l.id).filter(id => used.has(id))
 }
 
@@ -67,14 +60,14 @@ export function suggestedTool(languages: readonly string[], stages: readonly Pip
 /**
  * The steps a new stage of `kind` starts with; a custom stage starts empty. Build, test and scan
  * stages get the steps of each of `languages`, with the tools the other `stages` use. A deploy stage
- * starts with the steps of the deployment `target`, or Azure's while none is chosen.
+ * starts with the steps of the deployment `target`; without one, nothing is known about how it deploys.
  */
 export function presetSteps(
   kind: PipelineStage['kind'], newId: IdSource = createId,
   { languages = ['dotnet'], stages = [], target }: { languages?: readonly string[], stages?: readonly PipelineStage[], target?: DeploymentTargetEntry } = {},
 ): PipelineStep[] {
   if (kind === 'custom') return []
-  if (kind === 'deploy') return ((target?.deploySteps as PipelineStep['action'][] | undefined) ?? DEFAULT_DEPLOY).map(action => ({ id: newId(), action }))
+  if (kind === 'deploy') return (target?.deploySteps ?? ['checkout']).map(action => ({ id: newId(), action }))
   const steps: PipelineStep[] = [{ id: newId(), action: 'checkout' }]
   for (const language of languages) {
     if (language === 'dotnet') {
@@ -103,4 +96,16 @@ export function changeTool(steps: readonly PipelineStep[], stepId: string, tool:
 /** Removes a stage and every reference to it from the stages that waited for it. */
 export function removeStage(stages: PipelineStage[], id: string): PipelineStage[] {
   return stages.filter(s => s.id !== id).map(s => (s.dependsOn.includes(id) ? { ...s, dependsOn: s.dependsOn.filter(d => d !== id) } : s))
+}
+
+/** Stages `stageId` may wait for: every other stage that does not already wait for it, directly or not. */
+export function dependencyCandidates(stages: readonly PipelineStage[], stageId: string): PipelineStage[] {
+  const waitsFor = new Map(stages.map(s => [s.id, s.dependsOn]))
+  const reaches = (from: string, seen = new Set<string>()): boolean => {
+    if (from === stageId) return true
+    if (seen.has(from)) return false
+    seen.add(from)
+    return (waitsFor.get(from) ?? []).some(next => reaches(next, seen))
+  }
+  return stages.filter(s => s.id !== stageId && !reaches(s.id))
 }

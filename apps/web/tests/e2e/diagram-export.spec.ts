@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, test } from './test'
-import { fitCanvas, importDocument, openCloud, viewOption } from './helpers'
+import { fitCanvas, importDocument, openCloud, openPipeline, viewOption } from './helpers'
 
 // The exported diagram is drawn by the engine and the canvas by the browser. Both are read here for
 // every gallery design and compared: the route of each connection, the place of each label, and each
@@ -15,6 +15,9 @@ const DESIGNS = [
   // Their cloud pages, which are drawn from services.
   'fixtures/readiness/cloud-azure.cascade.json',
   'fixtures/readiness/cloud-only.cascade.json',
+  // Their pipeline pages, which are drawn from stages.
+  'fixtures/readiness/pipeline-only.cascade.json',
+  'fixtures/delivery/pipeline-azure.cascade.json',
 ]
 
 interface Point { x: number, y: number }
@@ -31,14 +34,22 @@ for (const design of DESIGNS) {
   test(`the exported diagram matches the canvas: ${design}`, async ({ page }) => {
     test.setTimeout(120_000)
     const doc = JSON.parse(readFileSync(join(MODEL, design), 'utf8'))
+    // A drawn arrow is not a connection; the canvas and the image draw it from the same path.
+    for (const drawn of doc.pages) drawn.annotations = drawn.annotations.filter((a: { shape: string }) => a.shape !== 'arrow')
     await page.setViewportSize({ width: 1440, height: 900 })
     await importDocument(page, doc)
     const cloudPage = doc.pages.find((p: { kind: string }) => p.kind === 'cloud')
     const placed = new Set(cloudPage?.layout.services.map((s: { serviceId: string }) => s.serviceId))
     const { services, connections } = doc.design.delivery
-    const cards: { id: string }[] = cloudPage ? services.filter((s: { id: string }) => placed.has(s.id)) : doc.nodes
-    const lines: { id: string }[] = cloudPage ? connections : doc.edges
-    if (cloudPage) await openCloud(page)
+    const pipelinePage = doc.pages.find((p: { kind: string }) => p.kind === 'pipeline')
+    const { stages } = doc.design.delivery.pipeline as { stages: { id: string, dependsOn: string[] }[] }
+    const staged = new Set(pipelinePage?.layout.stages.map((s: { stageId: string }) => s.stageId))
+    const cards: { id: string }[] = pipelinePage ? stages.filter(s => staged.has(s.id)) : cloudPage ? services.filter((s: { id: string }) => placed.has(s.id)) : doc.nodes
+    const lines: { id: string }[] = pipelinePage
+      ? stages.filter(s => staged.has(s.id)).flatMap(s => s.dependsOn.filter(from => staged.has(from)).map(from => ({ id: `${from}>${s.id}` })))
+      : cloudPage ? connections : doc.edges
+    if (pipelinePage) await openPipeline(page)
+    else if (cloudPage) await openCloud(page)
     await fitCanvas(page)
     await expect(page.locator('.vue-flow__edge')).toHaveCount(lines.length)
 

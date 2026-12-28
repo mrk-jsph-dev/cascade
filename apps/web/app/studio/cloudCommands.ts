@@ -2,13 +2,13 @@
 // the environments. Services are shared by every cloud page, as components are by architecture pages.
 // The code loads with the first cloud page.
 import { createId, MAX_CLOUD_CONNECTIONS, MAX_SERVICES } from '@cascade/model'
-import type { CascadeDocument, CloudConnection, CloudService, Decision, Delivery, DeliveryEnvironment, HostingScaling, Page, ServiceEnvironment } from '@cascade/model'
+import type { CascadeDocument, CloudConnection, CloudService, Decision, Delivery, HostingScaling, ServiceEnvironment } from '@cascade/model'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
 import { crowds } from './cloudLayout'
 import { findService, hostOf, isContainerService } from './cloudServices'
-import { cardInside, CommandError, groupsAfterDrag, nextFreePosition, type Command, type IdSource } from './commands'
-import { withEnvironments } from './deliveryDraft'
-import { clampCoordinate, layoutOf, pruneDangling, refitGroups, replacePage, uniqueName } from './documentEdits'
+import { cardCommands } from './cardCommands'
+import { CommandError, nextFreePosition, type Command, type IdSource } from './commands'
+import { layoutOf, pruneDangling, replacePage, uniqueName } from './documentEdits'
 import { hostableNodes, matchFor, takesIngress, defaultIngress } from './hosting'
 import { canonicalService, withSuggestion } from './targetSwitch'
 
@@ -26,11 +26,19 @@ function withDelivery(doc: CascadeDocument, change: Partial<Delivery>): CascadeD
   return { ...doc, design: { ...doc.design, delivery: { ...doc.design.delivery, ...change } } }
 }
 
-function expectCloudPage(doc: CascadeDocument, pageId: string): Page {
-  const page = doc.pages.find(p => p.id === pageId)
-  if (page?.kind !== 'cloud') throw new CommandError('Cloud services go on a cloud page.')
-  return page
-}
+const cards = cardCommands<CloudService>({
+  pageKind: 'cloud',
+  noun: 'service',
+  wrongPage: 'Cloud services go on a cloud page.',
+  items: doc => doc.design.delivery.services,
+  withItems: (doc, services) => withDelivery(doc, { services }),
+  canonical: canonicalService,
+  places: page => page.layout.services?.map(({ serviceId, x, y }) => ({ id: serviceId, x, y })) ?? [],
+  withPlaces: (page, places) => ({ ...page, layout: { ...page.layout, services: places.map(({ id, x, y }) => ({ serviceId: id, x, y })) } }),
+})
+
+const asCards = (places: readonly ServicePlace[]) => places.map(({ serviceId, x, y }) => ({ id: serviceId, x, y }))
+const place = (doc: CascadeDocument, pageId: string, places: readonly ServicePlace[]) => cards.place(doc, pageId, asCards(places))
 
 function expectService(doc: CascadeDocument, id: string): CloudService {
   const service = findService(doc, id)
@@ -60,19 +68,6 @@ function withChoice(service: CloudService, choice: ServiceChoice, container: boo
   }
 }
 
-function place(doc: CascadeDocument, pageId: string, places: readonly ServicePlace[]): CascadeDocument {
-  expectCloudPage(doc, pageId)
-  const next = new Map(places.map(p => [p.serviceId, { serviceId: p.serviceId, x: clampCoordinate(p.x), y: clampCoordinate(p.y) }]))
-  return refitGroups(replacePage(doc, pageId, (page) => {
-    const services = (page.layout.services ?? []).map((p) => {
-      const moved = next.get(p.serviceId)
-      next.delete(p.serviceId)
-      return moved && (moved.x !== p.x || moved.y !== p.y) ? moved : p
-    })
-    return { ...page, layout: { ...page.layout, services: [...services, ...next.values()] } }
-  }))
-}
-
 // ---- Placing and moving
 
 export function addService(choice: ServiceChoice, at: { x: number, y: number }, pageId: string, newId: IdSource = createId): { command: Command, serviceId: string } {
@@ -91,108 +86,15 @@ export function addService(choice: ServiceChoice, at: { x: number, y: number }, 
   }
 }
 
-/** Shows a service the design already has on this page too. */
-export function showService(serviceId: string, at: { x: number, y: number }, pageId: string): Command {
-  return {
-    label: 'Show service on page',
-    apply(doc) {
-      expectService(doc, serviceId)
-      return place(doc, pageId, [{ serviceId, ...at }])
-    },
-  }
-}
-
-/** Takes services off one page; they stay in the design and the plan. */
-export function hideServices(serviceIds: readonly string[], pageId: string): Command {
-  const hidden = new Set(serviceIds)
-  return {
-    label: serviceIds.length === 1 ? 'Remove from page' : `Remove ${serviceIds.length} services from page`,
-    apply(doc) {
-      expectCloudPage(doc, pageId)
-      return refitGroups(replacePage(doc, pageId, page => ({ ...page, layout: { ...page.layout, services: page.layout.services?.filter(p => !hidden.has(p.serviceId)) } })))
-    },
-  }
-}
-
-const moveLabel = (count: number) => (count === 1 ? 'Move service' : `Move ${count} services`)
-
-export function moveServices(places: readonly ServicePlace[], pageId: string): Command {
-  return { label: moveLabel(places.length), apply: doc => place(doc, pageId, places) }
-}
-
-/** Moves services after a drag; each joins or leaves groups by where it lands (see groupsAfterDrag). */
-export function dragServices(places: readonly ServicePlace[], pageId: string): Command {
-  return {
-    label: moveLabel(places.length),
-    apply(doc) {
-      const frames = expectCloudPage(doc, pageId).layout.groups
-      const membership = groupsAfterDrag(frames, places.map(p => ({ id: p.serviceId, groupId: findService(doc, p.serviceId)?.groupId, x: p.x, y: p.y })))
-      const moved = place(doc, pageId, places)
-      return membership.size === 0 ? moved : regroup(moved, membership)
-    },
-  }
-}
-
-/** Gives services the groups in `membership`; groups that lose their last member go. */
-function regroup(doc: CascadeDocument, membership: ReadonlyMap<string, string | undefined>): CascadeDocument {
-  const services = doc.design.delivery.services.map((service) => {
-    if (!membership.has(service.id)) return service
-    const { groupId: _old, ...rest } = service
-    const groupId = membership.get(service.id)
-    return canonicalService(groupId === undefined ? rest : { ...rest, groupId })
-  })
-  return pruneDangling(withDelivery(doc, { services }))
-}
-
-export function groupServices(serviceIds: readonly string[], newId: IdSource = createId): { command: Command, groupId: string } {
-  const groupId = newId()
-  return {
-    groupId,
-    command: {
-      label: 'Group services',
-      apply(doc) {
-        if (serviceIds.length === 0) throw new CommandError('Select services to group.')
-        const name = uniqueName('Group', doc.groups.map(g => g.name))
-        return regroup({ ...doc, groups: [...doc.groups, { id: groupId, name }] }, new Map(serviceIds.map(id => [id, groupId])))
-      },
-    },
-  }
-}
-
-/** The frame tool: the services lying fully inside `rect` become one new group. */
-export function frameServices(rect: { x: number, y: number, width: number, height: number }, pageId: string, newId: IdSource = createId): { command: Command, groupId: string } {
-  const groupId = newId()
-  return {
-    groupId,
-    command: {
-      label: 'Group services',
-      apply(doc) {
-        const enclosed = (expectCloudPage(doc, pageId).layout.services ?? []).filter(p => cardInside(rect, p)).map(p => p.serviceId)
-        if (enclosed.length === 0) throw new CommandError('Draw the frame around the services to group.')
-        return groupServices(enclosed, () => groupId).command.apply(doc)
-      },
-    },
-  }
-}
-
-export function ungroupServices(groupId: string): Command {
-  return {
-    label: 'Ungroup',
-    apply: doc => regroup(doc, new Map(doc.design.delivery.services.filter(s => s.groupId === groupId).map(s => [s.id, undefined]))),
-  }
-}
-
-export function moveServiceGroup(groupId: string, dx: number, dy: number, pageId: string): Command {
-  return {
-    label: 'Move group',
-    apply(doc) {
-      if (dx === 0 && dy === 0) return doc
-      const members = new Set(doc.design.delivery.services.filter(s => s.groupId === groupId).map(s => s.id))
-      const places = (expectCloudPage(doc, pageId).layout.services ?? []).filter(p => members.has(p.serviceId))
-      return place(doc, pageId, places.map(p => ({ serviceId: p.serviceId, x: p.x + dx, y: p.y + dy })))
-    },
-  }
-}
+export const showService = cards.show
+export const hideServices = cards.hide
+export const moveServices = (places: readonly ServicePlace[], pageId: string): Command => cards.move(asCards(places), pageId)
+export const dragServices = (places: readonly ServicePlace[], pageId: string): Command => cards.drag(asCards(places), pageId)
+export const groupServices = cards.group
+export const frameServices = cards.frame
+export const ungroupServices = cards.ungroup
+export const serviceCards = cards
+export const moveServiceGroup = cards.moveGroup
 
 /** Deletes services (from every page), connections and this page's shapes, as one step. */
 export function deleteFromCloud(selection: { serviceIds: readonly string[], connectionIds: readonly string[], annotationIds: readonly string[] }, pageId: string): Command {
@@ -240,7 +142,7 @@ export function duplicateServices(serviceIds: readonly string[], pageId: string,
           return { ...c, id: connectionIds.get(c.id)!, from: copies.get(c.from)!, to: copies.get(c.to)! }
         })
         if (delivery.connections.length + connections.length > MAX_CLOUD_CONNECTIONS) throw new CommandError(`A cloud design can have at most ${MAX_CLOUD_CONNECTIONS} connections.`)
-        const placed = (expectCloudPage(doc, pageId).layout.services ?? []).filter(p => copies.has(p.serviceId))
+        const placed = (cards.expectPage(doc, pageId).layout.services ?? []).filter(p => copies.has(p.serviceId))
         const added = withDelivery(doc, { services: [...delivery.services, ...services], connections: [...delivery.connections, ...connections] })
         return place(added, pageId, placed.map(p => ({ serviceId: copies.get(p.serviceId)!, x: p.x + 40, y: p.y + 40 })))
       },
@@ -409,13 +311,6 @@ export function openTarget(status: 'unresolved' | 'delegated'): Command {
       const { target: _old, targetDecision: _decision, ...rest } = doc.design.delivery
       return { ...doc, design: { ...doc.design, delivery: { targetDecision: { status }, ...rest } } }
     },
-  }
-}
-
-export function setEnvironments(environments: readonly DeliveryEnvironment[]): Command {
-  return {
-    label: 'Change environments',
-    apply: doc => withDelivery(doc, withEnvironments(doc.design.delivery, [...environments])),
   }
 }
 

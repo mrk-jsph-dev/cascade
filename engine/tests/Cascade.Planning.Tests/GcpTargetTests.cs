@@ -159,7 +159,7 @@ public sealed class GcpTargetTests
             {
                 Targets = [.. embedded.Providers.Targets.Select(t => t with { Mappings = [.. t.Mappings.Select(m => m.MappingId == "gcp-pubsub" ? m with { Clients = clients } : m)] })],
             },
-            embedded.Practices);
+            embedded.Practices, embedded.Pipeline);
 
         Assert.NotNull(With("google-cloud-pubsub-js"));
         Assert.Throws<CatalogFormatException>(() => With("no-such-client"));

@@ -128,7 +128,7 @@ export function switchCloud(doc: CascadeDocument, target: DeploymentTargetEntry,
     doc: { ...doc, design: { ...doc.design, delivery: next } },
     suggested, unmatched, kept,
     signInSwapped: steps.swapped,
-    removedSteps: steps.removed.map(stepLabel),
+    removedSteps: steps.removed.map(step => stepLabel(step, catalog)),
   }
 }
 

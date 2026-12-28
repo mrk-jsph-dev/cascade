@@ -35,9 +35,11 @@ const props = defineProps<{
   lockedElsewhere?: boolean
   /** Why the cloud design cannot be opened, if so. */
   cloudReason?: string
+  /** Why the pipeline cannot be opened, if so. */
+  pipelineReason?: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ restoreFocus: [], openCloud: [], openPipeline: [] }>()
+const emit = defineEmits<{ restoreFocus: [], openPage: [kind: 'cloud' | 'pipeline'] }>()
 const engine = useEngineClient()
 const provenance = useVersions()
 
@@ -465,18 +467,25 @@ const generateReason = computed(() => {
                       size="sm"
                       :disabled="!!props.cloudReason"
                       :aria-describedby="describedBy"
-                      @click="emit('openCloud')"
+                      @click="emit('openPage', 'cloud')"
                     >
                       Open Cloud design
                     </Button>
                   </DisabledReason>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    @click="emit('openPipeline')"
+                  <DisabledReason
+                    v-slot="{ describedBy }"
+                    :reason="props.pipelineReason"
                   >
-                    Open pipeline
-                  </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      :disabled="!!props.pipelineReason"
+                      :aria-describedby="describedBy"
+                      @click="emit('openPage', 'pipeline')"
+                    >
+                      Open pipeline
+                    </Button>
+                  </DisabledReason>
                 </div>
                 <div class="mt-4 flex gap-3 rounded-lg bg-mint/10 p-4 text-sm text-text">
                   <Info

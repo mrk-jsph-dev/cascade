@@ -73,6 +73,12 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
           </dt>
           <dd>{{ plural(props.project.serviceCount, 'cloud service') }}</dd>
         </div>
+        <div v-if="props.project.stageCount">
+          <dt class="sr-only">
+            Pipeline stages
+          </dt>
+          <dd>{{ plural(props.project.stageCount, 'pipeline stage') }}</dd>
+        </div>
         <div>
           <dt class="sr-only">
             Size

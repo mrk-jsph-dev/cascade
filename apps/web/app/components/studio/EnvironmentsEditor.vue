@@ -1,34 +1,50 @@
 <script setup lang="ts">
 import { createId, type DeliveryEnvironment } from '@cascade/model'
 import { Plus, Trash2 } from '@lucide/vue'
-import { computed, useId } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import DisabledReason from '~/components/common/DisabledReason.vue'
 import IconButton from '~/components/common/IconButton.vue'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
-import { MAX_ENVIRONMENTS } from '~/studio/deliveryDraft'
+import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { APPROVAL_LABEL, ENVIRONMENT_KIND_LABEL } from '~/studio/deliveryLabels'
+import { environmentProblems, MAX_ENVIRONMENTS, setEnvironments } from '~/studio/environments'
 import StackedSelect from './StackedSelect.vue'
 
 /**
- * The design's environments, edited in place. The Pipeline dialog and the Cloud page both use it:
- * deploy stages name an environment, and a cloud service can differ in one.
+ * The design's environments, edited in place. The Cloud and the Pipeline page both use it: a cloud
+ * service can differ in one, and deploy stages name one.
  */
-const environments = defineModel<DeliveryEnvironment[]>({ required: true })
 const props = defineProps<{
-  disabledReason?: string
-  /** The message for a field that cannot be used, by field key. */
-  problemFor: (key: string) => string | undefined
-  /** Stacks the fields, for a narrow panel. */
-  stacked?: boolean
   /** Said when there are none. */
   empty: string
 }>()
+const studio = useStudioContext()
+const doc = useStudioDocument()
 
-// The Cloud page's panel stays on the page behind the Pipeline dialog, so both can show these fields at once.
 const uid = useId()
-const disabled = computed(() => !!props.disabledReason)
+const disabledReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
+const disabled = computed(() => !!disabledReason.value)
+
+// Edited here first, because a name being typed can be empty or taken for a moment. Every state that
+// can be used goes to the design at once.
+const environments = ref<DeliveryEnvironment[]>([])
+// A trailing space while typing is not a change yet; the stored name never has one.
+const trimmed = (value: readonly DeliveryEnvironment[]) => value.map(e => ({ ...e, name: e.name.trim() }))
+watch(() => doc.value.design.delivery.environments, (value) => {
+  if (JSON.stringify(trimmed(environments.value)) !== JSON.stringify(value)) environments.value = value.map(e => ({ ...e }))
+}, { immediate: true })
+const problems = computed(() => environmentProblems(environments.value))
+function update(value: DeliveryEnvironment[]): void {
+  const renamed = value.length === environments.value.length
+  environments.value = value
+  if (environmentProblems(value).size > 0) return
+  const next = trimmed(value)
+  if (JSON.stringify(next) === JSON.stringify(doc.value.design.delivery.environments)) return
+  studio.execute({ ...setEnvironments(next), ...(renamed ? { coalesceKey: 'environments' } : {}) })
+}
+
 const kindOptions = Object.entries(ENVIRONMENT_KIND_LABEL).map(([value, label]) => ({ value, label }))
 const approvalOptions = Object.entries(APPROVAL_LABEL).map(([value, label]) => ({ value, label }))
 const full = computed(() => environments.value.length >= MAX_ENVIRONMENTS)
@@ -41,15 +57,15 @@ function add(): void {
   const base = ENVIRONMENT_KIND_LABEL[kind]
   let name = base
   for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`
-  environments.value = [...environments.value, { id: createId(), name, kind, approval: kind === 'production' ? 'manual' : 'none' }]
+  update([...environments.value, { id: createId(), name, kind, approval: kind === 'production' ? 'manual' : 'none' }])
 }
 
 function change(id: string, value: Partial<DeliveryEnvironment>): void {
-  environments.value = environments.value.map(e => (e.id === id ? { ...e, ...value } : e))
+  update(environments.value.map(e => (e.id === id ? { ...e, ...value } : e)))
 }
 
 function remove(id: string): void {
-  environments.value = environments.value.filter(e => e.id !== id)
+  update(environments.value.filter(e => e.id !== id))
 }
 </script>
 
@@ -62,8 +78,7 @@ function remove(id: string): void {
       <li
         v-for="env in environments"
         :key="env.id"
-        class="grid min-w-0 gap-2 rounded-lg border border-line p-3"
-        :class="props.stacked ? 'grid-cols-[minmax(0,1fr)_auto] items-end' : 'sm:grid-cols-[minmax(0,1fr)_9rem_10rem_auto] sm:items-end'"
+        class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-lg border border-line p-3"
       >
         <div class="grid min-w-0 gap-1.5">
           <Label :for="`${uid}-name-${env.id}`">Name</Label>
@@ -71,8 +86,8 @@ function remove(id: string): void {
             :id="`${uid}-name-${env.id}`"
             :model-value="env.name"
             :disabled="disabled"
-            :aria-invalid="props.problemFor(`env:${env.id}:name`) ? true : undefined"
-            :aria-describedby="props.problemFor(`env:${env.id}:name`) ? `${uid}-error-${env.id}` : undefined"
+            :aria-invalid="problems.get(env.id) ? true : undefined"
+            :aria-describedby="problems.get(env.id) ? `${uid}-error-${env.id}` : undefined"
             @update:model-value="change(env.id, { name: String($event) })"
           />
         </div>
@@ -81,7 +96,7 @@ function remove(id: string): void {
           label="Kind"
           :options="kindOptions"
           :disabled="disabled"
-          :class="props.stacked ? 'col-span-2 row-start-2' : ''"
+          class="col-span-2 row-start-2"
           @update:model-value="change(env.id, { kind: $event as DeliveryEnvironment['kind'] })"
         />
         <StackedSelect
@@ -89,22 +104,21 @@ function remove(id: string): void {
           label="Deploys"
           :options="approvalOptions"
           :disabled="disabled"
-          :class="props.stacked ? 'col-span-2 row-start-3' : ''"
+          class="col-span-2 row-start-3"
           @update:model-value="change(env.id, { approval: $event as DeliveryEnvironment['approval'] })"
         />
         <IconButton
           :label="`Remove environment ${env.name}`"
           :icon="Trash2"
-          :disabled-reason="props.disabledReason"
+          :disabled-reason="disabledReason"
           @click="remove(env.id)"
         />
         <p
-          v-if="props.problemFor(`env:${env.id}:name`)"
+          v-if="problems.get(env.id)"
           :id="`${uid}-error-${env.id}`"
-          class="text-xs text-failure"
-          :class="props.stacked ? 'col-span-2' : 'sm:col-span-4'"
+          class="col-span-2 text-xs text-failure"
         >
-          {{ props.problemFor(`env:${env.id}:name`) }}
+          {{ problems.get(env.id) }}
         </p>
       </li>
     </ul>
@@ -116,7 +130,7 @@ function remove(id: string): void {
     </p>
     <DisabledReason
       v-slot="{ describedBy }"
-      :reason="props.disabledReason ?? (full ? `Use at most ${MAX_ENVIRONMENTS} environments.` : undefined)"
+      :reason="disabledReason ?? (full ? `Use at most ${MAX_ENVIRONMENTS} environments.` : undefined)"
     >
       <Button
         variant="outline"

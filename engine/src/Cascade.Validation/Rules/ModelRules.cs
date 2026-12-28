@@ -194,6 +194,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
     private static void CheckLayout(ValidationContext context, RuleReport report, HashSet<string> groupIds)
     {
         var serviceIds = new HashSet<string>(context.Document.Design.Delivery.Services.Select(x => x.Id), StringComparer.Ordinal);
+        var stageIds = new HashSet<string>(context.Document.Design.Delivery.Pipeline.Stages.Select(x => x.Id), StringComparer.Ordinal);
         for (int p = 0; p < context.Document.Pages.Count; p++)
         {
             Page page = context.Document.Pages[p];
@@ -219,6 +220,14 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
                 if (!serviceIds.Contains(layout.Services![i].ServiceId))
                 {
                     report.AddForNode($"Page {page.Name} positions cloud service \"{layout.Services[i].ServiceId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/services/{i}/serviceId"));
+                }
+            }
+
+            for (int i = 0; i < (layout.Stages?.Count ?? 0); i++)
+            {
+                if (!stageIds.Contains(layout.Stages![i].StageId))
+                {
+                    report.AddForNode($"Page {page.Name} positions pipeline stage \"{layout.Stages[i].StageId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/stages/{i}/stageId"));
                 }
             }
         }
@@ -334,6 +343,24 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
             if (stage.EnvironmentId is { } environmentId && !environments.Contains(environmentId))
             {
                 report.AddForNode($"Stage {stage.Name} deploys to environment \"{environmentId}\", which does not exist.", null, Invariant($"/design/delivery/pipeline/stages/{s}/environmentId"));
+            }
+
+            if (stage.GroupId is { } groupId && !groupIds.Contains(groupId))
+            {
+                report.AddForNode($"Stage {stage.Name} belongs to group \"{groupId}\", which does not exist.", null, Invariant($"/design/delivery/pipeline/stages/{s}/groupId"));
+            }
+
+            if (stage.RunsOn?.Any(kind => delivery.Pipeline.Triggers?.Any(t => t.Kind == kind) != true) == true)
+            {
+                report.AddForNode($"Stage {stage.Name} runs for something that does not start the pipeline.", null, Invariant($"/design/delivery/pipeline/stages/{s}/runsOn"));
+            }
+
+            for (int t = 0; t < stage.Steps.Count; t++)
+            {
+                if (stage.Steps[t].NodeId is { } nodeId && context.FindNode(nodeId) is null)
+                {
+                    report.AddForNode($"A step of stage {stage.Name} is for component \"{nodeId}\", which does not exist.", null, Invariant($"/design/delivery/pipeline/stages/{s}/steps/{t}/nodeId"));
+                }
             }
         }
     }

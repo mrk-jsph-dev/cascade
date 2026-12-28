@@ -201,8 +201,14 @@ function serviceFromResource(resource: unknown): unknown {
   }
 }
 
+/**
+ * Version 7 adds pipeline pages, triggers, stage conditions and more kinds of step. Every version-6
+ * document is already a valid version-7 one, so only the number changes.
+ */
+const v6ToV7: Migration = document => ({ ...document, schemaVersion: 7 })
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

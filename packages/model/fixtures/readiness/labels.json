@@ -136,6 +136,17 @@
     "deploy-infrastructure": "Deploy infrastructure (Bicep)",
     "run": "Custom command"
   },
+  "trigger": {
+    "change-proposed": "Change proposed",
+    "branch-updated": "Branch updated",
+    "tag-created": "Tag created",
+    "schedule": "Schedule",
+    "manual": "By hand"
+  },
+  "stageCondition": {
+    "failure": "After a failure",
+    "always": "Always"
+  },
   "pipelineTool": {
     "npm": "npm",
     "pnpm": "pnpm",

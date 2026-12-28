@@ -7,6 +7,11 @@ const catalog = shallowRef<CatalogBundle | null>(null)
 const failed = shallowRef(false)
 let loading: Promise<void> | null = null
 
+/** Why something that needs the catalog is unavailable, until it has arrived. */
+const catalogReason = computed(() => (catalog.value
+  ? undefined
+  : failed.value ? 'The technology catalog did not load. Reload the page to try again.' : 'Loading the technology catalog.'))
+
 /**
  * The engine's verified catalog (dependency options, target frameworks, deployment targets).
  * `catalog` stays null until it arrives; `failed` is set when the engine cannot provide it, and
@@ -20,7 +25,7 @@ export function useCatalog() {
       .catch(() => { failed.value = true })
       .finally(() => { loading = null })
   }
-  return { catalog, failed }
+  return { catalog, failed, catalogReason }
 }
 
 /** Catalog labels of component technology choices, by choice id (empty until the catalog arrives). */

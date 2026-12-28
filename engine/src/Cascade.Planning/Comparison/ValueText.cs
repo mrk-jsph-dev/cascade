@@ -34,6 +34,9 @@ internal sealed class ValueText(DocumentNames names)
     {
         ("nodeIds", JsonValue) => names.Of("node", entry.ToString()),
         ("dependsOn", JsonValue) => names.Of("stage", entry.ToString()),
+        ("triggers", JsonObject trigger) => ComparisonLabels.Token("triggers", "kind", Json.Text(trigger, "kind") ?? string.Empty)
+            + (string.Join(", ", Json.Strings(trigger["branches"]).Concat(Json.Strings(trigger["tags"])).Append(Json.Text(trigger, "schedule")).OfType<string>()) is { Length: > 0 } limit ? $": {limit}" : string.Empty),
+        ("runsOn", JsonValue) => ComparisonLabels.Token("stages", "runsOn", entry.ToString()),
         ("relatedIds", JsonValue) => names.Related(entry.ToString()),
         ("steps", JsonObject step) => Step(step),
         ("environments", JsonObject own) => string.Join(", ", ((string?[])[
@@ -142,7 +145,7 @@ internal sealed class ValueText(DocumentNames names)
     private static bool IsFreeText(string property) => property is
         "name" or "slug" or "description" or "label" or "path" or "baseUrlEnvVar" or "intent" or "text" or "summary"
         or "responsibility" or "purpose" or "requirement" or "title" or "statement" or "rationale" or "command" or "region"
-        or "catalogVersion" or "choice" or "customService" or "notes" or "size";
+        or "catalogVersion" or "choice" or "customService" or "customPlatform" or "notes" or "size";
 
     // The id is a catalog key, not a model id, so an entry that has left the catalog is shown as stored.
     private static string Mapping(string? id) =>

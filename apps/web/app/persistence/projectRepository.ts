@@ -102,6 +102,7 @@ export interface RepositoryOptions {
 
 function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
   const services = document.design.delivery.services.length
+  const stages = document.design.delivery.pipeline.stages.length
   return {
     id: document.id,
     name: document.name,
@@ -114,6 +115,7 @@ function projectRecord(document: CascadeDocument, text: string): ProjectRecord {
     nodeCount: document.nodes.length,
     edgeCount: document.edges.length,
     ...(services > 0 ? { serviceCount: services } : {}),
+    ...(stages > 0 ? { stageCount: stages } : {}),
   }
 }
 

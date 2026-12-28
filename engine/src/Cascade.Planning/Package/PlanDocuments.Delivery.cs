@@ -18,7 +18,7 @@ internal sealed partial class PlanDocuments
         _cloud || DeliveryDesign.TargetDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Environments.Count > 0 || DeliveryDesign.Services.Count > 0;
 
     private bool HasPipeline() =>
-        DeliveryDesign.Pipeline.PlatformDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Pipeline.Stages.Count > 0;
+        _pipelinePages || DeliveryDesign.Pipeline.PlatformDecision.Status != DecisionStatus.Unresolved || DeliveryDesign.Pipeline.Stages.Count > 0;
 
     private string WriteDeployment()
     {
@@ -255,13 +255,27 @@ internal sealed partial class PlanDocuments
         var md = new M().Heading(1, "Pipeline")
             .Paragraph("How code should reach each environment. It has not been run. Adapt stages, commands and paths to the repository.")
             .Heading(2, "Platform")
-            .Bullet($"Platform: {(pipeline.Platform is { } platform ? $"{PlanLabels.Platform(platform)} ({DecisionText.Status(pipeline.PlatformDecision)})" : DecisionText.Status(pipeline.PlatformDecision, chosen: false))}");
+            .Bullet($"Platform: {(pipeline.CustomPlatform is { } own ? $"{M.Text(own)} (the designer's choice; {DecisionText.Status(pipeline.PlatformDecision)})" : pipeline.Platform is { } platform ? $"{PlanLabels.Platform(platform)} ({DecisionText.Status(pipeline.PlatformDecision)})" : DecisionText.Status(pipeline.PlatformDecision, chosen: false))}");
         if (DecisionText.Rationale(pipeline.PlatformDecision) is { } rationale)
         {
             md.Bullet(rationale);
         }
 
-        md.Line().Heading(2, "Stages");
+        if (_pipelinePages)
+        {
+            WriteTriggers(md);
+        }
+        else
+        {
+            md.Line();
+        }
+
+        md.Heading(2, "Stages");
+        if (_pipelinePages && pipeline.Stages.Count > 0)
+        {
+            md.Paragraph(DataRule);
+        }
+
         if (pipeline.Stages.Count == 0)
         {
             md.Paragraph("No stages recorded.");
@@ -278,6 +292,21 @@ internal sealed partial class PlanDocuments
                 md.Bullet($"Environment: {EnvironmentName(environmentId)}");
             }
 
+            if (stage.RunsOn is { } triggers)
+            {
+                md.Bullet($"Runs for: {string.Join(", ", triggers.Select(PlanLabels.Trigger))}");
+            }
+
+            if (stage.RunWhen is { } condition)
+            {
+                md.Bullet(condition == StageCondition.Failure ? "Runs only when a stage before it failed" : "Runs whether or not the stages before it succeeded");
+            }
+
+            if (document.Groups.FirstOrDefault(g => g.Id == stage.GroupId) is { } group)
+            {
+                md.Bullet($"Boundary: {M.Text(group.Name)}");
+            }
+
             if (stage.Steps.Count == 0)
             {
                 md.Bullet("Steps: none recorded");
@@ -290,7 +319,8 @@ internal sealed partial class PlanDocuments
                     PipelineStep step = stage.Steps[i];
                     string label = step.Name is { } name ? $"{M.Text(name)} ({PlanLabels.Step(step.Action, step.Tool)})" : PlanLabels.Step(step.Action, step.Tool);
                     string command = step.Action == PipelineAction.Run && step.Command is { } c ? $": {M.Text(c)} (the designer's command; not verified)" : string.Empty;
-                    md.Line(Invariant($"  {i + 1}. {label}{command}"));
+                    string component = step.NodeId is { } nodeId ? $", for {NodeName(nodeId)}" : string.Empty;
+                    md.Line(Invariant($"  {i + 1}. {label}{component}{command}{(step.Notes is { } notes ? $". Note: {M.Text(notes)}" : string.Empty)}"));
                 }
             }
 
@@ -298,12 +328,17 @@ internal sealed partial class PlanDocuments
         }
 
         string[] noDeployStep = [.. pipeline.Stages
-            .Where(s => s.Kind == PipelineStageKind.Deploy && QualifiedHosting.NeedsDeployCommand(delivery.Target) && !s.Steps.Any(t => t.Action == PipelineAction.Run))
+            .Where(s => s.Kind == PipelineStageKind.Deploy && QualifiedHosting.NeedsDeployCommand(delivery.Target) && !s.Steps.Any(t => t.Action is PipelineAction.Run or PipelineAction.DeployApp or PipelineAction.Other or "terraform-apply" or "canary-release" or "blue-green" or "roll-back"))
             .Select(s => M.Text(s.Name))];
         if (noDeployStep.Length > 0)
         {
             md.Heading(2, "Stages without a deploy command")
                 .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to {PlanLabels.Target(delivery.Target!.Value)}, and add that step.");
+        }
+
+        if (_pipelinePages)
+        {
+            WritePractices(md);
         }
 
         // A ready-made step runs one language's tools, so it does nothing for components in another.
@@ -317,6 +352,55 @@ internal sealed partial class PlanDocuments
 
         WriteRuntimeVersions(md);
         return md.ToString();
+    }
+
+    // What starts the pipeline. Branches and tags are the designer's words, or patterns with an asterisk.
+    private void WriteTriggers(M md)
+    {
+        md.Line().Heading(2, "What starts it");
+        if (DeliveryDesign.Pipeline.Triggers is not { Count: > 0 } triggers)
+        {
+            md.Paragraph("Nothing recorded, so a person starts it. Ask whether changes should start it too.");
+            return;
+        }
+
+        foreach (PipelineTrigger trigger in triggers)
+        {
+            string limit = (trigger.Branches ?? trigger.Tags) is { Count: > 0 } patterns
+                ? $": {string.Join(", ", patterns.Select(M.Text))}"
+                : trigger.Schedule is { } schedule ? $": {M.Text(schedule)} (cron, UTC)" : string.Empty;
+            md.Bullet(PlanLabels.Trigger(trigger.Kind) + limit);
+        }
+
+        if (DeliveryDesign.Environments.Any(e => e.Approval == ApprovalPolicy.Manual) && DeliveryDesign.Pipeline.Platform == PipelinePlatform.GitHubActions)
+        {
+            md.Bullet("Approvals: GitHub applies them through the environment's required reviewers. For a private repository that needs GitHub Enterprise; on the Free, Pro and Team plans it works in public repositories only. Check this before relying on it.");
+        }
+
+        md.Line();
+    }
+
+    // What each practice in use is for, with the page it was checked against.
+    private void WritePractices(M md)
+    {
+        var used = DeliveryDesign.Pipeline.Stages.SelectMany(s => s.Steps).Select(t => t.Action).ToHashSet(StringComparer.Ordinal);
+        PipelinePractice[] known = [.. CatalogSet.Embedded.Pipeline.Practices.Where(p => p.Source is not null && used.Contains(p.Id))];
+        if (known.Length > 0)
+        {
+            md.Heading(2, "About these steps").Paragraph("Tools and their terms change. Check each page again before choosing one.");
+            foreach (PipelinePractice practice in known)
+            {
+                md.Bullet($"**{practice.Label}**: {practice.Note} [Source]({practice.Source}), checked {practice.VerifiedOn}.");
+            }
+
+            md.Line();
+        }
+
+        string[] unknown = [.. used.Where(a => CatalogSet.Embedded.Pipeline.Find(a) is null).Select(PlanLabels.StepAction).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        if (unknown.Length > 0)
+        {
+            md.Heading(2, "Steps that are not known").Paragraph($"The design names these steps, but nothing is known about them: {string.Join(", ", unknown.Select(M.Id))}. Ask what they should do.");
+        }
     }
 
     // One setup step installs one version per language, which some components may not have recorded.

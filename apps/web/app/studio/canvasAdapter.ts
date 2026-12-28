@@ -1,7 +1,7 @@
 // What a canvas page holds, as the canvas needs it. The canvas itself knows cards, connections,
 // groups, drags and drawing; an adapter says what the cards are and which commands change them.
-// Architecture and planning pages use the one below; cloud pages have their own (cloudAdapter.ts),
-// which loads with the first cloud page.
+// Architecture and planning pages use the one below; cloud and pipeline pages have their own
+// (cloudAdapter.ts, pipelineAdapter.ts), which load with the first page of their kind.
 import type { ArrowEnd, CascadeDocument, NodeKind, Page } from '@cascade/model'
 import type { StudioSelection } from '~/composables/useStudio'
 import { addNode, connect, connectAsDraft, dragNodes, frameGroup, moveGroup, moveNodes, reconnect, renameNode, type Command } from './commands'
@@ -32,6 +32,12 @@ export interface CanvasAdapter {
   noun: string
   /** The kind of arrow end that attaches to a card. */
   arrowTarget: ArrowEnd['kind']
+  /** An empty page shows its own welcome instead of the architecture's. */
+  ownWelcome?: boolean
+  /** A card without a name of its own goes by another one, so its name can be cleared. */
+  optionalName?: boolean
+  /** What to do while a palette value waits for its place, when that is more than clicking a place. */
+  placeHint?: string
   placed: (page: Page | undefined) => readonly PlacedCard[]
   project: (input: ProjectionInput) => { nodes: FlowNode[], edges: FlowEdge[] }
   nameOf: (doc: CascadeDocument, id: string) => string | undefined
@@ -52,6 +58,10 @@ export interface CanvasAdapter {
   add: (value: string, at: Point, page: Page) => { command: Command, id: string, label: string }
   /** What a palette value adds, for the message while its place is chosen. */
   addLabel: (value: string) => string
+  /** Set on a palette drag, beside `dragType`, when a card can take what is dragged. */
+  cardDragType?: string
+  /** Adds a palette value to a card instead of the page; undefined when it makes a card of its own. */
+  addTo?: (value: string, cardId: string, doc: CascadeDocument) => { command: Command, message: string } | undefined
 
   /** Adds a card already connected from `source`; `announce` tells what the connection became. */
   addConnected: (value: string, at: Point, source: string, page: Page) => Promise<{ command: Command, id: string, announce: (before: CascadeDocument, after: CascadeDocument) => string }>

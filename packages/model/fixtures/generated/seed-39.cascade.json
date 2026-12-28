@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "generated-39",
   "name": "Generated 39 Payments API",
   "description": "%%{init: {}}%%",

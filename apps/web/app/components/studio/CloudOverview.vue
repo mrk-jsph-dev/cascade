@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import type { DeliveryEnvironment } from '@cascade/model'
 import { Check, Cloud, GitBranch, Sparkles } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import { CLOUDS, useCloudDesign } from '~/composables/useCloudDesign'
-import { setEnvironments } from '~/studio/cloudCommands'
-import { environmentProblems } from '~/studio/deliveryDraft'
 import { DELIVERY_TARGET_LABEL } from '~/studio/deliveryLabels'
 import EnvironmentsEditor from './EnvironmentsEditor.vue'
 
 /** Shown when nothing is selected on a cloud page: the cloud, its suggestions and the environments. */
 const emit = defineEmits<{ close: [], openPipeline: [] }>()
-const { studio, doc, delivery, cloud, editReason, catalogReason, chooseCloud, leaveOpen, unhosted, suggestReason, suggest, proposed, confirmAll } = useCloudDesign()
+const { doc, delivery, cloud, editReason, catalogReason, chooseCloud, leaveOpen, unhosted, suggestReason, suggest, proposed, confirmAll } = useCloudDesign()
 
 const PROPOSED = 'proposed'
 const target = computed(() => {
@@ -27,25 +24,6 @@ const targetOptions = computed(() => [
 function chooseTarget(value: string): void {
   if (value === 'unresolved' || value === 'delegated') leaveOpen(value)
   else if (value !== PROPOSED) chooseCloud(value)
-}
-
-// Edited here first, because a name being typed can be empty or taken for a moment. Every state that
-// can be used goes to the design at once.
-const environments = ref<DeliveryEnvironment[]>([])
-// A trailing space while typing is not a change yet; the stored name never has one.
-const trimmed = (value: readonly DeliveryEnvironment[]) => value.map(e => ({ ...e, name: e.name.trim() }))
-watch(() => delivery.value.environments, (value) => {
-  if (JSON.stringify(trimmed(environments.value)) !== JSON.stringify(value)) environments.value = value.map(e => ({ ...e }))
-}, { immediate: true })
-const problems = computed(() => environmentProblems(environments.value))
-const problemFor = (key: string) => problems.value.find(p => p.key === key)?.message
-function changeEnvironments(value: DeliveryEnvironment[]): void {
-  const renamed = value.length === environments.value.length
-  environments.value = value
-  if (environmentProblems(value).length > 0) return
-  const next = trimmed(value)
-  if (JSON.stringify(next) === JSON.stringify(delivery.value.environments)) return
-  studio.execute({ ...setEnvironments(next), ...(renamed ? { coalesceKey: 'environments' } : {}) })
 }
 </script>
 
@@ -128,14 +106,7 @@ function changeEnvironments(value: DeliveryEnvironment[]): void {
       </InspectorSection>
 
       <InspectorSection title="Environments">
-        <EnvironmentsEditor
-          :model-value="environments"
-          stacked
-          :disabled-reason="editReason"
-          :problem-for="problemFor"
-          empty="No environments yet. Add them to record what differs between, for example, development and production."
-          @update:model-value="changeEnvironments"
-        />
+        <EnvironmentsEditor empty="No environments yet. Add them to record what differs between, for example, development and production." />
       </InspectorSection>
 
       <InspectorSection title="Pipeline">

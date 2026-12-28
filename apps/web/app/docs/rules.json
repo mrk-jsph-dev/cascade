@@ -232,6 +232,34 @@
       "rationale": "Without a manual approval, every pipeline run that reaches the deploy stage changes production. An approval lets a person check the change first."
     },
     {
+      "code": "CAS-W013",
+      "title": "Stage waits for one that does not run",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A stage is skipped when a stage it waits for did not run. If the two run for different triggers, the later one never runs for some of its own."
+    },
+    {
+      "code": "CAS-W014",
+      "title": "Proposed changes are deployed",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A proposed change has not been reviewed yet. A stage that deploys it runs unreviewed code with the access of the environment."
+    },
+    {
+      "code": "CAS-W015",
+      "title": "Failure stage waits for nothing",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "A stage that runs only after a failure reacts to the stages it waits for. Without any, it never runs."
+    },
+    {
+      "code": "CAS-W016",
+      "title": "Unknown pipeline step",
+      "scope": "model",
+      "severity": "warning",
+      "rationale": "The design names a pipeline step that this version does not know, for example because it was made with a newer one. The plan can only repeat its name."
+    },
+    {
       "code": "CAS-W011",
       "title": "Technology does not fit",
       "scope": "model",

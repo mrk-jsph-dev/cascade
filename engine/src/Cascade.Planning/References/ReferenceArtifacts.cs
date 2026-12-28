@@ -106,7 +106,8 @@ internal sealed class ReferenceArtifacts
         var files = new List<PlanFile>();
         IReadOnlyList<TemplateParameter> parameters = template?.Parameters ?? [];
         bool deploysInfrastructure = _delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == PipelineAction.DeployInfrastructure));
-        files.Add(new PlanFile { Path = ReadmePath, Content = ReferenceReadme.Write(_document, infrastructure ? parameters : [], pipeline, pipeline && deploysInfrastructure ? parameters : null, terraform) });
+        var workflow = new WorkflowWriter(_document, deploysInfrastructure ? parameters : []);
+        files.Add(new PlanFile { Path = ReadmePath, Content = ReferenceReadme.Write(_document, infrastructure ? parameters : [], pipeline, pipeline && deploysInfrastructure ? parameters : null, terraform, workflow) });
         if (infrastructure && template is not null)
         {
             files.Add(new PlanFile { Path = TemplatePath, Content = template.Main });
@@ -115,7 +116,7 @@ internal sealed class ReferenceArtifacts
 
         if (pipeline)
         {
-            files.Add(new PlanFile { Path = WorkflowPath, Content = new WorkflowWriter(_document, deploysInfrastructure ? parameters : []).Write() });
+            files.Add(new PlanFile { Path = WorkflowPath, Content = workflow.Write() });
         }
 
         return [.. files, .. terraform?.Files ?? []];
@@ -239,7 +240,9 @@ internal sealed class ReferenceArtifacts
         {
             return Needs(pipeline.Stages.Count == 0 && pipeline.PlatformDecision.Status == DecisionStatus.Unresolved
                 ? "No pipeline design yet. Set one up in Pipeline."
-                : "Choose GitHub Actions as the pipeline platform in Pipeline.");
+                : pipeline.CustomPlatform is not null
+                    ? $"The workflow file covers GitHub Actions only. {PlanDocuments.Pipeline} describes your pipeline."
+                    : "Choose GitHub Actions as the pipeline platform in Pipeline.");
         }
 
         if (pipeline.PlatformDecision.Status != DecisionStatus.Confirmed)
@@ -277,7 +280,7 @@ internal sealed class ReferenceArtifacts
             return Needs($"Replace the {label} steps in {Names(stages)}; no component uses {label}.");
         }
 
-        foreach ((PipelineAction login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws), (PipelineAction.GcpLogin, DeliveryTarget.Gcp) })
+        foreach ((string login, DeliveryTarget cloud) in new[] { (PipelineAction.AzureLogin, DeliveryTarget.Azure), (PipelineAction.AwsLogin, DeliveryTarget.Aws), (PipelineAction.GcpLogin, DeliveryTarget.Gcp) })
         {
             bool signsIn = pipeline.Stages.Any(s => s.Steps.Any(t => t.Action == login));
             if (signsIn && (_delivery.Target != cloud || _delivery.TargetDecision.Status != DecisionStatus.Confirmed))
@@ -311,10 +314,46 @@ internal sealed class ReferenceArtifacts
             }
         }
 
-        return (Available, ArtifactStatus.NeedsExternalValidation);
+        return ContainerProblem(pipeline) is { } problem ? Needs(problem) : (Available, ArtifactStatus.NeedsExternalValidation);
     }
 
-    private static int IndexOf(PipelineStage stage, PipelineAction action)
+    // A job starts on a clean machine and an image lives where it was built, so the steps that use one
+    // have to follow its build in the same stage. A registry or service is reached after signing in.
+    private string? ContainerProblem(PipelineDesign pipeline)
+    {
+        foreach (PipelineStage stage in pipeline.Stages)
+        {
+            for (int i = 0; i < stage.Steps.Count; i++)
+            {
+                PipelineStep step = stage.Steps[i];
+                string label = PlanLabels.StepAction(step.Action);
+                PipelineStep[] before = [.. stage.Steps.Take(i)];
+                if (step.Action is PipelineAction.ImageScan or PipelineAction.BillOfMaterials or PipelineAction.ImagePush
+                    && !before.Any(b => b.Action == PipelineAction.ImageBuild && b.NodeId == step.NodeId))
+                {
+                    return $"In {stage.Name}, add {PlanLabels.StepAction(PipelineAction.ImageBuild)} for the same component before {label}.";
+                }
+
+                if (step.Action == PipelineAction.ImagePush || (step.Action == PipelineAction.DeployApp && ContainerSteps.HostOf(_document, step).Host is not null))
+                {
+                    if (_delivery.Target is not (DeliveryTarget.Azure or DeliveryTarget.Aws or DeliveryTarget.Gcp) || _delivery.TargetDecision.Status != DecisionStatus.Confirmed)
+                    {
+                        return $"Confirm the deployment target in Cloud design; {label} uses it.";
+                    }
+
+                    string login = ContainerSteps.Login(_delivery.Target.Value);
+                    if (!before.Any(b => b.Action == login))
+                    {
+                        return $"In {stage.Name}, add {PlanLabels.StepAction(login)} before {label}.";
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static int IndexOf(PipelineStage stage, string action)
     {
         for (int i = 0; i < stage.Steps.Count; i++)
         {

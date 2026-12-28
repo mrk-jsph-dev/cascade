@@ -16,4 +16,8 @@ public enum ArrowTargetKind
     /// <summary>A cloud service shown on the arrow's page.</summary>
     [JsonStringEnumMemberName("service")]
     Service,
+
+    /// <summary>A pipeline stage shown on the arrow's page.</summary>
+    [JsonStringEnumMemberName("stage")]
+    Stage,
 }

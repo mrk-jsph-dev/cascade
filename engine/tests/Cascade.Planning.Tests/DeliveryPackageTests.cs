@@ -252,14 +252,14 @@ public sealed class DeliveryPackageTests
 
     // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("delivery", "19401d07a1d572234c7d14ab44cb924b15e528d08cd1a5311602e89dbc1616bc")]
-    [InlineData("node-services", "37d9918df2047a30a3e9bbd9abd5800f766d86dae4141d961e01f58aa1ee0e1a")]
-    [InlineData("python-services", "70e641d0029388ae028075064f2d0d826319602baa36d61659c0ad060a5aa92e")]
-    [InlineData("java-services", "69a942634577c17eaa628fce15da18834824c23c41dacd1fed6d86ebc06a4589")]
-    [InlineData("shared-steps", "8e034b2c0fefbd29da9d3235ee064ff27b92faeac6bbdfd824e926a242967a08")]
-    [InlineData("aws-services", "e07e0b65fb7b502ecb7512ed1145c14c1f77b76976f9137e793c7585e8faf28f")]
-    [InlineData("gcp-services", "32c848d4a362d4b76c5d9e58be590739e9195c1c2a029f935b5388c6fe2181df")]
-    [InlineData("cloud-azure", "4aff1f4cdb0238a409f541c8a940d845c135d501c67b74d5192fcd80d6b27d38")]
+    [InlineData("delivery", "27e38eb9e1e54a1dede429756a238155b64ec236c10c09fec52142119e68bde1")]
+    [InlineData("node-services", "c8b4d3f5310a2786d07c7f80070bd206b1b2fb122976b0446c36fe3cba4a5e52")]
+    [InlineData("python-services", "7b851b9266990711d72309d08a08124f2d77d2643aa56c42e527987d7cdabb64")]
+    [InlineData("java-services", "c0f23d9a7e49993c8cec509754c2163b27009e98408aa24752459f345c8b1311")]
+    [InlineData("shared-steps", "0946ae38bfadf86702c5ea31d961cfe19cd5ecbea25e2008427304da28c5f055")]
+    [InlineData("aws-services", "47d5ca215695dd5e6b9b4ff1c7d9fe13fdefc9a30656f725703fdb8c4b4407c7")]
+    [InlineData("gcp-services", "f0c1e365ad267d94d002e599ccc6dc1acb08a470614afd44bafeff27075d0c70")]
+    [InlineData("cloud-azure", "056e4ac9ad53c968187c6d997cb6a517f7fce4091c11e8569fd4881c56d2994e")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));
