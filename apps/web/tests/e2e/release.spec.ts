@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, test, type Page } from './test'
-import { importDocument } from './helpers'
+import { importDocument, planWholeProject } from './helpers'
 
 // Release qualification against the static build with the real engine. Each representative design
 // opens, simulates its baseline to the native CLI's fingerprint, and exports the CLI's exact plan
@@ -24,7 +24,7 @@ const DESIGNS = [
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const cli = (...args: string[]) => execFileSync('dotnet', ['run', '--project', CLI, '-c', 'Release', '--', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 const read = (file: string) => JSON.parse(readFileSync(join(FIXTURES, file), 'utf8')) as { name: string, simulation: { scenarios: Array<{ id: string }>, activeScenarioId: string } }
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Generate plan package' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
 
 test.describe.configure({ mode: 'serial' })
 
@@ -54,6 +54,7 @@ for (const design of DESIGNS) {
 
     await page.getByTestId('generate-plan').click()
     await expect(dialog(page).getByTestId('plan-readiness')).toBeVisible({ timeout: 60_000 })
+    await planWholeProject(page)
     const dir = mkdtempSync(join(tmpdir(), 'cascade-release-'))
     const download = page.waitForEvent('download')
     await dialog(page).getByRole('button', { name: 'Generate ZIP' }).click()

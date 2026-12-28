@@ -4,6 +4,7 @@ using Cascade.Catalog.Resolution;
 using Cascade.Planning.Labels;
 using Cascade.Planning.Readiness;
 using Cascade.Planning.References;
+using Cascade.Validation.Rules;
 using static System.FormattableString;
 using M = Cascade.Planning.Package.MarkdownText;
 
@@ -39,13 +40,7 @@ internal sealed partial class PlanDocuments
         }
         else
         {
-            md.Line("| Environment | Purpose | Deployments |").Line("|---|---|---|");
-            foreach (DeliveryEnvironment environment in delivery.Environments)
-            {
-                md.Line($"| {M.Text(environment.Name)} | {PlanLabels.Environment(environment.Kind)} | {PlanLabels.Approval(environment.Approval)} |");
-            }
-
-            md.Line();
+            WriteEnvironmentTable(md);
         }
 
         IReadOnlyList<HostingResource> resources = HostingResource.Of(delivery);
@@ -120,6 +115,17 @@ internal sealed partial class PlanDocuments
         return md.ToString();
     }
 
+    private void WriteEnvironmentTable(M md)
+    {
+        md.Line("| Environment | Purpose | Deployments |").Line("|---|---|---|");
+        foreach (DeliveryEnvironment environment in DeliveryDesign.Environments)
+        {
+            md.Line($"| {M.Text(environment.Name)} | {PlanLabels.Environment(environment.Kind)} | {PlanLabels.Approval(environment.Approval)} |");
+        }
+
+        md.Line();
+    }
+
     // The service of the target's catalog, or what the designer typed.
     private string ServiceCell(CloudService service)
     {
@@ -133,14 +139,24 @@ internal sealed partial class PlanDocuments
             return "Not chosen";
         }
 
-        DeploymentTargetEntry? target = DeliveryDesign.Target is { } t ? QualifiedHosting.Target(t) : null;
+        DeploymentTargetEntry? target = _whole.Design.Delivery.Target is { } t ? QualifiedHosting.Target(t) : null;
         return target?.Mappings.FirstOrDefault(m => m.MappingId == id)?.Label ?? target?.Services?.FirstOrDefault(s => s.Id == id)?.Label ?? M.Id(id);
     }
 
     // The cloud design as a whole. Names, notes, sizes and purposes are the designer's words.
     private void WriteCloud(M md)
     {
+        WriteCloudServices(md);
+        WriteCloudConnections(md);
+        WriteEnvironmentDifferences(md);
+    }
+
+    private void WriteCloudServices(M md)
+    {
         Cascade.Model.Delivery delivery = DeliveryDesign;
+        // On its own, a cloud design has these columns only when it uses them.
+        bool showRuns = !_standalone || delivery.Services.Any(s => s.NodeIds.Count > 0);
+        bool showBoundary = !_standalone || delivery.Services.Any(s => s.GroupId is not null);
         md.Heading(2, "Cloud services");
         if (delivery.Services.Count == 0)
         {
@@ -148,13 +164,14 @@ internal sealed partial class PlanDocuments
         }
         else
         {
-            md.Line("| Ref | Name | Service | Status | Runs | Boundary |").Line("|---|---|---|---|---|---|");
+            md.Line($"| Ref | Name | Service | Status |{(showRuns ? " Runs |" : string.Empty)}{(showBoundary ? " Boundary |" : string.Empty)}")
+                .Line($"|---|---|---|---|{(showRuns ? "---|" : string.Empty)}{(showBoundary ? "---|" : string.Empty)}");
             for (int i = 0; i < delivery.Services.Count; i++)
             {
                 CloudService service = delivery.Services[i];
                 string runs = service.NodeIds.Count == 0 ? "No component" : string.Join(", ", service.NodeIds.Select(NodeName));
                 string boundary = document.Groups.FirstOrDefault(g => g.Id == service.GroupId) is { } group ? M.Text(group.Name) : "None";
-                md.Line(Invariant($"| S{i + 1} | {M.Text(CloudDesign.Name(document, service))} | {ServiceCell(service)} | {DecisionText.Status(service.Decision, service is not { MappingId: null, CustomService: null })} | {runs} | {boundary} |"));
+                md.Line(Invariant($"| S{i + 1} | {M.Text(CloudDesign.Name(document, service))} | {ServiceCell(service)} | {DecisionText.Status(service.Decision, service is not { MappingId: null, CustomService: null })} |{(showRuns ? $" {runs} |" : string.Empty)}{(showBoundary ? $" {boundary} |" : string.Empty)}"));
             }
 
             md.Line();
@@ -172,7 +189,11 @@ internal sealed partial class PlanDocuments
 
             md.Line();
         }
+    }
 
+    private void WriteCloudConnections(M md)
+    {
+        Cascade.Model.Delivery delivery = DeliveryDesign;
         if (delivery.Connections.Count > 0)
         {
             md.Heading(2, "Cloud connections")
@@ -185,7 +206,11 @@ internal sealed partial class PlanDocuments
 
             md.Line();
         }
+    }
 
+    private void WriteEnvironmentDifferences(M md)
+    {
+        Cascade.Model.Delivery delivery = DeliveryDesign;
         if (delivery.Services.Any(s => s.Environments.Count > 0))
         {
             md.Heading(2, "Differences per environment")
@@ -255,7 +280,7 @@ internal sealed partial class PlanDocuments
         var md = new M().Heading(1, "Pipeline")
             .Paragraph("How code should reach each environment. It has not been run. Adapt stages, commands and paths to the repository.")
             .Heading(2, "Platform")
-            .Bullet($"Platform: {(pipeline.CustomPlatform is { } own ? $"{M.Text(own)} (the designer's choice; {DecisionText.Status(pipeline.PlatformDecision)})" : pipeline.Platform is { } platform ? $"{PlanLabels.Platform(platform)} ({DecisionText.Status(pipeline.PlatformDecision)})" : DecisionText.Status(pipeline.PlatformDecision, chosen: false))}");
+            .Bullet($"Platform: {PlatformText(pipeline)}");
         if (DecisionText.Rationale(pipeline.PlatformDecision) is { } rationale)
         {
             md.Bullet(rationale);
@@ -279,6 +304,11 @@ internal sealed partial class PlanDocuments
         if (pipeline.Stages.Count == 0)
         {
             md.Paragraph("No stages recorded.");
+            if (_standalone)
+            {
+                WriteSystemNotes(md);
+            }
+
             return md.ToString();
         }
 
@@ -328,12 +358,12 @@ internal sealed partial class PlanDocuments
         }
 
         string[] noDeployStep = [.. pipeline.Stages
-            .Where(s => s.Kind == PipelineStageKind.Deploy && QualifiedHosting.NeedsDeployCommand(delivery.Target) && !s.Steps.Any(t => t.Action is PipelineAction.Run or PipelineAction.DeployApp or PipelineAction.Other or "terraform-apply" or "canary-release" or "blue-green" or "roll-back"))
+            .Where(s => s.Kind == PipelineStageKind.Deploy && (_standalone ? !PipelineFlow.Deploys(s) : QualifiedHosting.NeedsDeployCommand(delivery.Target) && !s.Steps.Any(t => t.Action is PipelineAction.Run or PipelineAction.DeployApp or PipelineAction.Other or "terraform-apply" or "canary-release" or "blue-green" or "roll-back")))
             .Select(s => M.Text(s.Name))];
         if (noDeployStep.Length > 0)
         {
             md.Heading(2, "Stages without a deploy command")
-                .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys to {PlanLabels.Target(delivery.Target!.Value)}, and add that step.");
+                .Paragraph($"These stages do not say how to deploy: {string.Join(", ", noDeployStep)}. Ask which tool deploys{(_whole.Design.Delivery.Target is { } cloud ? $" to {PlanLabels.Target(cloud)}" : " there")}, and add that step.");
         }
 
         if (_pipelinePages)
@@ -342,15 +372,21 @@ internal sealed partial class PlanDocuments
         }
 
         // A ready-made step runs one language's tools, so it does nothing for components in another.
-        string[] uncovered = [.. PipelineLanguage.Uncovered(document).Select(n => NodeName(n.Id))];
+        string[] uncovered = [.. PipelineLanguage.Uncovered(_whole).Select(n => NodeName(n.Id))];
         if (uncovered.Length > 0)
         {
-            string languages = Series([.. PipelineLanguage.InPipeline(document).Select(PipelineLanguage.Label)]);
+            string languages = Series([.. PipelineLanguage.InPipeline(_whole).Select(PipelineLanguage.Label)]);
             md.Heading(2, $"Components the {languages} steps do not cover")
                 .Paragraph($"The {languages} steps do not build, test or check these: {string.Join(", ", uncovered)}. Ask how they are built and tested, and add those steps.");
         }
 
         WriteRuntimeVersions(md);
+        if (_standalone)
+        {
+            WritePipelineDependencies(md);
+            WriteSystemNotes(md);
+        }
+
         return md.ToString();
     }
 
@@ -410,7 +446,7 @@ internal sealed partial class PlanDocuments
             .Where(t => t.Action == PipelineAction.SetupRuntime).Select(PipelineLanguage.Of).OfType<string>().Distinct(StringComparer.Ordinal)];
         foreach (string language in installed)
         {
-            IReadOnlyList<(RuntimeEntry Runtime, IReadOnlyList<Node> Nodes)> recorded = PipelineLanguage.Recorded(document, language);
+            IReadOnlyList<(RuntimeEntry Runtime, IReadOnlyList<Node> Nodes)> recorded = PipelineLanguage.Recorded(_whole, language);
             if (recorded.Count < 2)
             {
                 continue;
@@ -428,7 +464,7 @@ internal sealed partial class PlanDocuments
     }
 
     // "A", "A and B", or "A, B and C".
-    private static string Series(IReadOnlyList<string> items) =>
+    private static string Series(List<string> items) =>
         items.Count == 1 ? items[0] : $"{string.Join(", ", items.SkipLast(1))} and {items[^1]}";
 
     private string StageName(string id) =>

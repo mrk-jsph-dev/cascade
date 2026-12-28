@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fromMore, importDocument, openCloud, settleToasts } from './helpers'
+import { card, chooseCloud, fromMore, importDocument, openCloud, planWholeProject, settleToasts } from './helpers'
 
 // Moving a design to Google Cloud, and exporting its plan, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -26,7 +26,7 @@ test('Azure, AWS and Google Cloud can follow each other, and undo steps back thr
   const details = await chooseCloud(page, 'Google Cloud')
   await expect(page.getByText('Suggested Google Cloud matches for 6 services.')).toBeVisible()
   await card(page, 'Message Broker').click()
-  await expect(details).toContainText('RabbitMQ clients do not work with it')
+  await expect(details).toContainText('check that your message client supports it')
   await expect(details.getByRole('link', { name: /Source, checked 2026-12-/ })).toHaveAttribute('href', /^https:\/\/(docs\.)?cloud\.google\.com\//)
   const undo = page.getByRole('button', { name: /^Undo/ }).first()
   await undo.click()
@@ -35,19 +35,23 @@ test('Azure, AWS and Google Cloud can follow each other, and undo steps back thr
   await expect(card(page, 'Message Broker')).toContainText('Service Bus')
 })
 
-test('design review warns about a RabbitMQ client on Pub/Sub', async ({ page }) => {
+test('the cloud review warns about a RabbitMQ client on Pub/Sub', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const doc = read('gcp-services')
   for (const t of doc.design.technologies) if (t.choice === 'google-cloud-pubsub-js') t.choice = 'amqplib'
   await importDocument(page, doc)
-  await page.getByRole('button', { name: /^Design review/ }).first().click()
-  await expect(page.getByRole('complementary', { name: 'Design review' })).toContainText('amqplib 2 (RabbitMQ) does not work with Pub/Sub, which hosts Message Broker.', { timeout: 60_000 })
+  await openCloud(page)
+  await page.getByRole('button', { name: /^Cloud review/ }).first().click()
+  await expect(page.getByRole('complementary', { name: 'Cloud review' })).toContainText('amqplib 2 (RabbitMQ) does not work with Pub/Sub, which hosts Message Broker.', { timeout: 60_000 })
 })
 
 test('the plan offers only the workflow for Google Cloud and equals the CLI archive', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await importDocument(page, read('gcp-services'))
+  const doc = read('gcp-services')
+  // The workflow needs a step that deploys in every deploy stage; the fixture leaves that open.
+  for (const stage of doc.design.delivery.pipeline.stages) if (stage.kind === 'deploy') stage.steps.push({ id: `${stage.id}-own`, action: 'other', name: 'Deploy' })
+  await importDocument(page, doc)
   const dir = mkdtempSync(join(tmpdir(), 'cascade-gcp-'))
   const exported = page.waitForEvent('download')
   await fromMore(page, 'Export project')
@@ -55,12 +59,12 @@ test('the plan offers only the workflow for Google Cloud and equals the CLI arch
   await (await exported).saveAs(documentPath)
 
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
-  await expect(plan.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+  await planWholeProject(page)
   await expect(plan.getByRole('checkbox', { name: 'Infrastructure template' })).toBeDisabled()
   await expect(plan).toContainText('The infrastructure template covers Azure only.')
   await plan.getByRole('checkbox', { name: 'Pipeline workflow' }).check()
-  await expect(plan.getByRole('list', { name: 'Technical plan' })).toContainText('reference/github-workflows/delivery.yml')
+  await expect(plan.getByRole('list', { name: 'Files in the ZIP' })).toContainText('reference/github-workflows/delivery.yml')
   const download = page.waitForEvent('download')
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   const zipPath = join(dir, 'browser.zip')

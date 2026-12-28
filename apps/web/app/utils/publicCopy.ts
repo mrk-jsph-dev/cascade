@@ -9,7 +9,7 @@
  * (planning pages get none), and refuses a design whose readiness is a blocking contradiction (`PlanReadiness`,
  * `PlanDocuments`).
  */
-export const PLAN_PACKAGE_SENTENCE = 'Generate plan downloads a ZIP with Markdown documents, a JSON copy of the design and, for each architecture, cloud or pipeline page that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.'
+export const PLAN_PACKAGE_SENTENCE = 'Generate plan downloads a ZIP for the design that is open or for the whole project: Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.'
 
 /** Typed connections come from the connection matrix; a draft is refused only between a component and itself. */
 export const CONNECTION_RULE_SENTENCE = 'Typed connections follow allowed combinations; any other pair can be recorded as a draft.'

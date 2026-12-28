@@ -206,9 +206,10 @@ public static partial class EngineExports
     /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
     /// <param name="includeTerraform">Include the Terraform reference when it is available.</param>
     /// <param name="earlierJson">The earlier design, for a change plan; empty for a full plan.</param>
+    /// <param name="design">The design to plan: architecture, cloud or pipeline; empty for the whole project.</param>
     [JSExport]
-    public static string PlanPreview(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson) =>
-        JsonSerializer.Serialize(PlanPackageBuilder.Preview(Plan(documentJson, includeInfrastructure, includePipeline, includeTerraform, earlierJson)), PlanningJsonContext.Default.PlanPreview);
+    public static string PlanPreview(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson, string design) =>
+        JsonSerializer.Serialize(PlanPackageBuilder.Preview(Plan(documentJson, includeInfrastructure, includePipeline, includeTerraform, earlierJson, design)), PlanningJsonContext.Default.PlanPreview);
 
     /// <summary>
     /// Builds the plan package's deterministic ZIP archive: byte-identical to
@@ -220,9 +221,10 @@ public static partial class EngineExports
     /// <param name="includePipeline">Include the pipeline reference when it is available.</param>
     /// <param name="includeTerraform">Include the Terraform reference when it is available.</param>
     /// <param name="earlierJson">The earlier design, for a change plan; empty for a full plan.</param>
+    /// <param name="design">The design to plan: architecture, cloud or pipeline; empty for the whole project.</param>
     [JSExport]
-    public static byte[] PlanArchive(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson) =>
-        PlanPackageBuilder.CreateArchive(Plan(documentJson, includeInfrastructure, includePipeline, includeTerraform, earlierJson));
+    public static byte[] PlanArchive(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson, string design) =>
+        PlanPackageBuilder.CreateArchive(Plan(documentJson, includeInfrastructure, includePipeline, includeTerraform, earlierJson, design));
 
     /// <summary>
     /// Compares two versions of a design and returns the <see cref="DesignComparison"/> as camel-case
@@ -249,14 +251,23 @@ public static partial class EngineExports
     public static byte[] PageImagesArchive(string documentJson) =>
         PageImages.Archive(CascadeDocumentSerializer.Deserialize(documentJson));
 
-    private static PlanPackage Plan(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson)
+    private static PlanPackage Plan(string documentJson, bool includeInfrastructure, bool includePipeline, bool includeTerraform, string earlierJson, string design)
     {
         CascadeDocument document = CascadeDocumentSerializer.Deserialize(documentJson);
-        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline, IncludeTerraform = includeTerraform };
+        PlanOptions options = new() { IncludeInfrastructure = includeInfrastructure, IncludePipeline = includePipeline, IncludeTerraform = includeTerraform, Design = Area(design) };
         return earlierJson.Length == 0
             ? PlanPackageBuilder.Build(document, options)
             : PlanPackageBuilder.BuildChange(CascadeDocumentSerializer.Deserialize(earlierJson), document, options);
     }
+
+    private static DesignArea? Area(string design) => design switch
+    {
+        "" => null,
+        "architecture" => DesignArea.Architecture,
+        "cloud" => DesignArea.Cloud,
+        "pipeline" => DesignArea.Pipeline,
+        _ => throw new ArgumentException($"Unknown design \"{design}\".", nameof(design)),
+    };
 
     private static long PendingOutputBytes(ISimulationRun run) =>
         run is SimulationRun simulation ? simulation.PendingOutputBytes : (long)run.Log.PendingCount * EventLog.RecordSize;

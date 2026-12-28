@@ -383,10 +383,10 @@ test('the plan archive of a multi-page project equals the native CLI and has one
   const documentPath = await exportProject(page, dir)
 
   await page.getByTestId('generate-plan').click()
-  const dialog = page.getByRole('dialog', { name: 'Generate plan package' })
+  const dialog = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
   const fileName = dialog.getByTestId('plan-file-name')
   await expect(fileName).toHaveText(/\.zip$/, { timeout: 60_000 })
-  const listed = await dialog.getByRole('list', { name: 'Technical plan' }).getByRole('listitem').allTextContents()
+  const listed = await dialog.getByRole('list', { name: 'Files in the ZIP' }).getByRole('listitem').allTextContents()
   expect(listed).toEqual(expect.arrayContaining(['architecture.svg', 'architecture-2.svg']))
   expect(listed.filter(name => name.endsWith('.svg'))).toHaveLength(2)
 

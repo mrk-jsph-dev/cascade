@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fromMore, importDocument, openCloud, openPipeline, openSidebar, settleToasts } from './helpers'
+import { card, chooseCloud, fromMore, importDocument, openCloud, openPipeline, openSidebar, planWholeProject, settleToasts } from './helpers'
 
 // Moving a design to AWS, and exporting its plan, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -85,7 +85,10 @@ test('leaving the cloud open keeps the services and the choice is saved', async 
 test('the plan offers only the workflow for AWS and equals the CLI archive', async ({ page }) => {
   test.setTimeout(240_000)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await importDocument(page, read('aws-services'))
+  const doc = read('aws-services')
+  // The workflow needs a step that deploys in every deploy stage; the fixture leaves that open.
+  for (const stage of doc.design.delivery.pipeline.stages) if (stage.kind === 'deploy') stage.steps.push({ id: `${stage.id}-own`, action: 'other', name: 'Deploy' })
+  await importDocument(page, doc)
   const dir = mkdtempSync(join(tmpdir(), 'cascade-aws-'))
   const exported = page.waitForEvent('download')
   await fromMore(page, 'Export project')
@@ -93,12 +96,12 @@ test('the plan offers only the workflow for AWS and equals the CLI archive', asy
   await (await exported).saveAs(documentPath)
 
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
-  await expect(plan.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+  await planWholeProject(page)
   await expect(plan.getByRole('checkbox', { name: 'Infrastructure template' })).toBeDisabled()
   await expect(plan).toContainText('The infrastructure template covers Azure only.')
   await plan.getByRole('checkbox', { name: 'Pipeline workflow' }).check()
-  await expect(plan.getByRole('list', { name: 'Technical plan' })).toContainText('reference/github-workflows/delivery.yml')
+  await expect(plan.getByRole('list', { name: 'Files in the ZIP' })).toContainText('reference/github-workflows/delivery.yml')
   const download = page.waitForEvent('download')
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   const zipPath = join(dir, 'browser.zip')

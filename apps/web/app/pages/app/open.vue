@@ -4,6 +4,7 @@
 import { decodeShareLink, type CascadeDocument, type ShareLinkErrorCode } from '@cascade/model'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
+import { AREA_LABEL, designAreas } from '~/studio/designArea'
 import { designCounts } from '~/utils/designCounts'
 
 const route = useRoute()
@@ -51,12 +52,12 @@ const FAILURES: Record<ShareLinkErrorCode, { title: string, description: string 
 }
 
 const counts = computed(() => document.value ? designCounts(document.value) : '')
-/** Why there is no preview: only components and connections are drawn here. */
-const noPreview = computed(() => {
-  const { services = [], pipeline } = document.value?.design.delivery ?? {}
-  if (services.length > 0) return 'This is a cloud design. Save a copy to see its services.'
-  if (pipeline?.stages.length) return 'This is a pipeline design. Save a copy to see its stages.'
-  return 'This design has no components to preview.'
+const drawn = computed(() => {
+  const shared = document.value
+  if (!shared) return []
+  const { services, pipeline } = shared.design.delivery
+  const cards = { architecture: shared.nodes.length, cloud: services.length, pipeline: pipeline.stages.length }
+  return designAreas(shared).filter(area => cards[area] > 0)
 })
 
 const saveReason = computed(() => {
@@ -136,19 +137,32 @@ async function save(): Promise<void> {
           </DisabledReason>
         </div>
         <p
-          v-if="document.nodes.length === 0"
+          v-if="drawn.length === 0"
           class="rounded-md border border-line bg-panel px-4 py-10 text-center text-sm text-text-muted"
         >
-          {{ noPreview }}
+          Nothing is drawn in this design yet.
         </p>
-        <div
-          v-else
-          class="aspect-[2/1] rounded-md border border-line bg-panel p-4"
+        <section
+          v-for="area in drawn"
+          :key="area"
+          class="grid min-w-0 grid-cols-1 gap-2"
+          :aria-label="`${AREA_LABEL[area]} preview`"
         >
-          <ArchitecturePreview :document="document" />
-        </div>
+          <h2
+            v-if="drawn.length > 1"
+            class="text-lg font-semibold text-text"
+          >
+            {{ AREA_LABEL[area] }}
+          </h2>
+          <div class="aspect-[2/1] rounded-md border border-line bg-panel p-4">
+            <ArchitecturePreview
+              :document="document"
+              :area="area"
+            />
+          </div>
+        </section>
         <p class="text-sm text-text-muted">
-          The preview shows components and connections only. Save a copy to see every page and note
+          The preview shows cards and connections only. Save a copy to see every page and note
           and to edit the design. The copy is yours: changes do not reach whoever sent the link.
         </p>
         <p

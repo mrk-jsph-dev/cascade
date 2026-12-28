@@ -206,6 +206,8 @@ export interface PipelinePractice {
 export interface PipelineCatalog {
   catalogVersion: string
   snapshotDate: string
+  /** The platforms offered by name. */
+  platforms: Array<{ id: string, label: string, source: string, verifiedOn: string }>
   groups: Array<{ id: string, label: string }>
   practices: PipelinePractice[]
 }

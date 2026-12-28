@@ -14,7 +14,7 @@ describe('previewGeometry', () => {
     expect(geometry.edges).toHaveLength(example.edges.length)
     const gateway = geometry.nodes.find(n => n.id === 'n-gateway')!
     expect(gateway).toMatchObject({ x: 260, y: 240, tone: 'neutral' })
-    expect(geometry.nodes.find(n => n.kind === 'database')!.tone).toBe('storage')
+    expect(geometry.nodes.find(n => n.id === example.nodes.find(m => m.kind === 'database')!.id)!.tone).toBe('storage')
   })
 
   it('routes edges between facing box sides and dashes messaging edges', () => {
@@ -45,5 +45,15 @@ describe('previewGeometry', () => {
   it('handles an empty document', () => {
     const geometry = previewGeometry(createBlankDocument({ name: 'x', style: 'microservices', provenance: { app: '0', engine: '0' } }))
     expect(geometry).toMatchObject({ nodes: [], edges: [] })
+  })
+
+  it('draws the services of a cloud design and the stages of a pipeline', () => {
+    const load = (name: string) => JSON.parse(readFileSync(require.resolve(`@cascade/model/fixtures/readiness/${name}.cascade.json`), 'utf8')) as CascadeDocument
+    const cloud = load('cloud-only')
+    expect(previewGeometry(cloud).nodes).toHaveLength(cloud.design.delivery.services.length)
+    expect(previewGeometry(cloud).edges).toHaveLength(cloud.design.delivery.connections.length)
+    const { stages } = load('pipeline-only').design.delivery.pipeline
+    expect(previewGeometry(load('pipeline-only')).nodes.map(n => n.name)).toEqual(stages.map(s => s.name))
+    expect(previewGeometry(load('delivery'), 'pipeline').nodes).toHaveLength(load('delivery').design.delivery.pipeline.stages.length)
   })
 })

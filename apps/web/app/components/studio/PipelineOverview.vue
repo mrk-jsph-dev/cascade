@@ -7,28 +7,35 @@ import { usePipelineDesign } from '~/composables/usePipelineDesign'
 import { PIPELINE_PLATFORM_LABEL, TRIGGER_KINDS, TRIGGER_LABEL } from '~/studio/deliveryLabels'
 import { displayName, gitRefList, schedule } from '~/studio/fieldRules'
 import { removeTrigger, setPlatform, setTrigger, stagesOnlyFor, type TriggerKind } from '~/studio/pipelineCommands'
+import { plural } from '~/utils/designCounts'
 import EnvironmentsEditor from './EnvironmentsEditor.vue'
 
 /** Shown when nothing is selected on a pipeline page: the platform, what starts it, and the environments. */
 const emit = defineEmits<{ close: [], openCloud: [] }>()
-const { studio, doc, pipeline, cloud, editReason, arrange } = usePipelineDesign()
+const { studio, doc, catalog, pipeline, cloud, editReason, arrange } = usePipelineDesign()
 const disabled = computed(() => !!editReason.value)
 
 // ---- Platform
 const PROPOSED = 'proposed'
 const OTHER = 'other'
+/** Every platform but the ones the document format knows is stored by its name. */
+const NAMED = 'named:'
+const named = computed(() => (catalog.value?.pipeline.platforms ?? []).filter(p => !Object.hasOwn(PIPELINE_PLATFORM_LABEL, p.id)))
 /** Set while "Other" is chosen but has no name yet, which the design cannot hold. */
 const naming = ref(false)
 const recorded = computed(() => {
   const { platform, customPlatform, platformDecision } = pipeline.value
   if (platformDecision.status === 'proposed') return PROPOSED
+  const known = named.value.find(p => p.label === customPlatform)
+  if (known) return `${NAMED}${known.id}`
   return customPlatform !== undefined ? OTHER : platform ?? platformDecision.status
 })
 const platform = computed(() => (naming.value ? OTHER : recorded.value))
 const proposal = computed(() => pipeline.value.customPlatform ?? (pipeline.value.platform && PIPELINE_PLATFORM_LABEL[pipeline.value.platform]))
 const platformOptions = computed(() => [
   { value: 'github-actions', label: PIPELINE_PLATFORM_LABEL['github-actions'] },
-  { value: OTHER, label: 'Other' },
+  ...named.value.map(p => ({ value: `${NAMED}${p.id}`, label: p.label })),
+  { value: OTHER, label: 'Other, in your own words' },
   ...(recorded.value === PROPOSED ? [{ value: PROPOSED, label: `Proposed: ${proposal.value ?? 'none'} (not confirmed)` }] : []),
   { value: 'unresolved', label: 'Not decided yet' },
   { value: 'delegated', label: 'Leave to the coding agent' },
@@ -36,6 +43,10 @@ const platformOptions = computed(() => [
 function choosePlatform(value: string): void {
   naming.value = value === OTHER && recorded.value !== OTHER
   if (value === 'github-actions') studio.execute(setPlatform({ platform: value }))
+  else if (value.startsWith(NAMED)) {
+    const chosen = named.value.find(p => `${NAMED}${p.id}` === value)
+    if (chosen) studio.execute(setPlatform({ customPlatform: chosen.label }))
+  }
   else if (value === 'unresolved' || value === 'delegated') studio.execute(setPlatform({ open: value }))
 }
 function namePlatform(name: string): void {
@@ -82,7 +93,13 @@ function limit(trigger: PipelineTrigger, field: 'branches' | 'tags', text: strin
 }
 
 const stages = computed(() => pipeline.value.stages)
-const approvals = computed(() => doc.value.design.delivery.environments.some(e => e.approval === 'manual'))
+const environments = computed(() => doc.value.design.delivery.environments)
+const summary = computed(() => [plural(stages.value.length, 'stage'), plural(pipeline.value.triggers?.length ?? 0, 'trigger'), plural(environments.value.length, 'environment')].join(' · '))
+const triggerNames = computed(() => pipeline.value.triggers?.map(t => TRIGGER_LABEL[t.kind]).join(', ') || 'Someone starts it by hand')
+const environmentNames = computed(() => environments.value.map(e => e.name).join(', ') || 'None yet')
+/** Only one platform's file can be written, which a choice of another should not hide. */
+const fileNote = computed(() => (pipeline.value.customPlatform === undefined ? undefined : 'The plan names this platform and describes every stage. A workflow file is written for GitHub Actions only.'))
+const approvals = computed(() => environments.value.some(e => e.approval === 'manual'))
 </script>
 
 <template>
@@ -93,7 +110,13 @@ const approvals = computed(() => doc.value.design.delivery.environments.some(e =
     @close="emit('close')"
   >
     <div class="grid gap-4">
-      <InspectorSection title="Pipeline">
+      <InspectorSection title="Overview">
+        <p
+          class="mb-2 text-sm text-text"
+          data-testid="design-summary"
+        >
+          {{ summary }}
+        </p>
         <SelectField
           label="Platform"
           :value="platform"
@@ -107,7 +130,7 @@ const approvals = computed(() => doc.value.design.delivery.environments.some(e =
           :value="pipeline.customPlatform ?? ''"
           :validate="displayName"
           :disabled="disabled"
-          help="In your own words. The plan names it; no pipeline file is written for it."
+          help="The plan names it as you write it here."
           @commit="namePlatform"
         />
         <Button
@@ -121,7 +144,10 @@ const approvals = computed(() => doc.value.design.delivery.environments.some(e =
           <Check aria-hidden="true" /> Confirm {{ proposal }}
         </Button>
         <p class="text-xs text-text-muted">
-          {{ stages.length === 1 ? '1 stage' : `${stages.length} stages` }}. Cascade never runs a pipeline or deploys anything.
+          <template v-if="fileNote">
+            {{ fileNote }}
+          </template>
+          Cascade never runs a pipeline or deploys anything.
         </p>
         <div class="flex flex-wrap gap-2">
           <PipelineSuggest v-if="stages.length === 0" />
@@ -135,9 +161,13 @@ const approvals = computed(() => doc.value.design.delivery.environments.some(e =
             <Workflow aria-hidden="true" /> Arrange stages
           </Button>
         </div>
+        <ProjectDescription />
       </InspectorSection>
 
-      <InspectorSection title="What starts it">
+      <InspectorSection
+        title="What starts it"
+        :summary="triggerNames"
+      >
         <ul class="grid gap-1">
           <li
             v-for="{ kind, trigger, reason } in triggers"
@@ -192,15 +222,13 @@ const approvals = computed(() => doc.value.design.delivery.environments.some(e =
             </div>
           </li>
         </ul>
-        <p
-          v-if="!pipeline.triggers?.length"
-          class="text-xs text-text-muted"
-        >
-          Without a choice, someone starts it by hand.
-        </p>
       </InspectorSection>
 
-      <InspectorSection title="Environments">
+      <InspectorSection
+        title="Environments"
+        :summary="environmentNames"
+        :open="environments.length <= 1"
+      >
         <EnvironmentsEditor empty="No environments yet. Add the ones a stage deploys to, for example test and production." />
         <p
           v-if="approvals && pipeline.platform === 'github-actions'"

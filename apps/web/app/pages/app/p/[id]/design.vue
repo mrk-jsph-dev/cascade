@@ -24,6 +24,8 @@ import { findEdge, findNode, pagesShowing } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
 import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
 import { currentIssues, GROUP_NODE_PREFIX, type CanvasAnnotations } from '~/studio/projection'
+import { areaIssues, areaOfPage, countProblems, GENERATE_LABEL, REVIEW_TITLE } from '~/studio/areaReview'
+import { DESIGN_AREAS, type DesignArea } from '~/studio/designArea'
 import { assessReadiness } from '~/studio/readiness'
 import { prunedSelection } from '~/studio/selectionState'
 import type { SelectionAction } from '~/studio/actionBar'
@@ -33,7 +35,7 @@ import { useEngineClient } from '~/engine/engineClient'
 // Dialogs load on first use, which keeps their code out of the route's initial JavaScript.
 const ConnectDialog = lazyDialog('The connection list', () => import('~/components/studio/ConnectDialog.vue'))
 const ConnectionPopover = lazyDialog('The connection editor', () => import('~/components/studio/ConnectionPopover.vue'))
-const PlanExportDialog = lazyDialog('Generate plan', () => import('~/components/studio/PlanExportDialog.vue'))
+const PlanExportDialog = lazyDialog('The plan dialog', () => import('~/components/studio/PlanExportDialog.vue'))
 const ShareDialog = lazyDialog('Share link', () => import('~/components/studio/ShareDialog.vue'))
 const VersionHistoryDialog = lazyDialog('Version history', () => import('~/components/studio/VersionHistoryDialog.vue'))
 const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
@@ -133,8 +135,8 @@ const { cardPage, cardCode, cardFailed, loadCardPage, pageName } = useCardPages(
 const canvasAdapter = computed(() => cardCode.value?.adapter ?? componentAdapter)
 const cardsLoading = computed(() => (cardPage.value && !cardCode.value ? `The ${cardPage.value.title} is loading.` : undefined))
 
-/** Opens the cloud design or the pipeline: its first page, or a new one with what the design already has. */
-function openPageOf(kind: CardPageKind): void {
+/** Opens a design: its first page, or a new one with what the project already has of it. */
+function openPageOf(kind: DesignArea): void {
   const existing = doc.value?.pages.find(p => p.kind === kind)
   if (existing) {
     studio.showPage(existing.id)
@@ -144,15 +146,21 @@ function openPageOf(kind: CardPageKind): void {
   const { command, pageId } = addPage(kind)
   if (!studio.execute(command)) return
   studio.showPage(pageId)
-  announce(`Added a ${pageName(kind)}.`)
+  announce(`Added ${kind === 'architecture' ? 'an architecture page' : `a ${pageName(kind)}`}.`)
 }
-function openReason(kind: CardPageKind): string | undefined {
+function openReason(kind: DesignArea): string | undefined {
   if (!doc.value) return 'Available once the project is open.'
   if (doc.value.pages.some(p => p.kind === kind) || editable.value) return undefined
-  return `This project has no ${pageName(kind)} yet, and editing is unavailable here.`
+  return `This project has no ${kind === 'architecture' ? 'architecture page' : pageName(kind)} yet, and editing is unavailable here.`
 }
 const cloudReason = computed(() => openReason('cloud'))
 const pipelineReason = computed(() => openReason('pipeline'))
+const designs = computed(() => DESIGN_AREAS.map(kind => ({
+  area: kind,
+  added: !!doc.value?.pages.some(p => p.kind === kind),
+  shown: studio.page.value?.kind === kind,
+  reason: openReason(kind),
+})))
 
 // The canvas tools are exclusive: Select, Pan or Connect mode.
 watch(panMode, (on) => {
@@ -187,11 +195,11 @@ const sidebarButton = useTemplateRef<{ focus: () => void }>('sidebarButton')
 const lastAdded = ref<string>()
 const renameRevision = ref(0)
 const openers: Partial<Record<Panel, HTMLElement>> = {}
-const issueCount = computed(() => {
-  if (studio.validation.validated.value !== doc.value) return 0
-  const counts = studio.validation.report.value?.counts
-  return (counts?.errors ?? 0) + (counts?.warnings ?? 0)
-})
+/** The design the page shown belongs to: its review, its plan and its counts are the ones on offer. */
+const area = computed<DesignArea>(() => doc.value ? areaOfPage(doc.value, studio.page.value?.kind) : 'architecture')
+const issueCount = computed(() => doc.value
+  ? countProblems(areaIssues(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value), area.value))
+  : 0)
 
 const rightPanel = computed(() => docked.value
   ? rightDock.value
@@ -241,7 +249,11 @@ async function togglePanel(panel: Panel, event: MouseEvent): Promise<void> {
   if (docked.value) await focusPanel(panel)
 }
 
+/** Whether the library was the last drawer to open: two drawers can still be closing at the same time. */
+let libraryOpenedLast = false
+
 function openPanel(panel: Panel): void {
+  libraryOpenedLast = panel === 'components'
   if (panel === 'components' && !componentsOpen.value) lastAdded.value = undefined
   if (docked.value) {
     activeDock.value = panel
@@ -317,6 +329,8 @@ const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([
 let openerNodeId: string | undefined
 
 function restorePanelFocus(panel: Panel): void {
+  // A drawer that was left for the other one returns no focus: the other one's opener gets it.
+  if (!docked.value && libraryOpenedLast !== (panel === 'components')) return
   const opener = openers[panel]
   const card = panel === 'inspector' && openerNodeId
     ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(openerNodeId)}"]`)
@@ -375,7 +389,7 @@ async function closePanel(panel: Panel): Promise<void> {
     restorePanelFocus(panel)
   }
 }
-const PANEL_LABEL: Record<Exclude<Panel, 'components'>, string> = { inspector: 'Details', quality: 'Quality', validation: 'Design review' }
+const panelLabel = computed<Record<Exclude<Panel, 'components'>, string>>(() => ({ inspector: 'Details', quality: 'Quality', validation: REVIEW_TITLE[area.value] }))
 
 /**
  * The one sidebar: details of the selection (or the project), the design review and the quality
@@ -556,7 +570,7 @@ const historyReason = computed(() => studio.draft.value ? DRAFT_REASON : doc.val
 
 const reviewOpen = computed(() => rightPanel.value === 'validation')
 const readiness = computed(() => doc.value
-  ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
+  ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value), area.value)
   : undefined)
 const openDecisions = computed(() => readiness.value?.open.length ?? 0)
 
@@ -977,6 +991,22 @@ async function configureConnection(anchor: HTMLElement): Promise<void> {
   if (docked.value) await focusPanel('inspector')
 }
 
+/** The Details panel with nothing selected: the settings of the whole design. */
+async function showOverview(): Promise<void> {
+  const page = doc.value?.pages.find(p => p.kind === area.value)
+  if (page && studio.page.value?.kind !== area.value) studio.showPage(page.id)
+  studio.select(EMPTY_SELECTION)
+  openers.inspector = openers.validation
+  openPanel('inspector')
+  await focusPanel('inspector')
+}
+
+/** Another design of the project, with its review: the panel stays open and takes the focus, because the link pressed is gone. */
+async function reviewDesign(other: DesignArea): Promise<void> {
+  openPageOf(other)
+  await focusPanel('validation')
+}
+
 async function showContracts(): Promise<void> {
   studio.select(EMPTY_SELECTION)
   inspectorTab.value = 'contracts'
@@ -1034,13 +1064,15 @@ function duplicateSelection(): void {
   if (doc.value && selectedIds.value.length > 0) pasteSelection(copyComponents(doc.value, selectedIds.value, studio.pageId.value))
 }
 
+/** Components are copied and placed by number only where the cards are components. */
+const holdsComponents = () => !cardPage.value
 useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName() })
 // The dispatcher prevents the browser default once a shortcut matches, so these bind only when
 // they have something to act on. Otherwise ⌘/Ctrl+C copies selected page text (messages, names,
 // help) and the browser keeps its own paste and duplicate behavior.
 const hasTextSelection = () => !!globalThis.getSelection?.()?.toString()
-useShortcut({ ...shortcut('studio.copy'), when: () => !hasTextSelection() && selectedIds.value.length > 0, handler: copySelection })
-useShortcut({ ...shortcut('studio.paste'), when: () => !!clipboard.value && editable.value, handler: () => pasteSelection() })
+useShortcut({ ...shortcut('studio.copy'), listed: holdsComponents, when: () => !hasTextSelection() && selectedIds.value.length > 0, handler: copySelection })
+useShortcut({ ...shortcut('studio.paste'), listed: holdsComponents, when: () => !!clipboard.value && editable.value, handler: () => pasteSelection() })
 useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && selectedIds.value.length + selectedCardIds.value.length > 0 && editable.value, handler: duplicateSelection })
 useShortcut({ ...shortcut('studio.undo'), handler: undo })
 useShortcut({ ...shortcut('studio.redo'), handler: redo })
@@ -1100,13 +1132,13 @@ useShortcutSheetNote(CanvasPointerNote)
 useShortcut({ ...shortcut('studio.toggle-outline'), when: letterKeyAllowed, handler: toggleView })
 
 // Traffic source has no key: it exists only to drive a simulation.
-useShortcut({ ...shortcut('studio.place-gateway-num'), when: letterKeyAllowed, handler: () => placeKind('gateway') })
-useShortcut({ ...shortcut('studio.place-service-num'), when: letterKeyAllowed, handler: () => placeKind('service') })
-useShortcut({ ...shortcut('studio.place-worker-num'), when: letterKeyAllowed, handler: () => placeKind('worker') })
-useShortcut({ ...shortcut('studio.place-broker-num'), when: letterKeyAllowed, handler: () => placeKind('broker') })
-useShortcut({ ...shortcut('studio.place-database-num'), when: letterKeyAllowed, handler: () => placeKind('database') })
-useShortcut({ ...shortcut('studio.place-cache-num'), when: letterKeyAllowed, handler: () => placeKind('cache') })
-useShortcut({ ...shortcut('studio.place-external-num'), when: letterKeyAllowed, handler: () => placeKind('external') })
+useShortcut({ ...shortcut('studio.place-gateway-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('gateway') })
+useShortcut({ ...shortcut('studio.place-service-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('service') })
+useShortcut({ ...shortcut('studio.place-worker-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('worker') })
+useShortcut({ ...shortcut('studio.place-broker-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('broker') })
+useShortcut({ ...shortcut('studio.place-database-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('database') })
+useShortcut({ ...shortcut('studio.place-cache-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('cache') })
+useShortcut({ ...shortcut('studio.place-external-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('external') })
 useShortcut({
   ...shortcut('studio.place-here'),
   when: () => !!canvas.value?.armed,
@@ -1291,18 +1323,15 @@ async function exportProject(): Promise<void> {
           :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
           :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
           :history-reason="historyReason"
-          :cloud-reason="cloudReason"
-          :pipeline-reason="pipelineReason"
+          :designs="designs"
           @rename="renameProject"
           @projects="navigateTo('/app')"
           @duplicate="duplicateProject"
           @export="exportProject"
           @share="openShare"
           @history="openHistory"
-          @cloud="openPageOf('cloud')"
-          @pipeline="openPageOf('pipeline')"
+          @design="openPageOf"
         >
-          <DropdownMenuSeparator />
           <DropdownMenuItem as-child>
             <NuxtLink to="/app/settings">
               <Settings aria-hidden="true" /> Settings
@@ -1333,7 +1362,7 @@ async function exportProject(): Promise<void> {
         class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex shrink-0 items-center gap-1"
       >
         <nav
-          v-if="simulateMode && !studio.draft.value"
+          v-if="simulateMode && !studio.draft.value && area === 'architecture'"
           aria-label="Mode"
         >
           <Button
@@ -1365,7 +1394,7 @@ async function exportProject(): Promise<void> {
           data-testid="generate-plan"
           @click="openPlanExport($event)"
         >
-          <Download aria-hidden="true" /> Generate plan
+          <Download aria-hidden="true" /> {{ GENERATE_LABEL[area] }}
         </Button>
         <div
           v-else
@@ -1373,7 +1402,7 @@ async function exportProject(): Promise<void> {
           data-testid="generate-plan"
         >
           <IconButton
-            label="Generate plan"
+            :label="GENERATE_LABEL[area]"
             :icon="Download"
             variant="soft"
             @click="openPlanExport($event)"
@@ -1781,7 +1810,7 @@ async function exportProject(): Promise<void> {
                   :class="issueCount ? 'bg-decision' : 'bg-mint'"
                   aria-hidden="true"
                 />
-                <span :class="smUp ? undefined : 'sr-only'">Design review</span>
+                <span :class="smUp ? undefined : 'sr-only'">{{ REVIEW_TITLE[area] }}</span>
                 <template v-if="issueCount">
                   <span
                     v-if="smUp"
@@ -1807,7 +1836,7 @@ async function exportProject(): Promise<void> {
         <DesignPanel
           id="design-details"
           v-model:open="rightOpen"
-          :label="PANEL_LABEL[currentRight]"
+          :label="panelLabel[currentRight]"
           side="right"
           :docked="docked"
           @activated="focusPanel(currentRight)"
@@ -1849,9 +1878,12 @@ async function exportProject(): Promise<void> {
                 <LazyDesignReviewPanel
                   v-if="rightPanel === 'validation' && readiness"
                   :readiness="readiness"
+                  :area="area"
                   @close="closePanel('validation')"
                   @show-contracts="showContracts"
                   @show-target="docked ? undefined : closePanel('validation')"
+                  @show-overview="showOverview"
+                  @open-design="reviewDesign"
                   @generate-plan="openPlanExport"
                 />
               </div>
@@ -2033,6 +2065,7 @@ async function exportProject(): Promise<void> {
     <VersionHistoryDialog
       v-if="doc && historyMounted"
       v-model:open="historyOpen"
+      :area="area"
       @restored="nextTick(() => canvas?.fitView())"
       @restore-focus="restoreMenuFocus"
     />
@@ -2047,6 +2080,7 @@ async function exportProject(): Promise<void> {
       v-if="studio.exportDocument.value && planMounted"
       v-model:open="planOpen"
       :doc="studio.exportDocument.value"
+      :area="area"
       :settle="studio.flush"
       :locked-elsewhere="studio.lockedElsewhere.value"
       :cloud-reason="cloudReason"

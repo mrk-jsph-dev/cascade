@@ -206,7 +206,7 @@ test.describe('/ shortcut', () => {
     await page.locator('#main').focus()
     await page.keyboard.press('?')
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-    await expect(sheet).toContainText('Search components to place')
+    await expect(sheet).toContainText('Search for something to place')
   })
 })
 

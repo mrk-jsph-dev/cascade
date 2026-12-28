@@ -124,7 +124,7 @@ function onCloseAutoFocus(event: Event): void {
       </div>
 
       <ul class="grid list-disc gap-1.5 pl-5 text-sm text-text-muted">
-        <li>The link contains the whole design: every page, shape, note, decision and scenario.</li>
+        <li>The link contains the whole design: every page, shape, note, decision and setting.</li>
         <li>Anyone who has the link can read the design. It cannot be withdrawn.</li>
         <li>It holds the design as it is now. To share later changes, send a new link.</li>
         <li>Cascade does not upload the design. The app you send the link with does receive it.</li>

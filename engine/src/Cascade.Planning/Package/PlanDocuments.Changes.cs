@@ -14,6 +14,9 @@ internal sealed partial class PlanDocuments
 {
     public const string Changes = "CHANGES.md";
 
+    // Designer notes are written with the system's constraints, at the end of the last design document.
+    private string NotesDocument => _standalone && _pipelinePages ? Pipeline : MainDocument;
+
     private string WriteChanges(PlanChanges changes, CascadeDocument earlier)
     {
         var md = new M().Heading(1, $"{M.Text(document.Name)}: what changed")
@@ -26,10 +29,10 @@ internal sealed partial class PlanDocuments
             WriteAreas(md, changes.ToPlan);
             if (changes.ToPlan.Any(a => a.Items.Any(i => i.Change == ChangeKind.Added)))
             {
-                md.Paragraph($"The details of added parts are in the other documents; start with [{TechnicalDesign}]({TechnicalDesign}).");
+                md.Paragraph($"The details of added parts are in the other documents; start with [{MainDocument}]({MainDocument}).");
             }
 
-            if (changes.ToPlan.Any(a => a.Items.Any(i => i.Change == ChangeKind.Removed)))
+            if (!_standalone && changes.ToPlan.Any(a => a.Items.Any(i => i.Change == ChangeKind.Removed)))
             {
                 md.Paragraph("Technologies, patterns, requirements and hosting that were recorded only for a removed part went with it. They are not listed one by one.");
             }
@@ -37,7 +40,7 @@ internal sealed partial class PlanDocuments
 
         if (changes.NotesNotCompared > 0)
         {
-            md.Paragraph($"**Designer notes:** the earlier design holds no notes, or they were left out of the copy that was compared. {Count(changes.NotesNotCompared, "note in this plan", "notes in this plan")} may be new; see [{TechnicalDesign}]({TechnicalDesign}).");
+            md.Paragraph($"**Designer notes:** the earlier design holds no notes, or they were left out of the copy that was compared. {Count(changes.NotesNotCompared, "note in this plan", "notes in this plan")} may be new; see [{NotesDocument}]({NotesDocument}).");
         }
 
         List<(string Was, string Now, string Name)> renumbered = Renumbered(earlier);
@@ -176,7 +179,7 @@ internal sealed partial class PlanDocuments
     private string WriteChangePrompt()
     {
         string name = M.Quoted(document.Name);
-        var md = new M().Heading(1, $"Change planning prompt: {name}");
+        var md = new M().Heading(1, _standalone ? $"Change planning prompt: {DesignName} of {name}" : $"Change planning prompt: {name}");
         if (_assessment.Level != Readiness.ReadinessLevel.PlanningReady)
         {
             md.Paragraph($"> **Status:** {Banner()}");
@@ -187,19 +190,26 @@ internal sealed partial class PlanDocuments
             : "The design has no open decisions. If you find something about the changes that it does not settle, ask the user.";
         AppendPromptRules(md
             .Heading(2, "Your task")
-            .Paragraph($"The design of the system {name} changed. Write a plan that brings the existing implementation in line with the changes listed in [{Changes}]({Changes}). You are planning a change, not a new system, and you are not implementing."))
+            .Paragraph($"The {(_standalone ? $"{DesignName} design" : "design")} of the system {name} changed. Write a plan that brings the existing implementation in line with the changes listed in [{Changes}]({Changes}). You are planning a change, not a new system, and you are not implementing."))
             .Bullet($"Plan only the changes under \"Changes to plan\" in [{Changes}]({Changes}) and what they directly affect. Do not rebuild, restructure, rename or upgrade anything else. If something else seems wrong, report it separately.")
             .Bullet("Never plan to delete or overwrite stored data unless the user has agreed to it.")
             .Line()
             .Heading(2, "Steps")
-            .Line($"1. Read [{Changes}]({Changes}). Then read [{Readme}]({Readme}) and the parts of the other documents that the changes refer to. They describe the whole updated design; use them as context, not as a list of work. [{ArchitectureJson}]({ArchitectureJson}) is the same design as data. Ignore its `implementation`, `simulation` and `sim` values.")
+            .Line($"1. Read [{Changes}]({Changes}). Then read [{Readme}]({Readme}) and the parts of the other documents that the changes refer to. They describe the whole updated design; use them as context, not as a list of work. [{DataFile}]({DataFile}) is the same design as data. {(_standalone ? "Ignore its `implementation` values." : "Ignore its `implementation`, `simulation` and `sim` values.")}")
             .Line("2. Inspect the repository you are working in. For every change, find the code, configuration, tests and data it touches, and report what already exists. If a change is already in place, say so.")
             .Line("3. Check whether the repository matches the earlier design. If the system was not built yet, or differs from it in a way that affects the changes, stop and ask the user how to proceed.")
             .Line("4. Read the business requirements the user supplies separately, if any. This package does not contain them. List every conflict between them, the changes and the repository, and ask the user how to resolve each one.")
             .Line("5. Check that new or replaced technologies work with what the repository already uses, using current official sources. Report anything you could not verify.")
             .Line($"6. {decisions}")
-            .Line("7. For everything removed or replaced, state what happens to its code, its data and whatever still calls it.")
-            .Line("8. For each new or changed connection and place data is stored, state how access is controlled and how the data is protected. Where the design does not say, ask the user.")
+            .Line((_standalone, _cloud) switch
+            {
+                (false, _) => "7. For everything removed or replaced, state what happens to its code, its data and whatever still calls it.",
+                (true, true) => "7. For everything removed or replaced, state what happens to its data and to whatever still uses it.",
+                _ => "7. For every stage or step removed or replaced, state what still depends on it, and what no longer runs without it.",
+            })
+            .Line(_standalone && !_cloud
+                ? "8. For each new or changed deployment, state who approves it, what must pass first and how to go back to the last working version. Where the design does not say, ask the user."
+                : "8. For each new or changed connection and place data is stored, state how access is controlled and how the data is protected. Where the design does not say, ask the user.")
             .Line("9. Write the plan as described below, then stop and wait for the user's explicit approval before writing code or changing any files.")
             .Line()
             .Heading(2, "What your plan must contain")
@@ -208,7 +218,12 @@ internal sealed partial class PlanDocuments
             .Bullet("**Questions:** what the user must answer first, most important first.")
             .Bullet("**Coverage:** every item under \"Changes to plan\", with the step that covers it, or why it needs no work.")
             .Bullet("**Steps:** small and in order, so that the system keeps working after each one. For each, give the goal, the tasks, the files or parts of the repository it changes, how to check that it is done, and how to undo it.")
-            .Bullet("**Data and compatibility:** migrations, and how callers of a changed interface keep working.")
+            .Bullet((_standalone, _cloud) switch
+            {
+                (false, _) => "**Data and compatibility:** migrations, and how callers of a changed interface keep working.",
+                (true, true) => "**Data and access:** what happens to stored data, and which identities, permissions and secrets change.",
+                _ => "**Permissions and secrets:** which ones change, and who changes them.",
+            })
             .Bullet("**Verification:** how the changes will be tested, and which existing tests must still pass.")
             .Bullet("**Risks and assumptions:** what could go wrong, and what you assumed.");
         return md.ToString();

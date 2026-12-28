@@ -9,14 +9,35 @@
         "key": "style",
         "state": "unconfirmed"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "conceptual-draft",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "style",
+            "state": "unconfirmed"
+          }
+        ]
+      }
+    }
   },
   "simple-ready": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "style-null": {
     "modelErrors": [],
@@ -28,14 +49,35 @@
         "key": "style",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "configured",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "style",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "delegated-only": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 2,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 2,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "draft-only": {
     "modelErrors": [],
@@ -50,7 +92,23 @@
           "edgeId": "e-draft-only"
         }
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "conceptual-draft",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "edge:e-draft-only",
+            "state": "draft",
+            "target": {
+              "edgeId": "e-draft-only"
+            }
+          }
+        ]
+      }
+    }
   },
   "contradiction": {
     "modelErrors": [
@@ -59,7 +117,15 @@
     "level": "contradiction",
     "delegated": 0,
     "contradictions": 1,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "contradiction",
+        "delegated": 0,
+        "contradictions": 1,
+        "open": []
+      }
+    }
   },
   "complex": {
     "modelErrors": [],
@@ -104,7 +170,53 @@
         "key": "quality:q-avail",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "conceptual-draft",
+        "delegated": 2,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "style",
+            "state": "unresolved"
+          },
+          {
+            "key": "edge:e-draft",
+            "state": "draft",
+            "target": {
+              "edgeId": "e-draft"
+            }
+          },
+          {
+            "key": "edge:e-draft-bare",
+            "state": "draft",
+            "target": {
+              "edgeId": "e-draft-bare"
+            }
+          },
+          {
+            "key": "technology:t-db",
+            "state": "unconfirmed",
+            "target": {
+              "nodeId": "n-db"
+            }
+          },
+          {
+            "key": "technology:t-obs",
+            "state": "unresolved"
+          },
+          {
+            "key": "pattern:p-cqrs",
+            "state": "unresolved"
+          },
+          {
+            "key": "quality:q-avail",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "configured": {
     "modelErrors": [],
@@ -135,7 +247,39 @@
         "key": "quality:q-avail",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "configured",
+        "delegated": 2,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "style",
+            "state": "unresolved"
+          },
+          {
+            "key": "technology:t-db",
+            "state": "unconfirmed",
+            "target": {
+              "nodeId": "n-db"
+            }
+          },
+          {
+            "key": "technology:t-obs",
+            "state": "unresolved"
+          },
+          {
+            "key": "pattern:p-cqrs",
+            "state": "unresolved"
+          },
+          {
+            "key": "quality:q-avail",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "open-scopes": {
     "modelErrors": [],
@@ -179,7 +323,52 @@
         "key": "quality:q-app",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "configured",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "app:app-single",
+            "state": "unresolved",
+            "target": {
+              "nodeId": "n-orders"
+            }
+          },
+          {
+            "key": "app:app-multi",
+            "state": "unconfirmed"
+          },
+          {
+            "key": "technology:t-edge",
+            "state": "unresolved",
+            "target": {
+              "edgeId": "e-orders-publish"
+            }
+          },
+          {
+            "key": "pattern:p-edge",
+            "state": "unresolved",
+            "target": {
+              "edgeId": "e-orders-publish"
+            }
+          },
+          {
+            "key": "quality:q-node",
+            "state": "unresolved",
+            "target": {
+              "nodeId": "n-payments"
+            }
+          },
+          {
+            "key": "quality:q-app",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "contradiction-open": {
     "modelErrors": [
@@ -198,14 +387,47 @@
         "key": "style",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "contradiction",
+        "delegated": 0,
+        "contradictions": 6,
+        "open": [
+          {
+            "key": "style",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "delivery": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "delivery-open": {
     "modelErrors": [],
@@ -235,7 +457,51 @@
         "key": "delivery:pipeline",
         "state": "unresolved"
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "configured",
+        "delegated": 1,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "delivery:target",
+            "state": "unconfirmed"
+          },
+          {
+            "key": "hosting:n-orders",
+            "state": "unconfirmed",
+            "target": {
+              "serviceId": "n-orders"
+            }
+          },
+          {
+            "key": "hosting:n-payments-db",
+            "state": "unresolved",
+            "target": {
+              "serviceId": "n-payments-db"
+            }
+          }
+        ]
+      },
+      "pipeline": {
+        "level": "configured",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "delivery:pipeline",
+            "state": "unresolved"
+          }
+        ]
+      }
+    }
   },
   "ai-assistant": {
     "modelErrors": [],
@@ -250,56 +516,200 @@
           "nodeId": "n-agent"
         }
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "configured",
+        "delegated": 1,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "quality:qr-eval",
+            "state": "unresolved",
+            "target": {
+              "nodeId": "n-agent"
+            }
+          }
+        ]
+      }
+    }
   },
   "node-services": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "pipeline-only": {
     "modelErrors": [],
-    "level": "conceptual-draft",
-    "delegated": 1,
+    "level": "planning-ready",
+    "delegated": 0,
     "contradictions": 0,
-    "open": [{ "key": "delivery:target", "state": "unresolved" }]
+    "open": [],
+    "designs": {
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "python-services": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "java-services": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "shared-steps": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "aws-services": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "gcp-services": {
     "modelErrors": [],
     "level": "planning-ready",
     "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "cloud-azure": {
     "modelErrors": [],
@@ -314,13 +724,49 @@
           "serviceId": "s-vault"
         }
       }
-    ]
+    ],
+    "designs": {
+      "architecture": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      },
+      "cloud": {
+        "level": "configured",
+        "delegated": 1,
+        "contradictions": 0,
+        "open": [
+          {
+            "key": "hosting:s-vault",
+            "state": "unconfirmed",
+            "target": {
+              "serviceId": "s-vault"
+            }
+          }
+        ]
+      },
+      "pipeline": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   },
   "cloud-only": {
     "modelErrors": [],
     "level": "planning-ready",
-    "delegated": 2,
+    "delegated": 0,
     "contradictions": 0,
-    "open": []
+    "open": [],
+    "designs": {
+      "cloud": {
+        "level": "planning-ready",
+        "delegated": 0,
+        "contradictions": 0,
+        "open": []
+      }
+    }
   }
 }
