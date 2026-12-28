@@ -27,6 +27,7 @@ async function expectWholeExample(page: Page) {
   }
 }
 const inspector = (page: Page) => page.getByTestId('landing-inspector')
+const choose = (page: Page, name: string) => page.getByRole('group', { name: 'Example to show' }).getByRole('button', { name, exact: true })
 const axe = async (page: Page) => (await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze())
   .violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 3).join(', ')}`)
 
@@ -295,8 +296,6 @@ test.describe('landing page: example diagram', () => {
 })
 
 test.describe('landing page: the three designs', () => {
-  const choose = (page: Page, name: string) => page.getByRole('group', { name: 'Example to show' }).getByRole('button', { name, exact: true })
-
   test('the switch changes the example, the text and the links, by keyboard too', async ({ page }) => {
     await openLanding(page)
     const intro = page.locator('section[aria-labelledby="landing-title"]')
@@ -439,6 +438,74 @@ test.describe('landing page: layout', () => {
     await page.keyboard.press('Escape')
     expect(await axe(page)).toEqual([])
   })
+})
+
+// Opened at phone size, as a phone does: a page narrowed later can keep a larger view of the example.
+test.describe('landing page: opened on a phone', () => {
+  for (const [width, height] of [[480, 900], [412, 823], [390, 844], [320, 568]] as const) {
+    for (const area of ['Architecture', 'Cloud', 'Pipeline']) {
+      test(`the ${area} example has no WCAG 2.2 AA violations at ${width} × ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openLanding(page)
+        if (area !== 'Architecture') await choose(page, area).click()
+        await expectWholeExample(page)
+        expect(await axe(page)).toEqual([])
+        await page.getByRole('button', { name: OUTLINE_LABEL, exact: true }).click()
+        await expect(page.getByTestId('landing-outline')).toBeVisible()
+        expect(await axe(page)).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      })
+    }
+  }
+
+  test('connections are named text there, and the outline gives the details the inspector has on a wide screen', async ({ page }) => {
+    const name = 'Publish connection from Order Service to Message broker'
+    await openLanding(page)
+    await canvas(page).getByRole('button', { name }).click()
+    const details = await inspector(page).locator('dd').allInnerTexts()
+    const description = details.at(-1)!
+
+    // The page narrows with that connection open: it closes, because it can no longer be reached.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(inspector(page)).toBeHidden()
+    await expect(canvas(page).getByRole('button', { name: / connection from / })).toHaveCount(0)
+    for (const edge of edgeNames) await expect(canvas(page).getByText(edge, { exact: true })).toHaveCount(1)
+    await page.getByRole('button', { name: OUTLINE_LABEL, exact: true }).click()
+    const line = page.getByTestId('landing-outline').getByRole('listitem').filter({ hasText: name })
+    await expect(line).toContainText(description)
+    // From and To are in the connection's name; what is left are its facts.
+    for (const fact of details.slice(2, -1)) await expect(line).toContainText(fact)
+
+    // Cards still open their details.
+    await page.getByRole('button', { name: 'Close outline' }).click()
+    await node(page, 'n-orders').click()
+    await expect(inspector(page)).toBeVisible()
+  })
+})
+
+test('when the page narrows, focus on a connection or in its inspector moves to the card it starts from', async ({ page }) => {
+  await openLanding(page)
+  const label = canvas(page).getByRole('button', { name: 'Publish connection from Order Service to Message broker' })
+  const close = page.getByRole('button', { name: 'Close inspector' })
+  for (const start of ['label', 'opened label', 'inspector']) {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await label.focus()
+    if (start !== 'label') await page.keyboard.press('Enter')
+    if (start === 'inspector') await close.focus()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(inspector(page), start).toBeHidden()
+    await expect(node(page, 'n-orders'), start).toBeFocused()
+  }
+
+  // An open card stays open, and focus stays where it was.
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await node(page, 'n-broker').focus()
+  await page.keyboard.press('Enter')
+  await close.focus()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(label).toHaveCount(0)
+  await expect(inspector(page)).toBeVisible()
+  await expect(close).toBeFocused()
 })
 
 test.describe('landing page: placement', () => {
