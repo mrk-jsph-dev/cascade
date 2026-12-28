@@ -10,7 +10,7 @@ import { storageErrorMessage } from './useWorkspace'
 export type OpenProjectState
   = | { status: 'loading' }
     | { status: 'ready', project: ProjectRecord, document: CascadeDocument }
-    | { status: 'missing' }
+    | { status: 'missing' | 'newer' }
     | { status: 'damaged', error: ImportError, recoverable: RevisionRecord | null }
     | { status: 'unavailable' }
 
@@ -39,7 +39,8 @@ export function useOpenProject(projectId: string) {
           }
           break
         case 'missing':
-          state.value = { status: 'missing' }
+        case 'newer':
+          state.value = { status: result.status }
           break
         case 'damaged':
           state.value = { status: 'damaged', error: result.error, recoverable: result.recoverable }

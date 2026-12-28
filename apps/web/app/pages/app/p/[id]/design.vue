@@ -2038,6 +2038,14 @@ async function exportProject(): Promise<void> {
         title="Browser storage is unavailable"
         description="Cascade saves projects in this browser's IndexedDB, which is disabled here. Allow site data for this site and reload."
       />
+      <NewerVersionMessage v-else-if="state.status === 'newer'">
+        <Button
+          variant="outline"
+          @click="exportProject"
+        >
+          Export project
+        </Button>
+      </NewerVersionMessage>
       <StateMessage
         v-else-if="state.status === 'damaged'"
         kind="error"

@@ -190,18 +190,25 @@ export function useWorkspace(options: WorkspaceOptions = {}) {
   function backupAll() {
     return run('back up the projects', async () => {
       const backup = await (await storage()).repository.backup()
-      const open = `Open ${backup.skipped.length === 1 ? 'it' : 'them'} to recover an earlier revision.`
-      if (backup.included === 0) {
-        toast.error(`Nothing was backed up: every project is damaged (${backup.skipped.join(', ')}). ${open}`)
+      const { included, skipped } = backup
+      const open = `Open ${skipped.length === 1 ? 'it' : 'them'} to recover an earlier revision.`
+      const leftOut = [
+        ...(skipped.length > 0 ? [`Left out ${plural(skipped.length, 'damaged project')}: ${skipped.join(', ')}. ${open}`] : []),
+        ...(backup.newer.length > 0
+          ? [`Left out ${plural(backup.newer.length, 'project')} saved by a newer version of Cascade: ${backup.newer.join(', ')}. Reload the page to get the latest version, then back up again.`]
+          : []),
+      ]
+      if (included === 0) {
+        toast.error(backup.newer.length > 0
+          ? `Nothing was backed up. ${leftOut.join(' ')}`
+          : `Nothing was backed up: every project is damaged (${skipped.join(', ')}). ${open}`)
         return
       }
       for (const file of backup.files) downloadText(file.fileName, file.text)
       toast.success(backup.files.length === 1
-        ? `Saved a backup of ${plural(backup.included, 'project')} as ${backup.files[0]!.fileName}.`
-        : `Saved a backup of ${plural(backup.included, 'project')} in ${backup.files.length} files, since one file holds at most ${MAX_BACKUP_DOCUMENTS} projects or ${MAX_BACKUP_BYTES / (1024 * 1024)} MB. Import each file to restore.`)
-      if (backup.skipped.length > 0) {
-        toast.warning(`Left out ${plural(backup.skipped.length, 'damaged project')}: ${backup.skipped.join(', ')}. ${open}`)
-      }
+        ? `Saved a backup of ${plural(included, 'project')} as ${backup.files[0]!.fileName}.`
+        : `Saved a backup of ${plural(included, 'project')} in ${backup.files.length} files, since one file holds at most ${MAX_BACKUP_DOCUMENTS} projects or ${MAX_BACKUP_BYTES / (1024 * 1024)} MB. Import each file to restore.`)
+      if (leftOut.length > 0) toast.warning(leftOut.join(' '))
     })
   }
 

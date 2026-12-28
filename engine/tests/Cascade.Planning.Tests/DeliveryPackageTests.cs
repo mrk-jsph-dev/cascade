@@ -186,6 +186,33 @@ public sealed class DeliveryPackageTests
         Assert.DoesNotContain(hostile, bicep, StringComparison.Ordinal);
     }
 
+    // The app checks slugs and channel names on import; a document given to the command line can hold any text.
+    [Fact]
+    public void Slugs_and_channel_names_cannot_add_lines_to_the_template()
+    {
+        const string hostile = "a'\n}\nvar evil = 'x${bad}";
+        CascadeDocument document = Fixtures.Mutate("topics", json =>
+        {
+            foreach (JsonNode? node in json["nodes"]!.AsArray())
+            {
+                node!["slug"] = $"{node["slug"]}{hostile}";
+                foreach (JsonNode? channel in node["spec"]!["channels"]?.AsArray() ?? [])
+                {
+                    channel!["name"] = $"{channel["name"]}{hostile}";
+                }
+            }
+        });
+
+        string bicep = PlanPackageBuilder.Build(document, Both).Files.Single(f => f.Path == "reference/infra/main.bicep").Content;
+        string plain = PlanPackageBuilder.Build(Fixtures.Load("topics"), Both).Files.Single(f => f.Path == "reference/infra/main.bicep").Content;
+        Assert.Equal(plain.Split('\n').Length, bicep.Split('\n').Length);
+        Assert.DoesNotContain(bicep.Split('\n'), line => line.StartsWith("var ", StringComparison.Ordinal));
+        Assert.DoesNotContain(bicep.Split('\n'), line => line.Contains("${bad}", StringComparison.Ordinal) && !line.Contains("\\${bad}", StringComparison.Ordinal));
+        Assert.All(
+            bicep.Split('\n').Where(line => line.StartsWith("param ", StringComparison.Ordinal) || line.StartsWith("resource ", StringComparison.Ordinal)),
+            line => Assert.Matches("^(param|resource) [A-Za-z][A-Za-z0-9]* ", line));
+    }
+
     [Theory]
     [InlineData("\u2028")]
     [InlineData("\u2029")]

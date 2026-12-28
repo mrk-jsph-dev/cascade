@@ -217,6 +217,25 @@ public sealed class ChangePlanTests
         Assert.Contains("wait for the user's explicit approval", prompt, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(DesignArea.Architecture)]
+    [InlineData(DesignArea.Cloud)]
+    [InlineData(DesignArea.Pipeline)]
+    public void The_readme_names_one_file_to_start_with(DesignArea area)
+    {
+        CascadeDocument document = Fixtures.Load("delivery");
+        CascadeDocument earlier = Fixtures.Mutate("delivery", json =>
+        {
+            json["nodes"]![2]!["name"] = "Earlier API";
+            json["design"]!["delivery"]!["environments"]![0]!["name"] = "Earlier environment";
+        });
+        var options = new PlanOptions { Design = area };
+
+        string start = Assert.Single(File(PlanPackageBuilder.BuildChange(earlier, document, options), "README.md").Split('\n'), line => line.Contains("Start here", StringComparison.Ordinal));
+        Assert.Contains("CHANGES.md", start, StringComparison.Ordinal);
+        Assert.Single(File(PlanPackageBuilder.Build(document, options), "README.md").Split('\n'), line => line.Contains("Start here", StringComparison.Ordinal));
+    }
+
     // Pinned like the full plans; the browser is compared with the command line in change-plan.spec.ts.
     [Fact]
     public void The_archive_matches_its_golden_hash_in_any_culture()
