@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Cloud, Layers, LayoutTemplate } from '@lucide/vue'
+import { Cloud, GitBranch, Layers, LayoutTemplate } from '@lucide/vue'
 import { DropdownMenuItem } from '~/components/ui/dropdown-menu'
 
 // What a new project can start with, as the items of any menu that offers one. `compact` leaves out
@@ -8,6 +8,7 @@ const props = defineProps<{ compact?: boolean }>()
 const STARTS = [
   { icon: Layers, label: 'Architecture', hint: 'Services, databases and how they connect', to: '/app/sketch' },
   { icon: Cloud, label: 'Cloud', hint: 'The cloud services it runs on', to: '/app/sketch?start=cloud' },
+  { icon: GitBranch, label: 'Pipeline', hint: 'How it is built, tested and deployed', to: '/app/sketch?start=pipeline' },
   { icon: LayoutTemplate, label: 'From a template', hint: 'A copy of a ready-made design', to: '/templates' },
 ]
 </script>

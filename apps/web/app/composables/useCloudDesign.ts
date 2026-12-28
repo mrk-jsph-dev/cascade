@@ -14,13 +14,10 @@ export const CLOUDS = Object.entries(DELIVERY_TARGET_LABEL).map(([id, label]) =>
 export function useCloudDesign() {
   const studio = useStudioContext()
   const doc = useStudioDocument()
-  const { catalog, failed } = useCatalog()
+  const { catalog, catalogReason } = useCatalog()
   const delivery = computed(() => doc.value.design.delivery)
   const cloud = computed(() => chosenCloud(doc.value, catalog.value))
   const editReason = computed(() => (studio.editable.value ? undefined : 'Editing is unavailable here.'))
-  const catalogReason = computed(() => (catalog.value
-    ? undefined
-    : failed.value ? 'The technology catalog did not load. Reload the page to try again.' : 'Loading the technology catalog.'))
 
   /** Chooses a cloud, and says what that changed. A choice of its own (one step to undo). */
   function chooseCloud(id: string): void {

@@ -24,6 +24,8 @@ export interface ProjectRecord {
   edgeCount: number
   /** Cloud services in the design; absent when there are none, and on projects last saved before they existed. */
   serviceCount?: number
+  /** Pipeline stages in the design, in the same way. */
+  stageCount?: number
   /**
    * Saves since the project was last exported or included in a backup (absent: none), and when
    * the first of them happened. They drive the backup reminder; a project that was just created,

@@ -2,8 +2,9 @@
 import { createId } from '@cascade/model'
 import { onMounted } from 'vue'
 
-// `?start=cloud` begins with a cloud page instead of an architecture page.
-const start = useRoute().query.start === 'cloud' ? '&start=cloud' : ''
+// `?start=cloud` and `?start=pipeline` begin with a page of that kind instead of an architecture page.
+const { start: asked } = useRoute().query
+const start = asked === 'cloud' || asked === 'pipeline' ? `&start=${asked}` : ''
 onMounted(() => navigateTo(`/app/p/${createId()}/design?sketch=1${start}`, { replace: true }))
 </script>
 

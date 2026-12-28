@@ -259,6 +259,13 @@
     "contradictions": 0,
     "open": []
   },
+  "pipeline-only": {
+    "modelErrors": [],
+    "level": "conceptual-draft",
+    "delegated": 1,
+    "contradictions": 0,
+    "open": [{ "key": "delivery:target", "state": "unresolved" }]
+  },
   "python-services": {
     "modelErrors": [],
     "level": "planning-ready",

@@ -9,6 +9,9 @@ public sealed record Layout
     /// <summary>Cloud service positions; present on cloud pages only.</summary>
     public IReadOnlyList<ServicePosition>? Services { get; init; }
 
+    /// <summary>Pipeline stage positions; present on pipeline pages only.</summary>
+    public IReadOnlyList<StagePosition>? Stages { get; init; }
+
     /// <summary>Group rectangles.</summary>
     public required IReadOnlyList<GroupBounds> Groups { get; init; }
 

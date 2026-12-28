@@ -12,7 +12,7 @@ internal static class ToolCommands
     /// <param name="action">Build, test or audit.</param>
     /// <param name="tool">The build tool.</param>
     /// <param name="installed">Tools whose dependencies an earlier step of the same job installed; this step adds its own.</param>
-    public static IReadOnlyList<string> For(PipelineAction action, PipelineTool tool, HashSet<PipelineTool> installed)
+    public static IReadOnlyList<string> For(string action, PipelineTool tool, HashSet<PipelineTool> installed)
     {
         if (action == PipelineAction.Audit)
         {
@@ -51,7 +51,7 @@ internal static class ToolCommands
     /// <summary>What the repository must contain for the tool's steps, as one sentence per point.</summary>
     /// <param name="tool">The build tool.</param>
     /// <param name="actions">The actions the pipeline uses with it.</param>
-    public static IEnumerable<string> Expectations(PipelineTool tool, IReadOnlySet<PipelineAction> actions)
+    public static IEnumerable<string> Expectations(PipelineTool tool, IReadOnlySet<string> actions)
     {
         bool builds = actions.Contains(PipelineAction.Build);
         bool tests = actions.Contains(PipelineAction.Test);

@@ -104,7 +104,7 @@ describe('attached arrows in the store', () => {
     expect(arrow(store.document.value).end).toEqual({ kind: 'shape', id: 'box' })
     expect(arrow(store.document.value).points!.at(-1)).toEqual({ x: 600, y: 36 })
     expect(store.execute(setArrowEnd('overview', 'arrow', 'end', { kind: 'component', id: 'n-a' }))).toEqual({ ok: false, reason: 'An arrow cannot start and end on the same shape.' })
-    expect(store.execute(setArrowEnd('overview', 'arrow', 'end', { kind: 'shape', id: 'gone' }))).toEqual({ ok: false, reason: 'An arrow attaches to a component or a shape on its page.' })
+    expect(store.execute(setArrowEnd('overview', 'arrow', 'end', { kind: 'shape', id: 'gone' }))).toEqual({ ok: false, reason: 'An arrow attaches to a card or a shape on its page.' })
   })
 
   it('keep the schema property order, so documents stay canonical', () => {

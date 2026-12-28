@@ -62,7 +62,7 @@ export async function showView(page: Page, view: 'Canvas' | 'Outline'): Promise<
 /** Opens an entry of the Design page's project menu, such as Pipeline, Settings or Export project. */
 export async function fromMore(page: Page, name: string): Promise<void> {
   await page.getByTestId('project-menu').click()
-  await page.getByRole('menuitem', { name }).click()
+  await page.getByRole('menuitem', { name, exact: true }).first().click()
 }
 
 /** Leaves the Design page for the local projects list through the project menu. */
@@ -95,7 +95,14 @@ export async function openCloud(page: Page): Promise<void> {
   await expect(page.getByTestId('cloud-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
 }
 
-/** A card on the canvas: a component's, or on a cloud page a service's. */
+/** Opens the pipeline from the project menu: its page, or a new one with the design's stages. */
+export async function openPipeline(page: Page): Promise<void> {
+  await fromMore(page, 'Pipeline')
+  await expect(page.getByTestId('pipeline-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
+  await expect(page.locator('.vue-flow[aria-label="Pipeline canvas"], [aria-label="Pipeline canvas"]').first()).toBeVisible()
+}
+
+/** A card on the canvas: a component's, or on a cloud page a service's, on a pipeline page a stage's. */
 export const card = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch').filter({ has: page.getByText(name, { exact: true }) }).first()
 
 /** Chooses the main cloud in the cloud page's Details, with nothing selected. */

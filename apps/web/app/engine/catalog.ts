@@ -189,9 +189,33 @@ export interface Practice {
   text: string
 }
 
+/** A CI/CD practice a pipeline step can name; the step's `action` is its id. */
+export interface PipelinePractice {
+  id: string
+  group: string
+  label: string
+  icon: string
+  stageKind: 'build' | 'test' | 'scan' | 'deploy' | 'custom'
+  /** What a step of it needs besides its action. A practice that takes an environment sets its approval. */
+  takes?: 'tool' | 'component' | 'command' | 'name' | 'environment'
+  note: string
+  source?: string
+  verifiedOn?: string
+}
+
+export interface PipelineCatalog {
+  catalogVersion: string
+  snapshotDate: string
+  groups: Array<{ id: string, label: string }>
+  practices: PipelinePractice[]
+}
+
 export interface CatalogBundle {
   dependencies: DependencyCatalog
   providers: { catalogVersion: string, snapshotDate: string, targets: DeploymentTargetEntry[] }
   practices: { catalogVersion: string, baselineVersion: string, reviewedOn: string, practices: Practice[] }
+  pipeline: PipelineCatalog
+  /** Per pipeline platform, the practices its file can include. */
+  pipelineExports: Array<{ platform: string, practices: string[] }>
   rules: { validation: RuleDescriptor[] }
 }

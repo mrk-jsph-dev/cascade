@@ -17,6 +17,8 @@ internal static class CatalogIntegrity
         DependencyCatalog catalog = set.Dependencies;
         Require(set.Providers.CatalogVersion == catalog.CatalogVersion, "providers.json and catalog.json have different catalog versions.");
         Require(set.Practices.CatalogVersion == catalog.CatalogVersion, "practices.json and catalog.json have different catalog versions.");
+        Require(set.Pipeline.CatalogVersion == catalog.CatalogVersion, "pipeline.json and catalog.json have different catalog versions.");
+        CheckPipeline(set);
 
         Unique(catalog.Languages.Select(l => l.Id), "language");
         Unique(catalog.Runtimes.Select(r => r.Id), "runtime");
@@ -139,6 +141,31 @@ internal static class CatalogIntegrity
                 Require(service is not null && service.Label == mapping.Label && service.Container == mapping.Container, $"{target.Id} hosting {mapping.MappingId} has no service entry with the same name and container setting.");
                 Require(mapping.Semantics == "telemetry" || service!.Runs?.Contains(mapping.Semantics) == true, $"{target.Id} service {mapping.MappingId} does not list {mapping.Semantics}.");
             }
+        }
+    }
+
+    // Every practice names its source, except the steps the user describes.
+    private static void CheckPipeline(CatalogSet set)
+    {
+        PipelineCatalog pipeline = set.Pipeline;
+        Unique(pipeline.Groups.Select(g => g.Id), "pipeline group");
+        Unique(pipeline.Practices.Select(p => p.Id), "pipeline practice");
+        foreach (PipelinePractice practice in pipeline.Practices)
+        {
+            Require(pipeline.Groups.Any(g => g.Id == practice.Group), $"Practice {practice.Id} names unknown group {practice.Group}.");
+            Require(PipelinePractice.Icons.Contains(practice.Icon), $"Practice {practice.Id} has the unknown icon {practice.Icon}.");
+            Require(PipelinePractice.StageKinds.Contains(practice.StageKind), $"Practice {practice.Id} has the unknown stage kind {practice.StageKind}.");
+            Require(practice.Takes is null || PipelinePractice.Inputs.Contains(practice.Takes), $"Practice {practice.Id} takes the unknown input {practice.Takes}.");
+            Require(!string.IsNullOrWhiteSpace(practice.Note), $"Practice {practice.Id} has no note.");
+            if (practice.Group != PipelinePractice.OwnGroup)
+            {
+                RequireSource($"Practice {practice.Id}", practice.Source, practice.VerifiedOn);
+            }
+        }
+
+        foreach (DeploymentTargetEntry target in set.Providers.Targets)
+        {
+            Require(target.DeploySteps is null || target.DeploySteps.All(id => pipeline.Find(id) is not null), $"Target {target.Id} lists an unknown deploy step.");
         }
     }
 

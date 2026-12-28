@@ -8,7 +8,7 @@
   "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "pages", "simulation", "implementation", "design"],
   "properties": {
     "format": { "const": "cascade.architecture" },
-    "schemaVersion": { "const": 6 },
+    "schemaVersion": { "const": 7 },
     "id": { "$ref": "#/$defs/Id" },
     "name": { "$ref": "#/$defs/DisplayName" },
     "description": { "$ref": "#/$defs/Description" },
@@ -1118,7 +1118,7 @@
 
     "Page": {
       "title": "Page",
-      "description": "One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a planning page holds only annotations. Pages are in display order.",
+      "description": "One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a pipeline page places pipeline stages; a planning page holds only annotations. Pages are in display order.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "kind", "layout", "annotations"],
@@ -1133,7 +1133,7 @@
     "PageKind": {
       "title": "PageKind",
       "type": "string",
-      "enum": ["architecture", "planning", "cloud"]
+      "enum": ["architecture", "planning", "cloud", "pipeline"]
     },
     "AnnotationShape": {
       "title": "AnnotationShape",
@@ -1175,12 +1175,12 @@
     },
     "ArrowEnd": {
       "title": "ArrowEnd",
-      "description": "What one end of an arrow is attached to: a component or cloud service shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.",
+      "description": "What one end of an arrow is attached to: a component, cloud service or pipeline stage shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id"],
       "properties": {
-        "kind": { "type": "string", "enum": ["component", "shape", "service"] },
+        "kind": { "type": "string", "enum": ["component", "shape", "service", "stage"] },
         "id": { "$ref": "#/$defs/Id" }
       }
     },
@@ -1236,7 +1236,7 @@
 
     "Layout": {
       "title": "Layout",
-      "description": "Visual placement on one page only; never affects simulation or planning content. Every node and service listed is shown on the page.",
+      "description": "Visual placement on one page only; never affects simulation or planning content. Every node, service and stage listed is shown on the page.",
       "type": "object",
       "additionalProperties": false,
       "required": ["nodes", "groups", "viewport"],
@@ -1247,6 +1247,12 @@
           "type": "array",
           "maxItems": 100,
           "items": { "$ref": "#/$defs/ServicePosition" }
+        },
+        "stages": {
+          "description": "Pipeline pages only: the stages shown on the page.",
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/StagePosition" }
         },
         "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GroupBounds" } },
         "viewport": { "$ref": "#/$defs/Viewport" }
@@ -1271,6 +1277,17 @@
       "required": ["serviceId", "x", "y"],
       "properties": {
         "serviceId": { "$ref": "#/$defs/Id" },
+        "x": { "$ref": "#/$defs/Coordinate" },
+        "y": { "$ref": "#/$defs/Coordinate" }
+      }
+    },
+    "StagePosition": {
+      "title": "StagePosition",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stageId", "x", "y"],
+      "properties": {
+        "stageId": { "$ref": "#/$defs/Id" },
         "x": { "$ref": "#/$defs/Coordinate" },
         "y": { "$ref": "#/$defs/Coordinate" }
       }
@@ -1949,19 +1966,48 @@
     },
     "PipelineDesign": {
       "title": "PipelineDesign",
-      "description": "CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.",
+      "description": "CI/CD intent, without the terms of any one platform. platform names a supported one; customPlatform names another in the user's own words. Exactly one of them is present when platformDecision is confirmed or proposed, and neither otherwise. Without triggers, the pipeline is started by hand.",
       "type": "object",
       "additionalProperties": false,
       "required": ["platformDecision", "stages"],
       "properties": {
         "platform": { "type": "string", "enum": ["github-actions"] },
+        "customPlatform": { "$ref": "#/$defs/DisplayName" },
         "platformDecision": { "$ref": "#/$defs/Decision" },
-        "stages": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/PipelineStage" } }
+        "triggers": { "type": "array", "maxItems": 5, "items": { "$ref": "#/$defs/PipelineTrigger" } },
+        "stages": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/PipelineStage" } }
       }
+    },
+    "PipelineTriggerKind": {
+      "title": "PipelineTriggerKind",
+      "description": "change-proposed: a change is offered for review. branch-updated: commits reach a branch. tag-created: a version tag is added. schedule: at set times. manual: a person starts it.",
+      "type": "string",
+      "enum": ["change-proposed", "branch-updated", "tag-created", "schedule", "manual"]
+    },
+    "PipelineTrigger": {
+      "title": "PipelineTrigger",
+      "description": "Something that starts the pipeline. A pipeline has at most one trigger of each kind. branches limits change-proposed (the branch a change goes to) and branch-updated; tags limits tag-created; schedule is present exactly on a schedule trigger, as five cron fields in UTC.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/PipelineTriggerKind" },
+        "branches": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/GitRefPattern" } },
+        "tags": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/GitRefPattern" } },
+        "schedule": { "type": "string", "maxLength": 100, "pattern": "^[0-9*,/-]+( [0-9*,/-]+){4}$" }
+      }
+    },
+    "GitRefPattern": {
+      "title": "GitRefPattern",
+      "description": "A branch or tag name, in which * stands for any characters except a slash and ** for any characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_*][A-Za-z0-9._/*+-]*$"
     },
     "PipelineStage": {
       "title": "PipelineStage",
-      "description": "One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets.",
+      "description": "One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets. runsOn limits the stage to some of the pipeline's triggers; without it the stage runs for all. runWhen failure: only after a stage it waits for failed; always: whether or not they succeeded; without it, only when they succeeded.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "name", "kind", "dependsOn", "steps"],
@@ -1969,29 +2015,31 @@
         "id": { "$ref": "#/$defs/Id" },
         "name": { "$ref": "#/$defs/DisplayName" },
         "kind": { "type": "string", "enum": ["build", "test", "scan", "deploy", "custom"] },
-        "dependsOn": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/Id" } },
+        "dependsOn": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/Id" } },
         "environmentId": { "$ref": "#/$defs/Id" },
+        "runsOn": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/PipelineTriggerKind" } },
+        "runWhen": { "type": "string", "enum": ["failure", "always"] },
+        "groupId": { "$ref": "#/$defs/Id" },
         "steps": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/PipelineStep" } }
       }
     },
     "PipelineStep": {
       "title": "PipelineStep",
-      "description": "A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.",
+      "description": "One step. action names a practice in the pipeline catalog; run is a custom command and other a step in the user's own words, neither of which Cascade verifies. nodeId names the component an image or deployment step is for. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "action"],
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
-        "action": {
-          "type": "string",
-          "enum": ["checkout", "setup-dotnet", "dotnet-build", "dotnet-test", "dependency-audit", "setup-runtime", "build", "test", "audit", "azure-login", "aws-login", "gcp-login", "deploy-infrastructure", "run"]
-        },
+        "action": { "$ref": "#/$defs/CatalogKey" },
         "tool": {
           "type": "string",
           "enum": ["npm", "pnpm", "pip", "uv", "maven", "gradle"]
         },
+        "nodeId": { "$ref": "#/$defs/Id" },
         "name": { "$ref": "#/$defs/DisplayName" },
-        "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" }
+        "command": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+        "notes": { "$ref": "#/$defs/Description" }
       }
     }
   }

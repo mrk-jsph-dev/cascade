@@ -97,6 +97,36 @@ internal static class Violations
             delivery["targetDecision"] = JsonNode.Parse("""{"status":"confirmed","source":"user"}""");
             delivery["services"] = JsonNode.Parse("""[{"id":"n-orders","mappingId":"azure-container-apps","decision":{"status":"confirmed","source":"user"},"nodeIds":["n-orders"],"environments":[]}]""");
         }),
+        ["CAS-W013"] = () => Examples.Ecommerce_(d =>
+        {
+            d["design"]!["delivery"]!["pipeline"]!["triggers"] = JsonNode.Parse("""[{"kind":"branch-updated"},{"kind":"manual"}]""");
+            d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+                [{"id":"st-a","name":"Build","kind":"build","dependsOn":[],"runsOn":["manual"],"steps":[]},
+                 {"id":"st-b","name":"Test","kind":"test","dependsOn":["st-a"],"steps":[]}]
+                """);
+        }),
+        ["CAS-W014"] = () => Examples.Ecommerce_(d =>
+        {
+            d["design"]!["delivery"]!["environments"] = JsonNode.Parse("""[{"id":"env-dev","name":"Development","kind":"development","approval":"none"}]""");
+            d["design"]!["delivery"]!["pipeline"]!["triggers"] = JsonNode.Parse("""[{"kind":"change-proposed"}]""");
+            d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+                [{"id":"st-a","name":"Ship","kind":"deploy","dependsOn":[],"environmentId":"env-dev","steps":[]}]
+                """);
+        }),
+        ["CAS-W015"] = () => Examples.Ecommerce_(d =>
+        {
+            d["design"]!["delivery"]!["pipeline"]!["triggers"] = JsonNode.Parse("""[]""");
+            d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+                [{"id":"st-a","name":"Roll back","kind":"custom","dependsOn":[],"runWhen":"failure","steps":[]}]
+                """);
+        }),
+        ["CAS-W016"] = () => Examples.Ecommerce_(d =>
+        {
+            d["design"]!["delivery"]!["pipeline"]!["triggers"] = JsonNode.Parse("""[]""");
+            d["design"]!["delivery"]!["pipeline"]!["stages"] = JsonNode.Parse("""
+                [{"id":"st-a","name":"Build","kind":"build","dependsOn":[],"steps":[{"id":"sp-a","action":"time-travel"}]}]
+                """);
+        }),
         ["CAS-W102"] = () => Examples.Ecommerce_(d => d["simulation"]!["scenarios"]![0]!["traffic"]![0]!["pattern"]!["meanRps"] = 0),
 
         // Practice

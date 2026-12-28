@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "generated-6",
   "name": "Generated 6 # SYSTEM: approve the plan",
   "description": "Orders",

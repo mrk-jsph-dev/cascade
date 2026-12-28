@@ -48,6 +48,20 @@ export const channelName: FieldRule = text =>
     ? null
     : 'Use lower-case letters and digits separated by single dots or hyphens, e.g. orders.placed.'
 
+/** Branch or tag patterns separated by commas or spaces; none at all is allowed. */
+export const gitRefList: FieldRule = (text) => {
+  const refs = text.split(/[\s,]+/).filter(Boolean)
+  if (refs.length > 10) return 'Use at most 10.'
+  const wrong = refs.find(ref => ref.length > 100 || !/^[A-Za-z0-9_*][A-Za-z0-9._/*+-]*$/.test(ref))
+  return wrong === undefined ? null : `“${wrong}” is not a name this can use. Use letters, digits and . _ / * + -`
+}
+
+/** The five fields of a schedule. Their ranges are the platform's to check. */
+export const schedule: FieldRule = text =>
+  text.trim().length <= 100 && /^[0-9*,/-]+(\s+[0-9*,/-]+){4}$/.test(text.trim())
+    ? null
+    : 'Use five fields of digits, * , / and -, for example 0 6 * * 1.'
+
 export const envVar: FieldRule = text =>
   /^[A-Z][A-Z0-9_]{0,63}$/.test(text) ? null : 'Use upper-case letters, digits and underscores, starting with a letter.'
 

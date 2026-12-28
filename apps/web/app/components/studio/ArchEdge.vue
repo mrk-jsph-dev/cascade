@@ -32,6 +32,9 @@ function editConnection(event: MouseEvent): void {
 // Every projected edge carries data; the flow's edge type marks it optional.
 const data = computed<ArchEdgeData>(() => props.data ?? { kind: 'http', label: '', problem: null })
 
+/** Connections between services and between stages are edited in the Details panel, not a popover. */
+const inDetails = computed(() => data.value.kind === 'cloud' || data.value.kind === 'wait')
+
 const geometry = computed(() => getSmoothStepPath({
   sourceX: props.sourceX,
   sourceY: props.sourceY,
@@ -87,9 +90,9 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
       class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
       :style="{ transform: `translate(-50%, -100%) translate(${labelPoint.x}px, ${labelPoint.y - 14}px)` }"
       :aria-label="data.label ? `Edit connection ${data.label}` : 'Edit connection'"
-      :aria-haspopup="data.kind === 'cloud' ? undefined : 'dialog'"
-      :aria-controls="data.kind === 'cloud' ? 'design-details' : undefined"
-      :aria-expanded="data.kind === 'cloud' ? undefined : studio.connectionEditor.value?.edgeId === props.id"
+      :aria-haspopup="inDetails ? undefined : 'dialog'"
+      :aria-controls="inDetails ? 'design-details' : undefined"
+      :aria-expanded="inDetails ? undefined : studio.connectionEditor.value?.edgeId === props.id"
       data-edit-connection
       @click="editConnection"
     >

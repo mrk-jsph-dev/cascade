@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { checkIntegrity, validateDocumentSchema, type CascadeDocument } from '../src'
 import { readDocument } from './helpers'
@@ -328,5 +329,52 @@ describe('page integrity', () => {
       doc.pages[0]!.annotations.push({ id: 'box-heads', shape: 'rectangle', x: 0, y: 0, width: 100, height: 60, text: '', style: { arrowheads: 'both' } })
     })
     expect(issues.some(i => i.endsWith('Only an arrow has arrowheads.'))).toBe(true)
+  })
+})
+
+describe('pipeline integrity', () => {
+  const pipeline = (): CascadeDocument => readDocument('fixtures/delivery/pipeline-aws.cascade.json')
+  const after = (edit: (doc: CascadeDocument) => void): string[] => {
+    const doc = pipeline()
+    edit(doc)
+    return checkIntegrity(doc).map(issue => `${issue.path}: ${issue.message}`)
+  }
+
+  it.each(['delivery/pipeline-aws', 'delivery/pipeline-azure', 'delivery/pipeline-gcp', 'readiness/pipeline-only'])('accepts %s', async (name) => {
+    const doc = readDocument(`fixtures/${name}.cascade.json`)
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('reports triggers, conditions, components and pages that do not fit together', () => {
+    const messages = after((doc) => {
+      const { pipeline } = doc.design.delivery
+      pipeline.customPlatform = 'Ours'
+      pipeline.triggers = [{ kind: 'manual', branches: ['main'] }, { kind: 'schedule' }, { kind: 'manual' }]
+      pipeline.stages[0]!.runsOn = ['tag-created']
+      pipeline.stages[1]!.groupId = 'g-missing'
+      pipeline.stages[1]!.steps[0]!.nodeId = 'n-missing'
+      delete pipeline.stages[3]!.steps[1]!.name
+      const page = doc.pages.find(p => p.kind === 'pipeline')!
+      page.layout.stages!.push({ stageId: 'st-gone', x: 0, y: 0 }, { stageId: 'st-dev', x: 0, y: 0 })
+      page.annotations[1]!.end = { kind: 'stage', id: 'st-other' }
+    })
+    for (const path of ['/pipeline/customPlatform', '/triggers/0', '/triggers/1', '/triggers/2', '/stages/0/runsOn', '/stages/1/groupId', '/stages/1/steps/0/nodeId', '/stages/3/steps/1', '/layout/stages/7', '/layout/stages/8', '/annotations/1/end'])
+      expect(messages.filter(m => m.includes(path)), path).not.toEqual([])
+  })
+
+  it('refuses branch, tag and schedule text that is not a pattern', async () => {
+    for (const trigger of [{ kind: 'branch-updated', branches: ['${{ secrets.X }}'] }, { kind: 'tag-created', tags: ['v1\n'] }, { kind: 'schedule', schedule: '* * * *' }]) {
+      const doc = pipeline()
+      doc.design.delivery.pipeline.triggers = [trigger as never]
+      expect((await validateDocumentSchema(doc)).valid, JSON.stringify(trigger)).toBe(false)
+    }
+  })
+
+  // A pipeline has to stay readable for a platform that is added later.
+  it('stores no platform terms outside the platform itself', () => {
+    const defs = JSON.parse(readFileSync(new URL('../schema/cascade.schema.json', import.meta.url), 'utf8')).$defs as Record<string, unknown>
+    const text = Object.entries(defs).filter(([name]) => /^(Pipeline|GitRef)/.test(name) && name !== 'PipelinePlatform').map(([, def]) => JSON.stringify(def)).join('').replaceAll('"github-actions"', '')
+    expect(text).not.toMatch(/github|workflow|pull.request|dispatch/i)
   })
 })

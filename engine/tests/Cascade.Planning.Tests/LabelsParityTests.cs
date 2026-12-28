@@ -34,8 +34,19 @@ public sealed class LabelsParityTests
         Check<ApprovalPolicy>("approval", PlanLabels.Approval);
         Check<IngressExposure>("ingress", PlanLabels.Ingress);
         Check<PipelineStageKind>("stageKind", PlanLabels.StageKind);
-        Check<PipelineAction>("stepAction", PlanLabels.StepAction);
+        Check<PipelineTriggerKind>("trigger", PlanLabels.Trigger);
+        Check<StageCondition>("stageCondition", c => PlanLabels.Condition(c));
         Check<PipelineTool>("pipelineTool", PlanLabels.Tool);
+    }
+
+    // Exported plans name these steps, so their names stay as they are.
+    [Fact]
+    public void Step_labels_that_plans_already_use_do_not_change()
+    {
+        foreach ((string action, JsonNode? label) in Labels["stepAction"]!.AsObject())
+        {
+            Assert.Equal((string)label!, PlanLabels.StepAction(action));
+        }
     }
 
     [Fact]
@@ -48,14 +59,14 @@ public sealed class LabelsParityTests
     public void Shared_step_labels_match_for_every_action_and_tool()
     {
         JsonObject expected = Labels["toolStep"]!.AsObject();
-        PipelineAction[] actions = [.. Enum.GetValues<PipelineAction>().Where(References.PipelineLanguage.NeedsTool)];
+        string[] actions = [.. Cascade.Catalog.CatalogSet.Embedded.Pipeline.Practices.Select(p => p.Id).Where(References.PipelineLanguage.NeedsTool)];
         PipelineTool[] tools = Enum.GetValues<PipelineTool>();
         Assert.Equal(actions.Length * tools.Length, expected.Count);
-        foreach (PipelineAction action in actions)
+        foreach (string action in actions)
         {
             foreach (PipelineTool tool in tools)
             {
-                Assert.Equal((string)expected[$"{Wire(action)}:{Wire(tool)}"]!, PlanLabels.Step(action, tool));
+                Assert.Equal((string)expected[$"{action}:{Wire(tool)}"]!, PlanLabels.Step(action, tool));
             }
         }
     }

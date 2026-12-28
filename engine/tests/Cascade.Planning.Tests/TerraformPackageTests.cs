@@ -52,15 +52,15 @@ public sealed class TerraformPackageTests
 
     // Pinned like the other references; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("terraform-aws", "561526eb92efe0042849212a209602b40d2ff3cb184453cad4717129e4ad676b")]
-    [InlineData("terraform-gcp", "7a50476f95ad9f220f98512bad0246d197b433c0d5f54faaf45ba13ee00d81c6")]
-    [InlineData("terraform-azure", "1d065215c924e4d7c5c8a6b228cd8ef6aadfd135438f727b34d70a27b349b539")]
-    [InlineData("terraform-names-aws", "d8c47455e44dd1cc6bc77bef334108df14ab4d38b6cf5b324198eb18a8cfb483")]
-    [InlineData("terraform-names-gcp", "ba7b1189db8278c965c0b46f68624d0cd01f7e6b29d5d0ea1ee82a0f62793012")]
-    [InlineData("terraform-names-azure", "8f6eeba5dd14b5e72f6d51d03e1906700a1bfe9b13690a97a308f810bc27fb63")]
-    [InlineData("aws-services", "7feb66f9e8dcf79ba1ce536eb3771f6edecaf44dadec5db7fc05bfd8a1314b9a")]
-    [InlineData("gcp-services", "8821466d6d3db9abf02bcec2776e30df017e218edb61e89678abfaa5a5e880da")]
-    [InlineData("cloud-azure", "14287e71db86b075b5907c5859a0220dd275545e51fa4bc5d2d1936035eb9aa9")]
+    [InlineData("terraform-aws", "b1e68919219da743f0bf4e64c1ae8e337985218264608312f06439e05d58f098")]
+    [InlineData("terraform-gcp", "45ff55902af9c2dab6b26ac7bbf6cc771ca0759c6d1ddc95c3c5f36e3882d6b8")]
+    [InlineData("terraform-azure", "8db96a827db1f1631c419358d4e762d1e0813ff9e353f7bf0083a4b240de7a87")]
+    [InlineData("terraform-names-aws", "813fb169f8cbba610b7ec7637ca8c6cb98899893664ae1dc5b90f2f7f750c466")]
+    [InlineData("terraform-names-gcp", "3ffe9a846288063a0832862a423f9803a380d03c8cca7222f64730d646ff227a")]
+    [InlineData("terraform-names-azure", "0740307649c57f65eb3c2f129a25be9146700ba0aa6ebefedec9dce336b1935e")]
+    [InlineData("aws-services", "19a46df070b94a2ca2076c0362970e502b57051256d0b36d095f9b5e1c4532f7")]
+    [InlineData("gcp-services", "42f4ad44281476b1f5346bc4bb4c3db0b8d259d3d72d8ed1de328b65256139ca")]
+    [InlineData("cloud-azure", "a1cdcda284e73f10151817430d2b1b1c60181466c3171b0e8e76649ce7846e57")]
     public void The_archive_with_terraform_files_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), All));

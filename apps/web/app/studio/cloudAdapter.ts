@@ -4,6 +4,7 @@ import { createId } from '@cascade/model'
 import type { CascadeDocument, CloudService } from '@cascade/model'
 import type { CatalogBundle } from '~/engine/catalog'
 import type { CanvasAdapter } from './canvasAdapter'
+import { ownWords } from './cardText'
 import {
   addService, connectServices, dragServices, existingConnection, findConnection, frameServices, moveServiceGroup, moveServices, reconnectServices, renameService, showService,
   type ServiceChoice,
@@ -11,19 +12,11 @@ import {
 import { findService, serviceColor, serviceEntry, serviceName, serviceSubtitle } from './cloudServices'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 import { KIND_ICON, NODE_KIND_INFO } from './nodeKinds'
-import { chipBlocks, edgeHandles, projectNodes, type ArchFlowNode, type CanvasState, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
+import { carry, chipBlocks, edgeHandles, projectNodes, type ArchFlowNode, type FlowEdge, type FlowNode, type ProjectionInput } from './projection'
 import type { Component } from 'vue'
 
 /** Drag data of a palette entry. The value is `service:<catalog id>` or `other:<the user's words>`. */
 export const SERVICE_DRAG_TYPE = 'application/x-cascade-service'
-
-/** The longest text a service in the user's own words may have. */
-export const MAX_CUSTOM_SERVICE = 80
-
-/** A service in the user's own words, as the document takes it: no control characters, not too long, and no half of an emoji where it is cut. */
-export function customServiceText(text: string): string {
-  return text.replace(/\p{Cc}+/gu, ' ').trim().slice(0, MAX_CUSTOM_SERVICE).replace(/[\uD800-\uDBFF]$/, '').trim()
-}
 
 export const paletteValue = (choice: { mappingId: string } | { customService: string }) =>
   ('mappingId' in choice ? `service:${choice.mappingId}` : `other:${choice.customService}`)
@@ -33,7 +26,7 @@ function parse(value: string): ServiceChoice | undefined {
   const rest = value.slice(at + 1)
   if (rest === '') return undefined
   if (value.startsWith('service:')) return { mappingId: rest }
-  const words = customServiceText(rest)
+  const words = ownWords(rest)
   return value.startsWith('other:') && words !== '' ? { customService: words } : undefined
 }
 
@@ -41,12 +34,6 @@ function parse(value: string): ServiceChoice | undefined {
 export function serviceGlyph(icon: string | undefined): Component {
   const glyph = icon === undefined ? undefined : (NODE_KIND_INFO as Partial<Record<string, { icon: Component }>>)[icon]?.icon ?? (KIND_ICON as Partial<Record<string, Component>>)[icon]
   return glyph ?? KIND_ICON.box
-}
-
-function carry<T extends CanvasState>(item: T, previous: CanvasState | undefined): T {
-  if (previous?.selected) item.selected = true
-  if (previous?.measured) item.measured = previous.measured
-  return item
 }
 
 const chipText = (chips: ReadonlyArray<{ label: string }> | undefined) => (chips?.length ? `, ${chips.map(c => c.label).join(', ')}` : '')
@@ -119,6 +106,8 @@ export function createCloudAdapter(catalog: () => CatalogBundle | null): CanvasA
     label: 'Cloud canvas',
     noun: 'service',
     arrowTarget: 'service',
+    ownWelcome: true,
+    optionalName: true,
     placed: page => page?.layout.services?.map(({ serviceId, x, y }) => ({ id: serviceId, x, y })) ?? [],
     // Groups, shapes and notes are drawn as on any page; a cloud page places no components.
     project: input => ({ nodes: [...projectNodes(input), ...projectServices(input)], edges: projectConnections(input) }),

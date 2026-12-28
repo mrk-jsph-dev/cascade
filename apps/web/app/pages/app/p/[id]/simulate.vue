@@ -65,7 +65,7 @@ const blockingErrors = computed(() => (studio.validation.report.value?.issues ??
 
 const runDisabledReason = computed(() => {
   if (!ready.value) return 'The project is not loaded.'
-  if (doc.value?.nodes.length === 0 && doc.value.pages.some(p => p.kind === 'cloud')) return 'A cloud design is not simulated. Add components on an architecture page to simulate them.'
+  if (doc.value?.nodes.length === 0 && doc.value.pages.some(p => p.kind === 'cloud' || p.kind === 'pipeline')) return 'Cloud and pipeline pages are not simulated. Add components on an architecture page to simulate them.'
   const validation = studio.validation
   if (validation.status.value === 'unavailable') return validation.error.value ?? 'The engine is unavailable.'
   if (!validation.report.value) return 'Checking the architecture…'

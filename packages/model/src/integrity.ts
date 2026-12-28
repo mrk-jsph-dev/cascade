@@ -2,7 +2,7 @@
 // reference resolves to an entity of the right kind. Semantic rules (which connections are
 // allowed, practice rules) belong to the engine's validator and are not checked here.
 import { MAX_REPORTED_ISSUES } from './limits'
-import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, HostingScaling, Node, Operation, OperationStep, PipelineStep } from './generated/types'
+import type { CascadeDocument, Decision, Delivery, DesignScope, Edge, HostingScaling, Node, Operation, OperationStep, PipelineStep, PipelineTrigger } from './generated/types'
 
 export interface IntegrityIssue {
   /** JSON Pointer to the offending value. */
@@ -224,7 +224,11 @@ function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap
   })
 
   const pipeline = delivery.pipeline
-  checkDecision(issues, pipeline.platformDecision, `${base}/pipeline/platformDecision`, pipeline.platform !== undefined)
+  checkDecision(issues, pipeline.platformDecision, `${base}/pipeline/platformDecision`, pipeline.platform !== undefined || pipeline.customPlatform !== undefined)
+  if (pipeline.platform !== undefined && pipeline.customPlatform !== undefined) {
+    issues.add(`${base}/pipeline/customPlatform`, 'A platform is either a supported one or your own, not both.')
+  }
+  const triggers = checkTriggers(issues, pipeline.triggers ?? [], `${base}/pipeline/triggers`)
   const stageIds = checkUnique(issues, pipeline.stages, `${base}/pipeline/stages`, 'pipeline stage')
   pipeline.stages.forEach((stage, s) => {
     const path = `${base}/pipeline/stages/${s}`
@@ -236,6 +240,11 @@ function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap
     if (stage.environmentId !== undefined && !environmentIds.has(stage.environmentId)) {
       issues.add(`${path}/environmentId`, `Environment "${stage.environmentId}" does not exist.`)
     }
+    stage.runsOn?.forEach((kind, r) => {
+      if (!triggers.has(kind)) issues.add(`${path}/runsOn/${r}`, 'A stage can run only on a trigger the pipeline has.')
+      else if (stage.runsOn!.indexOf(kind) !== r) issues.add(`${path}/runsOn/${r}`, 'A stage lists the same trigger twice.')
+    })
+    if (stage.groupId !== undefined && !groupIds.has(stage.groupId)) issues.add(`${path}/groupId`, `Group "${stage.groupId}" does not exist.`)
     checkUnique(issues, stage.steps, `${path}/steps`, 'pipeline step')
     stage.steps.forEach((step, t) => {
       if ((step.action === 'run') !== (step.command !== undefined)) {
@@ -244,12 +253,30 @@ function checkDelivery(issues: IssueList, delivery: Delivery, nodes: ReadonlyMap
       if (TOOL_ACTIONS.has(step.action) !== (step.tool !== undefined)) {
         issues.add(`${path}/steps/${t}/tool`, TOOL_ACTIONS.has(step.action) ? 'This step needs a build tool.' : 'Only the setup, build, test and audit steps have a build tool.')
       }
+      if (step.action === 'other' && step.name === undefined) issues.add(`${path}/steps/${t}/name`, 'A step in your own words needs a name.')
+      if (step.nodeId !== undefined && !nodes.has(step.nodeId)) issues.add(`${path}/steps/${t}/nodeId`, `Node "${step.nodeId}" does not exist.`)
     })
   })
 }
 
+/** At most one trigger of each kind, each with only the fields its kind has. Returns the kinds. */
+function checkTriggers(issues: IssueList, triggers: readonly PipelineTrigger[], base: string): ReadonlySet<PipelineTrigger['kind']> {
+  const kinds = new Set<PipelineTrigger['kind']>()
+  triggers.forEach(({ kind, branches, tags, schedule }, t) => {
+    const path = `${base}/${t}`
+    if (kinds.has(kind)) issues.add(`${path}/kind`, 'A pipeline has at most one trigger of each kind.')
+    kinds.add(kind)
+    if (branches !== undefined && kind !== 'change-proposed' && kind !== 'branch-updated') issues.add(`${path}/branches`, 'Only triggers for proposed changes and branch updates have branches.')
+    if (tags !== undefined && kind !== 'tag-created') issues.add(`${path}/tags`, 'Only a tag trigger has tags.')
+    if ((schedule !== undefined) !== (kind === 'schedule')) issues.add(`${path}/schedule`, kind === 'schedule' ? 'A schedule trigger needs a schedule.' : 'Only a schedule trigger has a schedule.')
+  })
+  return kinds
+}
+
 /** Step actions that every language but .NET shares; the step's tool says which commands they run. */
 const TOOL_ACTIONS: ReadonlySet<PipelineStep['action']> = new Set(['setup-runtime', 'build', 'test', 'audit'])
+
+const ARROW_TARGET_NAME = { component: 'Component', service: 'Cloud service', stage: 'Stage' } as const
 
 const BOX_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note'])
 
@@ -263,6 +290,7 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
   if (doc.pages.length === 0) issues.add('/pages', 'A document needs at least one page.')
   const pageIds = checkUnique(issues, doc.pages, '/pages', 'page')
   const serviceIds = new Set(doc.design.delivery.services.map(s => s.id))
+  const stageIds = new Set(doc.design.delivery.pipeline.stages.map(s => s.id))
   doc.pages.forEach((page, p) => {
     const base = `/pages/${p}`
     if (page.kind === 'planning' && (page.layout.nodes.length > 0 || page.layout.groups.length > 0)) {
@@ -278,6 +306,17 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
       if (!serviceIds.has(position.serviceId)) issues.add(path, `Cloud service "${position.serviceId}" does not exist.`)
       else if (placedServices.has(position.serviceId)) issues.add(path, `Cloud service "${position.serviceId}" is positioned twice.`)
       placedServices.add(position.serviceId)
+    })
+    if (page.kind === 'pipeline' && page.layout.nodes.length > 0) issues.add(`${base}/layout/nodes`, 'A pipeline page holds stages, not components.')
+    if ((page.kind === 'pipeline') !== (page.layout.stages !== undefined)) {
+      issues.add(`${base}/layout/stages`, page.kind === 'pipeline' ? 'A pipeline page needs a list of stages.' : 'Only a pipeline page places stages.')
+    }
+    const placedStages = new Set<string>()
+    page.layout.stages?.forEach((position, i) => {
+      const path = `${base}/layout/stages/${i}/stageId`
+      if (!stageIds.has(position.stageId)) issues.add(path, `Stage "${position.stageId}" does not exist.`)
+      else if (placedStages.has(position.stageId)) issues.add(path, `Stage "${position.stageId}" is positioned twice.`)
+      placedStages.add(position.stageId)
     })
     const placed = new Set<string>()
     page.layout.nodes.forEach((position, i) => {
@@ -319,8 +358,10 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
             ? placed.has(end.id)
             : end.kind === 'service'
               ? placedServices.has(end.id)
-              : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
-          if (!onPage) issues.add(`${path}/${side}`, end.kind === 'shape' ? `Shape "${end.id}" is not a box shape on this page.` : `${end.kind === 'service' ? 'Cloud service' : 'Component'} "${end.id}" is not on this page.`)
+              : end.kind === 'stage'
+                ? placedStages.has(end.id)
+                : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
+          if (!onPage) issues.add(`${path}/${side}`, end.kind === 'shape' ? `Shape "${end.id}" is not a box shape on this page.` : `${ARROW_TARGET_NAME[end.kind]} "${end.id}" is not on this page.`)
         }
         if (annotation.start && annotation.end && annotation.start.kind === annotation.end.kind && annotation.start.id === annotation.end.id) {
           issues.add(`${path}/end`, 'An arrow cannot start and end on the same shape.')

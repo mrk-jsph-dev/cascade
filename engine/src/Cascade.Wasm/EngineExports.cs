@@ -10,6 +10,7 @@ using Cascade.Model.Serialization;
 using Cascade.Planning;
 using Cascade.Planning.Comparison;
 using Cascade.Planning.Package;
+using Cascade.Planning.References;
 using Cascade.Simulation.Benchmarks;
 using Cascade.Simulation.Kernel;
 using Cascade.Simulation.Runtime;
@@ -180,8 +181,8 @@ public static partial class EngineExports
     }
 
     /// <summary>
-    /// Returns the catalog compiled into this engine (dependencies, deployment targets, practices and
-    /// the descriptors of every validation code) as camel-case JSON, so the UI is built from the same
+    /// Returns the catalog compiled into this engine (dependencies, deployment targets, practices,
+    /// pipeline steps and the descriptors of every validation code) as camel-case JSON, so the UI is built from the same
     /// data the validator and the plan package use.
     /// </summary>
     [JSExport]
@@ -191,6 +192,8 @@ public static partial class EngineExports
                 CatalogSet.Embedded.Dependencies,
                 CatalogSet.Embedded.Providers,
                 CatalogSet.Embedded.Practices,
+                CatalogSet.Embedded.Pipeline,
+                PipelineExportSupport.All,
                 RuleSet.Current),
             HostJsonContext.Default.CatalogBundle);
 

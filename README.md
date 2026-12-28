@@ -15,15 +15,18 @@ account and no backend, and your projects stay on your device until you export o
   decisions. What you leave open stays marked as open.
 - **Design review:** errors, warnings and open decisions, many with a one-step fix.
 - **Plan package:** a ZIP with Markdown documents, a prompt for your coding agent (`PLAN-PROMPT.md`), a
-  JSON copy of the design and an SVG diagram for each architecture or cloud page that is not empty.
+  JSON copy of the design and an SVG diagram for each architecture, cloud or pipeline page that is not empty.
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
   asks your agent to plan the change, not a rebuild.
 - **Cloud design (optional):** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
   their connections and what differs per environment. Start from an architecture or from the cloud.
+- **Pipeline design (optional):** a page of the stages that build, test and deploy your system, what each one waits
+  for and what starts them, with steps from a list of delivery practices or in your own words.
 - **Deployment references (optional):** Terraform, Bicep and GitHub Actions files to adapt, when the cloud and
   pipeline design supports them. Terraform covers core services of all three clouds and lists what it leaves
-  out; Bicep is for Azure only. Cascade never deploys or runs them.
+  out; Bicep is for Azure only. The workflow does not run Terraform, and it stops with an error at a step
+  Cascade cannot write until you write it. Cascade never deploys or runs these files.
 - **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
   replayable. They are models, not benchmarks.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
@@ -61,7 +64,7 @@ flowchart LR
 | `engine/src/` | C# projects: Model, Validation, Simulation, Catalog, Planning, Packaging, Wasm (browser host) and Cli |
 | `engine/tests/` | Engine tests |
 | `engine/scripts/` | `verify-delivery.sh` and `verify-terraform.sh`, which check the Bicep, workflow and Terraform references |
-| `catalog/` | Technologies, versions, advisories, deployment targets and practices |
+| `catalog/` | Technologies, versions, advisories, deployment targets, cloud services and pipeline practices |
 | `.github/workflows/` | CI, deployment and reference checks |
 
 ## Getting started
@@ -197,6 +200,8 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 | Connections per project | 300 |
 | Cloud services per project | 100 |
 | Cloud connections per project | 300 |
+| Pipeline stages per project | 30 |
+| Steps per pipeline stage | 20 |
 | Simulation scenarios per project | 20 |
 | Imported project file | 5 MB |
 

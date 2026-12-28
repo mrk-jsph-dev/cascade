@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { MAX_PAGES, type PageKind } from '@cascade/model'
-import { ChevronDown, Cloud, Copy, Files, FileText, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ChevronDown, Cloud, Copy, Files, FileText, GitBranch, LayoutGrid, MoreHorizontal, MoveLeft, MoveRight, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
@@ -14,7 +14,7 @@ const PageRenameDialog = lazyDialog('Rename page', () => import('./PageRenameDia
 /**
  * The project's pages, along the bottom of the canvas. Pages are views of the one architecture:
  * each shows some of its components (and its own shapes and notes), a cloud page shows its cloud
- * services, and a planning page shows shapes and notes only. Tabs follow the tabs pattern: one tab stop, arrow keys, Home and End move
+ * services, a pipeline page its stages, and a planning page shows shapes and notes only. Tabs follow the tabs pattern: one tab stop, arrow keys, Home and End move
  * between pages and show them. Double-click (or F2 on a tab) renames; a tab can be dragged to
  * reorder, or moved from its menu. `compact` shows a single page menu instead, for narrow screens.
  */
@@ -32,7 +32,7 @@ const deleteReason = computed(() => editReason.value ?? (pages.value.length === 
 
 const tabs = ref<HTMLElement[]>([])
 /** Named beside the page, for the kinds that are not the architecture. */
-const KIND_NAME: Partial<Record<PageKind, string>> = { planning: 'Planning', cloud: 'Cloud' }
+const KIND_NAME: Partial<Record<PageKind, string>> = { planning: 'Planning', cloud: 'Cloud', pipeline: 'Pipeline' }
 
 /**
  * Tabs shrink to an ellipsis (each keeps at least 56 px) before the strip scrolls, so a name is
@@ -123,7 +123,7 @@ function move(id: string, by: number): void {
 function remove(id: string): void {
   const page = pages.value.find(p => p.id === id)
   if (!page || !studio.execute(deletePage(id))) return
-  const message = `Deleted page ${page.name}. Its ${page.kind === 'cloud' ? 'services' : 'components'} stay in the project.`
+  const message = `Deleted page ${page.name}. Its ${page.kind === 'cloud' ? 'services' : page.kind === 'pipeline' ? 'stages' : 'components'} stay in the project.`
   emit('announce', message)
   toast(message, { action: { label: 'Undo', onClick: () => void studio.travel('undo') } })
 }
@@ -274,6 +274,14 @@ function saveCompactName(name: string): void {
           Add cloud page
         </MenuItemText>
       </DropdownMenuItem>
+      <DropdownMenuItem
+        :disabled="!!addReason"
+        @select="add('pipeline')"
+      >
+        <GitBranch aria-hidden="true" /> <MenuItemText :reason="addReason">
+          Add pipeline page
+        </MenuItemText>
+      </DropdownMenuItem>
       <template v-if="activePage">
         <DropdownMenuItem
           :disabled="!!editReason"
@@ -357,7 +365,7 @@ function saveCompactName(name: string): void {
           @dragend="dropBefore = null"
         >
           <component
-            :is="page.kind === 'cloud' ? Cloud : FileText"
+            :is="page.kind === 'cloud' ? Cloud : page.kind === 'pipeline' ? GitBranch : FileText"
             v-if="KIND_NAME[page.kind]"
             class="size-3.5 shrink-0"
             aria-hidden="true"
@@ -457,6 +465,9 @@ function saveCompactName(name: string): void {
         </DropdownMenuItem>
         <DropdownMenuItem @select="add('cloud')">
           <Cloud aria-hidden="true" /> Cloud page
+        </DropdownMenuItem>
+        <DropdownMenuItem @select="add('pipeline')">
+          <GitBranch aria-hidden="true" /> Pipeline page
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

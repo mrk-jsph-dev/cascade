@@ -21,6 +21,7 @@ import { useEngineClient } from '~/engine/engineClient'
 import type { RevisionKind } from '~/persistence/db'
 import type { VersionSummary } from '~/persistence/projectRepository'
 import { formatBytes } from '~/persistence/quota'
+import { designCounts } from '~/utils/designCounts'
 
 /**
  * The project's stored versions: name the current design, see what an earlier one looked like and
@@ -70,11 +71,7 @@ const naming = ref(false)
 const time = (version: VersionSummary) => new Date(version.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 /** Automatic versions all have the same label, so their time names them. */
 const title = (version: VersionSummary) => version.kind === 'autosave' ? time(version) : version.label
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-const counts = computed(() => {
-  const doc = document.value
-  return doc && [plural(doc.nodes.length, 'component'), plural(doc.edges.length, 'connection'), ...(doc.design.delivery.services.length ? [plural(doc.design.delivery.services.length, 'cloud service')] : []), plural(doc.pages.length, 'page')].join(' · ')
-})
+const counts = computed(() => document.value && designCounts(document.value))
 
 async function refresh(): Promise<void> {
   versions.value = await (await repository()).versions(studio.projectId)

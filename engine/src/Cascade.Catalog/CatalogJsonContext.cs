@@ -16,4 +16,5 @@ namespace Cascade.Catalog;
 [JsonSerializable(typeof(DependencyCatalog))]
 [JsonSerializable(typeof(ProviderCatalog))]
 [JsonSerializable(typeof(PracticesBaseline))]
+[JsonSerializable(typeof(PipelineCatalog))]
 public sealed partial class CatalogJsonContext : JsonSerializerContext;

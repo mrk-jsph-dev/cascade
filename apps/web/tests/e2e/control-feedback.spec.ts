@@ -133,7 +133,7 @@ test('dialogs fit a very low screen, and their content scrolls', async ({ page }
   // A 1280 × 720 window at 200 % zoom, or a phone on its side.
   await page.setViewportSize({ width: 640, height: 360 })
   await importDocument(page, DESIGN)
-  for (const item of ['Share link', 'Keyboard shortcuts', 'Version history', 'Pipeline']) {
+  for (const item of ['Share link', 'Keyboard shortcuts', 'Version history']) {
     await page.getByTestId('project-menu').click()
     await page.getByRole('menuitem', { name: item }).click()
     const dialog = page.getByRole('dialog')

@@ -77,6 +77,8 @@ describe('design labels shared with the engine', () => {
       approval: delivery.APPROVAL_LABEL,
       ingress: delivery.INGRESS_LABEL,
       stageKind: delivery.STAGE_KIND_LABEL,
+      trigger: delivery.TRIGGER_LABEL,
+      stageCondition: delivery.STAGE_CONDITION_LABEL,
       stepAction: delivery.STEP_ACTION_LABEL,
       pipelineTool: delivery.PIPELINE_TOOL_LABEL,
       toolStep: Object.fromEntries((Object.keys(delivery.PIPELINE_TOOL_LABEL) as PipelineTool[]).flatMap(tool =>

@@ -1,6 +1,7 @@
 // Display names for the delivery vocabulary. labels.json, which the engine's PlanLabels is also
 // checked against, keeps both in step (tests/unit/studio/readinessParity.test.ts).
-import type { CloudService, Delivery, DeliveryEnvironment, PipelineDesign, PipelineStage, PipelineStep } from '@cascade/model'
+import type { CloudService, Delivery, DeliveryEnvironment, PipelineDesign, PipelineStage, PipelineStep, PipelineTrigger } from '@cascade/model'
+import type { CatalogBundle } from '~/engine/catalog'
 
 export const DELIVERY_TARGET_LABEL: Record<NonNullable<Delivery['target']>, string> = {
   azure: 'Azure',
@@ -38,7 +39,25 @@ export const STAGE_KIND_LABEL: Record<PipelineStage['kind'], string> = {
   custom: 'Custom',
 }
 
-export const STEP_ACTION_LABEL: Record<PipelineStep['action'], string> = {
+export const TRIGGER_LABEL: Record<PipelineTrigger['kind'], string> = {
+  'change-proposed': 'Change proposed',
+  'branch-updated': 'Branch updated',
+  'tag-created': 'Tag created',
+  'schedule': 'Schedule',
+  'manual': 'By hand',
+}
+
+/** The triggers in the order they are offered and stored. */
+export const TRIGGER_KINDS = Object.keys(TRIGGER_LABEL) as PipelineTrigger['kind'][]
+
+/** The condition of a stage that does not simply follow the stages it waits for. */
+export const STAGE_CONDITION_LABEL: Record<NonNullable<PipelineStage['runWhen']>, string> = {
+  failure: 'After a failure',
+  always: 'Always',
+}
+
+/** The steps whose names are needed before the catalog, which names every practice, has loaded. */
+export const STEP_ACTION_LABEL: Readonly<Record<string, string>> = {
   'checkout': 'Check out code',
   'setup-dotnet': 'Set up .NET',
   'dotnet-build': 'Build (.NET)',
@@ -79,11 +98,16 @@ export const TOOL_LANGUAGE: Record<PipelineTool, { id: string, label: string, co
 /** Step actions that Node.js, Python and Java share; each such step also names its build tool. */
 export const TOOL_ACTIONS: ReadonlySet<PipelineStep['action']> = new Set(['setup-runtime', 'build', 'test', 'audit'])
 
+/** What a step does, by the catalog's name; its id when nothing knows it. */
+export function practiceLabel(action: string, catalog?: CatalogBundle | null): string {
+  return STEP_ACTION_LABEL[action] ?? catalog?.pipeline.practices.find(p => p.id === action)?.label ?? action
+}
+
 /** A step with its language and tool, such as "Run tests (Java, Maven)"; the engine's plan uses the same words. */
-export function stepLabel({ action, tool }: Pick<PipelineStep, 'action' | 'tool'>): string {
-  if (!tool || !TOOL_ACTIONS.has(action)) return STEP_ACTION_LABEL[action]
+export function stepLabel({ action, tool }: Pick<PipelineStep, 'action' | 'tool'>, catalog?: CatalogBundle | null): string {
+  if (!tool || !TOOL_ACTIONS.has(action)) return practiceLabel(action, catalog)
   const { label, compiles } = TOOL_LANGUAGE[tool]
-  const name = action === 'build' && !compiles ? 'Install dependencies' : STEP_ACTION_LABEL[action]
+  const name = action === 'build' && !compiles ? 'Install dependencies' : practiceLabel(action, catalog)
   return `${name} (${label}, ${PIPELINE_TOOL_LABEL[tool]})`
 }
 

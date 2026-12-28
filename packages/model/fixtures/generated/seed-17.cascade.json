@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "generated-17",
   "name": "Generated 17 <script>alert(1)</script>",
   "description": "Auth",

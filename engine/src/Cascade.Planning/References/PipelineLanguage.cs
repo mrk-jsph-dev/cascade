@@ -27,7 +27,7 @@ internal static class PipelineLanguage
     };
 
     /// <summary>Whether the action runs a build tool the step has to name.</summary>
-    public static bool NeedsTool(PipelineAction action) =>
+    public static bool NeedsTool(string action) =>
         action is PipelineAction.SetupRuntime or PipelineAction.Build or PipelineAction.Test or PipelineAction.Audit;
 
     /// <summary>The language's display name.</summary>
