@@ -25,9 +25,9 @@ describe('docs registry', () => {
 
   it('gives every pattern guide its own search title and description', () => {
     const guides = DOCS_PAGES.filter(p => p.path.startsWith('/docs/pattern-'))
-    expect(guides).toHaveLength(6)
-    expect(new Set(guides.map(p => p.seo?.title)).size).toBe(6)
-    expect(new Set(guides.map(p => p.seo?.description)).size).toBe(6)
+    expect(guides).toHaveLength(12)
+    expect(new Set(guides.map(p => p.seo?.title)).size).toBe(12)
+    expect(new Set(guides.map(p => p.seo?.description)).size).toBe(12)
     for (const { seo } of guides) {
       expect(seo?.title).toMatch(/ design: /)
       expect(seo?.description).toMatch(/^How an example .*\.$/)

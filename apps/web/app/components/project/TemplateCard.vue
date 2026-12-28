@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight } from '@lucide/vue'
-import { summarizeDocument } from '@cascade/model'
 import { computed, onMounted, ref } from 'vue'
-import type { ArchitectureTemplate } from '~/utils/templates'
+import type { DesignTemplate } from '~/utils/templates'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 
@@ -13,7 +12,7 @@ import { Button } from '~/components/ui/button'
  * guide link sits above that area. Below the md breakpoint the row stacks.
  */
 const props = defineProps<{
-  template: ArchitectureTemplate
+  template: DesignTemplate
   busy?: boolean
 }>()
 
@@ -26,9 +25,7 @@ onMounted(() => {
   mounted.value = true
 })
 
-const summary = computed(() => summarizeDocument(props.template.document))
 const titleId = computed(() => `template-${props.template.id}-title`)
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 </script>
 
 <template>
@@ -37,17 +34,20 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
     :aria-labelledby="titleId"
   >
     <div class="aspect-[2/1] rounded-md border border-line p-2">
-      <ArchitecturePreview :document="props.template.document" />
+      <ArchitecturePreview
+        :document="props.template.load"
+        :area="props.template.area"
+      />
     </div>
     <div class="grid content-start gap-3">
       <h2
         :id="titleId"
         class="text-2xl font-semibold tracking-tight text-text"
       >
-        {{ props.template.document.name }}
+        {{ props.template.name }}
       </h2>
       <p class="max-w-prose text-sm text-text-muted">
-        {{ props.template.document.description }}
+        {{ props.template.description }}
       </p>
       <ul
         class="flex flex-wrap gap-1.5"
@@ -66,7 +66,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
         </li>
       </ul>
       <p class="text-sm text-text-muted">
-        {{ plural(summary.nodes, 'component') }} · {{ plural(summary.edges, 'connection') }} · {{ plural(summary.scenarios, 'scenario') }}
+        {{ props.template.counts }}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2 md:grid md:min-w-40 md:justify-items-stretch">
@@ -75,7 +75,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
         :to="props.template.guidePath"
         class="relative z-1 inline-flex min-h-6 items-center gap-1.5 text-sm font-medium text-mint underline-offset-2 hover:underline md:mb-1"
       >
-        Pattern guide<span class="sr-only"> for {{ props.template.document.name }}</span>
+        Guide<span class="sr-only"> for {{ props.template.name }}</span>
         <ArrowRight
           class="size-4"
           aria-hidden="true"
@@ -91,7 +91,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
             @click="$emit('open')"
           >
             <ArrowRight aria-hidden="true" />
-            Open as copy<span class="sr-only">: {{ props.template.document.name }}</span>
+            Open as copy<span class="sr-only">: {{ props.template.name }}</span>
           </Button>
         </template>
       </DisabledReason>

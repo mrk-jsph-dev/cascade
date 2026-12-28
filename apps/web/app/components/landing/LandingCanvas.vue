@@ -1,27 +1,26 @@
 <script setup lang="ts">
-import type { Edge, Node, NodeKind } from '@cascade/model'
-import { Activity, Box, Database, Inbox, Layers, ListTree, RotateCcw, Scan, X } from '@lucide/vue'
+import { Activity, Box, Database, FlaskConical, Hammer, Inbox, Layers, ListTree, Lock, RotateCcw, Scan, X } from '@lucide/vue'
 import { useElementSize } from '@vueuse/core'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, useId, useTemplateRef, watch, type Component } from 'vue'
 import { useMotionPreference } from '~/composables/useMotionPreference'
 import { boundsOf, connectorBetween, DEMO_NODE_HEIGHT, DEMO_NODE_WIDTH, fitAround, fitView, zoomAt, type Box as Rect, type View } from '~/landing/demoGeometry'
-import { EXAMPLE_DOCUMENT, FRAMED_LAYOUT, NARROW_LAYOUT } from '~/landing/exampleDocument'
-import { EDGE_KIND_LABEL } from '~/studio/connectionRules'
+import { EXAMPLES, type ExampleIcon, type ExampleLine, type ExampleTone } from '~/landing/examples'
+import type { DesignArea } from '~/studio/designArea'
 import { labelTransform } from '~/utils/edgeLabel'
-import { KIND_DESCRIPTION, KIND_LABEL } from '~/studio/kindCatalog'
 import { EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL } from '~/utils/publicCopy'
 
 /**
- * The landing page's example architecture, drawn from EXAMPLE_DOCUMENT with plain HTML boxes and
- * SVG connectors, so the page stays within its script budget without the studio's canvas library.
- * Components can be dragged or moved with the arrow keys, and components and connections can be
+ * The landing page's example of the chosen design, drawn with plain HTML boxes and SVG
+ * connectors, so the page stays within its script budget without the studio's canvas library.
+ * Cards can be dragged or moved with the arrow keys, and cards and connections can be
  * inspected; nothing is stored, simulated or sent anywhere. Connection handles are not drawn,
  * because nothing can be connected here.
  *
  * Before the script runs (and without JavaScript) the static fallback illustration is shown;
  * `data-demo-ready` marks the moment the live example has taken its place.
  */
-const doc = EXAMPLE_DOCUMENT
+const props = defineProps<{ area: DesignArea }>()
+const example = computed(() => EXAMPLES[props.area])
 const NARROW_BELOW = 640
 const MIN_SCALE = 0.35
 const MAX_SCALE = 2
@@ -34,35 +33,19 @@ const MAX_FIT_SCALE = 1.15
 // 300 px clear would shrink the whole example for a card that is open only for a moment.
 const INSPECTOR_BESIDE_FROM = 1100
 
-const ICON: Partial<Record<NodeKind, Component>> = { gateway: Layers, service: Box, broker: Inbox, database: Database }
-const TONE: Partial<Record<NodeKind, string>> = {
-  gateway: 'bg-elevated text-text-muted',
-  service: 'bg-mint-soft text-mint',
-  broker: 'bg-messaging/10 text-messaging',
-  database: 'bg-storage/10 text-storage',
-}
-const ASYNC = new Set<Edge['kind']>(['publish', 'consume'])
-const EDGE_DESCRIPTION: Partial<Record<Edge['kind'], string>> = {
-  http: 'An HTTP call: the caller waits for the answer.',
-  persistence: 'Reads and writes data in the database.',
-  publish: 'Sends messages to a channel on the broker; the sender does not wait for them to be handled.',
-  consume: 'Receives messages from a channel on the broker.',
+const ICON: Record<ExampleIcon, Component> = { gateway: Layers, service: Box, broker: Inbox, database: Database, secret: Lock, monitor: Activity, build: Hammer, test: FlaskConical, undo: RotateCcw }
+const TONE: Record<ExampleTone, string> = {
+  neutral: 'bg-elevated text-text-muted',
+  compute: 'bg-mint-soft text-mint',
+  messaging: 'bg-messaging/10 text-messaging',
+  storage: 'bg-storage/10 text-storage',
 }
 
-const nodeById = new Map(doc.nodes.map(node => [node.id, node]))
-const nameOf = (id: string) => nodeById.get(id)?.name ?? id
-const technologyOf = (node: Node): string | undefined =>
-  node.kind === 'database' ? (node.spec.family === 'postgresql' ? 'PostgreSQL' : 'SQL Server') : undefined
-const subtitleOf = (node: Node) => [KIND_LABEL[node.kind], technologyOf(node)].filter(Boolean).join(' · ')
-const channelOf = (edge: Edge): string | undefined => {
-  const end = edge.kind === 'publish' ? edge.target : edge.kind === 'consume' ? edge.source : undefined
-  if (!end) return undefined
-  const broker = nodeById.get(end.nodeId)
-  return broker?.kind === 'broker' ? broker.spec.channels.find(c => c.id === end.channelId)?.name : undefined
-}
+const cardById = computed(() => new Map(example.value.cards.map(card => [card.id, card])))
+const nameOf = (id: string) => cardById.value.get(id)?.name ?? id
 /** "HTTP connection from API Gateway to Order Service": the name a connection is announced by. */
-const edgeName = (edge: Edge) => `${EDGE_KIND_LABEL[edge.kind]} connection from ${nameOf(edge.source.nodeId)} to ${nameOf(edge.target.nodeId)}`
-const connectionCount = (id: string) => doc.edges.filter(e => e.source.nodeId === id || e.target.nodeId === id).length
+const lineName = (line: ExampleLine) => `${line.spoken ?? line.title} from ${nameOf(line.from)} to ${nameOf(line.to)}`
+const connectionCount = (id: string) => example.value.lines.filter(l => l.from === id || l.to === id).length
 
 const viewport = useTemplateRef<HTMLElement>('viewport')
 const { width, height } = useElementSize(viewport)
@@ -77,18 +60,16 @@ const layoutKind = computed((): 'narrow' | 'framed' | 'wide' => {
 })
 
 function layoutPositions(): Record<string, { x: number, y: number }> {
-  if (layoutKind.value === 'narrow') return Object.fromEntries(Object.entries(NARROW_LAYOUT).map(([id, p]) => [id, { ...p }]))
-  if (layoutKind.value === 'framed') return Object.fromEntries(Object.entries(FRAMED_LAYOUT).map(([id, p]) => [id, { ...p }]))
-  return Object.fromEntries(doc.pages[0]!.layout.nodes.map(p => [p.nodeId, { x: p.x, y: p.y }]))
+  return Object.fromEntries(Object.entries(example.value.layouts[layoutKind.value]).map(([id, [x, y]]) => [id, { x, y }]))
 }
 const positions = reactive<Record<string, { x: number, y: number }>>(layoutPositions())
 const boxOf = (id: string): Rect => ({ ...(positions[id] ?? { x: 0, y: 0 }), width: DEMO_NODE_WIDTH, height: DEMO_NODE_HEIGHT })
-const connectors = computed(() => doc.edges.map(edge => ({ edge, ...connectorBetween(boxOf(edge.source.nodeId), boxOf(edge.target.nodeId)) })))
+const connectors = computed(() => example.value.lines.map(line => ({ line, ...connectorBetween(boxOf(line.from), boxOf(line.to)) })))
 const centreOf = (id: string): Rect => {
   const box = boxOf(id)
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: 0, height: 0 }
 }
-const diagramBounds = computed(() => boundsOf(doc.nodes.map(n => boxOf(n.id)), 24))
+const diagramBounds = computed(() => boundsOf(example.value.cards.map(c => boxOf(c.id)), 24))
 
 const view = ref<View>({ x: 0, y: 0, scale: 1 })
 // Until the visitor pans or zooms, the example keeps re-fitting as the page resizes.
@@ -101,7 +82,7 @@ const INSPECTOR_RESERVE = { width: 300, height: 190, inset: 16 }
 // connection label. World units; about 470 px of 12 px text.
 const CAPTION = { width: 480, height: 20, above: 44 }
 const captionBox = computed((): Rect => {
-  const boxes = doc.nodes.map(n => boxOf(n.id))
+  const boxes = example.value.cards.map(c => boxOf(c.id))
   const x = Math.min(...boxes.map(b => b.x))
   const y = Math.min(...boxes.map(b => b.y))
   return { x, y: y - CAPTION.above, width: CAPTION.width, height: CAPTION.height }
@@ -136,8 +117,8 @@ function homeView(): View {
     if (inspectorBeside) obstacles.push({ x: width.value - INSPECTOR_RESERVE.inset - INSPECTOR_RESERVE.width, y: INSPECTOR_RESERVE.inset, width: INSPECTOR_RESERVE.width, height: INSPECTOR_RESERVE.height })
     if (outlineOpen.value) obstacles.push({ x: 0, y: OUTLINE_TOP, width: OUTLINE_TOP + OUTLINE_WIDTH, height: Math.max(0, height.value - OUTLINE_TOP - outlineBottom()) })
     // A connector is drawn within the box between its two components' centres.
-    const spans = connectors.value.map(({ edge }) => boundsOf([centreOf(edge.source.nodeId), centreOf(edge.target.nodeId)]))
-    const parts = [...doc.nodes.map(n => boxOf(n.id)), ...spans, captionBox.value]
+    const spans = connectors.value.map(({ line }) => boundsOf([centreOf(line.from), centreOf(line.to)]))
+    const parts = [...example.value.cards.map(c => boxOf(c.id)), ...spans, captionBox.value]
     const fitted = fitAround(content, parts, region, obstacles, MIN_SCALE, MAX_FIT_SCALE)
     if (fitted) return fitted
   }
@@ -157,10 +138,20 @@ watch(layoutKind, () => {
   if (!viewTouched.value) view.value = homeView()
 })
 
+// Another design starts from its own layout, with nothing inspected.
+watch(() => props.area, () => {
+  for (const id of Object.keys(positions)) if (!cardById.value.has(id)) Reflect.deleteProperty(positions, id)
+  Object.assign(positions, layoutPositions())
+  selection.value = null
+  view.value = homeView()
+  viewTouched.value = false
+  announcement.value = `Showing the ${example.value.name} example.`
+}, { flush: 'sync' })
+
 type Selection = { type: 'node' | 'edge', id: string } | null
 const selection = shallowRef<Selection>(null)
-const selectedNode = computed(() => (selection.value?.type === 'node' ? nodeById.get(selection.value.id) : undefined))
-const selectedEdge = computed(() => (selection.value?.type === 'edge' ? doc.edges.find(e => e.id === selection.value!.id) : undefined))
+const selectedNode = computed(() => (selection.value?.type === 'node' ? cardById.value.get(selection.value.id) : undefined))
+const selectedEdge = computed(() => (selection.value?.type === 'edge' ? example.value.lines.find(l => l.id === selection.value!.id) : undefined))
 const flowing = ref(false)
 const { reduced } = useMotionPreference()
 watch(reduced, (value) => {
@@ -330,7 +321,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
     <div
       ref="viewport"
       role="group"
-      aria-label="Example architecture"
+      :aria-label="`Example ${example.area}`"
       :aria-describedby="ids.hint"
       class="absolute inset-0 select-none"
       :class="['cursor-default', narrow ? 'touch-pan-y' : 'touch-none', ready ? undefined : 'invisible']"
@@ -348,8 +339,8 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           class="absolute flex items-center gap-2 text-xs whitespace-nowrap text-text-muted"
           :style="caption"
         >
-          <span class="font-mono font-semibold text-text">{{ doc.name }}</span>
-          <span>{{ doc.nodes.length }} components · {{ doc.edges.length }} connections</span>
+          <span class="font-mono font-semibold text-text">{{ example.name }}</span>
+          <span>{{ example.counts }}</span>
           <span class="rounded-sm border border-line px-1">{{ EXAMPLE_LABEL }}</span>
         </p>
         <svg
@@ -390,33 +381,33 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           </defs>
           <g
             v-for="c in connectors"
-            :key="c.edge.id"
+            :key="c.line.id"
             fill="none"
           >
             <path
               :d="c.path"
-              :class="ASYNC.has(c.edge.kind) ? 'stroke-messaging' : 'stroke-mint'"
-              :stroke-width="selection?.id === c.edge.id ? 2.5 : 1.5"
-              :stroke-dasharray="ASYNC.has(c.edge.kind) ? '5 4' : undefined"
-              :marker-end="`url(#${ASYNC.has(c.edge.kind) ? ids.async : ids.sync})`"
+              :class="c.line.dashed ? 'stroke-messaging' : 'stroke-mint'"
+              :stroke-width="selection?.id === c.line.id ? 2.5 : 1.5"
+              :stroke-dasharray="c.line.dashed ? '5 4' : undefined"
+              :marker-end="`url(#${c.line.dashed ? ids.async : ids.sync})`"
             />
             <path
               v-if="flowing"
               :d="c.path"
               pathLength="100"
               class="flow"
-              :class="[ASYNC.has(c.edge.kind) ? 'stroke-messaging' : 'flow-sync stroke-mint', c.edge.kind === 'consume' ? 'flow-late' : undefined]"
+              :class="[c.line.dashed ? 'stroke-messaging' : 'flow-sync stroke-mint', c.line.late ? 'flow-late' : undefined]"
               data-testid="flow-signal"
             />
           </g>
         </svg>
         <button
-          v-for="node in doc.nodes"
+          v-for="node in example.cards"
           :key="node.id"
           type="button"
           :data-node-id="node.id"
           :aria-pressed="selection?.id === node.id"
-          class="absolute flex items-center gap-3 rounded-xl border bg-node px-3 text-left transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          class="absolute flex items-center gap-2 rounded-xl border bg-node px-2.5 text-left transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           :class="[
             selection?.id === node.id ? 'border-mint shadow-[0_0_0_4px_var(--cascade-mint-soft)]' : 'border-control-border',
             'cursor-move touch-none',
@@ -428,34 +419,34 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
         >
           <span
             class="grid size-8 shrink-0 place-items-center rounded-md"
-            :class="TONE[node.kind]"
+            :class="TONE[node.tone]"
             aria-hidden="true"
           >
             <component
-              :is="ICON[node.kind]"
+              :is="ICON[node.icon]"
               class="size-4"
             />
           </span>
           <span class="grid min-w-0">
             <span class="truncate text-sm font-semibold text-text">{{ node.name }}</span>
-            <span class="truncate text-xs text-text-muted">{{ subtitleOf(node) }}</span>
+            <span class="truncate text-xs text-text-muted">{{ node.subtitle }}</span>
           </span>
         </button>
         <button
           v-for="c in connectors"
-          :key="c.edge.id"
+          :key="c.line.id"
           type="button"
-          :data-edge-id="c.edge.id"
-          :aria-label="edgeName(c.edge)"
-          :aria-pressed="selection?.id === c.edge.id"
+          :data-edge-id="c.line.id"
+          :aria-label="lineName(c.line)"
+          :aria-pressed="selection?.id === c.line.id"
           class="absolute top-0 left-0 rounded-sm bg-canvas px-1 font-mono text-[11px] leading-4 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus"
-          :class="[ASYNC.has(c.edge.kind) ? 'text-messaging' : 'text-mint', selection?.id === c.edge.id ? 'ring-2 ring-mint' : undefined]"
+          :class="[c.line.dashed ? 'text-messaging' : 'text-mint', selection?.id === c.line.id ? 'ring-2 ring-mint' : undefined]"
           :style="{ transform: labelTransform(c.label) }"
           data-edge-label
           @pointerdown.stop="pressMoved = false"
-          @click="onEdgeClick($event, c.edge.id)"
+          @click="onEdgeClick($event, c.line.id)"
         >
-          {{ EDGE_KIND_LABEL[c.edge.kind] }}
+          {{ narrow ? c.line.short ?? c.line.label : c.line.label }}
         </button>
       </div>
     </div>
@@ -471,7 +462,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           :id="ids.inspector"
           class="min-w-0 flex-1 truncate text-sm font-semibold text-mint max-sm:text-[16px]"
         >
-          {{ selectedNode ? selectedNode.name : `${EDGE_KIND_LABEL[selectedEdge!.kind]} connection` }}
+          {{ selectedNode ? selectedNode.name : selectedEdge!.title }}
         </h2>
         <IconButton
           label="Close inspector"
@@ -484,21 +475,20 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
         v-if="selectedNode"
         class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 px-4 py-3 text-xs max-sm:text-[16px]"
       >
-        <dt class="text-text-muted">
-          Component type
-        </dt>
-        <dd class="text-right font-medium text-text">
-          {{ KIND_LABEL[selectedNode.kind] }}
-        </dd>
-        <dt class="text-text-muted">
-          Technology
-        </dt>
-        <dd
-          class="text-right font-medium"
-          :class="technologyOf(selectedNode) ? 'text-text' : 'text-messaging'"
+        <template
+          v-for="fact in selectedNode.facts"
+          :key="fact.label"
         >
-          {{ technologyOf(selectedNode) ?? 'Not chosen yet' }}
-        </dd>
+          <dt class="text-text-muted">
+            {{ fact.label }}
+          </dt>
+          <dd
+            class="text-right font-medium"
+            :class="fact.open ? 'text-messaging' : 'text-text'"
+          >
+            {{ fact.value }}
+          </dd>
+        </template>
         <dt class="text-text-muted">
           Connections
         </dt>
@@ -506,7 +496,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           {{ connectionCount(selectedNode.id) }}
         </dd>
         <dd class="col-span-2 border-t border-line pt-2 text-text-muted">
-          {{ KIND_DESCRIPTION[selectedNode.kind] }}.
+          {{ selectedNode.description }}
         </dd>
       </dl>
       <dl
@@ -517,30 +507,27 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           From
         </dt>
         <dd class="text-right font-medium text-text">
-          {{ nameOf(selectedEdge.source.nodeId) }}
+          {{ nameOf(selectedEdge.from) }}
         </dd>
         <dt class="text-text-muted">
           To
         </dt>
         <dd class="text-right font-medium text-text">
-          {{ nameOf(selectedEdge.target.nodeId) }}
+          {{ nameOf(selectedEdge.to) }}
         </dd>
-        <dt class="text-text-muted">
-          Delivery
-        </dt>
-        <dd class="text-right font-medium text-text">
-          {{ ASYNC.has(selectedEdge.kind) ? 'Asynchronous' : 'Synchronous' }}
-        </dd>
-        <template v-if="channelOf(selectedEdge)">
+        <template
+          v-for="fact in selectedEdge.facts"
+          :key="fact.label"
+        >
           <dt class="text-text-muted">
-            Channel
+            {{ fact.label }}
           </dt>
-          <dd class="text-right font-mono font-medium text-text">
-            {{ channelOf(selectedEdge) }}
+          <dd class="text-right font-medium text-text">
+            {{ fact.value }}
           </dd>
         </template>
         <dd class="col-span-2 border-t border-line pt-2 text-text-muted">
-          {{ EDGE_DESCRIPTION[selectedEdge.kind] }}
+          {{ selectedEdge.description }}
         </dd>
       </dl>
     </section>
@@ -557,7 +544,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           :id="ids.outline"
           class="min-w-0 flex-1 truncate text-base font-semibold text-text"
         >
-          {{ OUTLINE_LABEL }}<span class="sr-only">: {{ doc.name }}</span>
+          {{ OUTLINE_LABEL }}<span class="sr-only">: {{ example.name }}</span>
         </h2>
         <IconButton
           label="Close outline"
@@ -574,49 +561,49 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
       >
         <div class="grid gap-2">
           <h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
-            Components
+            {{ example.cardsLabel }}
           </h3>
           <ul class="grid gap-1">
             <li
-              v-for="node in doc.nodes"
+              v-for="node in example.cards"
               :key="node.id"
               class="flex min-w-0 items-center gap-3 py-1 text-[16px] sm:text-sm"
             >
               <span
                 class="grid size-7 shrink-0 place-items-center rounded-md"
-                :class="TONE[node.kind]"
+                :class="TONE[node.tone]"
                 aria-hidden="true"
               >
                 <component
-                  :is="ICON[node.kind]"
+                  :is="ICON[node.icon]"
                   class="size-4"
                 />
               </span>
-              <span class="min-w-0 truncate"><span class="font-medium text-text">{{ node.name }}</span><span class="text-text-muted"> · {{ subtitleOf(node) }}</span></span>
+              <span class="min-w-0 truncate"><span class="font-medium text-text">{{ node.name }}</span><span class="text-text-muted"> · {{ node.subtitle }}</span></span>
             </li>
           </ul>
         </div>
         <div class="grid gap-2">
           <h3 class="text-xs font-semibold tracking-wide text-text-muted uppercase">
-            Connections
+            {{ example.linesLabel }}
           </h3>
           <ul class="grid gap-1">
             <li
-              v-for="edge in doc.edges"
-              :key="edge.id"
+              v-for="line in example.lines"
+              :key="line.id"
               class="flex min-w-0 items-baseline gap-3 py-1 text-[16px] sm:text-sm"
             >
               <span
-                class="w-14 shrink-0 font-mono text-xs"
-                :class="ASYNC.has(edge.kind) ? 'text-messaging' : 'text-mint'"
+                class="min-w-14 shrink-0 font-mono text-xs"
+                :class="line.dashed ? 'text-messaging' : 'text-mint'"
                 aria-hidden="true"
-              >{{ EDGE_KIND_LABEL[edge.kind] }}</span>
+              >{{ line.short ?? line.label }}</span>
               <!-- A long pair of names wraps rather than being cut off. -->
               <span
                 class="min-w-0 text-text"
                 aria-hidden="true"
-              >{{ nameOf(edge.source.nodeId) }} → {{ nameOf(edge.target.nodeId) }}</span>
-              <span class="sr-only">{{ edgeName(edge) }}</span>
+              >{{ nameOf(line.from) }} → {{ nameOf(line.to) }}</span>
+              <span class="sr-only">{{ lineName(line) }}</span>
             </li>
           </ul>
         </div>
@@ -631,8 +618,14 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
            only while the direction animation explains itself. -->
       <div class="grid w-full gap-1 text-sm text-text-muted sm:w-auto sm:justify-self-start">
         <p class="flex items-center gap-4 max-sm:hidden">
-          <span class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-[1.5px] border-mint" />Synchronous</span>
-          <span class="flex items-center gap-1.5"><span class="h-0 w-5 border-t-[1.5px] border-dashed border-messaging" />Asynchronous</span>
+          <span
+            v-for="entry in example.legend"
+            :key="entry.label"
+            class="flex items-center gap-1.5"
+          ><span
+            class="h-0 w-5 border-t-[1.5px]"
+            :class="entry.dashed ? 'border-dashed border-messaging' : 'border-mint'"
+          />{{ entry.label }}</span>
         </p>
         <p
           :id="ids.hint"

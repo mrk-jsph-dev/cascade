@@ -61,6 +61,13 @@ const { doc, cloud, editReason, suggestReason, suggest } = useCloudDesign()
             <Sparkles aria-hidden="true" /> Suggest services for components
           </Button>
         </DisabledReason>
+        <NuxtLink
+          v-if="doc.design.delivery.services.length === 0 && doc.nodes.length === 0"
+          to="/templates?design=cloud"
+          class="text-sm font-medium text-mint underline-offset-2 hover:underline"
+        >
+          Start from a template instead
+        </NuxtLink>
         <p class="text-xs text-text-muted">
           A plan for you to build. Cascade never signs in to a cloud or creates anything there.
         </p>

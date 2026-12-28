@@ -61,6 +61,27 @@ async function dragFromLibrary(page: Page, label: string, to: { x: number, y: nu
   await target.dispatchEvent('drop', point)
 }
 
+test('stages the page leaves out are named, and Show puts them back in one step', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await importDocument(page, read('pipeline-only'))
+  const details = await openSidebar(page, 'Details')
+  const hidden = details.getByTestId('hidden-stages')
+  await expect(hidden).toContainText('2 stages are not on this page: Ship, Tell the team. The plan still has them.')
+  await expectAccessible(page)
+  await hidden.getByRole('button', { name: 'Show them' }).click()
+  await expect(cards(page)).toHaveCount(3)
+  await expect(hidden).toHaveCount(0)
+  await undo(page).click()
+  await expect(cards(page)).toHaveCount(1)
+  await expect(hidden).toBeVisible()
+
+  // With nothing left on the page, the card that welcomes to an empty one says it too.
+  await card(page, 'Build').click()
+  await details.getByRole('button', { name: 'Remove from this page' }).click()
+  await page.getByTestId('pipeline-empty').getByRole('button', { name: 'Show them' }).click()
+  await expect(cards(page)).toHaveCount(3)
+})
+
 test.describe('starting with the pipeline', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })

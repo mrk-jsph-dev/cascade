@@ -67,8 +67,9 @@ const saveReason = computed(() => {
 })
 
 async function save(): Promise<void> {
-  if (!document.value || saveReason.value) return
-  const project = await workspace.createFrom(document.value)
+  const shared = document.value
+  if (!shared || saveReason.value) return
+  const project = await workspace.createFrom(() => Promise.resolve(shared))
   if (project) await navigateTo(`/app/p/${encodeURIComponent(project.id)}/design`)
 }
 </script>
