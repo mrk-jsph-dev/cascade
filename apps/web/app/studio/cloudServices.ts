@@ -3,7 +3,7 @@
 import type { CascadeDocument, CloudService, ColorToken } from '@cascade/model'
 import type { CatalogBundle, CloudServiceCategory, CloudServiceEntry, DeploymentTargetEntry } from '~/engine/catalog'
 import { DELIVERY_TARGET_LABEL } from './deliveryLabels'
-import { findNode } from './documentEdits'
+import { givenServiceName, UNNAMED_SERVICE } from './serviceName'
 
 export const SERVICE_CATEGORY_LABEL: Record<CloudServiceCategory, string> = {
   compute: 'Compute',
@@ -17,9 +17,6 @@ export const SERVICE_CATEGORY_LABEL: Record<CloudServiceCategory, string> = {
 
 /** The palette's order. */
 export const SERVICE_CATEGORIES = Object.keys(SERVICE_CATEGORY_LABEL) as CloudServiceCategory[]
-
-/** The name of a service whose service has not been chosen and that runs nothing. */
-const UNNAMED = 'Service not chosen'
 
 export function findService(doc: CascadeDocument, id: string): CloudService | undefined {
   return doc.design.delivery.services.find(s => s.id === id)
@@ -63,9 +60,7 @@ export function serviceLabel(service: CloudService, catalog: CatalogBundle | nul
 
 /** The user's name for a service, else the components it runs, else the service itself. */
 export function serviceName(doc: CascadeDocument, service: CloudService, catalog: CatalogBundle | null): string {
-  if (service.name !== undefined) return service.name
-  const components = service.nodeIds.flatMap(id => findNode(doc, id)?.name ?? [])
-  return components.length > 0 ? components.join(', ') : serviceLabel(service, catalog) ?? UNNAMED
+  return givenServiceName(doc, service) ?? serviceLabel(service, catalog) ?? UNNAMED_SERVICE
 }
 
 /** The second line of its card: what it is, or its category when the first line says that already. */
@@ -73,7 +68,7 @@ export function serviceSubtitle(doc: CascadeDocument, service: CloudService, cat
   const label = serviceLabel(service, catalog)
   const entry = serviceEntry(catalog, service.mappingId)
   const text = label === undefined
-    ? service.decision.status === 'delegated' ? 'Left to the coding agent' : UNNAMED
+    ? service.decision.status === 'delegated' ? 'Left to the coding agent' : UNNAMED_SERVICE
     : label !== serviceName(doc, service, catalog)
       ? label
       : entry ? SERVICE_CATEGORY_LABEL[entry.category] : 'Other service'

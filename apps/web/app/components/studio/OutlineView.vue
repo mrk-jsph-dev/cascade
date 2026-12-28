@@ -14,7 +14,7 @@ const studio = useStudioContext()
 const doc = useStudioDocument()
 const choiceLabels = useChoiceLabels()
 
-const issues = computed(() => summarizeIssues(currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value)))
+const issues = computed(() => summarizeIssues(currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value).filter(issue => issue.area === 'architecture')))
 
 const items = computed(() => doc.value.nodes.map(node => ({
   node,

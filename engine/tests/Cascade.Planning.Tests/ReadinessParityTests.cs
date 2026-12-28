@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cascade.Model.Serialization;
+using Cascade.Planning.Labels;
 
 namespace Cascade.Planning.Tests;
 
@@ -60,7 +61,24 @@ public sealed class ReadinessParityTests
 
         JsonObject expected = Expected()[name]!.AsObject().DeepClone().AsObject();
         expected.Remove("modelErrors");
+        expected.Remove("designs");
         JsonNode actual = JsonNode.Parse(JsonSerializer.Serialize(assessment, PlanningJsonContext.Default.ReadinessAssessment))!;
+        Assert.True(JsonNode.DeepEquals(expected, actual), $"{name}: expected {expected.ToJsonString()}, got {actual.ToJsonString()}");
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Each_design_is_assessed_on_its_own(string name)
+    {
+        CascadeDocument document = Load(name);
+        ValidationReport report = ArchitectureValidator.Validate(document);
+        var actual = new JsonObject();
+        foreach (DesignArea area in DesignAreas.Of(document))
+        {
+            actual[PlanLabels.Area(area).ToLowerInvariant()] = JsonNode.Parse(JsonSerializer.Serialize(PlanReadiness.Assess(document, report, area), PlanningJsonContext.Default.ReadinessAssessment));
+        }
+
+        JsonNode expected = Expected()[name]!["designs"]!;
         Assert.True(JsonNode.DeepEquals(expected, actual), $"{name}: expected {expected.ToJsonString()}, got {actual.ToJsonString()}");
     }
 

@@ -30,7 +30,7 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await waitForServiceWorker(page)
   // Opening a project starts the engine, whose runtime files the worker caches on first use.
   await openTemplate(page, 'Digital Wallet')
-  await page.getByRole('button', { name: /^Design review/ }).click()
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
   const projectUrl = page.url()
 
@@ -38,12 +38,12 @@ test('the site works offline after one visit, including the engine', async ({ pa
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
-  await page.getByRole('button', { name: /^Design review/ }).click()
+  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
 
   // A plan and a change plan are made from what the browser already has.
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   await expect(plan.getByTestId('plan-remembered')).toHaveText(/This design is remembered/, { timeout: 30_000 })
   await plan.getByRole('radio', { name: 'Only what changed' }).check()

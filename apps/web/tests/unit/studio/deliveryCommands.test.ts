@@ -110,13 +110,13 @@ describe('draft helpers', () => {
     expect(presetSteps('deploy', undefined, { target: azure }).map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
   })
 
-  const labels = (kind: PipelineStage['kind'], languages: string[], stages: PipelineStage[] = []) => presetSteps(kind, undefined, { languages, stages }).map(s => stepLabel(s))
+  const labels = (kind: PipelineStage['kind'], languages: string[], stages: PipelineStage[] = []) => presetSteps(kind, undefined, { languages, stages }).map(s => s.name ?? stepLabel(s))
 
   it('gives a stage the steps of each language the design uses', () => {
     expect(labels('build', ['node'])).toEqual(['Check out code', 'Set up runtime (Node.js, npm)', 'Build (Node.js, npm)'])
     expect(labels('test', ['dotnet', 'java'])).toEqual(['Check out code', 'Set up .NET', 'Run tests (.NET)', 'Set up runtime (Java, Maven)', 'Run tests (Java, Maven)'])
     expect(labels('scan', ['python', 'java'])).toEqual(['Check out code', 'Set up runtime (Python, pip)', 'Check dependencies (Python, pip)', 'Check dependencies (Java, Maven)'])
-    expect(labels('deploy', ['java'])).toEqual(['Check out code'])
+    expect(labels('deploy', ['java'])).toEqual(['Check out code', 'Deploy'])
   })
 
   it('keeps the tool the other stages use for a language', () => {

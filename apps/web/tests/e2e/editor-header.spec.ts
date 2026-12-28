@@ -26,7 +26,7 @@ test.describe('editor frame', () => {
     await blank(page)
     await expect(header(page).getByRole('link', { name: 'Cascade home' })).toHaveAttribute('href', '/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Untitled')
-    await expect(header(page).getByRole('button', { name: 'Generate plan' })).toBeVisible()
+    await expect(header(page).getByRole('button', { name: /^Generate \w+ plan$/ })).toBeVisible()
     await expect(header(page).getByRole('button', { name: 'Sidebar', exact: true })).toHaveAttribute('aria-expanded', 'false')
     await expect(history(page).getByRole('button', { name: 'Undo' })).toBeVisible()
     await expect(history(page).getByRole('button', { name: 'Redo' })).toBeVisible()
@@ -142,7 +142,7 @@ test.describe('editor frame', () => {
     await blank(page, 320)
     await firstSave(page)
     await expect(header(page).getByRole('link', { name: 'Cascade home' })).not.toContainText('Cascade')
-    await expect(header(page).getByRole('button', { name: 'Generate plan' })).toBeVisible()
+    await expect(header(page).getByRole('button', { name: /^Generate \w+ plan$/ })).toBeVisible()
     await expect(header(page).getByRole('link', { name: 'Simulate' })).toBeVisible()
     await expect(history(page).getByRole('button', { name: 'Undo' })).toBeVisible()
     const island = (await tools(page).boundingBox())!
@@ -214,7 +214,7 @@ test.describe('editor frame', () => {
 
     // The library credit sits in the bottom-right corner, above the review group.
     const credit = (await page.locator('.vue-flow__attribution').boundingBox())!
-    const review = (await page.getByRole('button', { name: /^Design review/ }).boundingBox())!
+    const review = (await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).boundingBox())!
     expect(credit.y + credit.height).toBeLessThanOrEqual(review.y)
     expect(credit.y).toBeGreaterThan(900 / 2)
   })

@@ -1,6 +1,8 @@
 // Types of the engine's plan package JSON. They mirror the C# records in Cascade.Planning
 // (Readiness, Package), serialized camel-case with string enums and null members omitted.
 
+import type { CascadeDocument } from '@cascade/model'
+import type { DesignArea } from '~/studio/designArea'
 import type { ComparisonArea, DesignComparison } from './comparison'
 
 export type PlanReadinessLevel = 'contradiction' | 'conceptual-draft' | 'configured' | 'planning-ready'
@@ -8,7 +10,7 @@ export type PlanReadinessLevel = 'contradiction' | 'conceptual-draft' | 'configu
 export interface PlanOpenItem {
   key: string
   state: 'unresolved' | 'unconfirmed' | 'draft'
-  target?: { nodeId?: string, edgeId?: string }
+  target?: { nodeId?: string, edgeId?: string, serviceId?: string }
 }
 
 export interface PlanReadinessAssessment {
@@ -38,6 +40,15 @@ export interface PlanReferences {
 
 export const NO_REFERENCES: Readonly<PlanReferences> = Object.freeze({ infrastructure: false, pipeline: false, terraform: false })
 
+/** What a plan covers. */
+export interface PlanSelection {
+  references?: PlanReferences
+  /** The design to plan; without it, the whole project. */
+  design?: DesignArea
+  /** The design a change plan starts from; without it, everything is planned. */
+  earlier?: CascadeDocument
+}
+
 /** Whether the engine can emit the artifact for this design (the export may still leave it out). */
 export function artifactAvailable(artifact: ReferenceArtifact): boolean {
   return artifact.status === 'needs-external-validation'
@@ -53,6 +64,8 @@ export interface PackageReadiness {
 /** What the export dialog shows: archive name, readiness and the files the archive will contain. */
 export interface PlanPreview {
   fileName: string
+  /** The design the plan is about; without it, the whole project. */
+  design?: DesignArea
   readiness: PackageReadiness
   files: string[]
   /** Only for a change plan. */

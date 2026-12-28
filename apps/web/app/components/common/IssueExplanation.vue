@@ -3,6 +3,7 @@ import { ChevronRight } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 import { useRuleIndex } from '~/composables/useRuleIndex'
 import type { IssueSeverity, RuleScope } from '~/engine/protocol'
+import type { DesignArea } from '~/studio/designArea'
 import { blocksPlan, blocksSimulation } from '~/validation/issueRules'
 
 /**
@@ -13,13 +14,15 @@ const props = defineProps<{
   code: string
   severity: IssueSeverity
   scope: RuleScope
+  area?: DesignArea
 }>()
 
 const { index } = useRuleIndex()
 const open = ref(false)
 const panelId = useId()
 
-const rationale = computed(() => index.value?.get(props.code)?.rationale)
+const rule = computed(() => index.value?.get(props.code))
+const sources = computed(() => (rule.value?.sources ?? []).map(url => ({ url, host: new URL(url).hostname })))
 const plan = computed(() => blocksPlan(props))
 const simulation = computed(() => blocksSimulation(props))
 </script>
@@ -45,7 +48,23 @@ const simulation = computed(() => blocksSimulation(props))
       :id="panelId"
       class="mt-1 grid gap-1 border-l border-line pl-2 text-text-muted"
     >
-      <p>{{ rationale ?? 'The explanation for this code is not available right now.' }}</p>
+      <p>{{ rule?.rationale ?? 'The explanation for this code is not available right now.' }}</p>
+      <div v-if="sources.length > 0">
+        <p>Read {{ rule?.verifiedOn }}:</p>
+        <ul>
+          <li
+            v-for="source in sources"
+            :key="source.url"
+          >
+            <a
+              :href="source.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="break-words underline underline-offset-2 hover:text-text"
+            >{{ source.host }}<span class="sr-only"> (opens in a new tab)</span></a>
+          </li>
+        </ul>
+      </div>
       <dl class="flex flex-wrap gap-x-4">
         <div class="flex gap-1">
           <dt>Blocks the plan package:</dt>
@@ -56,7 +75,11 @@ const simulation = computed(() => blocksSimulation(props))
             {{ plan ? 'Yes' : 'No' }}
           </dd>
         </div>
-        <div class="flex gap-1">
+        <!-- A cloud or a pipeline is not simulated, so only an error that does block a run says so. -->
+        <div
+          v-if="simulation || props.area === undefined || props.area === 'architecture'"
+          class="flex gap-1"
+        >
           <dt>Blocks simulation runs:</dt>
           <dd
             class="font-medium"

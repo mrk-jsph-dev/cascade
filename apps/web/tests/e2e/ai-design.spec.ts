@@ -133,7 +133,7 @@ test('decisions are added, linked, edited, superseded, undone and deleted by key
   ])
 
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
   await expect(plan.getByText('decisions/0002-answer-only-from-the-articles.md')).toBeVisible({ timeout: 60_000 })
   await page.keyboard.press('Escape')
 
@@ -263,7 +263,7 @@ for (const { name, count, record, guide } of [
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(cards(page)).toHaveCount(count)
     await page.getByTestId('generate-plan').click()
-    const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+    const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
     await expect(plan.getByText(`decisions/${record}.md`)).toBeVisible({ timeout: 60_000 })
     await expect(plan.getByRole('button', { name: 'Generate ZIP' })).toBeEnabled()
   })

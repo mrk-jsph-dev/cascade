@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fitCanvas, fromMore, importDocument, openCloud, openSidebar, settleToasts, showView, tools } from './helpers'
+import { card, chooseCloud, fitCanvas, fromMore, importDocument, openCloud, openSidebar, settleToasts, showView, tools, unfold } from './helpers'
 
 // The cloud page: designing cloud services on their own or from an architecture, against the static
 // build with the real engine.
@@ -57,9 +57,9 @@ async function expectAccessible(page: Page): Promise<void> {
 async function expectSamePlan(page: Page): Promise<string[]> {
   const { path } = await exported(page)
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: 'Generate plan package' })
+  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
   await expect(plan.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
-  const files = await plan.getByRole('list', { name: 'Technical plan' }).getByRole('listitem').allTextContents()
+  const files = await plan.getByRole('list', { name: 'Files in the ZIP' }).getByRole('listitem').allTextContents()
   const download = page.waitForEvent('download')
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   const zip = `${path}.browser.zip`
@@ -110,15 +110,17 @@ test.describe('starting with the cloud', () => {
     expect(doc.design.delivery).toMatchObject({ target: 'aws', targetDecision: { status: 'confirmed', source: 'user' } })
     expect(doc.design.delivery.services.map((s: { mappingId?: string, customService?: string }) => s.mappingId ?? s.customService)).toEqual(['aws-secrets-manager', 'aws-ecs-fargate', 'Cloudflare DNS'])
     const files = await expectSamePlan(page)
-    expect(files).toEqual(expect.arrayContaining(['deployment.md', 'cloud.svg']))
+    expect(files).toEqual(expect.arrayContaining(['cloud-design.md', 'design.json', 'cloud.svg']))
     expect(files).not.toContain('architecture.svg')
   })
 
-  test('works without a cloud, and the simulation says why it does not run', async ({ page }) => {
+  test('works without a cloud, offers no simulation, and the simulation says why it does not run', async ({ page }) => {
     await startCloud(page)
     await place(page, 'A server in the office', { x: 700, y: 300 })
     await expect(card(page, 'A server in the office')).toBeVisible()
-    await page.getByRole('link', { name: 'Simulate' }).click()
+    await expect(page.getByRole('link', { name: 'Simulate' })).toHaveCount(0)
+    await expect(page).not.toHaveURL(/sketch=1/)
+    await page.goto(page.url().replace(/\/design.*$/, '/simulate'))
     await expect(page.getByRole('button', { name: 'Run simulation' }).first()).toHaveAccessibleDescription('Cloud and pipeline pages are not simulated. Add components on an architecture page to simulate them.')
   })
 
@@ -250,6 +252,7 @@ test('an environment records what differs, for one service', async ({ page }) =>
   await importDocument(page, read('delivery'))
   await openCloud(page)
   const details = await openSidebar(page, 'Details')
+  await unfold(page, 'Environments')
   await details.getByTestId('add-environment').click()
   const name = details.getByLabel('Name').last()
   await name.fill('Load test')
@@ -389,7 +392,7 @@ test('a tab that cannot edit says why it opens no cloud design', async ({ page, 
   }
   await second.keyboard.press('Escape')
   await second.getByTestId('generate-plan').click()
-  const open = second.getByRole('dialog', { name: 'Generate plan package' }).getByRole('button', { name: 'Open Cloud design' })
+  const open = second.getByRole('dialog', { name: /^Generate \w+ plan$/ }).getByRole('button', { name: 'Open Cloud design' })
   await expect(open).toBeDisabled({ timeout: 60_000 })
   await expect(open).toHaveAccessibleDescription(reason)
   await second.close()

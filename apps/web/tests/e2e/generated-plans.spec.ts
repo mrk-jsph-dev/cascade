@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, openLibrary } from './helpers'
+import { fromMore, importDocument, openLibrary, planWholeProject } from './helpers'
 
 // Plans for designs nobody prepared: one sketched on a blank canvas through the editor, and
 // designs generated from random editing sessions (several pages, groups, notes in the plan, names
@@ -22,7 +22,7 @@ const SEEDS = ['seed-35', 'seed-10', 'seed-31', 'seed-07']
 
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const cli = (...args: string[]) => execFileSync('dotnet', ['run', '--project', CLI, '-c', 'Release', '--', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Generate plan package' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
 const library = (page: Page): Locator => page.getByRole('complementary', { name: 'Components' })
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 
@@ -57,6 +57,7 @@ function zipEntry(path: string, suffix: string): string {
 async function browserArchive(page: Page, dir: string): Promise<string> {
   await page.getByTestId('generate-plan').click()
   await expect(dialog(page).getByTestId('plan-readiness')).toBeVisible({ timeout: 60_000 })
+  await planWholeProject(page)
   const download = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Generate ZIP' }).click()
   const path = join(dir, 'browser.zip')

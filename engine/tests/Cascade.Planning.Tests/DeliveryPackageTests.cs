@@ -252,14 +252,14 @@ public sealed class DeliveryPackageTests
 
     // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("delivery", "27e38eb9e1e54a1dede429756a238155b64ec236c10c09fec52142119e68bde1")]
+    [InlineData("delivery", "162cc7535531a7e5a099ebb9919bd47ad35d972985abf27d2c99b080dd3ae151")]
     [InlineData("node-services", "c8b4d3f5310a2786d07c7f80070bd206b1b2fb122976b0446c36fe3cba4a5e52")]
     [InlineData("python-services", "7b851b9266990711d72309d08a08124f2d77d2643aa56c42e527987d7cdabb64")]
     [InlineData("java-services", "c0f23d9a7e49993c8cec509754c2163b27009e98408aa24752459f345c8b1311")]
-    [InlineData("shared-steps", "0946ae38bfadf86702c5ea31d961cfe19cd5ecbea25e2008427304da28c5f055")]
-    [InlineData("aws-services", "47d5ca215695dd5e6b9b4ff1c7d9fe13fdefc9a30656f725703fdb8c4b4407c7")]
-    [InlineData("gcp-services", "f0c1e365ad267d94d002e599ccc6dc1acb08a470614afd44bafeff27075d0c70")]
-    [InlineData("cloud-azure", "056e4ac9ad53c968187c6d997cb6a517f7fce4091c11e8569fd4881c56d2994e")]
+    [InlineData("shared-steps", "e477bb8158847775e3b1219fd44824f59f6e8ccd9a3fd9164e4f4030b4404e5c")]
+    [InlineData("aws-services", "aad68f03cda924c8bbc0a56caf7cf18a23d57b90b35f2ff1babccf58a06e8252")]
+    [InlineData("gcp-services", "c483e4ae3d36ba418bdcfc91e07029c5105666d141ebb00c446aa3718c0434d7")]
+    [InlineData("cloud-azure", "551ff0cd5325a5be5389b62b365a65a97e33da7cba8ae0269251755da1c90896")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));

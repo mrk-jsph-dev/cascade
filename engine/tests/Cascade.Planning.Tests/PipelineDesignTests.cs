@@ -14,10 +14,10 @@ public sealed class PipelineDesignTests
     private static readonly PlanOptions WithWorkflow = new() { IncludePipeline = true };
 
     [Theory]
-    [InlineData("pipeline-azure", "6a6d7a99bab8cd55cc7f5949b910cb6551451e2438d9575e0c6440b91023e1b4")]
-    [InlineData("pipeline-aws", "b66b9d39a90a196f837cb6cfb30d40802165e2c22355f6532d80dad028bb7b61")]
-    [InlineData("pipeline-gcp", "163f3c71d6e06ce3661180fa3a5250bc1cd28ce3f9d03cb5a6347d3763e99217")]
-    [InlineData("pipeline-only", "3e12f4ea823804ed75219d0a08448d12ed8b0a275aff9e2d19a0063959a21923")]
+    [InlineData("pipeline-azure", "1dafff4baa79fc94343cc53bef046cfeecf4166c4d235ff78489b7563fcbbe04")]
+    [InlineData("pipeline-aws", "070a911c2c78b8f5749f4bd5079d38949a13dd5806ced7de52788ef103ab2480")]
+    [InlineData("pipeline-gcp", "493435be60c34f4cd07eefdb58f5526c320b914c5a96280267f44d887551cfba")]
+    [InlineData("pipeline-only", "1b91229830a4360ef122e0690eea67d65079c065e15367633854a48f637a1b11")]
     public void The_archive_matches_its_golden_hash(string name, string expected) =>
         Assert.Equal(expected, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), WithWorkflow)))));
 
@@ -47,7 +47,7 @@ public sealed class PipelineDesignTests
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("pipeline-only"), WithWorkflow);
 
         Assert.Contains("- Platform: Our own build server (the designer's choice; Confirmed)", File(package, "pipeline.md"), StringComparison.Ordinal);
-        Assert.Equal("The workflow file covers GitHub Actions only. pipeline.md describes your pipeline.", package.Readiness.Artifacts[1].Reason);
+        Assert.Equal("The workflow file covers GitHub Actions only. pipeline.md describes your pipeline.", Assert.Single(package.Readiness.Artifacts).Reason);
         Assert.DoesNotContain(package.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
     }
 

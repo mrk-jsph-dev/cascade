@@ -8,7 +8,7 @@ import { boundsOf, connectorBetween, DEMO_NODE_HEIGHT, DEMO_NODE_WIDTH, fitAroun
 import { EXAMPLE_DOCUMENT, FRAMED_LAYOUT, NARROW_LAYOUT } from '~/landing/exampleDocument'
 import { EDGE_KIND_LABEL } from '~/studio/connectionRules'
 import { labelTransform } from '~/utils/edgeLabel'
-import { NODE_KIND_DESCRIPTION, NODE_KIND_LABEL } from '~/utils/architecturePreview'
+import { KIND_DESCRIPTION, KIND_LABEL } from '~/studio/kindCatalog'
 import { EXAMPLE_LABEL, FLOW_NOTICE, MOVE_NOTICE, OUTLINE_LABEL } from '~/utils/publicCopy'
 
 /**
@@ -53,7 +53,7 @@ const nodeById = new Map(doc.nodes.map(node => [node.id, node]))
 const nameOf = (id: string) => nodeById.get(id)?.name ?? id
 const technologyOf = (node: Node): string | undefined =>
   node.kind === 'database' ? (node.spec.family === 'postgresql' ? 'PostgreSQL' : 'SQL Server') : undefined
-const subtitleOf = (node: Node) => [NODE_KIND_LABEL[node.kind], technologyOf(node)].filter(Boolean).join(' · ')
+const subtitleOf = (node: Node) => [KIND_LABEL[node.kind], technologyOf(node)].filter(Boolean).join(' · ')
 const channelOf = (edge: Edge): string | undefined => {
   const end = edge.kind === 'publish' ? edge.target : edge.kind === 'consume' ? edge.source : undefined
   if (!end) return undefined
@@ -488,7 +488,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           Component type
         </dt>
         <dd class="text-right font-medium text-text">
-          {{ NODE_KIND_LABEL[selectedNode.kind] }}
+          {{ KIND_LABEL[selectedNode.kind] }}
         </dd>
         <dt class="text-text-muted">
           Technology
@@ -506,7 +506,7 @@ const caption = computed(() => ({ left: `${captionBox.value.x}px`, top: `${capti
           {{ connectionCount(selectedNode.id) }}
         </dd>
         <dd class="col-span-2 border-t border-line pt-2 text-text-muted">
-          {{ NODE_KIND_DESCRIPTION[selectedNode.kind] }}.
+          {{ KIND_DESCRIPTION[selectedNode.kind] }}.
         </dd>
       </dl>
       <dl

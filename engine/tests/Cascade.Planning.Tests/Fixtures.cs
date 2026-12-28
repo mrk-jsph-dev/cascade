@@ -16,6 +16,15 @@ internal static class Fixtures
 
     public static CascadeDocument Load(string name) => CascadeDocumentSerializer.Deserialize(Text(name));
 
+    /// <summary>A fixture whose deploy stages each end with a command of the designer's own that deploys.</summary>
+    public static CascadeDocument WithDeployCommand(string name) => Mutate(name, json =>
+    {
+        foreach (JsonNode? stage in json["design"]!["delivery"]!["pipeline"]!["stages"]!.AsArray().Where(s => (string)s!["kind"]! == "deploy"))
+        {
+            stage!["steps"]!.AsArray().Add(new JsonObject { ["id"] = $"{stage["id"]}-own", ["action"] = "run", ["command"] = "./deploy.sh" });
+        }
+    });
+
     /// <summary>Loads a fixture, applies <paramref name="change"/> to its JSON, and parses the result.</summary>
     public static CascadeDocument Mutate(string name, Action<JsonObject> change)
     {

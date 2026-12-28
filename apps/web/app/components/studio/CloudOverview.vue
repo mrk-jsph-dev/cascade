@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import { CLOUDS, useCloudDesign } from '~/composables/useCloudDesign'
 import { DELIVERY_TARGET_LABEL } from '~/studio/deliveryLabels'
+import { plural } from '~/utils/designCounts'
 import EnvironmentsEditor from './EnvironmentsEditor.vue'
 
 /** Shown when nothing is selected on a cloud page: the cloud, its suggestions and the environments. */
@@ -21,6 +22,8 @@ const targetOptions = computed(() => [
   { value: 'unresolved', label: 'Not decided yet' },
   { value: 'delegated', label: 'Leave to the coding agent' },
 ])
+const summary = computed(() => [plural(delivery.value.services.length, 'service'), plural(delivery.value.connections.length, 'connection'), plural(delivery.value.environments.length, 'environment')].join(' · '))
+const environmentNames = computed(() => delivery.value.environments.map(e => e.name).join(', ') || 'None yet')
 function chooseTarget(value: string): void {
   if (value === 'unresolved' || value === 'delegated') leaveOpen(value)
   else if (value !== PROPOSED) chooseCloud(value)
@@ -35,7 +38,13 @@ function chooseTarget(value: string): void {
     @close="emit('close')"
   >
     <div class="grid gap-4">
-      <InspectorSection title="Cloud">
+      <InspectorSection title="Overview">
+        <p
+          class="mb-2 text-sm text-text"
+          data-testid="design-summary"
+        >
+          {{ summary }}
+        </p>
         <SelectField
           label="Main cloud"
           :value="target"
@@ -61,8 +70,9 @@ function chooseTarget(value: string): void {
           <Check aria-hidden="true" /> Confirm {{ DELIVERY_TARGET_LABEL[delivery.target] }}
         </Button>
         <p class="text-xs text-text-muted">
-          {{ delivery.services.length === 1 ? '1 service' : `${delivery.services.length} services` }} · {{ delivery.connections.length === 1 ? '1 connection' : `${delivery.connections.length} connections` }}. Cascade never signs in to a cloud or creates anything there.
+          Cascade never signs in to a cloud or creates anything there.
         </p>
+        <ProjectDescription />
       </InspectorSection>
 
       <InspectorSection
@@ -105,7 +115,11 @@ function chooseTarget(value: string): void {
         </div>
       </InspectorSection>
 
-      <InspectorSection title="Environments">
+      <InspectorSection
+        title="Environments"
+        :summary="environmentNames"
+        :open="delivery.environments.length <= 1"
+      >
         <EnvironmentsEditor empty="No environments yet. Add them to record what differs between, for example, development and production." />
       </InspectorSection>
 

@@ -2,7 +2,7 @@ using Cascade.Planning.Readiness;
 
 namespace Cascade.Planning.Package;
 
-/// <summary>The technical and non-functional plan package for a document.</summary>
+/// <summary>The plan package for a document, or for one of its designs.</summary>
 public sealed record PlanPackage
 {
     /// <summary>Root directory inside the archive; the archive is named after it.</summary>
@@ -10,6 +10,9 @@ public sealed record PlanPackage
 
     /// <summary>Archive file name: <see cref="Root"/> plus <c>.zip</c>.</summary>
     public required string FileName { get; init; }
+
+    /// <summary>The design the plan is about, or null when it covers the whole project.</summary>
+    public DesignArea? Design { get; init; }
 
     /// <summary>Package readiness. When not exportable, <see cref="Files"/> is empty.</summary>
     public required PackageReadiness Readiness { get; init; }

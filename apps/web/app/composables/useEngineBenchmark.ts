@@ -158,7 +158,7 @@ export function useEngineBenchmark() {
       const validation = await validated
       const previewId = requestId++
       const previewed = waitFor<'plan.preview'>((m): m is ResponseOf<'plan.preview'> => m.type === 'plan.preview' && m.requestId === previewId)
-      send({ type: 'plan.preview', requestId: previewId, document, references: { ...NO_REFERENCES } })
+      send({ type: 'plan.preview', requestId: previewId, document, options: { references: { ...NO_REFERENCES } } })
       const preview = await previewed
       measurements.push({ scale, nodes: doc.nodes.length, edges: doc.edges.length, pages: doc.pages.length, validateMs: Math.round(validation.ms), planPreviewMs: Math.round(preview.ms) })
     }

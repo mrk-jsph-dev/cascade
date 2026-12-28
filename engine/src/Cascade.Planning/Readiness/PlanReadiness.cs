@@ -1,3 +1,4 @@
+using Cascade.Planning.Labels;
 using Cascade.Planning.Package;
 
 namespace Cascade.Planning.Readiness;
@@ -10,7 +11,13 @@ namespace Cascade.Planning.Readiness;
 public static class PlanReadiness
 {
     /// <summary>Assesses <paramref name="document"/> using the validator's <paramref name="report"/> for the same document.</summary>
-    public static ReadinessAssessment Assess(CascadeDocument document, ValidationReport report)
+    public static ReadinessAssessment Assess(CascadeDocument document, ValidationReport report) => Assess(document, report, null);
+
+    /// <summary>
+    /// Assesses one design of <paramref name="document"/>, or the whole project when <paramref name="area"/> is null.
+    /// Decisions and errors of the other designs do not count.
+    /// </summary>
+    public static ReadinessAssessment Assess(CascadeDocument document, ValidationReport report, DesignArea? area)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(report);
@@ -37,58 +44,81 @@ public static class PlanReadiness
         }
 
         Design design = document.Design;
-        Visit(design.System.StyleDecision, "style", null);
-
-        int drafts = 0;
-        foreach (Edge edge in document.Edges)
-        {
-            if (edge is DraftEdge)
-            {
-                drafts++;
-                open.Add(new OpenItem { Key = $"edge:{edge.Id}", State = OpenItemState.Draft, Target = new OpenItemTarget { EdgeId = edge.Id } });
-            }
-        }
-
-        foreach (ApplicationDesign app in design.Applications)
-        {
-            OpenItemTarget? target = app.NodeIds.Count == 1 ? new OpenItemTarget { NodeId = app.NodeIds[0] } : null;
-            Visit(app.OrganizationDecision, $"app:{app.Id}", target);
-        }
-
-        foreach (TechnologySelection item in design.Technologies)
-        {
-            Visit(item.Decision, $"technology:{item.Id}", TargetOf(item.Scope));
-        }
-
-        foreach (PatternSelection item in design.Patterns)
-        {
-            Visit(item.Decision, $"pattern:{item.Id}", TargetOf(item.Scope));
-        }
-
-        foreach (QualityRequirement item in design.QualityRequirements)
-        {
-            Visit(item.Decision, $"quality:{item.Id}", TargetOf(item.Scope));
-        }
-
         Delivery delivery = design.Delivery;
-        if (DeliveryInUse(delivery))
+        IReadOnlyList<DesignArea> areas = area is { } one ? [one] : DesignAreas.Of(document);
+        int drafts = areas.Contains(DesignArea.Architecture) ? VisitArchitecture() : 0;
+        bool whole = area is null && DeliveryInUse(delivery);
+        if (whole || area == DesignArea.Cloud)
         {
-            Visit(delivery.TargetDecision, "delivery:target", null);
+            // A pipeline on its own has no cloud to decide on.
+            if (areas.Contains(DesignArea.Cloud) || areas.Contains(DesignArea.Architecture))
+            {
+                Visit(delivery.TargetDecision, "delivery:target", null);
+            }
+
             foreach (CloudService service in delivery.Services)
             {
-                Visit(service.Decision, $"hosting:{service.Id}", service.NodeIds is [var only] ? new OpenItemTarget { NodeId = only } : new OpenItemTarget { ServiceId = service.Id });
+                Visit(service.Decision, $"hosting:{service.Id}", area is null && service.NodeIds is [var only] ? new OpenItemTarget { NodeId = only } : new OpenItemTarget { ServiceId = service.Id });
             }
+        }
 
+        // Likewise, a cloud on its own has no pipeline to decide on.
+        if ((whole && (areas.Contains(DesignArea.Pipeline) || areas.Contains(DesignArea.Architecture))) || area == DesignArea.Pipeline)
+        {
             Visit(delivery.Pipeline.PlatformDecision, "delivery:pipeline", null);
         }
 
-        int contradictions = report.Issues.Count(i => i.Severity == IssueSeverity.Error && i.Scope == RuleScope.Model);
+        int contradictions = report.Issues.Count(i => i.Severity == IssueSeverity.Error && i.Scope == RuleScope.Model && (area is null || i.Area == area));
+        bool started = area switch
+        {
+            DesignArea.Architecture => document.Nodes.Count > 0,
+            DesignArea.Cloud => delivery.Services.Count > 0,
+            DesignArea.Pipeline => delivery.Pipeline.Stages.Count > 0,
+            _ => document.Nodes.Count > 0 || delivery.Services.Count > 0 || delivery.Pipeline.Stages.Count > 0,
+        };
         ReadinessLevel level = contradictions > 0
             ? ReadinessLevel.Contradiction
-            : (document.Nodes.Count == 0 && delivery.Services.Count == 0) || drafts > 0
+            : !started || drafts > 0
                 ? ReadinessLevel.ConceptualDraft
                 : open.Count > 0 ? ReadinessLevel.Configured : ReadinessLevel.PlanningReady;
         return new ReadinessAssessment { Level = level, Delegated = delegated, Contradictions = contradictions, Open = open };
+
+        int VisitArchitecture()
+        {
+            Visit(design.System.StyleDecision, "style", null);
+            int drafts = 0;
+            foreach (Edge edge in document.Edges)
+            {
+                if (edge is DraftEdge)
+                {
+                    drafts++;
+                    open.Add(new OpenItem { Key = $"edge:{edge.Id}", State = OpenItemState.Draft, Target = new OpenItemTarget { EdgeId = edge.Id } });
+                }
+            }
+
+            foreach (ApplicationDesign app in design.Applications)
+            {
+                OpenItemTarget? target = app.NodeIds.Count == 1 ? new OpenItemTarget { NodeId = app.NodeIds[0] } : null;
+                Visit(app.OrganizationDecision, $"app:{app.Id}", target);
+            }
+
+            foreach (TechnologySelection item in design.Technologies)
+            {
+                Visit(item.Decision, $"technology:{item.Id}", TargetOf(item.Scope));
+            }
+
+            foreach (PatternSelection item in design.Patterns)
+            {
+                Visit(item.Decision, $"pattern:{item.Id}", TargetOf(item.Scope));
+            }
+
+            foreach (QualityRequirement item in design.QualityRequirements)
+            {
+                Visit(item.Decision, $"quality:{item.Id}", TargetOf(item.Scope));
+            }
+
+            return drafts;
+        }
     }
 
     /// <summary>
@@ -110,14 +140,20 @@ public static class PlanReadiness
     public static PackageReadiness Package(CascadeDocument document, ValidationReport report, PlanOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ReadinessAssessment design = Assess(document, report);
-        bool exportable = design.Level != ReadinessLevel.Contradiction;
+        DesignArea? area = PlanScope.Resolve(document, options.Design);
+        ReadinessAssessment design = Assess(document, report, area);
+        bool held = area is not { } one || DesignAreas.Of(document).Contains(one);
+        bool exportable = held && design.Level != ReadinessLevel.Contradiction;
+        string? name = area is { } planned ? PlanLabels.Area(planned) : null;
         return new PackageReadiness
         {
             Design = design,
             Exportable = exportable,
-            BlockedReason = exportable ? null : "The design has blocking errors. Fix them in Design review before generating a plan.",
-            Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default, exportable),
+            BlockedReason = exportable ? null
+                : !held ? $"This project has no {name!.ToLowerInvariant()} design."
+                : name is null ? "The design has blocking errors. Fix them in the review before generating a plan."
+                : $"The {name.ToLowerInvariant()} design has blocking errors. Fix them in {name} review before generating a plan.",
+            Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default, area, exportable),
         };
     }
 

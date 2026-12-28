@@ -34,7 +34,7 @@ public sealed class GcpTargetTests
 
         Assert.Contains("- Target: Google Cloud (Confirmed)", text, StringComparison.Ordinal);
         Assert.Contains("| Message Broker | Pub/Sub | Confirmed |", text, StringComparison.Ordinal);
-        Assert.Contains("- **Cloud Run worker pool**: For background work that pulls its messages; it has no public endpoint.", text, StringComparison.Ordinal);
+        Assert.Contains("- **Cloud Run worker pool**: For background work that pulls its messages; it has no load-balanced endpoint or URL.", text, StringComparison.Ordinal);
         Assert.Contains("No Google Cloud service was matched to these: Mobile App.", text, StringComparison.Ordinal);
         Assert.DoesNotContain("do not match the target", text, StringComparison.Ordinal);
         string[] services = [.. text.Split('\n').Where(l => l.StartsWith("- **", StringComparison.Ordinal))];
@@ -42,7 +42,7 @@ public sealed class GcpTargetTests
         Assert.All(services, l =>
         {
             Assert.Matches(@"\[Source\]\(https://(docs\.cloud|firebase)\.google\.com/", l);
-            Assert.EndsWith("checked 2026-12-25.", l, StringComparison.Ordinal);
+            Assert.Matches(@"checked 2026-12-2[58]\.$", l);
         });
     }
 
@@ -59,7 +59,7 @@ public sealed class GcpTargetTests
     [Fact]
     public void Only_the_workflow_is_offered_and_it_signs_in_without_a_key()
     {
-        PlanPackage package = PlanPackageBuilder.Build(Fixtures.Load("gcp-services"), Both);
+        PlanPackage package = PlanPackageBuilder.Build(Fixtures.WithDeployCommand("gcp-services"), Both);
 
         Assert.Equal(ArtifactStatus.Unsupported, package.Readiness.Artifacts[0].Status);
         Assert.Equal("The infrastructure template covers Azure only. deployment.md describes your Google Cloud design.", package.Readiness.Artifacts[0].Reason);

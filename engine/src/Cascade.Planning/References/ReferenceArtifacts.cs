@@ -1,6 +1,7 @@
 using Cascade.Planning.Labels;
 using Cascade.Planning.Package;
 using Cascade.Planning.Readiness;
+using Cascade.Validation.Rules;
 
 namespace Cascade.Planning.References;
 
@@ -60,15 +61,30 @@ internal sealed class ReferenceArtifacts
     /// <summary>
     /// The readiness row of each artifact under <paramref name="options"/>. A reason names a plan
     /// document only when <paramref name="exportable"/>, because a blocked design has no plan documents.
+    /// A plan of one design (<paramref name="area"/>) offers only the files that belong to it.
     /// </summary>
-    public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options, bool exportable = true) =>
+    public IReadOnlyList<ReferenceArtifact> Rows(PlanOptions options, DesignArea? area = null, bool exportable = true) =>
+        [.. AllRows(options, area, exportable).Where(r => BelongsTo(r.Id, area))];
+
+    private static bool BelongsTo(string id, DesignArea? area) => area switch
+    {
+        null => true,
+        DesignArea.Cloud => id is InfrastructureId or TerraformId,
+        DesignArea.Pipeline => id == PipelineId,
+        _ => false,
+    };
+
+    private ReferenceArtifact[] AllRows(PlanOptions options, DesignArea? area, bool exportable) =>
     [
         new()
         {
             Id = InfrastructureId,
             Label = InfrastructureLabel,
             Status = InfrastructureStatus,
-            Reason = exportable || !InfrastructureReason.StartsWith(AzureOnly, StringComparison.Ordinal) ? InfrastructureReason : AzureOnly,
+            Reason = !InfrastructureReason.StartsWith(AzureOnly, StringComparison.Ordinal) ? InfrastructureReason
+                : !exportable ? AzureOnly
+                : area == DesignArea.Cloud ? InfrastructureReason.Replace(PlanDocuments.Deployment, PlanDocuments.CloudDocument, StringComparison.Ordinal)
+                : InfrastructureReason,
             Included = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus),
         },
         new()
@@ -92,9 +108,10 @@ internal sealed class ReferenceArtifacts
     /// <summary>The reference files the package carries under <paramref name="options"/>, in reading order.</summary>
     public IReadOnlyList<PlanFile> Files(PlanOptions options)
     {
-        bool infrastructure = options.IncludeInfrastructure && IsAvailable(InfrastructureStatus);
-        bool pipeline = options.IncludePipeline && IsAvailable(PipelineStatus);
-        TerraformFiles? terraform = options.IncludeTerraform && IsAvailable(Terraform.Status)
+        DesignArea? area = PlanScope.Resolve(_document, options.Design);
+        bool infrastructure = options.IncludeInfrastructure && BelongsTo(InfrastructureId, area) && IsAvailable(InfrastructureStatus);
+        bool pipeline = options.IncludePipeline && BelongsTo(PipelineId, area) && IsAvailable(PipelineStatus);
+        TerraformFiles? terraform = options.IncludeTerraform && BelongsTo(TerraformId, area) && IsAvailable(Terraform.Status)
             ? TerraformWriter.For(_delivery.Target!.Value, _document, Terraform.Components, Terraform.LeftOut).Write()
             : null;
         if (!infrastructure && !pipeline && terraform is null)
@@ -227,7 +244,9 @@ internal sealed class ReferenceArtifacts
         }
 
         return hosted.Count == 0
-            ? Needs("Choose hosting for at least one component.")
+            ? _document.Nodes.Count == 0
+                ? ("The Bicep reference covers services that run a part of a system. This design names no such parts.", ArtifactStatus.Unsupported, [])
+                : Needs("Choose hosting for at least one component.")
             : (Available, ArtifactStatus.NeedsExternalValidation, hosted);
     }
 
@@ -314,7 +333,16 @@ internal sealed class ReferenceArtifacts
             }
         }
 
-        return ContainerProblem(pipeline) is { } problem ? Needs(problem) : (Available, ArtifactStatus.NeedsExternalValidation);
+        if (ContainerProblem(pipeline) is { } problem)
+        {
+            return Needs(problem);
+        }
+
+        // Such a job would succeed without deploying anything.
+        string[] noDeployment = [.. pipeline.Stages.Where(s => s.Kind == PipelineStageKind.Deploy && !PipelineFlow.Deploys(s)).Select(s => s.Name)];
+        return noDeployment.Length > 0
+            ? Needs($"Add a step that deploys to {Names(noDeployment)}.")
+            : (Available, ArtifactStatus.NeedsExternalValidation);
     }
 
     // A job starts on a clean machine and an image lives where it was built, so the steps that use one

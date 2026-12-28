@@ -244,21 +244,30 @@ export function currentIssues(report: { readonly issues: readonly ValidationIssu
   return validatedDoc === doc ? report?.issues ?? [] : []
 }
 
-/** Issue counts per node id and per edge id. */
-export function summarizeIssues(issues: readonly ValidationIssue[]): { nodes: Map<string, IssueSummary>, edges: Map<string, IssueSummary> } {
-  const nodes = new Map<string, IssueSummary>()
-  const edges = new Map<string, IssueSummary>()
-  const add = (map: Map<string, IssueSummary>, id: string, issue: ValidationIssue) => {
+export interface IssueCounts {
+  nodes: Map<string, IssueSummary>
+  edges: Map<string, IssueSummary>
+  services: Map<string, IssueSummary>
+  stages: Map<string, IssueSummary>
+}
+
+/** Issue counts per component, connection, cloud service and pipeline stage, by id. */
+export function summarizeIssues(issues: readonly ValidationIssue[]): IssueCounts {
+  const counts: IssueCounts = { nodes: new Map(), edges: new Map(), services: new Map(), stages: new Map() }
+  const add = (map: Map<string, IssueSummary>, id: string | undefined, issue: ValidationIssue) => {
+    if (id === undefined) return
     const entry = map.get(id) ?? { errors: 0, warnings: 0 }
     if (issue.severity === 'error') entry.errors++
     else if (issue.severity === 'warning') entry.warnings++
     map.set(id, entry)
   }
   for (const issue of issues) {
-    if (issue.target.nodeId) add(nodes, issue.target.nodeId, issue)
-    if (issue.target.edgeId) add(edges, issue.target.edgeId, issue)
+    add(counts.nodes, issue.target.nodeId, issue)
+    add(counts.edges, issue.target.edgeId, issue)
+    add(counts.services, issue.target.serviceId, issue)
+    add(counts.stages, issue.target.stageId, issue)
   }
-  return { nodes, edges }
+  return counts
 }
 
 export function nodeStatus(summary: IssueSummary | undefined, validated: boolean): ArchNodeData['status'] {

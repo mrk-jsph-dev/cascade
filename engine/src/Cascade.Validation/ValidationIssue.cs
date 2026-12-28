@@ -12,6 +12,9 @@ public sealed record ValidationIssue
     /// <summary>Scope of the rule that produced the issue.</summary>
     public required RuleScope Scope { get; init; }
 
+    /// <summary>The design the issue belongs to.</summary>
+    public required DesignArea Area { get; init; }
+
     /// <summary>Location in the document.</summary>
     public required IssueTarget Target { get; init; }
 
