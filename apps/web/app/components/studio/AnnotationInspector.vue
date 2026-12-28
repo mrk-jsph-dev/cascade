@@ -5,9 +5,11 @@ import { computed, useId } from 'vue'
 import { Label } from '~/components/ui/label'
 import { useCommittedText } from '~/composables/useCommittedText'
 import { Button } from '~/components/ui/button'
+import { useCatalog } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { annotationColor } from '~/studio/colors'
 import { targetBox } from '~/studio/arrowRouting'
+import { serviceName } from '~/studio/cloudServices'
 import { addAnnotation, deleteAnnotations, setAnnotationColor, setAnnotationText, setArrowEnd, setNoteInPlan, setNoteLink, type ArrowSide } from '~/studio/pageCommands'
 import { annotationLabel } from '~/studio/projection'
 
@@ -20,6 +22,7 @@ const props = defineProps<{ annotation: Annotation }>()
 const emit = defineEmits<{ close: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
+const { catalog } = useCatalog()
 const disabled = computed(() => !studio.editable.value)
 const pageId = computed(() => studio.pageId.value!)
 const isNote = computed(() => props.annotation.shape === 'note')
@@ -30,16 +33,16 @@ const linkOptions = computed(() => [
   ...doc.value.pages.filter(p => p.id !== pageId.value).map(p => ({ value: p.id, label: p.name })),
 ])
 
-// Arrows attach to components and box shapes on the page. These fields are the keyboard and
+// Arrows attach to the cards and box shapes on the page. These fields are the keyboard and
 // screen-reader way to attach, detach and connect, besides dragging on the canvas.
 const NOT_ATTACHED = '__none__'
 const encode = (end: ArrowEnd | undefined) => (end ? `${end.kind}:${end.id}` : NOT_ATTACHED)
 function decode(value: string): ArrowEnd | undefined {
   if (value === NOT_ATTACHED) return undefined
   const [kind, ...rest] = value.split(':')
-  return { kind: kind === 'component' ? 'component' : 'shape', id: rest.join(':') }
+  return { kind: kind as ArrowEnd['kind'], id: rest.join(':') }
 }
-/** Every component and box shape on the page except this annotation, by name. */
+/** Every card and box shape on the page except this annotation, by name. */
 const targets = computed(() => {
   const page = studio.page.value
   if (!page) return []
@@ -47,12 +50,20 @@ const targets = computed(() => {
     const node = doc.value.nodes.find(n => n.id === p.nodeId)
     return node ? [{ value: `component:${node.id}`, label: `Component: ${node.name}` }] : []
   })
+  const services = (page.layout.services ?? []).flatMap((p) => {
+    const service = doc.value.design.delivery.services.find(s => s.id === p.serviceId)
+    return service ? [{ value: `service:${service.id}`, label: `Cloud service: ${serviceName(doc.value, service, catalog.value)}` }] : []
+  })
+  const stages = (page.layout.stages ?? []).flatMap((p) => {
+    const stage = doc.value.design.delivery.pipeline.stages.find(s => s.id === p.stageId)
+    return stage ? [{ value: `stage:${stage.id}`, label: `Stage: ${stage.name}` }] : []
+  })
   const shapes = page.annotations
     .filter(a => a.shape !== 'arrow' && a.id !== props.annotation.id)
     .map(a => ({ value: `shape:${a.id}`, label: annotationLabel(a) }))
   // Shapes without text share a label ("Rectangle"); later ones are numbered so each is distinct.
   const seen = new Map<string, number>()
-  return [...components, ...shapes].map((option) => {
+  return [...components, ...services, ...stages, ...shapes].map((option) => {
     const count = (seen.get(option.label) ?? 0) + 1
     seen.set(option.label, count)
     return count === 1 ? option : { ...option, label: `${option.label} (${count})` }
@@ -65,7 +76,7 @@ function attach(side: ArrowSide, value: string): void {
 }
 
 const CONNECT_PROMPT = '__choose__'
-const connectOptions = computed(() => [{ value: CONNECT_PROMPT, label: 'Choose a component or shape' }, ...targets.value])
+const connectOptions = computed(() => [{ value: CONNECT_PROMPT, label: 'Choose a card or shape' }, ...targets.value])
 /** Draws a new arrow from this shape to the chosen target, attached at both ends, as one step. */
 function connectTo(value: string): void {
   const page = studio.page.value
@@ -134,7 +145,7 @@ function remove(): void {
           :value="encode(annotation.start)"
           :options="endOptions"
           :disabled="disabled"
-          help="An attached end stays on its component or shape as it moves."
+          help="An attached end stays on its card or shape as it moves."
           @commit="v => attach('start', v)"
         />
         <SelectField

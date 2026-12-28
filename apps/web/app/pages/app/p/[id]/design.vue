@@ -3,7 +3,7 @@ import { CANVAS_WIDE_QUERY } from '~/utils/canvasLayout'
 import { useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Percent, Play, Redo2, Scan, Settings, Settings2, Undo2, ZoomIn, ZoomOut } from '@lucide/vue'
 import { exportFileName, serializeDocument } from '@cascade/model'
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { toast } from 'vue-sonner'
 import CanvasPointerNote from '~/components/studio/CanvasPointerNote.vue'
@@ -12,18 +12,20 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
   DropdownMenuShortcut, DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
-import { EMPTY_SELECTION, provideStudio, useStudio } from '~/composables/useStudio'
+import { useCardPages, type CardPageKind } from '~/composables/useCardPages'
+import { EMPTY_SELECTION, provideStudio, useStudio, type StartPage } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { openShortcutSheet } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
-import { componentAdapter, type CanvasAdapter } from '~/studio/canvasAdapter'
+import { componentAdapter } from '~/studio/canvasAdapter'
 import { deleteElements, groupNodes, nextFreePosition, updateDocumentInfo } from '~/studio/commands'
 import { addPage, type DrawTool } from '~/studio/pageCommands'
-import { findEdge, findNode, layoutOf, pagesShowing } from '~/studio/documentEdits'
+import { findEdge, findNode, pagesShowing } from '~/studio/documentEdits'
 import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
 import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
 import { currentIssues, GROUP_NODE_PREFIX, type CanvasAnnotations } from '~/studio/projection'
 import { assessReadiness } from '~/studio/readiness'
+import { prunedSelection } from '~/studio/selectionState'
 import type { SelectionAction } from '~/studio/actionBar'
 import { downloadBlob, downloadBytes, downloadText } from '~/utils/download'
 import { useEngineClient } from '~/engine/engineClient'
@@ -31,8 +33,6 @@ import { useEngineClient } from '~/engine/engineClient'
 // Dialogs load on first use, which keeps their code out of the route's initial JavaScript.
 const ConnectDialog = lazyDialog('The connection list', () => import('~/components/studio/ConnectDialog.vue'))
 const ConnectionPopover = lazyDialog('The connection editor', () => import('~/components/studio/ConnectionPopover.vue'))
-const PipelineDialog = lazyDialog('Pipeline', () => import('~/components/studio/PipelineDialog.vue'))
-const CloudSearchPopover = lazyDialog('Service search', () => import('~/components/studio/CloudSearchPopover.vue'))
 const PlanExportDialog = lazyDialog('Generate plan', () => import('~/components/studio/PlanExportDialog.vue'))
 const ShareDialog = lazyDialog('Share link', () => import('~/components/studio/ShareDialog.vue'))
 const VersionHistoryDialog = lazyDialog('Version history', () => import('~/components/studio/VersionHistoryDialog.vue'))
@@ -43,7 +43,9 @@ const router = useRouter()
 const projectId = String(route.params.id)
 const versions = useVersions()
 const sketch = route.query.sketch === '1' && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(projectId)
-const studio = useStudio(projectId, { sketch, startPage: route.query.start === 'cloud' ? 'cloud' : 'architecture', compactEditing: true, hasOtherCopy: () => !unsavedSinceExport() })
+const START_PAGES: readonly unknown[] = ['cloud', 'pipeline'] satisfies StartPage[]
+const startPage = START_PAGES.includes(route.query.start) ? route.query.start as StartPage : 'architecture'
+const studio = useStudio(projectId, { sketch, startPage, compactEditing: true, hasOtherCopy: () => !unsavedSinceExport() })
 provideStudio(studio)
 const { state, store, document: doc, selection, editable } = studio
 const tier = useLayoutTier()
@@ -123,50 +125,34 @@ const drawTool = ref<DrawTool | null>(null)
 const planningPage = computed(() => studio.page.value?.kind === 'planning')
 const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
 /**
- * A cloud page's cards are cloud services. The code for them loads with the first cloud page, so it
- * stays out of the route's initial JavaScript; a failed download can be tried again.
+ * A cloud page's cards are cloud services and a pipeline page's are stages. `cardPage` says how
+ * such a page is shown, and `cardCode` is its code, which loads with the first page of its kind.
  */
-const cloudPage = computed(() => studio.page.value?.kind === 'cloud')
 const { catalog } = useCatalog()
-const cloudCode = shallowRef<{ adapter: CanvasAdapter, commands: typeof import('~/studio/cloudCommands') }>()
-const cloudFailed = ref(false)
-async function loadCloud(): Promise<void> {
-  cloudFailed.value = false
-  try {
-    const [{ createCloudAdapter }, commands] = await Promise.all([import('~/studio/cloudAdapter'), import('~/studio/cloudCommands')])
-    cloudCode.value = { adapter: createCloudAdapter(() => catalog.value), commands }
-  }
-  catch (error) {
-    console.error('The cloud design did not load:', error)
-    cloudFailed.value = true
-  }
-}
-watch(cloudPage, (shown) => {
-  if (shown && !cloudCode.value) void loadCloud()
-}, { immediate: true })
-/** The cloud code while a cloud page is shown. */
-const cloud = computed(() => (cloudPage.value ? cloudCode.value : undefined))
-const canvasAdapter = computed(() => cloud.value?.adapter ?? componentAdapter)
-const CLOUD_KEY_REASON = 'This is a cloud page. Press / to add a service.'
+const { cardPage, cardCode, cardFailed, loadCardPage, pageName } = useCardPages(computed(() => studio.page.value?.kind), catalog)
+const canvasAdapter = computed(() => cardCode.value?.adapter ?? componentAdapter)
+const cardsLoading = computed(() => (cardPage.value && !cardCode.value ? `The ${cardPage.value.title} is loading.` : undefined))
 
-/** Opens the cloud design: its first page, or a new one with the services the design already has. */
-function openCloudDesign(): void {
-  const existing = doc.value?.pages.find(p => p.kind === 'cloud')
+/** Opens the cloud design or the pipeline: its first page, or a new one with what the design already has. */
+function openPageOf(kind: CardPageKind): void {
+  const existing = doc.value?.pages.find(p => p.kind === kind)
   if (existing) {
     studio.showPage(existing.id)
     announce(`Showing page ${existing.name}.`)
     return
   }
-  const { command, pageId } = addPage('cloud')
+  const { command, pageId } = addPage(kind)
   if (!studio.execute(command)) return
   studio.showPage(pageId)
-  announce('Added a cloud page.')
+  announce(`Added a ${pageName(kind)}.`)
 }
-const cloudReason = computed(() => {
+function openReason(kind: CardPageKind): string | undefined {
   if (!doc.value) return 'Available once the project is open.'
-  if (doc.value.pages.some(p => p.kind === 'cloud') || editable.value) return undefined
-  return 'This project has no cloud page yet, and editing is unavailable here.'
-})
+  if (doc.value.pages.some(p => p.kind === kind) || editable.value) return undefined
+  return `This project has no ${pageName(kind)} yet, and editing is unavailable here.`
+}
+const cloudReason = computed(() => openReason('cloud'))
+const pipelineReason = computed(() => openReason('pipeline'))
 
 // The canvas tools are exclusive: Select, Pan or Connect mode.
 watch(panMode, (on) => {
@@ -399,10 +385,10 @@ const sidebarTabs = computed(() => [
   { id: 'inspector' as const, label: 'Details' },
   ...(studio.draft.value ? [] : [{ id: 'validation' as const, label: issueCount.value ? `Review (${issueCount.value})` : 'Review' }]),
   // Quality requirements belong to components.
-  ...(cloudPage.value ? [] : [{ id: 'quality' as const, label: 'Quality' }]),
+  ...(cardPage.value ? [] : [{ id: 'quality' as const, label: 'Quality' }]),
 ])
 
-watch(cloudPage, (shown) => {
+watch(cardPage, (shown) => {
   if (!shown) return
   overlay.value = undefined
   if (rightPanel.value === 'quality') openPanel('inspector')
@@ -489,13 +475,13 @@ watch(() => studio.connectFrom.value ?? studio.reconnectEnd.value, (request) => 
 const connectionEditorMounted = ref(false)
 watch(studio.connectionEditor, (request) => {
   if (!request) return
-  if (cloudPage.value) {
-    // A connection between services has only a label, which its details already show.
+  if (cardPage.value) {
+    // A connection between these cards has little to edit, and its details already show it.
     studio.connectionEditor.value = null
     openers.inspector = request.anchor
     openerNodeId = undefined
     openPanel('inspector')
-    void focusInDetails('[data-connection-label] input')
+    void focusInDetails(cardPage.value.connectionField)
   }
   else connectionEditorMounted.value = true
 })
@@ -535,28 +521,15 @@ function restorePlanFocus(): void {
   planOpener = null
 }
 
-// Pipeline opens from the project menu. The menu returns focus to its button as
-// it closes, which is where focus goes back when the dialog closes. Opened from the plan export,
-// it returns focus to the button that opened that. Lazy and kept mounted, like the plan export.
-const pipelineOpen = ref(false)
-const pipelineMounted = ref(false)
-function openPipeline(): void {
-  pipelineMounted.value = true
-  pipelineOpen.value = true
-}
-/** Leaving for the cloud design moves the user to the canvas rather than back to the opener. */
+/** Leaving the plan for a page moves the user to the canvas rather than back to the opener. */
 function focusCanvas(): void {
   planOpener = null
   void nextTick(() => globalThis.document.getElementById('main')?.focus())
 }
-let cloudAfterPipeline = false
-function restorePipelineFocus(): void {
-  if (cloudAfterPipeline) {
-    cloudAfterPipeline = false
-    focusCanvas()
-  }
-  else if (planOpener) restorePlanFocus()
-  else restoreMenuFocus()
+/** The button that opened the page goes with the panel it was in, so its new content takes the focus. */
+function openFromDetails(kind: CardPageKind): void {
+  openPageOf(kind)
+  void focusPanel('inspector')
 }
 function restoreMenuFocus(): void {
   globalThis.document.querySelector<HTMLElement>('[data-testid="project-menu"]')?.focus()
@@ -593,10 +566,10 @@ const annotations = computed<CanvasAnnotations | undefined>(() => {
   const nodes = new Map<string, OverlayChip[]>()
   const edges = new Map<string, OverlayChip[]>()
   for (const item of readiness.value.open) {
-    // On a cloud page the cards are services, and only their own decisions show on them.
-    if (cloudPage.value) {
-      const [kind, serviceId] = item.key.split(':')
-      if (kind === 'hosting' && serviceId) nodes.set(serviceId, [{ key: item.key, label: item.state === 'unconfirmed' ? 'Not confirmed' : 'Undecided', tone: 'open' }])
+    // On a page with cards of its own, only their own decisions show on them.
+    if (cardPage.value) {
+      const cardId = cardPage.value.decisionCard(item.key)
+      if (cardId) nodes.set(cardId, [{ key: item.key, label: item.state === 'unconfirmed' ? 'Not confirmed' : 'Undecided', tone: 'open' }])
       continue
     }
     const id = item.target?.nodeId ?? item.target?.edgeId
@@ -627,8 +600,6 @@ const canvasHint = computed(() => {
   return ''
 })
 
-const CLOUD_LOADING = 'The cloud design is loading.'
-
 /** The build rail's state, shared by its two placements (left rail, or the phone's row). */
 const railProps = computed(() => ({
   panMode: panMode.value,
@@ -638,8 +609,8 @@ const railProps = computed(() => ({
   compact: !canvasWide.value,
   canvasReason: view.value === 'outline' ? 'Available on the canvas.' : undefined,
   drawTool: drawTool.value,
-  componentReason: planningPage.value ? PLANNING_REASON : cloudPage.value && !cloud.value ? CLOUD_LOADING : undefined,
-  cloud: cloudPage.value,
+  componentReason: planningPage.value ? PLANNING_REASON : cardsLoading.value,
+  cardPage: cardPage.value,
 }))
 
 /** The tool island's canvas tools: exclusive, and choosing one cancels a placement in progress. */
@@ -654,7 +625,7 @@ function chooseTool(tool: 'select' | 'pan' | 'connect'): void {
 async function openDetails(event?: MouseEvent): Promise<void> {
   const button = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   openers.inspector = button
-  openerNodeId = button ? undefined : selectedNode.value?.id ?? selectedService.value?.id
+  openerNodeId = button ? undefined : selectedNode.value?.id ?? selectedCard.value?.id
   openPanel('inspector')
   if (docked.value) await focusPanel('inspector')
 }
@@ -691,7 +662,7 @@ watch(styleBar, async (bar) => {
   await nextTick()
   focusStyleBarOnMount = !focusStyleBar()
 })
-const selectionPanelOpen = computed(() => view.value === 'studio' && (!!selectedNode.value || !!selectedService.value) && editable.value && !componentsOpen.value
+const selectionPanelOpen = computed(() => view.value === 'studio' && (!!selectedNode.value || !!selectedCard.value) && editable.value && !componentsOpen.value
   && selectionPanelShown.value && (canvasWide.value || !styleOnPhone.value))
 
 /** A drawing tool from the island or its key; choosing the chosen one again goes back to Select. */
@@ -781,14 +752,26 @@ function redo(): void {
   if (studio.travel('redo') && label) announce(`Redid ${label}.`)
 }
 
-/** Shows a service the design already has on this page, from the library or the Add list. */
+/** Shows a card the design already has on this page, from the library or the Add list. */
 function placeExisting(id: string): void {
   const page = studio.page.value
-  if (!cloud.value || !doc.value || !page) return
-  const { command, message } = cloud.value.adapter.show(id, nextFreePosition(doc.value, undefined, undefined, page.id), page)
+  if (!cardCode.value || !doc.value || !page) return
+  const { command, message } = cardCode.value.adapter.show(id, nextFreePosition(doc.value, undefined, undefined, page.id), page)
   if (!studio.execute(command)) return
-  studio.focus({ serviceId: id })
+  studio.focus(cardCode.value.target(id))
   announce(`Added to this page. ${message}`)
+}
+
+/**
+ * Adds a palette value to the one selected card, when that card takes such values. The card stays
+ * selected, so several can be added in a row. False when the value makes a card of its own.
+ */
+function addToSelected(value: string): 'added' | 'refused' | false {
+  const into = selectedCard.value && doc.value ? canvasAdapter.value.addTo?.(value, selectedCard.value.id, doc.value) : undefined
+  if (!into) return false
+  if (!studio.execute(into.command)) return 'refused'
+  announce(into.message)
+  return 'added'
 }
 
 function addFromPalette(kind: string): void {
@@ -798,11 +781,15 @@ function addFromPalette(kind: string): void {
     announce(PLANNING_REASON)
     return
   }
-  if (cloudPage.value && !cloud.value) {
-    announce(CLOUD_LOADING)
+  if (cardsLoading.value) {
+    announce(cardsLoading.value)
     return
   }
-  if (view.value === 'studio' && canvas.value) {
+  const into = addToSelected(kind)
+  if (into) {
+    added = into === 'added'
+  }
+  else if (view.value === 'studio' && canvas.value) {
     added = canvas.value.add(kind)
   }
   else if (doc.value && studio.page.value) {
@@ -866,8 +853,8 @@ async function exportAllPageImages(): Promise<void> {
 }
 
 function deleteSelection(): void {
-  if (cloud.value) {
-    deleteServices()
+  if (cardCode.value) {
+    deleteCards()
     return
   }
   const { nodeIds, edgeIds, annotationIds = [] } = selection.value
@@ -882,19 +869,20 @@ function deleteSelection(): void {
   commitDelete({ nodeIds, edgeIds, annotationIds })
 }
 
-/** Services are deleted everywhere, so one that another cloud page shows too asks first. */
-function deleteServices(confirmed = false): void {
-  const { serviceIds = [], connectionIds = [], annotationIds = [] } = selection.value
+/** Cards are deleted everywhere, so one that another page shows too asks first. */
+function deleteCards(confirmed = false): void {
+  const { adapter, remove } = cardCode.value!
+  const { cards, edges } = adapter.selected(selection.value)
   const page = studio.pageId.value
-  if (serviceIds.length + connectionIds.length + annotationIds.length === 0 || !cloud.value || !doc.value || !page) return
-  const elsewhere = serviceIds.filter(id => doc.value!.pages.some(p => p.id !== page && p.layout.services?.some(s => s.serviceId === id))).length
+  if (cards.length + edges.length + (selection.value.annotationIds?.length ?? 0) === 0 || !doc.value || !page) return
+  const elsewhere = cards.filter(id => doc.value!.pages.some(p => p.id !== page && adapter.placed(p).some(c => c.id === id))).length
   if (elsewhere > 0 && !confirmed) {
     deleteChoiceMounted.value = true
-    deleteChoice.value = { nodeIds: serviceIds, edgeIds: [], annotationIds: [], elsewhere }
+    deleteChoice.value = { nodeIds: cards, edgeIds: [], annotationIds: [], elsewhere }
     deleteChoiceOpen.value = true
     return
   }
-  if (studio.execute(cloud.value.commands.deleteFromCloud({ serviceIds, connectionIds, annotationIds }, page))) {
+  if (studio.execute(remove(selection.value, page))) {
     studio.select(EMPTY_SELECTION)
     announce('Deleted.')
   }
@@ -919,14 +907,14 @@ const deleteChoiceText = computed(() => {
 })
 
 function confirmDeleteFromProject(): void {
-  if (cloud.value) deleteServices(true)
+  if (cardCode.value) deleteCards(true)
   else if (deleteChoice.value) commitDelete(deleteChoice.value)
 }
 
 function groupSelection(): string | undefined {
   const ids = canvasAdapter.value.selected(selection.value).cards
   if (ids.length === 0) return undefined
-  const { command, groupId } = cloud.value ? cloud.value.commands.groupServices(ids) : groupNodes(ids)
+  const { command, groupId } = cardCode.value ? cardCode.value.group(ids) : groupNodes(ids)
   if (!studio.execute(command)) return undefined
   studio.select({ nodeIds: [], edgeIds: [], groupId })
   return groupId
@@ -942,7 +930,7 @@ async function editSelectedName(): Promise<void> {
     canvas.value.renameGroup(groupId)
     return
   }
-  const card = selectedNode.value ?? selectedService.value
+  const card = selectedNode.value ?? selectedCard.value
   if (!card || !editable.value) return
   if (view.value === 'studio' && canvas.value?.startRename(card.id)) return
   const trigger = globalThis.document.activeElement
@@ -954,41 +942,33 @@ async function editSelectedName(): Promise<void> {
   openPanel('inspector')
   await nextTick()
   const container = globalThis.document.getElementById(panelId('inspector'))
-  const input = container && await whenPresent<HTMLInputElement>(container, '[data-component-name] input, [data-service-name] input')
+  const input = container && await whenPresent<HTMLInputElement>(container, '[data-component-name] input, [data-service-name] input, [data-stage-name] input')
   input?.focus()
   input?.select()
 }
 
 const selectedNode = computed(() => (doc.value && selection.value.nodeIds.length === 1 && selection.value.edgeIds.length === 0 ? findNode(doc.value, selection.value.nodeIds[0]!) : undefined))
-const selectedService = computed(() => {
-  const { serviceIds = [], connectionIds = [] } = selection.value
-  return cloudPage.value && serviceIds.length === 1 && connectionIds.length === 0 ? doc.value?.design.delivery.services.find(s => s.id === serviceIds[0]) : undefined
+/** The one selected card on a page whose cards are not components. */
+const selectedCard = computed(() => {
+  if (!cardCode.value || !doc.value) return undefined
+  const { cards, edges } = cardCode.value.adapter.selected(selection.value)
+  return cards.length === 1 && edges.length === 0 ? cardCode.value.find(doc.value, cards[0]!) : undefined
 })
 const selectedEdge = computed(() => (doc.value && selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0 ? findEdge(doc.value, selection.value.edgeIds[0]!) : undefined))
 const multiple = computed(() => selection.value.groupId !== undefined || selection.value.nodeIds.length + selection.value.edgeIds.length > 1)
 /** One shape or note selected on its own. */
 const selectedAnnotation = computed(() => {
-  const { nodeIds, edgeIds, serviceIds = [], connectionIds = [], annotationIds = [] } = selection.value
-  if (nodeIds.length + edgeIds.length + serviceIds.length + connectionIds.length > 0 || annotationIds.length !== 1) return undefined
+  const { nodeIds, edgeIds, annotationIds = [] } = selection.value
+  const { cards, edges } = canvasAdapter.value.selected(selection.value)
+  if (nodeIds.length + edgeIds.length + cards.length + edges.length > 0 || annotationIds.length !== 1) return undefined
   return studio.page.value?.annotations.find(a => a.id === annotationIds[0])
 })
 
 // Selections that refer to deleted items (after undo, for example) are dropped.
 watch(doc, (current) => {
   if (!current) return
-  const { nodeIds, edgeIds, groupId, serviceIds = [], connectionIds = [], annotationIds = [] } = selection.value
-  const shown = new Set(studio.page.value?.layout.services?.map(p => p.serviceId))
-  const services = serviceIds.filter(id => shown.has(id))
-  const connections = connectionIds.filter(id => current.design.delivery.connections.some(c => c.id === id))
-  const placed = new Set(layoutOf(current, studio.pageId.value).nodes.map(p => p.nodeId))
-  const nodes = nodeIds.filter(id => findNode(current, id) && placed.has(id))
-  const edges = edgeIds.filter(id => findEdge(current, id))
-  const group = groupId && current.groups.some(g => g.id === groupId) ? groupId : undefined
-  const shapes = annotationIds.filter(id => studio.page.value?.annotations.some(a => a.id === id))
-  if (nodes.length !== nodeIds.length || edges.length !== edgeIds.length || group !== groupId || shapes.length !== annotationIds.length
-    || services.length !== serviceIds.length || connections.length !== connectionIds.length) {
-    studio.select({ nodeIds: nodes, edgeIds: edges, groupId: group, ...(services.length ? { serviceIds: services } : {}), ...(connections.length ? { connectionIds: connections } : {}), ...(shapes.length ? { annotationIds: shapes } : {}) })
-  }
+  const kept = prunedSelection(current, studio.page.value, selection.value)
+  if (kept !== selection.value) studio.select(kept)
 })
 
 async function configureConnection(anchor: HTMLElement): Promise<void> {
@@ -1013,11 +993,13 @@ const selectedIds = computed(() => selection.value.groupId
   ? doc.value?.nodes.filter(node => node.groupId === selection.value.groupId).map(node => node.id) ?? []
   : selection.value.nodeIds)
 
-const selectedServiceIds = computed(() => (cloudPage.value
-  ? selection.value.groupId
-    ? doc.value?.design.delivery.services.filter(s => s.groupId === selection.value.groupId).map(s => s.id) ?? []
-    : selection.value.serviceIds ?? []
-  : []))
+/** The cards to duplicate on a page whose cards are not components. */
+const selectedCardIds = computed(() => {
+  if (!cardCode.value || !doc.value) return []
+  const { groupId } = selection.value
+  const { adapter } = cardCode.value
+  return groupId ? adapter.members(doc.value, groupId) : adapter.selected(selection.value).cards
+})
 
 function copySelection(): void {
   if (!doc.value || selectedIds.value.length === 0) return
@@ -1027,8 +1009,8 @@ function copySelection(): void {
 
 function pasteSelection(source = clipboard.value): void {
   if (!source || !editable.value) return
-  if (planningPage.value || cloudPage.value) {
-    announce(cloudPage.value ? 'Components go on an architecture page. On a cloud page, use Duplicate to copy a service.' : PLANNING_REASON)
+  if (planningPage.value || cardPage.value) {
+    announce(cardPage.value?.pasteReason ?? PLANNING_REASON)
     return
   }
   const { command, nodeIds } = pasteComponents(source, undefined, studio.pageId.value)
@@ -1039,13 +1021,13 @@ function pasteSelection(source = clipboard.value): void {
 }
 
 function duplicateSelection(): void {
-  if (cloud.value) {
+  if (cardCode.value) {
     const page = studio.pageId.value
-    if (!page || selectedServiceIds.value.length === 0 || !editable.value) return
-    const { command, serviceIds } = cloud.value.commands.duplicateServices(selectedServiceIds.value, page)
+    if (!page || selectedCardIds.value.length === 0 || !editable.value) return
+    const { command, ids } = cardCode.value.duplicate(selectedCardIds.value, page)
     if (studio.execute(command)) {
-      studio.select({ nodeIds: [], edgeIds: [], serviceIds })
-      announce('Duplicated services.')
+      studio.select(cardCode.value.adapter.selection(ids, []))
+      announce(`Duplicated ${cardCode.value.adapter.noun}s.`)
     }
     return
   }
@@ -1059,7 +1041,7 @@ useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName
 const hasTextSelection = () => !!globalThis.getSelection?.()?.toString()
 useShortcut({ ...shortcut('studio.copy'), when: () => !hasTextSelection() && selectedIds.value.length > 0, handler: copySelection })
 useShortcut({ ...shortcut('studio.paste'), when: () => !!clipboard.value && editable.value, handler: () => pasteSelection() })
-useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && selectedIds.value.length + selectedServiceIds.value.length > 0 && editable.value, handler: duplicateSelection })
+useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && selectedIds.value.length + selectedCardIds.value.length > 0 && editable.value, handler: duplicateSelection })
 useShortcut({ ...shortcut('studio.undo'), handler: undo })
 useShortcut({ ...shortcut('studio.redo'), handler: redo })
 useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
@@ -1070,7 +1052,7 @@ useShortcut({
   ...shortcut('studio.connect'),
   when: letterKeyAllowed,
   handler: () => {
-    if (selectedNode.value || selectedService.value) connectSelection()
+    if (selectedNode.value || selectedCard.value) connectSelection()
     else if (editable.value && view.value === 'studio') connectMode.value = true
   },
 })
@@ -1098,11 +1080,12 @@ function placeKind(kind: string): void {
     announce(PLANNING_REASON)
     return
   }
-  // The component keys (1 to 7) name components, which a cloud page does not hold.
-  if (cloudPage.value && !cloud.value?.adapter.accepts(kind)) {
-    announce(cloud.value ? CLOUD_KEY_REASON : CLOUD_LOADING)
+  // The component keys (1 to 7) name components, which a page with other cards does not hold.
+  if (cardPage.value && !cardCode.value?.adapter.accepts(kind)) {
+    announce(cardsLoading.value ?? cardPage.value.keyReason)
     return
   }
+  if (addToSelected(kind)) return
   if (view.value !== 'studio') {
     addFromPalette(kind)
     return
@@ -1182,19 +1165,19 @@ async function focusInDetails(selector: string): Promise<void> {
   field?.focus()
 }
 
-/** A service is connected from its details: the field that lists the other services takes focus. */
-async function connectService(event?: MouseEvent): Promise<void> {
+/** Such a card is connected from its details: the field that lists the other cards takes focus. */
+async function connectCard(event?: MouseEvent): Promise<void> {
   if (rightPanel.value !== 'inspector') {
     openers.inspector = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
-    openerNodeId = selectedService.value?.id
+    openerNodeId = selectedCard.value?.id
     openPanel('inspector')
   }
   await focusInDetails('[data-connect-to] button')
 }
 
 function connectSelection(event?: MouseEvent): void {
-  if (selectedService.value && editable.value) {
-    void connectService(event)
+  if (selectedCard.value && editable.value) {
+    void connectCard(event)
     return
   }
   if (!selectedNode.value || !editable.value) return
@@ -1309,14 +1292,15 @@ async function exportProject(): Promise<void> {
           :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
           :history-reason="historyReason"
           :cloud-reason="cloudReason"
+          :pipeline-reason="pipelineReason"
           @rename="renameProject"
           @projects="navigateTo('/app')"
           @duplicate="duplicateProject"
           @export="exportProject"
           @share="openShare"
           @history="openHistory"
-          @cloud="openCloudDesign"
-          @pipeline="openPipeline"
+          @cloud="openPageOf('cloud')"
+          @pipeline="openPageOf('pipeline')"
         >
           <DropdownMenuSeparator />
           <DropdownMenuItem as-child>
@@ -1427,14 +1411,15 @@ async function exportProject(): Promise<void> {
         <DesignPanel
           id="design-library"
           v-model:open="componentsOpen"
-          :label="cloudPage ? 'Cloud services' : 'Components'"
+          :label="cardPage?.libraryLabel ?? 'Components'"
           side="left"
           :docked="docked"
           @activated="focusPanel('components')"
           @restore-focus="restorePanelFocus('components')"
         >
-          <LazyCloudPalette
-            v-if="libraryMounted && cloudPage"
+          <component
+            :is="cardPage.library"
+            v-if="libraryMounted && cardPage"
             closable
             :done="!docked"
             :added="lastAdded"
@@ -1459,21 +1444,21 @@ async function exportProject(): Promise<void> {
           class="relative min-h-0 min-w-0 flex-1"
         >
           <div
-            v-if="cloudPage && !cloud"
+            v-if="cardPage && !cardCode"
             class="absolute inset-0 grid place-items-center p-6"
           >
             <StateMessage
-              :kind="cloudFailed ? 'error' : 'loading'"
-              :title="cloudFailed ? 'The cloud design could not be loaded' : 'Loading the cloud design…'"
-              :description="cloudFailed ? 'Check your connection and try again.' : undefined"
+              :kind="cardFailed ? 'error' : 'loading'"
+              :title="cardFailed ? `The ${cardPage.title} could not be loaded` : `Loading the ${cardPage.title}…`"
+              :description="cardFailed ? 'Check your connection and try again.' : undefined"
             >
               <template
-                v-if="cloudFailed"
+                v-if="cardFailed"
                 #actions
               >
                 <Button
                   variant="outline"
-                  @click="loadCloud"
+                  @click="loadCardPage"
                 >
                   Try again
                 </Button>
@@ -1498,29 +1483,36 @@ async function exportProject(): Promise<void> {
             @group="groupSelection"
           >
             <template
-              v-if="cloudPage"
-              #search="{ at, pane, source, choose, chooseExisting, close }"
+              v-if="cardPage"
+              #search="{ at, pane, source, into, choose, chooseExisting, close }"
             >
-              <CloudSearchPopover
+              <component
+                :is="cardPage.search"
                 :at="at"
                 :pane="pane"
                 :source="source"
+                :into="into"
                 @choose="choose"
                 @choose-existing="chooseExisting"
                 @close="close"
               />
             </template>
             <template #welcome>
-              <LazyCloudWelcome :compact="!canvasWide" />
+              <component
+                :is="cardPage?.welcome"
+                :compact="!canvasWide"
+              />
             </template>
           </StudioCanvas>
-          <LazyCloudSwitcher
-            v-if="cloudPage && cloud"
+          <component
+            :is="cardPage.header"
+            v-if="cardPage?.header && cardCode"
             class="absolute top-2 left-2 z-5 canvas-wide:top-[21px] canvas-wide:left-1/2 canvas-wide:-translate-x-1/2"
           />
-          <LazyCloudServicePanel
-            v-if="canvasWide && selectionPanelOpen && selectedService"
-            :service="selectedService"
+          <component
+            :is="cardPage.panel"
+            v-if="canvasWide && selectionPanelOpen && cardPage && selectedCard"
+            :card="selectedCard"
             class="absolute top-[80px] left-[88px] z-5"
             @action="onCanvasAction"
             @details="openDetails($event)"
@@ -1532,9 +1524,10 @@ async function exportProject(): Promise<void> {
             @action="onCanvasAction"
             @details="openDetails($event)"
           />
-          <template v-if="view === 'outline' && !(cloudPage && !cloud)">
-            <LazyCloudOutline
-              v-if="cloudPage"
+          <template v-if="view === 'outline' && !cardsLoading">
+            <component
+              :is="cardPage.outline"
+              v-if="cardPage"
               class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pl-[84px]"
             />
             <LazyOutlineView
@@ -1542,7 +1535,7 @@ async function exportProject(): Promise<void> {
               class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pl-[84px]"
             />
             <div
-              v-if="(selectedNode || selectedService) && editable"
+              v-if="(selectedNode || selectedCard) && editable"
               class="pointer-events-none absolute top-2 right-2 z-5 canvas-wide:top-[80px] canvas-wide:right-4"
             >
               <Button
@@ -1586,9 +1579,10 @@ async function exportProject(): Promise<void> {
               @details="openDetails($event)"
               @style="showStyleOnPhone"
             />
-            <LazyCloudServicePanel
-              v-if="!canvasWide && selectionPanelOpen && selectedService"
-              :service="selectedService"
+            <component
+              :is="cardPage.panel"
+              v-if="!canvasWide && selectionPanelOpen && cardPage && selectedCard"
+              :card="selectedCard"
               class="pointer-events-auto -mb-2 self-start"
               @action="onCanvasAction"
               @details="openDetails($event)"
@@ -1940,11 +1934,12 @@ async function exportProject(): Promise<void> {
                     :annotation="selectedAnnotation"
                     @close="closePanel('inspector')"
                   />
-                  <LazyCloudDetails
-                    v-else-if="cloudPage"
+                  <component
+                    :is="cardPage.details"
+                    v-else-if="cardPage"
                     @close="closePanel('inspector')"
-                    @open-pipeline="openPipeline"
-                    @open-cloud="studio.select(EMPTY_SELECTION)"
+                    @open-page="openFromDetails"
+                    @overview="studio.select(EMPTY_SELECTION)"
                     @delete-selection="deleteSelection"
                   />
                   <LazyEdgeInspector
@@ -2035,13 +2030,6 @@ async function exportProject(): Promise<void> {
         </template>
       </StateMessage>
     </main>
-    <PipelineDialog
-      v-if="doc && pipelineMounted"
-      v-model:open="pipelineOpen"
-      :cloud-reason="cloudReason"
-      @open-cloud="cloudAfterPipeline = true; openCloudDesign()"
-      @restore-focus="restorePipelineFocus"
-    />
     <VersionHistoryDialog
       v-if="doc && historyMounted"
       v-model:open="historyOpen"
@@ -2062,8 +2050,8 @@ async function exportProject(): Promise<void> {
       :settle="studio.flush"
       :locked-elsewhere="studio.lockedElsewhere.value"
       :cloud-reason="cloudReason"
-      @open-cloud="leavePlanFor(() => { openCloudDesign(); focusCanvas() })"
-      @open-pipeline="leavePlanFor(openPipeline)"
+      :pipeline-reason="pipelineReason"
+      @open-page="kind => leavePlanFor(() => { openPageOf(kind); focusCanvas() })"
       @restore-focus="restorePlanFocus"
     />
     <ConfirmDialog

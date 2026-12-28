@@ -140,7 +140,7 @@ describe('switching the pipeline to another cloud', () => {
     expect(presetSteps('deploy', () => 'x', { target: aws }).map(s => s.action)).toEqual(['checkout', 'aws-login'])
     expect(presetSteps('deploy', () => 'x', { target: gcp }).map(s => s.action)).toEqual(['checkout', 'gcp-login'])
     expect([stepFits('gcp-login', aws, targets), stepFits('aws-login', gcp, targets), stepFits('gcp-login', gcp, targets)]).toEqual([false, false, true])
-    expect(presetSteps('deploy', () => 'x').map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
+    expect(presetSteps('deploy', () => 'x').map(s => s.action)).toEqual(['checkout'])
     expect([stepFits('azure-login', aws, targets), stepFits('deploy-infrastructure', aws, targets), stepFits('aws-login', aws, targets), stepFits('run', aws, targets)]).toEqual([false, false, true, true])
     expect(stepFits('azure-login', undefined, targets)).toBe(true)
   })

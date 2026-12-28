@@ -6,9 +6,10 @@ import type { CatalogBundle } from '~/engine/catalog'
 import { createCloudAdapter, paletteValue } from '~/studio/cloudAdapter'
 import {
   addService, chooseService, connectServices, deleteFromCloud, dragServices, duplicateServices, frameServices, groupServices, hideServices, moveServiceGroup, openTarget, reconnectServices,
-  renameService, setConnectionLabel, setEnvironments, setServiceComponents, setServiceEnvironment, setServiceNotes, setServiceScaling, showService, suggestServices, ungroupServices,
+  renameService, setConnectionLabel, setServiceComponents, setServiceEnvironment, setServiceNotes, setServiceScaling, showService, suggestServices, ungroupServices,
   unhostedNodes,
 } from '~/studio/cloudCommands'
+import { setEnvironments } from '~/studio/environments'
 import { searchServices, serviceName, serviceSubtitle } from '~/studio/cloudServices'
 import type { Command } from '~/studio/commands'
 import { deleteElements } from '~/studio/commands'

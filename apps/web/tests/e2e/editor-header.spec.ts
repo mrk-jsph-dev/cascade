@@ -62,7 +62,7 @@ test.describe('editor frame', () => {
       await page.setViewportSize({ width, height })
       await projectMenu(page).click()
       const choices = page.getByRole('group', { name: 'New project' }).getByRole('menuitem')
-      await expect(choices).toHaveText(['Architecture', 'Cloud', 'From a template'])
+      await expect(choices).toHaveText(['Architecture', 'Cloud', 'Pipeline', 'From a template'])
       for (const choice of await choices.all()) await expect(choice).toBeInViewport({ ratio: 1 })
       await page.keyboard.press('Escape')
       await expect(choices).toHaveCount(0)

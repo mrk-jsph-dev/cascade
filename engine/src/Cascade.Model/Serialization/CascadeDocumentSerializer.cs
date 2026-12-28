@@ -13,8 +13,8 @@ namespace Cascade.Model.Serialization;
 /// <remarks>
 /// The engine accepts only the current schema version; older documents are migrated by the web app
 /// before they reach it. Input is expected to have passed JSON Schema validation, but reading is
-/// strict on its own: unknown or missing properties, nulls, unknown discriminators and numeric enum
-/// values are all rejected.
+/// strict on its own: unknown or missing properties, nulls, unknown discriminators, numeric enum
+/// values and malformed step actions are all rejected.
 /// </remarks>
 public static class CascadeDocumentSerializer
 {
@@ -22,7 +22,7 @@ public static class CascadeDocumentSerializer
     public const string Format = "cascade.architecture";
 
     /// <summary>The only schema version this engine reads.</summary>
-    public const int CurrentSchemaVersion = 6;
+    public const int CurrentSchemaVersion = 7;
 
     private static readonly JsonTypeInfo<CascadeDocument> TypeInfo = CreateTypeInfo();
 
@@ -102,8 +102,19 @@ public static class CascadeDocumentSerializer
 
     private static CascadeDocument Check(CascadeDocument? document)
     {
-        // The header check guarantees format and version; only a JSON null can get here unchecked.
-        return document ?? throw new DocumentFormatException("Invalid Cascade document: the JSON value is null.");
+        // The header check guarantees format and version; a JSON null can still get here.
+        if (document is null)
+        {
+            throw new DocumentFormatException("Invalid Cascade document: the JSON value is null.");
+        }
+
+        // A step's action is an open set, so no enum converter guards it, and it is written to generated files.
+        if (document.Design.Delivery.Pipeline.Stages.Any(s => s.Steps.Any(t => !PipelineAction.IsWellFormed(t.Action))))
+        {
+            throw new DocumentFormatException("Invalid Cascade document: a pipeline step's action is not a practice id.");
+        }
+
+        return document;
     }
 
     private static JsonTypeInfo<CascadeDocument> CreateTypeInfo()
@@ -122,9 +133,10 @@ public static class CascadeDocumentSerializer
         options.Converters.Add(new JsonStringEnumConverter<DeliveryTarget>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<EnvironmentKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<IngressExposure>(namingPolicy: null, allowIntegerValues: false));
-        options.Converters.Add(new JsonStringEnumConverter<PipelineAction>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<PipelineTriggerKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelinePlatform>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelineTool>(namingPolicy: null, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<StageCondition>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<PipelineStageKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerDelivery>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<BrokerOrdering>(namingPolicy: null, allowIntegerValues: false));

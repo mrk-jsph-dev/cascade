@@ -13,8 +13,8 @@ import { isDescribedKind, KIND_DEFINITION, KIND_LABEL, TONE_COLOR } from './kind
 import type { OverlayChip } from './overlays'
 
 export interface ArchNodeData extends Record<string, unknown> {
-  /** `cloudService` on a cloud page, where `glyph` is the service's icon. */
-  kind: NodeKind | 'cloudService'
+  /** `cloudService` on a cloud page and `stage` on a pipeline page, where `glyph` is the card's icon. */
+  kind: NodeKind | 'cloudService' | 'stage'
   glyph?: Component
   name: string
   /** The component's own color, or its kind's default. */
@@ -46,8 +46,9 @@ export interface AnnotationNodeData extends Record<string, unknown> {
 }
 
 export interface ArchEdgeData extends Record<string, unknown> {
-  kind: ConnectionKind | 'cloud'
-  /** Empty for a cloud connection the user has not labelled. */
+  /** `cloud` between services, `wait` between pipeline stages. */
+  kind: ConnectionKind | 'cloud' | 'wait'
+  /** Empty for a cloud connection the user has not labelled, and between stages. */
   label: string
   /** Validation state, shown on the label. */
   problem: 'error' | 'warning' | null
@@ -260,7 +261,7 @@ export function summarizeIssues(issues: readonly ValidationIssue[]): { nodes: Ma
   return { nodes, edges }
 }
 
-function nodeStatus(summary: IssueSummary | undefined, validated: boolean): ArchNodeData['status'] {
+export function nodeStatus(summary: IssueSummary | undefined, validated: boolean): ArchNodeData['status'] {
   if (!validated) return null
   if (!summary || (summary.errors === 0 && summary.warnings === 0)) return { kind: 'healthy', label: 'Valid' }
   if (summary.errors > 0) return { kind: 'failed', label: plural(summary.errors, 'error') }
@@ -298,7 +299,7 @@ export interface ProjectionInput {
   previousEdges: ReadonlyMap<string, CanvasState>
 }
 
-function carry<T extends CanvasState>(item: T, previous: CanvasState | undefined): T {
+export function carry<T extends CanvasState>(item: T, previous: CanvasState | undefined): T {
   if (previous?.selected) item.selected = true
   if (previous?.measured) item.measured = previous.measured
   return item

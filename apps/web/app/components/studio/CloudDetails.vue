@@ -9,7 +9,7 @@ import CloudSelectionInspector from './CloudSelectionInspector.vue'
 import CloudServiceInspector from './CloudServiceInspector.vue'
 
 /** The Details tab on a cloud page: the selected service, connection or group, else the cloud itself. */
-const emit = defineEmits<{ close: [], openPipeline: [], openCloud: [], deleteSelection: [] }>()
+const emit = defineEmits<{ close: [], openPage: [kind: 'pipeline'], overview: [], deleteSelection: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 
@@ -27,7 +27,7 @@ const several = computed(() => studio.selection.value.groupId !== undefined || s
     :service="service"
     @close="emit('close')"
     @delete="emit('deleteSelection')"
-    @overview="emit('openCloud')"
+    @overview="emit('overview')"
   />
   <CloudConnectionInspector
     v-else-if="connection"
@@ -44,6 +44,6 @@ const several = computed(() => studio.selection.value.groupId !== undefined || s
   <CloudOverview
     v-else
     @close="emit('close')"
-    @open-pipeline="emit('openPipeline')"
+    @open-pipeline="emit('openPage', 'pipeline')"
   />
 </template>

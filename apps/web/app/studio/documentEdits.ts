@@ -4,7 +4,7 @@
 import { canonicalNode } from './styles'
 import { reachableOperationIds } from '@cascade/model'
 import type {
-  CascadeDocument, CloudService, Delivery, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page,
+  CascadeDocument, CloudService, Delivery, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page, PageKind, PipelineDesign,
 } from '@cascade/model'
 import { isAllowedEdge } from './connectionRules'
 import { layoutOf, pageOf } from './pages'
@@ -162,15 +162,19 @@ export function setPositions(doc: CascadeDocument, positions: ReadonlyArray<{ no
   return refitGroups(replacePage(doc, page.id, current => ({ ...current, layout: { ...current.layout, nodes } })))
 }
 
+const HOLDS: Record<Exclude<PageKind, 'architecture'>, string> = {
+  planning: 'A planning page holds only shapes and notes.',
+  cloud: 'A cloud page holds cloud services.',
+  pipeline: 'A pipeline page holds stages.',
+}
+
 /**
- * Thrown by edits that would place a component on a planning or cloud page. The store treats it like a
+ * Thrown by edits that would place a component on a page of another kind. The store treats it like a
  * refused command: it reports the message and changes nothing.
  */
 export class ComponentPageError extends Error {
-  constructor(kind: 'planning' | 'cloud') {
-    super(kind === 'cloud'
-      ? 'A cloud page holds cloud services. Switch to an architecture page to add components.'
-      : 'A planning page holds only shapes and notes. Switch to an architecture page to add components.')
+  constructor(kind: Exclude<PageKind, 'architecture'>) {
+    super(`${HOLDS[kind]} Switch to an architecture page to add components.`)
     this.name = 'ComponentPageError'
   }
 }
@@ -195,12 +199,14 @@ function refitLayout(doc: CascadeDocument, layout: Layout): Layout {
   if (doc.groups.length === 0 && layout.groups.length === 0) return layout
   const positions = new Map(layout.nodes.map(p => [p.nodeId, p]))
   const placedServices = new Map(layout.services?.map(p => [p.serviceId, p]))
-  const { services } = doc.design.delivery
+  const placedStages = new Map(layout.stages?.map(p => [p.stageId, p]))
+  const { services, pipeline } = doc.design.delivery
   const bounds: GroupBounds[] = []
   for (const group of doc.groups) {
     const members = [
       ...doc.nodes.filter(n => n.groupId === group.id).map(n => positions.get(n.id)),
       ...services.filter(s => s.groupId === group.id).map(s => placedServices.get(s.id)),
+      ...pipeline.stages.filter(s => s.groupId === group.id).map(s => placedStages.get(s.id)),
     ].filter(p => p !== undefined)
     if (members.length === 0) continue
     const minX = Math.min(...members.map(p => p.x)) - GROUP_PADDING
@@ -276,7 +282,8 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
 
   const design = pruneDesign(doc, nodesAfter, edgeById, groupIds)
   const serviceIds = new Set(design.delivery.services.map(s => s.id))
-  const usedGroups = new Set([...withTargets, ...design.delivery.services].map(item => item.groupId).filter(id => id !== undefined))
+  const stageIds = new Set(design.delivery.pipeline.stages.map(s => s.id))
+  const usedGroups = new Set([...withTargets, ...design.delivery.services, ...design.delivery.pipeline.stages].map(item => item.groupId).filter(id => id !== undefined))
   const pageIds = new Set(doc.pages.map(p => p.id))
   const groups = doc.groups
     .filter(g => usedGroups.has(g.id))
@@ -298,7 +305,7 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
     nodes: withTargets,
     edges,
     groups,
-    pages: prunePages(doc, nodesAfter, serviceIds, usedGroups),
+    pages: prunePages(doc, nodesAfter, serviceIds, stageIds, usedGroups),
     simulation: { ...doc.simulation, scenarios },
     implementation: {
       ...doc.implementation,
@@ -435,19 +442,42 @@ function pruneDelivery(delivery: Delivery, nodes: ReadonlyMap<string, Node>, gro
   })
   const ids = new Set(services.map(s => s.id))
   const connections = delivery.connections.filter(c => ids.has(c.from) && ids.has(c.to))
-  if (!changed && connections.length === delivery.connections.length) return delivery
-  return { ...delivery, services, connections }
+  const pipeline = prunePipeline(delivery.pipeline, nodes, groups)
+  if (!changed && connections.length === delivery.connections.length && pipeline === delivery.pipeline) return delivery
+  return { ...delivery, services, connections, pipeline }
+}
+
+/** Clears removed components from the steps that name them, and removed groups from the stages. */
+function prunePipeline(pipeline: PipelineDesign, nodes: ReadonlyMap<string, Node>, groups: ReadonlySet<string>): PipelineDesign {
+  let changed = false
+  const stages = pipeline.stages.map((stage) => {
+    const groupGone = stage.groupId !== undefined && !groups.has(stage.groupId)
+    if (!groupGone && stage.steps.every(step => step.nodeId === undefined || nodes.has(step.nodeId))) return stage
+    changed = true
+    const next = {
+      ...stage,
+      steps: stage.steps.map((step) => {
+        if (step.nodeId === undefined || nodes.has(step.nodeId)) return step
+        const { nodeId: _gone, ...rest } = step
+        return rest
+      }),
+    }
+    if (groupGone) delete next.groupId
+    return next
+  })
+  return changed ? { ...pipeline, stages } : pipeline
 }
 
 /**
- * Drops positions of removed components and services, and bounds of removed groups from every page, and links
+ * Drops positions of removed components, services and stages, and bounds of removed groups from every page, and links
  * (on notes and groups) to pages that no longer exist. Pages that lose nothing are shared.
  */
-function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, services: ReadonlySet<string>, groups: ReadonlySet<string>): Page[] {
+function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, services: ReadonlySet<string>, stages: ReadonlySet<string>, groups: ReadonlySet<string>): Page[] {
   const pageIds = new Set(doc.pages.map(p => p.id))
   return doc.pages.map((page) => {
     const nodesKept = page.layout.nodes.filter(p => nodes.has(p.nodeId))
     const servicesKept = page.layout.services?.filter(p => services.has(p.serviceId))
+    const stagesKept = page.layout.stages?.filter(p => stages.has(p.stageId))
     const groupsKept = page.layout.groups.filter(g => groups.has(g.groupId))
     const annotations = page.annotations.some(a => a.linkPageId !== undefined && !pageIds.has(a.linkPageId))
       ? page.annotations.map((annotation) => {
@@ -456,8 +486,8 @@ function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, serv
           return rest
         })
       : page.annotations
-    if (nodesKept.length === page.layout.nodes.length && servicesKept?.length === page.layout.services?.length && groupsKept.length === page.layout.groups.length && annotations === page.annotations) return page
-    return { ...page, layout: { ...page.layout, nodes: nodesKept, ...(servicesKept ? { services: servicesKept } : {}), groups: groupsKept }, annotations }
+    if (nodesKept.length === page.layout.nodes.length && servicesKept?.length === page.layout.services?.length && stagesKept?.length === page.layout.stages?.length && groupsKept.length === page.layout.groups.length && annotations === page.annotations) return page
+    return { ...page, layout: { ...page.layout, nodes: nodesKept, ...(servicesKept ? { services: servicesKept } : {}), ...(stagesKept ? { stages: stagesKept } : {}), groups: groupsKept }, annotations }
   })
 }
 

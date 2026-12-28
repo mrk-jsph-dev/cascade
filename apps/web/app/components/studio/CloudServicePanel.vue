@@ -11,18 +11,18 @@ import { confirmServices } from '~/studio/cloudCommands'
 import { serviceEntry, serviceName, serviceSubtitle } from '~/studio/cloudServices'
 
 /** The selected cloud service's essentials beside the canvas, like the component's selection panel. */
-const props = defineProps<{ service: CloudService }>()
+const props = defineProps<{ card: CloudService }>()
 const emit = defineEmits<{ action: [action: SelectionAction, event: MouseEvent], details: [event: MouseEvent] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const { catalog } = useCatalog()
 
-const name = computed(() => serviceName(doc.value, props.service, catalog.value))
-const glyph = computed(() => serviceGlyph(serviceEntry(catalog.value, props.service.mappingId)?.icon))
+const name = computed(() => serviceName(doc.value, props.card, catalog.value))
+const glyph = computed(() => serviceGlyph(serviceEntry(catalog.value, props.card.mappingId)?.icon))
 const connections = computed(() => {
   const all = doc.value.design.delivery.connections
-  const outgoing = all.filter(c => c.from === props.service.id).length
-  const incoming = all.filter(c => c.to === props.service.id).length
+  const outgoing = all.filter(c => c.from === props.card.id).length
+  const incoming = all.filter(c => c.to === props.card.id).length
   return [outgoing ? `${outgoing} out` : '', incoming ? `${incoming} in` : ''].filter(Boolean).join(' · ') || 'None yet'
 })
 </script>
@@ -52,9 +52,9 @@ const connections = computed(() => {
         </p>
         <p
           class="truncate text-xs leading-4 text-text-muted"
-          :title="serviceSubtitle(doc, props.service, catalog)"
+          :title="serviceSubtitle(doc, props.card, catalog)"
         >
-          {{ serviceSubtitle(doc, props.service, catalog) }}
+          {{ serviceSubtitle(doc, props.card, catalog) }}
         </p>
       </div>
       <Button
@@ -77,7 +77,7 @@ const connections = computed(() => {
           Runs
         </dt>
         <dd class="truncate font-medium text-text">
-          {{ props.service.nodeIds.length === 0 ? 'No component' : props.service.nodeIds.length === 1 ? '1 component' : `${props.service.nodeIds.length} components` }}
+          {{ props.card.nodeIds.length === 0 ? 'No component' : props.card.nodeIds.length === 1 ? '1 component' : `${props.card.nodeIds.length} components` }}
         </dd>
       </div>
       <div class="min-w-0">
@@ -90,11 +90,11 @@ const connections = computed(() => {
       </div>
     </dl>
     <Button
-      v-if="props.service.decision.status === 'proposed'"
+      v-if="props.card.decision.status === 'proposed'"
       variant="outline"
       size="sm"
       data-testid="confirm-service"
-      @click="studio.execute(confirmServices([props.service.id]))"
+      @click="studio.execute(confirmServices([props.card.id]))"
     >
       <Check aria-hidden="true" /> Confirm this suggestion
     </Button>

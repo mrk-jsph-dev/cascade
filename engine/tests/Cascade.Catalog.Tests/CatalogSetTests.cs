@@ -66,9 +66,9 @@ public sealed class CatalogSetTests
             Categories = [embedded.Dependencies.Categories[0] with { Defaults = new Dictionary<string, string> { ["dotnet"] = "efcore", ["node"] = "fastify", ["python"] = "fastapi", ["java"] = "spring-boot" } }, .. embedded.Dependencies.Categories.Skip(1)],
         };
 
-        Assert.Throws<CatalogFormatException>(() => new CatalogSet(duplicateOption, embedded.Providers, embedded.Practices));
-        Assert.Throws<CatalogFormatException>(() => new CatalogSet(badDefault, embedded.Providers, embedded.Practices));
-        Assert.Throws<CatalogFormatException>(() => new CatalogSet(embedded.Dependencies, embedded.Providers with { CatalogVersion = "0.0.1" }, embedded.Practices));
+        Assert.Throws<CatalogFormatException>(() => new CatalogSet(duplicateOption, embedded.Providers, embedded.Practices, embedded.Pipeline));
+        Assert.Throws<CatalogFormatException>(() => new CatalogSet(badDefault, embedded.Providers, embedded.Practices, embedded.Pipeline));
+        Assert.Throws<CatalogFormatException>(() => new CatalogSet(embedded.Dependencies, embedded.Providers with { CatalogVersion = "0.0.1" }, embedded.Practices, embedded.Pipeline));
     }
 
     [Fact]
@@ -85,12 +85,12 @@ public sealed class CatalogSetTests
             Categories = [.. dependencies.Categories.Select(c => c with { Defaults = new Dictionary<string, string>(c.Defaults) { ["sample"] = $"sample-{c.Id}" } })],
         };
 
-        var set = new CatalogSet(extended, embedded.Providers, embedded.Practices);
+        var set = new CatalogSet(extended, embedded.Providers, embedded.Practices, embedded.Pipeline);
 
         Assert.Equal("sample-1", set.Dependencies.RecommendedRuntime("sample").Id);
         CascadeDocument document = Documents.Load("ecommerce", json => json["design"]!["technologies"] = new System.Text.Json.Nodes.JsonArray(Documents.Technology("n-orders", "data-access", "sample-persistence")));
         Assert.Equal("sample", Resolution.ComponentLanguage.Of(document, document.Nodes.Single(n => n.Id == "n-orders"), set));
-        Assert.Throws<CatalogFormatException>(() => new CatalogSet(extended with { Runtimes = dependencies.Runtimes }, embedded.Providers, embedded.Practices));
+        Assert.Throws<CatalogFormatException>(() => new CatalogSet(extended with { Runtimes = dependencies.Runtimes }, embedded.Providers, embedded.Practices, embedded.Pipeline));
     }
 
     [Theory]
@@ -107,7 +107,7 @@ public sealed class CatalogSetTests
             Runtimes = [.. embedded.Dependencies.Runtimes.Select(r => r.Id == "python-3.15" ? r with { SupportEnds = supportEnds } : r)],
         };
 
-        Exception? error = Record.Exception(() => new CatalogSet(dependencies, embedded.Providers, embedded.Practices));
+        Exception? error = Record.Exception(() => new CatalogSet(dependencies, embedded.Providers, embedded.Practices, embedded.Pipeline));
 
         Assert.Equal(valid, error is null);
         Assert.True(valid || error is CatalogFormatException);
@@ -130,12 +130,13 @@ public sealed class CatalogSetTests
     {
         byte[] catalog = File.ReadAllBytes(CatalogFile("catalog.json"));
         byte[] providers = File.ReadAllBytes(CatalogFile("providers.json"));
+        byte[] pipeline = File.ReadAllBytes(CatalogFile("pipeline.json"));
         byte[] practices = File.ReadAllBytes(CatalogFile("practices.json"));
         byte[] extended = System.Text.Encoding.UTF8.GetBytes(
             System.Text.Encoding.UTF8.GetString(providers).Replace("\"snapshotDate\"", "\"unexpected\": 1, \"snapshotDate\"", StringComparison.Ordinal));
 
-        Assert.NotNull(CatalogSet.Parse(catalog, providers, practices));
-        CatalogFormatException error = Assert.Throws<CatalogFormatException>(() => CatalogSet.Parse(catalog, extended, practices));
+        Assert.NotNull(CatalogSet.Parse(catalog, providers, practices, pipeline));
+        CatalogFormatException error = Assert.Throws<CatalogFormatException>(() => CatalogSet.Parse(catalog, extended, practices, pipeline));
         Assert.Contains("providers.json", error.Message, StringComparison.Ordinal);
     }
 

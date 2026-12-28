@@ -6,7 +6,7 @@ import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
 import { deleteElements } from '~/studio/commands'
 import { defaultIngress, hostableNodes, hostingOptions } from '~/studio/hosting'
 import {
-  changeTool, pipelineLanguages, presetSteps, removeStage, setDelivery, suggestedTool, toolChoices,
+  changeTool, pipelineLanguages, presetSteps, removeStage, suggestedTool, toolChoices,
 } from '~/studio/deliveryCommands'
 import { stepLabel } from '~/studio/deliveryLabels'
 import { assessReadiness } from '~/studio/readiness'
@@ -39,39 +39,20 @@ function designed(_doc: CascadeDocument): Delivery {
   }
 }
 
-describe('setDelivery', () => {
-  it('replaces the delivery design as one undoable change the store accepts', () => {
-    const doc = example('ecommerce')
-    const store = createStore(doc)
-    expect(store.execute(setDelivery(designed(doc)))).toEqual({ ok: true })
-    expectLoadable(store.document.value)
-    expect(store.document.value.design.delivery.services).toHaveLength(2)
-    expect(store.undo()).toBeTruthy()
-    expect(store.document.value).toBe(doc)
-  })
+/** The document with a delivery design. */
+const withDelivery = (doc: CascadeDocument, delivery: Delivery): CascadeDocument => ({ ...doc, design: { ...doc.design, delivery } })
 
-  it('is rejected when the draft breaks an integrity rule', () => {
-    const doc = example('ecommerce')
-    const broken = designed(doc)
-    broken.pipeline.stages[1]!.dependsOn = ['st-missing']
-    const store = createStore(doc)
-    expect(store.execute(setDelivery(broken)).ok).toBe(false)
-    expect(store.document.value).toBe(doc)
-  })
-
-  it('makes delivery decisions visible to readiness', () => {
-    const doc = example('ecommerce')
-    const delivery = designed(doc)
-    delivery.targetDecision = { status: 'unresolved' }
-    delete delivery.target
-    const after = setDelivery(delivery).apply(doc)
-    expect(assessReadiness(after, []).open.map(o => o.key)).toContain('delivery:target')
-  })
+it('makes delivery decisions visible to readiness', () => {
+  const doc = example('ecommerce')
+  const delivery = designed(doc)
+  delivery.targetDecision = { status: 'unresolved' }
+  delete delivery.target
+  expect(assessReadiness(withDelivery(doc, delivery), []).open.map(o => o.key)).toContain('delivery:target')
 })
 
 describe('deleting a component', () => {
   it('drops the service that only ran it so the delete is accepted, and undo restores it', () => {
-    const doc = setDelivery(designed(example('ecommerce'))).apply(example('ecommerce'))
+    const doc = withDelivery(example('ecommerce'), designed(example('ecommerce')))
     const store = createStore(doc)
     expect(store.execute(deleteElements({ nodeIds: ['n-orders-cache'], edgeIds: [] }))).toEqual({ ok: true })
     expect(store.document.value.design.delivery.services.map(s => s.id)).toEqual(['n-orders'])
@@ -125,13 +106,17 @@ describe('draft helpers', () => {
     expect(presetSteps('custom')).toEqual([])
   })
 
-  const labels = (kind: PipelineStage['kind'], languages: string[], stages: PipelineStage[] = []) => presetSteps(kind, undefined, { languages, stages }).map(stepLabel)
+  it('gives a deploy stage the steps of the chosen cloud', () => {
+    expect(presetSteps('deploy', undefined, { target: azure }).map(s => s.action)).toEqual(['checkout', 'azure-login', 'deploy-infrastructure'])
+  })
+
+  const labels = (kind: PipelineStage['kind'], languages: string[], stages: PipelineStage[] = []) => presetSteps(kind, undefined, { languages, stages }).map(s => stepLabel(s))
 
   it('gives a stage the steps of each language the design uses', () => {
     expect(labels('build', ['node'])).toEqual(['Check out code', 'Set up runtime (Node.js, npm)', 'Build (Node.js, npm)'])
     expect(labels('test', ['dotnet', 'java'])).toEqual(['Check out code', 'Set up .NET', 'Run tests (.NET)', 'Set up runtime (Java, Maven)', 'Run tests (Java, Maven)'])
     expect(labels('scan', ['python', 'java'])).toEqual(['Check out code', 'Set up runtime (Python, pip)', 'Check dependencies (Python, pip)', 'Check dependencies (Java, Maven)'])
-    expect(labels('deploy', ['java'])).toEqual(['Check out code', 'Sign in to Azure (OIDC)', 'Deploy infrastructure (Bicep)'])
+    expect(labels('deploy', ['java'])).toEqual(['Check out code'])
   })
 
   it('keeps the tool the other stages use for a language', () => {

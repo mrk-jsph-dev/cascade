@@ -24,6 +24,11 @@ internal static class ArchitectureMermaid
             return RenderCloud(document, page, includeUnplaced);
         }
 
+        if (page.Kind == PageKind.Pipeline)
+        {
+            return RenderPipeline(document, page, includeUnplaced);
+        }
+
         Dictionary<string, (int X, int Y)> positions = ArchitectureSvg.Positions(document, page, includeUnplaced);
         var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         var chart = new StringBuilder("flowchart LR\n");
@@ -80,6 +85,36 @@ internal static class ArchitectureMermaid
             {
                 string label = connection.Label is { } purpose ? $"|\"{Label(purpose)}\"|" : string.Empty;
                 chart.Append(CultureInfo.InvariantCulture, $"  {from} -->{label} {to}\n");
+            }
+        }
+
+        return chart.ToString();
+    }
+
+    // Stages have no reference letter in the plan, so a box's id only has to be unique in the chart.
+    private static string RenderPipeline(CascadeDocument document, Page page, bool includeUnplaced)
+    {
+        Dictionary<string, (int X, int Y)> positions = ArchitectureSvg.StagePositions(document, page, includeUnplaced);
+        IReadOnlyList<PipelineStage> stages = document.Design.Delivery.Pipeline.Stages;
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        var chart = new StringBuilder("flowchart LR\n");
+        for (int i = 0; i < stages.Count; i++)
+        {
+            if (positions.ContainsKey(stages[i].Id))
+            {
+                ids[stages[i].Id] = Invariant($"stage{i + 1}");
+                chart.Append(CultureInfo.InvariantCulture, $"  stage{i + 1}[\"{Label(stages[i].Name)}<br/>{Label(StageCard.Subtitle(document, stages[i]))}\"]\n");
+            }
+        }
+
+        foreach (PipelineStage stage in stages)
+        {
+            foreach (string dependency in stage.DependsOn)
+            {
+                if (dependency != stage.Id && ids.TryGetValue(dependency, out string? from) && ids.TryGetValue(stage.Id, out string? to))
+                {
+                    chart.Append(CultureInfo.InvariantCulture, $"  {from} --> {to}\n");
+                }
             }
         }
 

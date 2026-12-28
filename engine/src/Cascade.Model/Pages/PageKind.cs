@@ -16,4 +16,8 @@ public enum PageKind
     /// <summary>Shows cloud services and the connections between them.</summary>
     [JsonStringEnumMemberName("cloud")]
     Cloud,
+
+    /// <summary>Shows pipeline stages and what each waits for.</summary>
+    [JsonStringEnumMemberName("pipeline")]
+    Pipeline,
 }

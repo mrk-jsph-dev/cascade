@@ -37,6 +37,7 @@ internal sealed partial class PlanDocuments(
     public const string ArchitectureJson = "architecture.json";
     public const string ArchitectureDiagram = "architecture.svg";
     public const string CloudDiagram = "cloud.svg";
+    public const string PipelineDiagram = "pipeline.svg";
     public const string ArchitectureText = "architecture-diagrams.md";
     public const string DecisionIndex = "decisions/README.md";
     public const string AgentsSnippet = "AGENTS-SNIPPET.md";
@@ -49,6 +50,7 @@ internal sealed partial class PlanDocuments(
 
     private readonly Design _design = document.Design;
     private readonly bool _cloud = CloudDesign.InUse(document);
+    private readonly bool _pipelinePages = PipelineDesignUse.InUse(document);
     private readonly List<(string Path, Page Page)> _diagrams = Diagrams(document);
     private readonly ReadinessAssessment _assessment = readiness.Design;
 
@@ -141,7 +143,7 @@ internal sealed partial class PlanDocuments(
     /// <summary>
     /// One diagram per architecture page that shows something: the first is architecture.svg (which
     /// also draws components placed on no page), later ones architecture-2.svg and so on, by page
-    /// order. Cloud pages follow as cloud.svg, cloud-2.svg and so on. Planning pages are visual-only and stay out of the package.
+    /// order. Cloud pages follow as cloud.svg, cloud-2.svg and so on, then pipeline pages as pipeline.svg in the same way. Planning pages are visual-only and stay out of the package.
     /// </summary>
     private static List<(string Path, Page Page)> Diagrams(CascadeDocument document)
     {
@@ -159,25 +161,31 @@ internal sealed partial class PlanDocuments(
             diagrams.Add((first ? ArchitectureDiagram : Invariant($"architecture-{diagrams.Count + 1}.svg"), page));
         }
 
-        int cloud = 0;
-        placed = [.. document.Pages.SelectMany(p => (p.Layout.Services ?? []).Select(s => s.ServiceId))];
-        unplaced = document.Design.Delivery.Services.Any(s => !placed.Contains(s.Id));
-        foreach (Page page in document.Pages.Where(p => p.Kind == PageKind.Cloud))
-        {
-            if (page.Layout.Services is null or { Count: 0 } && page.Annotations.Count == 0 && !(cloud == 0 && unplaced))
-            {
-                continue;
-            }
-
-            cloud++;
-            diagrams.Add((cloud == 1 ? CloudDiagram : Invariant($"cloud-{cloud}.svg"), page));
-        }
-
+        AddKind(PageKind.Cloud, "cloud", document.Design.Delivery.Services.Select(s => s.Id), p => [.. (p.Layout.Services ?? []).Select(s => s.ServiceId)]);
+        AddKind(PageKind.Pipeline, "pipeline", document.Design.Delivery.Pipeline.Stages.Select(s => s.Id), p => [.. (p.Layout.Stages ?? []).Select(s => s.StageId)]);
         return diagrams;
+
+        // The first page of a kind is kept even when it is empty, if something is placed on no page.
+        void AddKind(PageKind kind, string name, IEnumerable<string> parts, Func<Page, string[]> shown)
+        {
+            int count = 0;
+            var anywhere = new HashSet<string>(document.Pages.SelectMany(shown), StringComparer.Ordinal);
+            bool missing = parts.Any(id => !anywhere.Contains(id));
+            foreach (Page page in document.Pages.Where(p => p.Kind == kind))
+            {
+                if (shown(page).Length == 0 && page.Annotations.Count == 0 && !(count == 0 && missing))
+                {
+                    continue;
+                }
+
+                count++;
+                diagrams.Add((count == 1 ? name + ".svg" : Invariant($"{name}-{count}.svg"), page));
+            }
+        }
     }
 
     // The first diagram of its kind also draws what is placed on no page.
-    private static bool ShowsUnplaced(string path) => path is ArchitectureDiagram or CloudDiagram;
+    private static bool ShowsUnplaced(string path) => path is ArchitectureDiagram or CloudDiagram or PipelineDiagram;
 
     /// <summary>
     /// Areas of the design that are empty. Readiness counts only decisions the design records, so an
@@ -253,7 +261,7 @@ internal sealed partial class PlanDocuments(
 
         if (_diagrams.Count > 0)
         {
-            md.Paragraph($"![{(_diagrams[0].Page.Kind == PageKind.Cloud ? "Cloud" : "Architecture")} diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
+            md.Paragraph($"![{_diagrams[0].Page.Kind switch { PageKind.Cloud => "Cloud", PageKind.Pipeline => "Pipeline", _ => "Architecture" }} diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
         }
 
         WriteAtAGlance(md);
@@ -882,6 +890,7 @@ internal sealed partial class PlanDocuments(
         NonFunctionalRequirements => "How well the system must work: requirements and targets",
         Deployment when _cloud => "The cloud services, how they connect, where each component runs, and the environments",
         Deployment => "Where each component runs, and the environments",
+        Pipeline when _pipelinePages => "What starts the pipeline, its stages and their steps",
         Pipeline => "The stages from code to deployment",
         VerificationCriteria => "A checklist to confirm that requirements and patterns hold",
         OpenDecisions => "Questions to answer before or during planning",

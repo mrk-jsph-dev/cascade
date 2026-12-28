@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fromMore, importDocument, openCloud, openSidebar, settleToasts } from './helpers'
+import { card, chooseCloud, fromMore, importDocument, openCloud, openPipeline, openSidebar, settleToasts } from './helpers'
 
 // Moving a design to AWS, and exporting its plan, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -28,15 +28,14 @@ test('changing Azure to AWS suggests services as one step, and undo restores the
   await card(page, 'Notification API').click()
   await expect(details.getByRole('link', { name: /Source, checked 2026-12-/ })).toHaveAttribute('href', /^https:\/\/(docs\.)?aws\.amazon\.com\//)
 
-  await fromMore(page, 'Pipeline')
-  const pipeline = page.getByRole('dialog', { name: 'Pipeline' })
-  await pipeline.getByRole('button', { name: /^Deploy to Development/ }).first().click()
-  await expect(pipeline.getByRole('complementary')).toContainText('Sign in to AWS (OIDC)')
-  await expect(pipeline.getByRole('complementary')).toContainText('Add your AWS deploy command as a custom step.')
-  await page.keyboard.press('Escape')
-  await expect(pipeline).toBeHidden()
+  await openPipeline(page)
+  await card(page, 'Deploy to Development').click()
+  await expect(details.locator('[data-step="aws-login"]')).toContainText('Sign in to AWS (OIDC)')
+  await expect(details.getByTestId('needs-deploy-step')).toContainText('your AWS deploy command')
+  await openCloud(page)
 
-  await page.getByRole('button', { name: /^Undo/ }).first().click()
+  // Opening the pipeline added its page, which is a step of its own.
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: /^Undo/ }).first().click()
   await expect(card(page, 'Notification API')).toContainText('Container Apps')
   await expect(card(page, 'Notification API')).not.toContainText('Proposed')
 })

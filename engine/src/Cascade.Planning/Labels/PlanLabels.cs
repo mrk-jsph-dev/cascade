@@ -1,3 +1,4 @@
+using Cascade.Catalog;
 using Cascade.Planning.References;
 
 namespace Cascade.Planning.Labels;
@@ -185,24 +186,28 @@ public static class PlanLabels
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
-    /// <summary>Pipeline step preset.</summary>
-    public static string StepAction(PipelineAction action) => action switch
+    /// <summary>Pipeline step practice, by the catalog's name; its id when the catalog does not know it.</summary>
+    public static string StepAction(string action) =>
+        CatalogSet.Embedded.Pipeline.Find(action)?.Label ?? (PipelineAction.IsWellFormed(action) ? action : "Unknown step");
+
+    /// <summary>What starts a pipeline.</summary>
+    public static string Trigger(PipelineTriggerKind kind) => kind switch
     {
-        PipelineAction.Checkout => "Check out code",
-        PipelineAction.SetupDotnet => "Set up .NET",
-        PipelineAction.DotnetBuild => "Build (.NET)",
-        PipelineAction.DotnetTest => "Run tests (.NET)",
-        PipelineAction.DependencyAudit => "List vulnerable packages",
-        PipelineAction.SetupRuntime => "Set up runtime",
-        PipelineAction.Build => "Build",
-        PipelineAction.Test => "Run tests",
-        PipelineAction.Audit => "Check dependencies",
-        PipelineAction.AzureLogin => "Sign in to Azure (OIDC)",
-        PipelineAction.AwsLogin => "Sign in to AWS (OIDC)",
-        PipelineAction.GcpLogin => "Sign in to Google Cloud (OIDC)",
-        PipelineAction.DeployInfrastructure => "Deploy infrastructure (Bicep)",
-        PipelineAction.Run => "Custom command",
-        _ => throw new ArgumentOutOfRangeException(nameof(action)),
+        PipelineTriggerKind.ChangeProposed => "Change proposed",
+        PipelineTriggerKind.BranchUpdated => "Branch updated",
+        PipelineTriggerKind.TagCreated => "Tag created",
+        PipelineTriggerKind.Schedule => "Schedule",
+        PipelineTriggerKind.Manual => "By hand",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>When a stage runs; null when it has no condition of its own.</summary>
+    public static string Condition(StageCondition? condition) => condition switch
+    {
+        null => "After success",
+        StageCondition.Failure => "After a failure",
+        StageCondition.Always => "Always",
+        _ => throw new ArgumentOutOfRangeException(nameof(condition)),
     };
 
     /// <summary>Build tool, as its project writes the name.</summary>
@@ -221,7 +226,7 @@ public static class PlanLabels
     /// A step with its language and tool, such as "Run tests (Java, Maven)". Python has nothing to
     /// compile, so its build step is named for what it does.
     /// </summary>
-    public static string Step(PipelineAction action, PipelineTool? tool)
+    public static string Step(string action, PipelineTool? tool)
     {
         // A document edited by hand can carry a tool on a step that has none; the tool is ignored there.
         if (tool is not { } used || !PipelineLanguage.NeedsTool(action))

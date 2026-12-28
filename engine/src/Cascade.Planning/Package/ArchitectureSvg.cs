@@ -146,6 +146,9 @@ internal static class ArchitectureSvg
     private static void AppendCard(StringBuilder svg, CascadeDocument document, CloudService service, int x, int y) =>
         AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), CloudDesign.Color(service), null, x, y);
 
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, PipelineStage stage, int x, int y) =>
+        AppendCard(svg, stage.Name, StageCard.Subtitle(document, stage), DiagramIcons.OfStage(stage.Kind), StageCard.Color(stage.Kind), null, x, y);
+
     private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, int x, int y)
     {
         (string stroke, string fill) = Palette(color);
@@ -243,8 +246,13 @@ internal static class ArchitectureSvg
     /// </summary>
     public static string Render(CascadeDocument document, Page page, bool includeUnplaced)
     {
+        // A page shows the parts of its own kind: components, cloud services or pipeline stages.
         bool cloud = page.Kind == PageKind.Cloud;
-        Dictionary<string, (int X, int Y)> positions = cloud ? ServicePositions(document, page, includeUnplaced) : Positions(document, page, includeUnplaced);
+        bool pipeline = page.Kind == PageKind.Pipeline;
+        bool components = !cloud && !pipeline;
+        Dictionary<string, (int X, int Y)> positions = cloud ? ServicePositions(document, page, includeUnplaced)
+            : pipeline ? StagePositions(document, page, includeUnplaced)
+            : Positions(document, page, includeUnplaced);
         var boxes = new List<(int X, int Y, int Right, int Bottom)>();
         boxes.AddRange(positions.Values.Select(p => (p.X, p.Y, p.X + BoxWidth, p.Y + BoxHeight)));
         boxes.AddRange(page.Annotations.Select(Extent));
@@ -305,7 +313,18 @@ internal static class ArchitectureSvg
             }
         }
 
-        foreach (Edge edge in cloud ? [] : document.Edges)
+        foreach (PipelineStage stage in pipeline ? document.Design.Delivery.Pipeline.Stages : [])
+        {
+            foreach (string dependency in stage.DependsOn)
+            {
+                if (dependency != stage.Id && positions.TryGetValue(dependency, out (int X, int Y) from) && positions.TryGetValue(stage.Id, out (int X, int Y) to))
+                {
+                    svg.Append(Invariant($"  <path d=\"{Path(ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight)))}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n"));
+                }
+            }
+        }
+
+        foreach (Edge edge in components ? document.Edges : [])
         {
             string source = ValidationContext.SourceNodeId(edge);
             string target = ValidationContext.TargetNodeId(edge);
@@ -333,7 +352,15 @@ internal static class ArchitectureSvg
             }
         }
 
-        foreach (Node node in cloud ? [] : document.Nodes)
+        foreach (PipelineStage stage in pipeline ? document.Design.Delivery.Pipeline.Stages : [])
+        {
+            if (positions.TryGetValue(stage.Id, out (int X, int Y) position))
+            {
+                AppendCard(svg, document, stage, position.X, position.Y);
+            }
+        }
+
+        foreach (Node node in components ? document.Nodes : [])
         {
             if (positions.TryGetValue(node.Id, out (int X, int Y) position))
             {
@@ -352,7 +379,7 @@ internal static class ArchitectureSvg
         {
             if (placed.TryGetValue(label.Id, out ConnectionRoute.Point center))
             {
-                bool draft = !cloud && label.Text == PlanLabels.DraftLabel;
+                bool draft = components && label.Text == PlanLabels.DraftLabel;
                 AppendPill(svg, center, label.Text, 12, $"font-family=\"{Family(null)}\" font-weight=\"500\"{(draft ? " font-style=\"italic\"" : string.Empty)} fill=\"{Ink}\"", draft);
             }
         }
@@ -517,6 +544,10 @@ internal static class ArchitectureSvg
     /// <summary>Positions of the cloud services on a cloud page, by the same rules.</summary>
     internal static Dictionary<string, (int X, int Y)> ServicePositions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
         document.Design.Delivery.Services.Select(s => s.Id), (page.Layout.Services ?? []).Select(s => (s.ServiceId, s.X, s.Y)), document.Pages.SelectMany(p => (p.Layout.Services ?? []).Select(s => s.ServiceId)), includeUnplaced);
+
+    /// <summary>Positions of the pipeline stages on a pipeline page, by the same rules.</summary>
+    internal static Dictionary<string, (int X, int Y)> StagePositions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
+        document.Design.Delivery.Pipeline.Stages.Select(s => s.Id), (page.Layout.Stages ?? []).Select(s => (s.StageId, s.X, s.Y)), document.Pages.SelectMany(p => (p.Layout.Stages ?? []).Select(s => s.StageId)), includeUnplaced);
 
     private static Dictionary<string, (int X, int Y)> Positions(IEnumerable<string> ids, IEnumerable<(string Id, int X, int Y)> placed, IEnumerable<string> placedAnywhere, bool includeUnplaced)
     {

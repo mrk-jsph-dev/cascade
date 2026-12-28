@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Opens a share link. The design is in the address's fragment and is untrusted: it is checked like
 // an imported file and shown as a preview. Nothing is stored until the visitor saves a copy.
-import { decodeShareLink, summarizeDocument, type CascadeDocument, type ShareLinkErrorCode } from '@cascade/model'
+import { decodeShareLink, type CascadeDocument, type ShareLinkErrorCode } from '@cascade/model'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
+import { designCounts } from '~/utils/designCounts'
 
 const route = useRoute()
 const workspace = useWorkspace()
@@ -49,11 +50,13 @@ const FAILURES: Record<ShareLinkErrorCode, { title: string, description: string 
   },
 }
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-const counts = computed(() => {
-  if (!document.value) return ''
-  const { nodes, edges } = summarizeDocument(document.value)
-  return [plural(nodes, 'component'), plural(edges, 'connection'), ...(document.value.design.delivery.services.length ? [plural(document.value.design.delivery.services.length, 'cloud service')] : []), plural(document.value.pages.length, 'page')].join(' · ')
+const counts = computed(() => document.value ? designCounts(document.value) : '')
+/** Why there is no preview: only components and connections are drawn here. */
+const noPreview = computed(() => {
+  const { services = [], pipeline } = document.value?.design.delivery ?? {}
+  if (services.length > 0) return 'This is a cloud design. Save a copy to see its services.'
+  if (pipeline?.stages.length) return 'This is a pipeline design. Save a copy to see its stages.'
+  return 'This design has no components to preview.'
 })
 
 const saveReason = computed(() => {
@@ -136,7 +139,7 @@ async function save(): Promise<void> {
           v-if="document.nodes.length === 0"
           class="rounded-md border border-line bg-panel px-4 py-10 text-center text-sm text-text-muted"
         >
-          {{ document.design.delivery.services.length > 0 ? 'This is a cloud design. Save a copy to see its services.' : 'This design has no components to preview.' }}
+          {{ noPreview }}
         </p>
         <div
           v-else

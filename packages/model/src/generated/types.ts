@@ -152,7 +152,7 @@ export type Id1 = string
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PageKind".
  */
-export type PageKind = 'architecture' | 'planning' | 'cloud'
+export type PageKind = 'architecture' | 'planning' | 'cloud' | 'pipeline'
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Coordinate".
@@ -260,6 +260,20 @@ export type QualityAttribute =
  */
 export type DisplayName1 = string
 /**
+ * change-proposed: a change is offered for review. branch-updated: commits reach a branch. tag-created: a version tag is added. schedule: at set times. manual: a person starts it.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PipelineTriggerKind".
+ */
+export type PipelineTriggerKind = 'change-proposed' | 'branch-updated' | 'tag-created' | 'schedule' | 'manual'
+/**
+ * A branch or tag name, in which * stands for any characters except a slash and ** for any characters.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "GitRefPattern".
+ */
+export type GitRefPattern = string
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "NodeKind".
  */
@@ -297,7 +311,7 @@ export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 6
+  schemaVersion: 7
   id: Id
   name: DisplayName
   description: Description
@@ -1236,7 +1250,7 @@ export interface ContractField {
   required: boolean
 }
 /**
- * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a planning page holds only annotations. Pages are in display order.
+ * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a pipeline page places pipeline stages; a planning page holds only annotations. Pages are in display order.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Page".
@@ -1252,7 +1266,7 @@ export interface Page {
   annotations: Annotation[]
 }
 /**
- * Visual placement on one page only; never affects simulation or planning content. Every node and service listed is shown on the page.
+ * Visual placement on one page only; never affects simulation or planning content. Every node, service and stage listed is shown on the page.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Layout".
@@ -1268,6 +1282,12 @@ export interface Layout {
    * @maxItems 100
    */
   services?: ServicePosition[]
+  /**
+   * Pipeline pages only: the stages shown on the page.
+   *
+   * @maxItems 30
+   */
+  stages?: StagePosition[]
   /**
    * @maxItems 50
    */
@@ -1289,6 +1309,15 @@ export interface NodePosition {
  */
 export interface ServicePosition {
   serviceId: Id
+  x: Coordinate
+  y: Coordinate
+}
+/**
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "StagePosition".
+ */
+export interface StagePosition {
+  stageId: Id
   x: Coordinate
   y: Coordinate
 }
@@ -1346,13 +1375,13 @@ export interface Point {
   y: Coordinate
 }
 /**
- * What one end of an arrow is attached to: a component or cloud service shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
+ * What one end of an arrow is attached to: a component, cloud service or pipeline stage shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ArrowEnd".
  */
 export interface ArrowEnd {
-  kind: 'component' | 'shape' | 'service'
+  kind: 'component' | 'shape' | 'service' | 'stage'
   id: Id
 }
 /**
@@ -1958,21 +1987,46 @@ export interface CloudConnection {
   label?: DisplayName
 }
 /**
- * CI/CD intent. platform is present exactly when platformDecision is confirmed or proposed.
+ * CI/CD intent, without the terms of any one platform. platform names a supported one; customPlatform names another in the user's own words. Exactly one of them is present when platformDecision is confirmed or proposed, and neither otherwise. Without triggers, the pipeline is started by hand.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PipelineDesign".
  */
 export interface PipelineDesign {
   platform?: 'github-actions'
+  customPlatform?: DisplayName
   platformDecision: Decision
   /**
-   * @maxItems 12
+   * @maxItems 5
+   */
+  triggers?: PipelineTrigger[]
+  /**
+   * @maxItems 30
    */
   stages: PipelineStage[]
 }
 /**
- * One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets.
+ * Something that starts the pipeline. A pipeline has at most one trigger of each kind. branches limits change-proposed (the branch a change goes to) and branch-updated; tags limits tag-created; schedule is present exactly on a schedule trigger, as five cron fields in UTC.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "PipelineTrigger".
+ */
+export interface PipelineTrigger {
+  kind: PipelineTriggerKind
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  branches?: [GitRefPattern, ...GitRefPattern[]]
+  /**
+   * @minItems 1
+   * @maxItems 10
+   */
+  tags?: [GitRefPattern, ...GitRefPattern[]]
+  schedule?: string
+}
+/**
+ * One pipeline stage. dependsOn names stages that must finish first; environmentId names the environment a deploy stage targets. runsOn limits the stage to some of the pipeline's triggers; without it the stage runs for all. runWhen failure: only after a stage it waits for failed; always: whether or not they succeeded; without it, only when they succeeded.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PipelineStage".
@@ -1982,39 +2036,34 @@ export interface PipelineStage {
   name: DisplayName
   kind: 'build' | 'test' | 'scan' | 'deploy' | 'custom'
   /**
-   * @maxItems 12
+   * @maxItems 30
    */
   dependsOn: Id[]
   environmentId?: Id
+  /**
+   * @minItems 1
+   * @maxItems 5
+   */
+  runsOn?: [PipelineTriggerKind, ...PipelineTriggerKind[]]
+  runWhen?: 'failure' | 'always'
+  groupId?: Id
   /**
    * @maxItems 20
    */
   steps: PipelineStep[]
 }
 /**
- * A step from a preset, or a custom command (action run), which is the user's and is not verified by Cascade. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.
+ * One step. action names a practice in the pipeline catalog; run is a custom command and other a step in the user's own words, neither of which Cascade verifies. nodeId names the component an image or deployment step is for. command is present exactly when action is run; tool is present exactly when action is setup-runtime, build, test or audit.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "PipelineStep".
  */
 export interface PipelineStep {
   id: Id
-  action:
-    | 'checkout'
-    | 'setup-dotnet'
-    | 'dotnet-build'
-    | 'dotnet-test'
-    | 'dependency-audit'
-    | 'setup-runtime'
-    | 'build'
-    | 'test'
-    | 'audit'
-    | 'azure-login'
-    | 'aws-login'
-    | 'gcp-login'
-    | 'deploy-infrastructure'
-    | 'run'
+  action: CatalogKey
   tool?: 'npm' | 'pnpm' | 'pip' | 'uv' | 'maven' | 'gradle'
+  nodeId?: Id
   name?: DisplayName
   command?: string
+  notes?: Description
 }
