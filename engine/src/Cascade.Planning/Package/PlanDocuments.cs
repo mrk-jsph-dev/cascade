@@ -917,9 +917,10 @@ internal sealed partial class PlanDocuments(
     // What each file is for, as the README lists it.
     private string Describe(string path) => path switch
     {
+        CloudDocument when since is not null => "The cloud, its services and how they connect",
         CloudDocument => "The cloud, its services and how they connect. Start here",
         Environments => "The environments and how each is deployed",
-        Pipeline when _standalone && !_cloud => "What starts the pipeline, its stages and their steps. Start here",
+        Pipeline when _standalone && !_cloud && since is null => "What starts the pipeline, its stages and their steps. Start here",
         Changes => "What changed since the earlier design. Start here",
         TechnicalDesign when since is not null => "The components, how they connect, and the constraints and assumptions",
         TechnicalDesign => "The components, how they connect, and the constraints and assumptions. Start here",

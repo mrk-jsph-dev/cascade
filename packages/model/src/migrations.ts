@@ -14,11 +14,16 @@ export interface MigrationResult {
 }
 
 export class UnsupportedVersionError extends Error {
+  /** Whether a later build wrote the document, as opposed to a version that never existed. */
+  readonly newer: boolean
+
   constructor(readonly version: unknown) {
-    super(typeof version === 'number' && version > CURRENT_SCHEMA_VERSION
+    const newer = Number.isInteger(version) && (version as number) > CURRENT_SCHEMA_VERSION
+    super(newer
       ? `This document was saved by a newer version of Cascade (schema ${version}). Update the app to open it.`
       : `Unknown schema version: ${JSON.stringify(version)}.`)
     this.name = 'UnsupportedVersionError'
+    this.newer = newer
   }
 }
 

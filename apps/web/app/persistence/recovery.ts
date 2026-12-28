@@ -82,7 +82,7 @@ export async function readRecoveryCopy(projectId: string, stored: CascadeDocumen
   if (!raw) return { action: 'none' }
   const copy = parse(raw)
   const result = copy ? await importDocument(copy.text) : null
-  if (result && !result.ok && result.error.code === 'unsupported-version') return { action: 'newer' }
+  if (result && !result.ok && result.error.code === 'newer-version') return { action: 'newer' }
   if (!copy || !result?.ok || result.document.id !== projectId) {
     clearRecoveryCopy(projectId)
     return { action: 'none' }
