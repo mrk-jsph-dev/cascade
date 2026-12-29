@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { Label } from '~/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
+import { useSteadyOptions } from '~/composables/useSteadyOptions'
 import type { SelectOption } from './SelectField.vue'
 
 /** A select with its label above it, for forms in dialogs and drill-in panels. */
@@ -12,6 +13,7 @@ const helpId = useId()
 // The select keeps an option's text from when it was mounted, so a label that changes later (the
 // catalog arrives, something is renamed) has to be given to the trigger directly.
 const shown = computed(() => props.options.find(o => o.value === model.value)?.label)
+const { listed, onOpen } = useSteadyOptions(() => props.options)
 </script>
 
 <template>
@@ -20,6 +22,7 @@ const shown = computed(() => props.options.find(o => o.value === model.value)?.l
     <Select
       v-model="model"
       :disabled="props.disabled"
+      @update:open="onOpen"
     >
       <SelectTrigger
         :id="id"
@@ -34,7 +37,7 @@ const shown = computed(() => props.options.find(o => o.value === model.value)?.l
       </SelectTrigger>
       <SelectContent>
         <SelectItem
-          v-for="option in props.options"
+          v-for="option in listed"
           :key="option.value"
           :value="option.value"
           :disabled="option.disabled"
