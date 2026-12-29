@@ -1173,9 +1173,8 @@ let goal: View | undefined
 const restingView = (): View => goal ?? flow!.getViewport()
 
 /**
- * Moves the view and waits for it. A move that another one replaces never reports its end, so the
- * wait is little longer than the move. A busy browser can take longer to draw the move, and the
- * view is on its way until then.
+ * Moves the view and waits for it, though little longer than the move should take: a busy browser
+ * can be late in drawing it. The view is on its way until the move has really ended.
  */
 async function glide(to: View, move: ViewportMove = {}): Promise<void> {
   goal = to

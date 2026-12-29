@@ -299,6 +299,43 @@ test('another platform is recorded in own words, and no file is offered for it',
   await expect(plan.getByRole('checkbox', { name: 'Pipeline workflow' })).toBeDisabled()
 })
 
+test('a list that is open stays as it is when the catalog arrives', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // Requests to the engine wait until the test lets them go.
+  await page.addInitScript(() => {
+    const held: (() => void)[] = []
+    let holding = true
+    window.Worker = class extends Worker {
+      override postMessage(message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+        const send = () => super.postMessage(message, options as StructuredSerializeOptions)
+        if (holding) held.push(send)
+        else send()
+      }
+    }
+    window.addEventListener('let-go', () => {
+      holding = false
+      held.forEach(send => send())
+    })
+  })
+  const details = await startPipeline(page)
+  const platform = details.getByRole('combobox', { name: 'Platform' })
+  await platform.click()
+  const other = page.getByRole('option', { name: 'Other, in your own words', exact: true })
+  await expect(other).toBeVisible()
+  const before = await page.getByRole('option').allTextContents()
+  expect(before.join()).not.toContain('GitLab')
+
+  await page.evaluate(() => window.dispatchEvent(new Event('let-go')))
+  // What else waits for the catalog shows that it is there.
+  await expect(page.getByTestId('suggest-pipeline')).toBeEnabled({ timeout: 60_000 })
+  expect(await page.getByRole('option').allTextContents()).toEqual(before)
+  await other.click()
+  await expect(details.getByRole('textbox', { name: 'Platform name' })).toBeVisible()
+  // Opened again, it has everything.
+  await platform.click()
+  await expect(page.getByRole('option', { name: 'GitLab CI/CD' })).toBeVisible()
+})
+
 test('without the catalog, only a custom stage can be added, and the reason is given', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   // The engine's worker fails to start. WebKit does not let a test block requests made inside a worker.

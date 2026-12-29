@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
+import { useSteadyOptions } from '~/composables/useSteadyOptions'
 
 export interface SelectOption {
   value: string
@@ -29,6 +30,7 @@ const model = computed({
 // The select keeps an option's text from when it was mounted, so a label that changes later (the
 // catalog arrives, something is renamed) has to be given to the trigger directly.
 const shown = computed(() => props.options.find(o => o.value === props.value)?.label)
+const { listed, onOpen } = useSteadyOptions(() => props.options)
 </script>
 
 <template>
@@ -41,6 +43,7 @@ const shown = computed(() => props.options.find(o => o.value === props.value)?.l
       <Select
         v-model="model"
         :disabled="props.disabled"
+        @update:open="onOpen"
       >
         <SelectTrigger
           :id="id"
@@ -55,7 +58,7 @@ const shown = computed(() => props.options.find(o => o.value === props.value)?.l
         </SelectTrigger>
         <SelectContent>
           <SelectItem
-            v-for="option in props.options"
+            v-for="option in listed"
             :key="option.value"
             :value="option.value"
             :disabled="option.disabled"
