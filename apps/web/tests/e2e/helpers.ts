@@ -36,7 +36,7 @@ export async function fitCanvas(page: Page): Promise<void> {
 
 /** Waits until a design that was just opened has been fitted into view, which takes a moment on a busy machine. */
 export async function viewFitted(page: Page): Promise<void> {
-  await expect.poll(() => page.locator('.vue-flow__viewport').evaluate(view => new DOMMatrix((view as HTMLElement).style.transform).a)).not.toBe(1)
+  await expect.poll(() => page.locator('.vue-flow__viewport').evaluate(view => new DOMMatrix((view as HTMLElement).style.transform).a), { timeout: 20_000 }).not.toBe(1)
   await viewSettled(page)
 }
 

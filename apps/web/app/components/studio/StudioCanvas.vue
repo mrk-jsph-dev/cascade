@@ -1174,17 +1174,24 @@ const restingView = (): View => goal ?? flow!.getViewport()
 
 /**
  * Moves the view and waits for it. A move that another one replaces never reports its end, so the
- * wait is no longer than the move.
+ * wait is little longer than the move. A busy browser can take longer to draw the move, and the
+ * view is on its way until then.
  */
 async function glide(to: View, move: ViewportMove = {}): Promise<void> {
   goal = to
-  await Promise.race([flow!.setViewport(to, move), new Promise(resolve => setTimeout(resolve, (move.duration ?? 0) + 100))])
-  if (goal === to) goal = undefined
+  const moved = flow!.setViewport(to, move).then(() => {
+    if (goal === to) goal = undefined
+  })
+  await Promise.race([moved, new Promise(resolve => setTimeout(resolve, (move.duration ?? 0) + 100))])
 }
 
 /** Someone panning or zooming decides the view from here on; a move of the canvas itself has no event. */
 function onMoveStart({ event }: { event: unknown }): void {
   if (event) goal = undefined
+}
+
+function onScroll(event: Event): void {
+  if (undoBrowserScroll(event, flow, chromeInsets())) goal = undefined
 }
 
 /** The view before a group was opened or closed and the view that gave, to go back to if nobody has moved it since. */
@@ -2109,8 +2116,9 @@ watch(zoom, (value) => {
 function onViewportChange(next: { x: number, y: number, zoom: number }): void {
   viewport.value = next
   if (zoomingTo !== null) return
-  const rounded = shownZoom(next.zoom)
-  if (rounded !== zoom.value) zoom.value = rounded
+  // Not compared with the model first: it still holds the level before an earlier change of the same
+  // moment, so a return to that level would go unreported and the control would ask for the other one.
+  zoom.value = shownZoom(next.zoom)
 }
 
 watch(studio.reveal, async (request) => {
@@ -2210,7 +2218,7 @@ defineExpose({ carrying, add, arm, armed, placeArmed, drawInView, placeExisting,
     :data-binning="bin?.near || undefined"
     :style="{ '--controls-height': `${controlsHeight}px` }"
     @keydown.capture="onKeydown"
-    @scroll.capture="undoBrowserScroll($event, flow, chromeInsets())"
+    @scroll.capture="onScroll"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"

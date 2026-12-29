@@ -388,6 +388,8 @@ test.describe('drawing stays out of the way', () => {
       await drag(page, { x: start.x + 20, y: start.y + 20 }, { x: start.x + 80, y: start.y + 60 })
       await expect.poll(async () => (await size()).x).toBeGreaterThan(start.x + 40)
 
+      // What is let go glides into place, and its corner is taken hold of where it comes to rest.
+      await expect.poll(() => first.evaluate(card => (card as HTMLElement).style.translate)).toBe('')
       const moved = await size()
       const corner = { x: moved.x + moved.width, y: moved.y + moved.height }
       await drag(page, corner, { x: corner.x + 80, y: corner.y + 60 })

@@ -129,6 +129,25 @@ test.describe('canvas gestures', () => {
     await page.keyboard.up('Control')
   })
 
+  test('zooming in and straight back out leaves the view where it was', async ({ page }) => {
+    await twoCards(page)
+    const zoom = () => page.locator('.vue-flow__viewport').evaluate(el => new DOMMatrix((el as HTMLElement).style.transform).a)
+    const from = await zoom()
+    // Both in one task, so the zoom control hears of them together.
+    const between = await page.locator('.vue-flow__pane').evaluate((pane) => {
+      const { left, top, height } = pane.getBoundingClientRect()
+      const turn = (deltaY: number) => pane.dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, clientX: left + 170, clientY: top + height / 2, bubbles: true, cancelable: true }))
+      turn(40)
+      const { a } = new DOMMatrix(document.querySelector<HTMLElement>('.vue-flow__viewport')!.style.transform)
+      turn(-40)
+      return a
+    })
+    // Longer than the zoom control's own move takes.
+    await page.waitForTimeout(500)
+    await viewSettled(page)
+    expect(await zoom(), `was ${between} in between`).toBeCloseTo(from, 3)
+  })
+
   for (const modifier of ['Shift', 'ControlOrMeta'] as const) {
     test(`${modifier} + click adds a component to the selection`, async ({ page }) => {
       await twoCards(page)

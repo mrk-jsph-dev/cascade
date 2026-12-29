@@ -134,6 +134,8 @@ test('a group is renamed on the canvas, styled, and dragged with its members', a
   await page.mouse.down()
   await page.mouse.move(frame.x + 128, frame.y + 120, { steps: 8 })
   await page.mouse.up()
+  // What is let go glides into place, and is taken hold of where it comes to rest.
+  await expect.poll(() => card(page).evaluate(node => (node as HTMLElement).style.translate)).toBe('')
   const after = (await card(page).boundingBox())!
   expect(Math.round(after.x - before.x)).toBeGreaterThan(100)
   expect(Math.round(after.y - before.y)).toBeGreaterThan(60)
