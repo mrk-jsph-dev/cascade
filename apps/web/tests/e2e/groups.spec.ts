@@ -301,8 +301,8 @@ test('what happens while a group is still opening or closing leaves nothing half
   const expectStart = async () => {
     await landed(page)
     await expect(real).toHaveCount(12)
-    await expect(lines).toHaveCount(count);
-    (await view()).forEach((n, i) => expect(Math.abs(n - start[i]!)).toBeLessThan(1.5))
+    await expect(lines).toHaveCount(count)
+    await expect.poll(async () => (await view()).every((n, i) => Math.abs(n - start[i]!) < 1.5)).toBe(true)
   }
   // The first use loads the code for it, during which another press would ask for the same thing.
   await page.keyboard.press('Shift+G')
@@ -328,6 +328,37 @@ test('what happens while a group is still opening or closing leaves nothing half
   await page.locator('#design-details').getByRole('button', { name: 'Close panel' }).click()
   await expect(page.locator('#design-details')).toBeHidden()
   await expectStart()
+})
+
+test('an undo while a busy browser has not drawn the move yet takes the view back too', async ({ page }) => {
+  // Frames can be made to come late, while timers run on time.
+  await page.addInitScript(() => {
+    const frame = globalThis.requestAnimationFrame.bind(globalThis)
+    globalThis.requestAnimationFrame = callback => ('late' in globalThis ? Number(globalThis.setTimeout(() => frame(callback), 900)) : frame(callback))
+  })
+  await open(page)
+  const view = () => page.locator('.vue-flow__viewport').evaluate(e => (e as HTMLElement).style.transform.match(/-?[\d.]+/g)!.map(Number))
+  const start = await view()
+  // The first use loads the code for it.
+  await page.keyboard.press('Shift+G')
+  await expect(closed(page)).toHaveCount(1)
+  await landed(page)
+  await page.keyboard.press('Shift+G')
+  await expect(cards(page)).toHaveCount(12)
+  await expect.poll(async () => (await view()).every((n, i) => Math.abs(n - start[i]!) < 1.5)).toBe(true)
+  await landed(page)
+
+  await page.evaluate(() => Object.assign(globalThis, { late: true }))
+  await page.keyboard.press('Shift+G')
+  // Longer than the move takes, and shorter than its first frame.
+  await page.waitForTimeout(700)
+  await page.keyboard.press('ControlOrMeta+z')
+  await page.evaluate(() => Reflect.deleteProperty(globalThis, 'late'))
+  // By now the closing move would have been drawn, had the undo not replaced it.
+  await page.waitForTimeout(1200)
+  await landed(page)
+  await expect(page.locator('.vue-flow__node-arch[data-id]')).toHaveCount(12)
+  await expect.poll(async () => (await view()).every((n, i) => Math.abs(n - start[i]!) < 1.5)).toBe(true)
 })
 
 test('the view goes back only with the group it moved for, and never against the user', async ({ page }) => {
