@@ -4,7 +4,7 @@ import { inflateRawSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
 
-import { card, deselect, drag, fromMore, importDocument, planReady, openSidebar, settleToasts, openDesign, viewFitted } from './helpers'
+import { card, deselect, drag, fromMore, importDocument, planReady, openSidebar, openDesign, viewFitted } from './helpers'
 
 // A group, or everything on a page, can be shown as one card and opened again. That changes how the
 // page looks and nothing else: the design and its plan stay as they are.
@@ -158,10 +158,12 @@ test('two closed groups are joined with an arrow, which holds on when they move 
   expect(tip.x === bounds.x || tip.x === bounds.x + bounds.width || tip.y === bounds.y || tip.y === bounds.y + bounds.height).toBe(true)
 })
 
-test('a whole design is copied as one card into another project and joined to what is there', async ({ page }) => {
+test('a whole design is copied as one card into another project and joined to what is there', async ({ page, browserName }) => {
   await open(page)
   await page.keyboard.press('Shift+G')
   await landed(page)
+  const copied = page.evaluate(() => new Promise<[string, string][]>(resolve => globalThis.addEventListener('copy', ({ clipboardData }) =>
+    resolve([...clipboardData!.types].map(type => [type, clipboardData!.getData(type)])), { once: true })))
   await page.keyboard.press('ControlOrMeta+c')
   await expect(page.getByRole('status').filter({ hasText: /^Copied/ }).first()).toBeAttached()
 
@@ -177,7 +179,18 @@ test('a whole design is copied as one card into another project and joined to wh
   await other.locator('#main').focus()
   // A copy lands where the pointer is.
   await other.mouse.move(900, 500)
-  await other.keyboard.press('ControlOrMeta+v')
+  // Without a window Firefox keeps only text and HTML on the clipboard, so there the copy is handed over as a paste.
+  if (browserName === 'firefox') {
+    await other.evaluate((data) => {
+      const clipboardData = new DataTransfer()
+      for (const [type, text] of data) clipboardData.setData(type, text)
+      const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+      // Firefox leaves out data that is given to the constructor.
+      Object.defineProperty(paste, 'clipboardData', { value: clipboardData })
+      document.querySelector('#main')!.dispatchEvent(paste)
+    }, await copied)
+  }
+  else await other.keyboard.press('ControlOrMeta+v')
   await expect(closed(other, 'E-commerce Platform')).toContainText('12 parts')
   const pasted = await exported(other)
   expect(pasted.nodes).toHaveLength(12)
@@ -218,7 +231,8 @@ test('a group is opened, closed and joined with the keyboard alone, and is acces
   await page.keyboard.press('Enter')
   await landed(page)
   await expect(closed(page, 'Payments')).toBeFocused()
-  await settleToasts(page)
+  // The message about the import has gone, so that it does not fade while colors are measured.
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([])
 

@@ -125,6 +125,11 @@ for (const design of [...DESIGNS, MIXED, CLOSED, WHOLE]) {
           return !a || !b || !((near(a.x, p.x) && near(p.x, b.x)) || (near(a.y, p.y) && near(p.y, b.y)))
         })
       }
+      // Firefox leaves out a second length of zero: translate(40px, 0px) reads back as translate(40px).
+      const moved = (element: HTMLElement) => {
+        const [, x, y = '0'] = element.style.transform.match(/translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)/)!
+        return { x: Number(x), y: Number(y) }
+      }
       const hops = (d: string, x = 0, y = 0) => [...d.matchAll(/A\S+ 0 0 [01] (-?[\d.]+),(-?[\d.]+)/g)].map(m => ({ x: Number(m[1]) + x, y: Number(m[2]) + y }))
       const shapes = (icon: Element) => [...icon.children].map((shape) => {
         const attributes = [...shape.attributes].filter(a => a.name !== 'xmlns' && a.name !== 'class').map(a => `${a.name}=${a.value}`)
@@ -140,9 +145,9 @@ for (const design of [...DESIGNS, MIXED, CLOSED, WHOLE]) {
       }
 
       const cards = [...document.querySelectorAll('.vue-flow__node-arch .arch-node, .vue-flow__node-closedGroup [data-card]')].map((card) => {
-        const [, x, y] = card.closest<HTMLElement>('.vue-flow__node')!.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
+        const { x, y } = moved(card.closest<HTMLElement>('.vue-flow__node')!)
         return {
-          at: { x: Number(x), y: Number(y) },
+          at: { x, y },
           name: card.querySelector('[data-node-name]')!.textContent!.trim(),
           subtitle: card.querySelector('[data-node-name]')!.nextElementSibling!.textContent!.trim(),
           color: rgb(getComputedStyle(card).borderTopColor),
@@ -153,20 +158,20 @@ for (const design of [...DESIGNS, MIXED, CLOSED, WHOLE]) {
         routes: [
           ...[...document.querySelectorAll('.vue-flow__edge .vue-flow__edge-path')].map(path => route(path.getAttribute('d')!)),
           ...[...document.querySelectorAll('.vue-flow__node-annotation path[marker-end]')].map((path) => {
-            const [, x, y] = path.closest<HTMLElement>('.vue-flow__node')!.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
-            return route(path.getAttribute('d')!).map(p => ({ x: p.x + Number(x), y: p.y + Number(y) }))
+            const { x, y } = moved(path.closest<HTMLElement>('.vue-flow__node')!)
+            return route(path.getAttribute('d')!).map(p => ({ x: p.x + x, y: p.y + y }))
           }),
         ],
         hops: [
           ...[...document.querySelectorAll('.vue-flow__edge .vue-flow__edge-path')].flatMap(path => hops(path.getAttribute('d')!)),
           ...[...document.querySelectorAll('.vue-flow__node-annotation path[marker-end]')].flatMap((path) => {
-            const [, x, y] = path.closest<HTMLElement>('.vue-flow__node')!.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
-            return hops(path.getAttribute('d')!, Number(x), Number(y))
+            const { x, y } = moved(path.closest<HTMLElement>('.vue-flow__node')!)
+            return hops(path.getAttribute('d')!, x, y)
           }),
         ],
         labels: sorted([...document.querySelectorAll<HTMLElement>('[data-edge-label]')].map((label) => {
-          const [, x, y] = label.style.transform.match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\)/)!
-          return { text: label.firstChild!.textContent!.trim(), at: { x: Number(x), y: Number(y) } }
+          const { x, y } = moved(label)
+          return { text: label.firstChild!.textContent!.trim(), at: { x, y } }
         })),
         cards,
       }
@@ -192,21 +197,22 @@ for (const design of [...DESIGNS, MIXED, CLOSED, WHOLE]) {
     }, svg)
 
     // The canvas starts and ends a line on the inside of a card's 1 px border, the image on the
-    // card's edge.
+    // card's edge. Firefox also rounds what it measures, by up to a few hundredths of a pixel here.
+    const INSET = 1.05
     const apart = (a: Point[], b: Point[]) => Math.max(...a.map((p, i) => Math.max(Math.abs(p.x - b[i]!.x), Math.abs(p.y - b[i]!.y))))
     // The two draw their lines and cards in an order of their own, so each finds its counterpart.
     expect(exported.routes).toHaveLength(canvas.routes.length)
     const left = [...canvas.routes]
     for (const [i, route] of exported.routes.entries()) {
-      const match = left.findIndex(other => other.length === route.length && apart(route, other) <= 1.01)
+      const match = left.findIndex(other => other.length === route.length && apart(route, other) <= INSET)
       expect(match, `line ${i + 1} of the image: ${JSON.stringify(route)}`).toBeGreaterThanOrEqual(0)
       left.splice(match, 1)
     }
     expect(exported.hops).toHaveLength(canvas.hops.length)
     if (design === MIXED) expect(canvas.hops.length).toBeGreaterThan(0)
-    for (const hop of exported.hops) expect(Math.min(...canvas.hops.map(other => apart([hop], [other]))), `hop at ${hop.x}, ${hop.y}`).toBeLessThanOrEqual(1.01)
+    for (const hop of exported.hops) expect(Math.min(...canvas.hops.map(other => apart([hop], [other]))), `hop at ${hop.x}, ${hop.y}`).toBeLessThanOrEqual(INSET)
     expect(exported.labels.map(l => l.text)).toEqual(canvas.labels.map(l => l.text))
-    exported.labels.forEach((label, i) => expect(apart([label.at], [canvas.labels[i]!.at]), `label ${label.text}`).toBeLessThanOrEqual(1.01))
+    exported.labels.forEach((label, i) => expect(apart([label.at], [canvas.labels[i]!.at]), `label ${label.text}`).toBeLessThanOrEqual(INSET))
     // The canvas clips a long text with CSS, so its DOM keeps the whole text; the image cuts it.
     const cut = (full: string, shown: string) => (shown.endsWith('…') && full.startsWith(shown.slice(0, -1)) ? shown : full)
     const inOrder = (all: Drawing['cards']) => [...all].sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x)
