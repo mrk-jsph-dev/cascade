@@ -1,4 +1,4 @@
-// One open document per project per tab, shared by the project's pages (Design, Simulate, …).
+// One open document per project per tab, shared by every page that shows it.
 //
 // Switching modes is a client-side navigation that unmounts one page and mounts the next. If each
 // page loaded the document from storage, the next page could read it before the previous page's

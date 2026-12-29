@@ -2,17 +2,11 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { fromMore } from './helpers'
+import { fromMore, openDesign } from './helpers'
 
 // Settings against the static build. Each test starts with an empty browser profile.
 const require = createRequire(import.meta.url)
 const WALLET = readFileSync(require.resolve('@cascade/model/examples/wallet.cascade.json'), 'utf8')
-
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
 
 async function importFile(page: Page, name: string, contents: string | Buffer): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(contents) })
@@ -37,7 +31,7 @@ test('Settings is reachable from the site header and from a project', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
 
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   await fromMore(page, 'Settings')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 })
@@ -47,7 +41,7 @@ test('local data lists each project with its storage', async ({ page }) => {
   await expect(page.getByText('No projects are stored in this browser.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Back up all projects' })).toBeDisabled()
 
-  await openTemplate(page, 'Flash Sale')
+  await openDesign(page, 'Flash Sale')
   await page.goto('/app/settings')
   const table = usageTable(page)
   await expect(table.getByRole('rowheader', { name: 'Flash Sale' })).toBeVisible()
@@ -57,8 +51,8 @@ test('local data lists each project with its storage', async ({ page }) => {
 
 test('a backup restores every project after all data is cleared', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
-  await openTemplate(page, 'Flash Sale')
-  await openTemplate(page, 'Notification Hub')
+  await openDesign(page, 'Flash Sale')
+  await openDesign(page, 'Notification Hub')
   await page.goto('/app/settings')
 
   const downloadPromise = page.waitForEvent('download')
@@ -99,7 +93,7 @@ test('importing a single project from Settings opens it', async ({ page }) => {
 })
 
 test('clearing all data needs the typed phrase and removes Cascade preferences', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   await page.goto('/app/settings')
   await page.getByRole('radio', { name: 'Reduce motion' }).check()
   await page.evaluate(() => localStorage.setItem('unrelated', 'kept'))
@@ -120,11 +114,11 @@ test('clearing all data needs the typed phrase and removes Cascade preferences',
   const items = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)))
   expect(items).toEqual({ 'unrelated': 'kept', 'cascade:motion': 'system' })
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
 test('clearing is disabled while a project is open in another tab', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   const settings = await page.context().newPage()
   await settings.goto('/app/settings')
   await expect(settings.getByRole('button', { name: 'Clear all data…' })).toBeDisabled()
@@ -156,16 +150,16 @@ test('Settings opens the shortcut sheet at All pages, which lists every shortcut
   await page.getByRole('button', { name: 'Show all shortcuts' }).click()
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
   await expect(sheet.getByRole('button', { name: 'All pages' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Every page', 'Design', 'Simulate'])
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Every page', 'Design'])
   const redo = sheet.getByRole('definition').filter({ has: page.getByText('or') }).first()
   await expect(redo).toBeVisible()
-  await expect(sheet.getByRole('term')).toContainText(['Show keyboard shortcuts', 'Undo', 'Redo', 'Run the simulation'])
+  await expect(sheet.getByRole('term')).toContainText(['Show keyboard shortcuts', 'Undo', 'Redo'])
   await page.keyboard.press('Escape')
 
   // The sheet's binding registers once the client-only part of the page has mounted, which the
   // loaded project listing confirms. `?` opens it at This page.
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
   await page.keyboard.press('?')
   await expect(sheet.getByRole('button', { name: 'This page' })).toHaveAttribute('aria-pressed', 'true')
   await sheet.getByRole('button', { name: 'All pages' }).click()
@@ -175,7 +169,7 @@ test('Settings opens the shortcut sheet at All pages, which lists every shortcut
 test('no WCAG 2.2 AA violations on Settings, empty and populated', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
   for (const populated of [false, true]) {
-    if (populated) await openTemplate(page, 'E-commerce Platform')
+    if (populated) await openDesign(page, 'E-commerce Platform')
     await page.goto('/app/settings')
     await expect(page.getByRole('meter').or(page.getByText('does not report storage usage'))).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -185,7 +179,7 @@ test('no WCAG 2.2 AA violations on Settings, empty and populated', async ({ page
 })
 
 test('Settings reflows at 320 px without horizontal scrolling of the page', async ({ page }) => {
-  await openTemplate(page, 'E-commerce Platform')
+  await openDesign(page, 'E-commerce Platform')
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/app/settings')
   await expect(usageTable(page)).toBeVisible()

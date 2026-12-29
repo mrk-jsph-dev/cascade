@@ -1,10 +1,10 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "generated-19",
   "name": "Generated 19 Payments API",
   "description": "Kundenkonto",
-  "style": "event-driven",
+  "style": null,
   "createdAt": "2026-12-24T00:00:00.000Z",
   "updatedAt": "2026-12-24T00:00:00.000Z",
   "createdWith": {
@@ -13,250 +13,88 @@
   },
   "nodes": [
     {
-      "kind": "cache",
+      "kind": "database",
       "id": "g19-1",
-      "name": "Pipe | and \\ backslash",
-      "slug": "pipe-and-backslash",
-      "groupId": "g19-24",
+      "name": "*bold* _em_ ~~gone~~",
+      "slug": "bold-em-gone",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 300000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.85
+        "family": "postgresql"
       }
     },
     {
-      "kind": "external",
-      "id": "g19-6",
-      "name": "External API",
-      "slug": "external-api",
+      "kind": "database",
+      "id": "g19-3",
+      "name": "Kundenkonto",
+      "slug": "kundenkonto",
       "spec": {
-        "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
-      }
-    },
-    {
-      "kind": "trafficSource",
-      "id": "g19-9",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "worker",
-      "id": "g19-12",
-      "name": "Worker",
-      "slug": "worker",
-      "groupId": "g19-24",
-      "spec": {
-        "replicas": 2,
-        "concurrency": 8,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "family": "postgresql"
       }
     },
     {
       "kind": "function",
-      "id": "g19-18",
-      "name": "External API 2",
-      "slug": "external-api-2",
-      "spec": {},
-      "sim": {}
+      "id": "g19-6",
+      "name": "Mobile App",
+      "slug": "mobile-app",
+      "groupId": "g19-42",
+      "spec": {}
     },
     {
-      "kind": "external",
-      "id": "g19-27",
-      "name": "External API 3",
-      "slug": "external-api-3",
-      "spec": {
-        "baseUrlEnvVar": "EXTERNAL_API_3_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
-      }
-    },
-    {
-      "kind": "gateway",
-      "id": "g19-32",
-      "name": "API Gateway",
-      "slug": "api-gateway",
-      "groupId": "g19-37",
-      "spec": {},
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 500,
-          "p99Us": 3000
-        }
-      }
-    },
-    {
-      "kind": "custom",
-      "id": "g19-38",
-      "name": "Component",
-      "slug": "component",
-      "spec": {
-        "icon": "box"
-      },
-      "sim": {}
-    },
-    {
-      "kind": "external",
-      "id": "g19-43",
-      "name": "External API 4",
-      "slug": "external-api-4",
-      "spec": {
-        "baseUrlEnvVar": "EXTERNAL_API_4_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
-      }
+      "kind": "identityProvider",
+      "id": "g19-15",
+      "name": "Kundenkonto",
+      "slug": "kundenkonto-2",
+      "groupId": "g19-42",
+      "spec": {}
     },
     {
       "kind": "cache",
-      "id": "g19-47",
-      "name": "Cache",
-      "slug": "cache",
+      "id": "g19-21",
+      "name": "A\"] --> B[\"x",
+      "slug": "a-b-x",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 300000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.85
+        "family": "redis-compatible"
       }
     },
     {
       "kind": "service",
-      "id": "g19-52",
-      "name": "Service",
-      "slug": "service",
+      "id": "g19-30",
+      "name": "%%{init: {}}%%",
+      "slug": "init",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     }
   ],
   "edges": [
     {
-      "kind": "http",
-      "id": "g19-58",
-      "source": {
-        "nodeId": "g19-12"
-      },
-      "target": {
-        "nodeId": "g19-27"
-      },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
-    {
-      "kind": "uses",
-      "id": "g19-61",
+      "kind": "draft",
+      "id": "g19-9",
       "source": {
         "nodeId": "g19-1"
       },
       "target": {
-        "nodeId": "g19-18"
+        "nodeId": "g19-3"
+      },
+      "spec": {
+        "intent": "Emoji 🚀 queue"
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "g19-45",
+      "source": {
+        "nodeId": "g19-30"
+      },
+      "target": {
+        "nodeId": "g19-6"
       },
       "spec": {}
     }
   ],
   "groups": [
     {
-      "id": "g19-24",
+      "id": "g19-42",
       "name": "Group"
-    },
-    {
-      "id": "g19-37",
-      "name": "Group 2"
     }
   ],
   "contracts": [],
@@ -264,7 +102,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -273,43 +110,38 @@
             "y": 476
           },
           {
-            "nodeId": "g19-12",
+            "nodeId": "g19-3",
+            "x": 135,
+            "y": 85
+          },
+          {
+            "nodeId": "g19-6",
+            "x": 626,
+            "y": 177
+          },
+          {
+            "nodeId": "g19-21",
+            "x": 1162,
+            "y": 28
+          },
+          {
+            "nodeId": "g19-30",
+            "x": 120,
+            "y": 144
+          }
+        ],
+        "services": [
+          {
+            "serviceId": "g19-12",
             "x": 1033,
             "y": 733
-          },
-          {
-            "nodeId": "g19-32",
-            "x": 594,
-            "y": 68
-          },
-          {
-            "nodeId": "g19-43",
-            "x": 136,
-            "y": 844
-          },
-          {
-            "nodeId": "g19-47",
-            "x": 888,
-            "y": 107
-          },
-          {
-            "nodeId": "g19-52",
-            "x": 1487,
-            "y": 636
           }
         ],
         "groups": [
           {
-            "groupId": "g19-24",
-            "x": 826,
-            "y": 424,
-            "width": 471,
-            "height": 405
-          },
-          {
-            "groupId": "g19-37",
-            "x": 570,
-            "y": 16,
+            "groupId": "g19-42",
+            "x": 602,
+            "y": 125,
             "width": 288,
             "height": 148
           }
@@ -320,31 +152,61 @@
           "zoom": 1
         }
       },
-      "annotations": []
+      "annotations": [
+        {
+          "id": "g19-8",
+          "shape": "ellipse",
+          "x": 103,
+          "y": 339,
+          "width": 160,
+          "height": 80,
+          "text": "&lt;b&gt; entity",
+          "includeInPlan": false
+        },
+        {
+          "id": "g19-10",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Emoji 🚀 queue",
+          "includeInPlan": true
+        },
+        {
+          "id": "g19-20",
+          "shape": "diamond",
+          "x": 200,
+          "y": 822,
+          "width": 160,
+          "height": 80,
+          "text": "Reporting",
+          "includeInPlan": true
+        }
+      ]
     },
     {
-      "id": "g19-4",
-      "name": "注文サービス",
-      "kind": "architecture",
+      "id": "g19-11",
+      "name": "Orders",
       "layout": {
         "nodes": [
           {
-            "nodeId": "g19-6",
-            "x": 803,
-            "y": 201
-          },
-          {
-            "nodeId": "g19-9",
-            "x": 1,
-            "y": 294
-          },
-          {
-            "nodeId": "g19-18",
-            "x": 246,
-            "y": 350
+            "nodeId": "g19-15",
+            "x": 1124,
+            "y": 487,
+            "width": 352,
+            "height": 241
           }
         ],
-        "groups": [],
+        "groups": [
+          {
+            "groupId": "g19-42",
+            "x": 1100,
+            "y": 435,
+            "width": 400,
+            "height": 317
+          }
+        ],
         "viewport": {
           "x": 0,
           "y": 0,
@@ -353,63 +215,53 @@
       },
       "annotations": [
         {
-          "id": "g19-30",
+          "id": "g19-25",
           "shape": "note",
           "x": 0,
           "y": -200,
           "width": 160,
           "height": 80,
-          "text": "A\"] --> B[\"x"
+          "text": "Search",
+          "includeInPlan": true
+        },
+        {
+          "id": "g19-29",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "%%{init: {}}%%"
         }
       ]
     },
     {
-      "id": "g19-26",
-      "name": "Reporting",
-      "kind": "architecture",
+      "id": "g19-17",
+      "name": "Auth",
       "layout": {
-        "nodes": [
+        "nodes": [],
+        "stages": [
           {
-            "nodeId": "g19-27",
-            "x": 331,
-            "y": 52
+            "stageId": "g19-32",
+            "x": 151,
+            "y": 895
           },
           {
-            "nodeId": "g19-38",
-            "x": 923,
-            "y": 698
+            "stageId": "g19-37",
+            "x": 1423,
+            "y": 804
+          },
+          {
+            "stageId": "g19-43",
+            "x": 75,
+            "y": 34
+          },
+          {
+            "stageId": "g19-46",
+            "x": 691,
+            "y": 810
           }
         ],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": []
-    },
-    {
-      "id": "g19-36",
-      "name": "Emoji 🚀 queue",
-      "kind": "planning",
-      "layout": {
-        "nodes": [],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": []
-    },
-    {
-      "id": "g19-57",
-      "name": "%%{init: {}}%%",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [],
         "groups": [],
         "viewport": {
           "x": 0,
@@ -420,28 +272,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "g19-11",
-            "sourceNodeId": "g19-9",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -469,8 +299,7 @@
   "design": {
     "system": {
       "styleDecision": {
-        "status": "confirmed",
-        "source": "user"
+        "status": "unresolved"
       },
       "summary": ""
     },
@@ -478,118 +307,94 @@
     "applications": [],
     "technologies": [
       {
-        "id": "g19-31",
-        "capability": "observability",
-        "scope": {
-          "level": "component",
-          "targetId": "g19-12"
-        },
-        "decision": {
-          "status": "unresolved"
-        }
-      },
-      {
-        "id": "g19-50",
+        "id": "g19-35",
         "capability": "hosting",
         "scope": {
           "level": "component",
           "targetId": "g19-1"
         },
-        "decision": {
-          "status": "delegated"
-        }
-      },
-      {
-        "id": "g19-59",
-        "capability": "language-framework",
-        "scope": {
-          "level": "component",
-          "targetId": "g19-18"
-        },
-        "choice": "aws-lambda-nodejs26",
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g19-60",
-        "capability": "language-framework",
-        "scope": {
-          "level": "component",
-          "targetId": "g19-32"
-        },
-        "choice": "net10.0",
+        "choice": "gcp",
         "decision": {
           "status": "confirmed",
           "source": "user"
         }
       }
     ],
-    "patterns": [
-      {
-        "id": "g19-25",
-        "pattern": "saga",
-        "scope": {
-          "level": "component",
-          "targetId": "g19-12"
-        },
-        "purpose": "*bold* _em_ ~~gone~~",
-        "decision": {
-          "status": "delegated"
-        },
-        "verification": [
-          "Pipe | and \\ backslash"
-        ]
-      }
-    ],
+    "patterns": [],
     "qualityRequirements": [
       {
-        "id": "g19-42",
-        "attribute": "observability",
+        "id": "g19-23",
+        "attribute": "performance-scaling",
         "scope": {
-          "level": "system"
+          "level": "component",
+          "targetId": "g19-6"
         },
         "requirement": "Paiements à la carte",
         "mechanisms": [],
         "implementation": [],
-        "verification": [
-          "Notifications"
-        ],
+        "verification": [],
         "decision": {
           "status": "delegated"
         }
       },
       {
-        "id": "g19-51",
+        "id": "g19-34",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "system"
+        },
+        "requirement": "A\"] --> B[\"x",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [
+          "Kundenkonto"
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "g19-48",
         "attribute": "operations-cost",
         "scope": {
           "level": "component",
-          "targetId": "g19-9"
+          "targetId": "g19-1"
         },
-        "requirement": "<script>alert(1)</script>",
-        "mechanisms": [
-          "Kundenkonto"
-        ],
+        "requirement": "*bold* _em_ ~~gone~~",
+        "target": {
+          "metric": "p95 latency",
+          "comparator": "at-most",
+          "value": 635,
+          "unit": "ms"
+        },
+        "mechanisms": [],
         "implementation": [],
-        "verification": [
-          "```"
-        ],
+        "verification": [],
         "decision": {
-          "status": "unresolved"
+          "status": "confirmed",
+          "source": "user"
         }
       }
     ],
     "decisions": [
       {
-        "id": "g19-41",
-        "title": "Paiements à la carte",
-        "statement": "Emoji 🚀 queue",
+        "id": "g19-18",
+        "title": "Auth",
+        "statement": "Payments API",
         "rationale": "",
         "status": "superseded",
         "relatedIds": [
-          "g19-18"
+          "g19-15"
         ]
+      },
+      {
+        "id": "g19-24",
+        "title": "Ledger",
+        "statement": "- [link](https://example.test)",
+        "rationale": "Tab\tand trailing space",
+        "status": "accepted",
+        "relatedIds": []
       }
     ],
     "constraints": [],
@@ -599,13 +404,87 @@
         "status": "unresolved"
       },
       "environments": [],
-      "services": [],
+      "services": [
+        {
+          "id": "g19-12",
+          "customService": "Δεδομένα",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "g19-1",
+            "g19-3"
+          ],
+          "environments": []
+        }
+      ],
       "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"
         },
-        "stages": []
+        "stages": [
+          {
+            "id": "g19-32",
+            "name": "Notifications",
+            "kind": "custom",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "g19-33",
+                "action": "other",
+                "name": "Notifications"
+              }
+            ]
+          },
+          {
+            "id": "g19-37",
+            "name": "Build",
+            "kind": "build",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "g19-38",
+                "action": "checkout"
+              },
+              {
+                "id": "g19-39",
+                "action": "setup-dotnet"
+              },
+              {
+                "id": "g19-40",
+                "action": "dotnet-build"
+              }
+            ]
+          },
+          {
+            "id": "g19-43",
+            "name": "1. Write the code now",
+            "kind": "custom",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "g19-44",
+                "action": "other",
+                "name": "1. Write the code now"
+              }
+            ]
+          },
+          {
+            "id": "g19-46",
+            "name": "%%{init: {}}%%",
+            "kind": "custom",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "g19-47",
+                "action": "other",
+                "name": "%%{init: {}}%%"
+              }
+            ]
+          }
+        ]
       }
     }
   }

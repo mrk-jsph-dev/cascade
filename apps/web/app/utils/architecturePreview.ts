@@ -1,16 +1,13 @@
-// Geometry for the static architecture preview: node boxes at their layout positions and
-// orthogonal connectors between them (the same routing as the landing page's example), framed by
+// Geometry for the static preview of a page: its cards and boxes at their places and sizes, and
+// orthogonal connectors between them (see connector.ts), framed by
 // a padded view box. Pure data so it can be tested without rendering.
-import type { CascadeDocument, CloudService, NodeKind, PipelineStage } from '@cascade/model'
+import type { Annotation, CascadeDocument, CloudService, NodeKind, Page, PipelineStage } from '@cascade/model'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
-import { connectorBetween } from '~/landing/demoGeometry'
-import { designAreas, type DesignArea } from '~/studio/designArea'
-import { layoutOf } from '~/studio/pages'
+import { connectorBetween } from '~/utils/connector'
+import { areaOfDrawing, boxOfItem, cardKey, closedBox, placesOn, sizeOf, spanOf } from '~/studio/placement'
 import { givenServiceName, UNNAMED_SERVICE } from '~/studio/serviceName'
 import { KIND_TONE } from '~/studio/kindCatalog'
 
-export const PREVIEW_NODE_WIDTH = 200
-export const PREVIEW_NODE_HEIGHT = 64
 const PADDING = 40
 
 export const NODE_TONE: Record<NodeKind, ComponentTone> = KIND_TONE
@@ -21,6 +18,10 @@ export interface PreviewNode {
   tone: ComponentTone
   x: number
   y: number
+  width: number
+  height: number
+  /** What was drawn, for a drawing, which has no icon. */
+  drawn?: Exclude<Annotation['shape'], 'arrow' | 'draw'>
 }
 
 export interface PreviewEdge {
@@ -28,6 +29,8 @@ export interface PreviewEdge {
   /** SVG path data from the source's border to the target's. */
   path: string
   dashed: boolean
+  /** A line without a head. */
+  plain?: boolean
 }
 
 export interface PreviewGeometry {
@@ -36,18 +39,12 @@ export interface PreviewGeometry {
   viewBox: string
 }
 
-interface Drawing {
-  cards: Array<{ id: string, name: string, tone: ComponentTone }>
-  positions: ReadonlyArray<{ id: string, x: number, y: number }>
-  lines: Array<{ id: string, from: string, to: string, dashed: boolean }>
-}
-
 const STAGE_TONE: Record<PipelineStage['kind'], ComponentTone> = { build: 'storage', test: 'compute', scan: 'neutral', deploy: 'messaging', custom: 'neutral' }
 
 /** Words of service ids that the catalog's names do not write as one capital and small letters. */
 const SERVICE_WORDS: Record<string, string> = {
   agentcore: 'AgentCore', ai: 'AI', alb: 'ALB', api: 'API', cdn: 'CDN', cloudfront: 'CloudFront', cloudwatch: 'CloudWatch', db: 'DB', dns: 'DNS',
-  dynamodb: 'DynamoDB', ecs: 'ECS', elasticache: 'ElastiCache', functions: 'functions', id: 'ID', mq: 'MQ', opensearch: 'OpenSearch',
+  dynamodb: 'DynamoDB', ecr: 'ECR', ecs: 'ECS', elasticache: 'ElastiCache', functions: 'functions', id: 'ID', mq: 'MQ', opensearch: 'OpenSearch',
   otel: 'OpenTelemetry', pool: 'pool', postgresql: 'PostgreSQL',
   pubsub: 'Pub/Sub', rabbitmq: 'RabbitMQ', rds: 'RDS', sql: 'SQL', sqlserver: 'SQL Server', vpc: 'VPC', worker: 'worker', yarp: 'YARP',
 }
@@ -68,57 +65,86 @@ function plainServiceName(doc: CascadeDocument, service: CloudService): string {
     ?? (service.mappingId === undefined ? UNNAMED_SERVICE : serviceIdWords(service.mappingId))
 }
 
-/** What one design draws. A service's color depends on the catalog, which only the engine has, so services share one. */
-function drawingOf(doc: CascadeDocument, area: DesignArea, pageId: string | undefined): Drawing {
-  const page = doc.pages.find(p => p.id === pageId) ?? doc.pages.find(p => p.kind === area)
-  const { services, connections, pipeline } = doc.design.delivery
-  if (area === 'cloud') {
-    return {
-      cards: services.map(s => ({ id: s.id, name: plainServiceName(doc, s), tone: 'neutral' })),
-      positions: (page?.layout.services ?? []).map(({ serviceId, x, y }) => ({ id: serviceId, x, y })),
-      lines: connections.map(c => ({ id: c.id, from: c.from, to: c.to, dashed: false })),
-    }
-  }
-  if (area === 'pipeline') {
-    return {
-      cards: pipeline.stages.map(s => ({ id: s.id, name: s.name, tone: STAGE_TONE[s.kind] })),
-      positions: (page?.layout.stages ?? []).map(({ stageId, x, y }) => ({ id: stageId, x, y })),
-      lines: pipeline.stages.flatMap(s => s.dependsOn.map(from => ({ id: `${from}-${s.id}`, from, to: s.id, dashed: false }))),
-    }
-  }
-  return {
-    cards: doc.nodes.map(node => ({ id: node.id, name: node.name, tone: NODE_TONE[node.kind] })),
-    positions: layoutOf(doc, page?.id).nodes.map(({ nodeId, x, y }) => ({ id: nodeId, x, y })),
-    lines: doc.edges.map(edge => ({ id: edge.id, from: edge.source.nodeId, to: edge.target.nodeId, dashed: edge.kind === 'publish' || edge.kind === 'consume' })),
-  }
-}
+const holdsSomething = (page: Page) => placesOn(page).length + page.annotations.length > 0
 
-/** Preview of one design, by default the project's first, on its first page or the one given. */
-export function previewGeometry(doc: CascadeDocument, area: DesignArea = designAreas(doc)[0]!, pageId?: string): PreviewGeometry {
-  const { cards, positions, lines } = drawingOf(doc, area, pageId)
-  const placed = new Map(positions.map(p => [p.id, p]))
-  // Cards without a stored position are laid out in a row below the positioned ones.
-  const maxY = positions.reduce((max, p) => Math.max(max, p.y), 0)
-  let unplaced = 0
-  const nodes: PreviewNode[] = cards.map((card) => {
-    const { x, y } = placed.get(card.id) ?? { x: unplaced++ * (PREVIEW_NODE_WIDTH + 40), y: maxY + 160 }
-    return { ...card, x, y }
-  })
+/** Preview of one page, by default the first that shows something. A service's color depends on the catalog, which only the engine has, so services share one. */
+export function previewGeometry(doc: CascadeDocument, page: Page | undefined = doc.pages.find(holdsSomething)): PreviewGeometry {
+  if (page?.layout.collapsed) {
+    const area = spanOf([...placesOn(page).map(p => ({ x: p.x, y: p.y, ...sizeOf(p) })), ...page.annotations.map(areaOfDrawing), ...page.layout.groups])
+    if (area) return framed([{ id: 'page', name: doc.pages.length === 1 ? doc.name : page.name, tone: 'neutral', ...closedBox(area) }], [])
+  }
+  const { services, connections, pipeline } = doc.design.delivery
+  const cards = new Map<string, { name: string, tone: ComponentTone }>([
+    ...doc.nodes.map(n => [cardKey({ kind: 'component', id: n.id }), { name: n.name, tone: NODE_TONE[n.kind] }] as const),
+    ...services.map(s => [cardKey({ kind: 'service', id: s.id }), { name: plainServiceName(doc, s), tone: 'neutral' as const }] as const),
+    ...pipeline.stages.map(s => [cardKey({ kind: 'stage', id: s.id }), { name: s.name, tone: STAGE_TONE[s.kind] }] as const),
+  ])
+  // A closed group is one card, as on the canvas, and lines to what is inside end at it.
+  const closed = new Map((page?.layout.groups ?? []).filter(g => g.collapsed).map(g => [g.groupId, g]))
+  const groupOf = new Map([
+    ...doc.nodes.map(n => [cardKey({ kind: 'component', id: n.id }), n.groupId] as const),
+    ...services.map(s => [cardKey({ kind: 'service', id: s.id }), s.groupId] as const),
+    ...pipeline.stages.map(s => [cardKey({ kind: 'stage', id: s.id }), s.groupId] as const),
+  ])
+  const shownAs = (key: string) => {
+    const group = groupOf.get(key)
+    return group !== undefined && closed.has(group) ? `group:${group}` : key
+  }
+  const annotations = (page?.annotations ?? []).filter(a => a.groupId === undefined || !closed.has(a.groupId))
+  const nodes: PreviewNode[] = [
+    ...doc.groups.flatMap((group): PreviewNode[] => {
+      const area = closed.get(group.id)
+      return area ? [{ id: `group:${group.id}`, name: group.name, tone: 'neutral', ...closedBox(area) }] : []
+    }),
+    ...annotations.flatMap((a): PreviewNode[] => {
+      if (a.shape === 'arrow' || a.shape === 'draw') return []
+      const box = boxOfItem(page, { kind: 'shape', id: a.id })
+      return box ? [{ id: `shape:${a.id}`, name: a.text.split('\n')[0]!, tone: 'neutral', ...box, drawn: a.shape }] : []
+    }),
+    ...placesOn(page).flatMap((place): PreviewNode[] => {
+      const card = cards.get(cardKey(place))
+      return card && shownAs(cardKey(place)) === cardKey(place) ? [{ id: cardKey(place), ...card, x: place.x, y: place.y, ...sizeOf(place) }] : []
+    }),
+  ]
   const byId = new Map(nodes.map(node => [node.id, node]))
 
-  const edges: PreviewEdge[] = []
-  for (const { id, from, to, dashed } of lines) {
-    const source = byId.get(from)
-    const target = byId.get(to)
-    if (!source || !target) continue
-    const box = (node: PreviewNode) => ({ x: node.x, y: node.y, width: PREVIEW_NODE_WIDTH, height: PREVIEW_NODE_HEIGHT })
-    edges.push({ id, path: connectorBetween(box(source), box(target)).path, dashed })
-  }
+  const lines = [
+    ...doc.edges.map(e => ({ id: e.id, from: `component:${e.source.nodeId}`, to: `component:${e.target.nodeId}`, dashed: e.kind === 'publish' || e.kind === 'consume' })),
+    ...connections.map(c => ({ id: `link:${c.id}`, from: `service:${c.from}`, to: `service:${c.to}`, dashed: false })),
+    ...services.flatMap(s => s.nodeIds.map(id => ({ id: `runs:${s.id}:${id}`, from: `component:${id}`, to: `service:${s.id}`, dashed: true }))),
+    ...pipeline.stages.flatMap(s => s.dependsOn.map(from => ({ id: `wait:${from}-${s.id}`, from: `stage:${from}`, to: `stage:${s.id}`, dashed: false }))),
+  ]
+  const edges: PreviewEdge[] = lines.flatMap(({ id, from, to, dashed }) => {
+    const source = byId.get(shownAs(from))
+    const target = byId.get(shownAs(to))
+    return source && target && source !== target ? [{ id, path: connectorBetween(source, target).path, dashed }] : []
+  })
+  // An arrow is stored with the way it takes, so it is drawn as it is.
+  const drawn = annotations.flatMap(a => (a.points?.length ? [{ id: a.id, points: a.points, plain: a.shape === 'draw' || a.style?.arrowheads === 'none' }] : []))
+  edges.push(...drawn.map(({ id, points, plain }) => ({ id: `shape:${id}`, path: `M${points.map(p => `${p.x} ${p.y}`).join('L')}`, dashed: false, ...(plain ? { plain } : {}) })))
 
-  if (nodes.length === 0) return { nodes, edges, viewBox: `0 0 ${PREVIEW_NODE_WIDTH * 2} ${PREVIEW_NODE_HEIGHT * 2}` }
-  const minX = Math.min(...nodes.map(n => n.x)) - PADDING
-  const minY = Math.min(...nodes.map(n => n.y)) - PADDING
-  const maxX = Math.max(...nodes.map(n => n.x + PREVIEW_NODE_WIDTH)) + PADDING
-  const maxYBox = Math.max(...nodes.map(n => n.y + PREVIEW_NODE_HEIGHT)) + PADDING
-  return { nodes, edges, viewBox: `${minX} ${minY} ${maxX - minX} ${maxYBox - minY}` }
+  return framed(nodes, edges, drawn.flatMap(d => d.points))
+}
+
+/** The view box around cards, boxes and drawn lines. */
+function framed(nodes: PreviewNode[], edges: PreviewEdge[], points: readonly { x: number, y: number }[] = []): PreviewGeometry {
+  const corners = [...nodes.flatMap(n => [{ x: n.x, y: n.y }, { x: n.x + n.width, y: n.y + n.height }]), ...points]
+  if (corners.length === 0) return { nodes, edges, viewBox: '0 0 400 128' }
+  const minX = Math.min(...corners.map(p => p.x)) - PADDING
+  const minY = Math.min(...corners.map(p => p.y)) - PADDING
+  const maxX = Math.max(...corners.map(p => p.x)) + PADDING
+  const maxY = Math.max(...corners.map(p => p.y)) + PADDING
+  return { nodes, edges, viewBox: `${minX} ${minY} ${maxX - minX} ${maxY - minY}` }
+}
+
+/** About 12 px a character at the preview's 22 px text. */
+const CHARACTER = 12
+
+/** A name on at most two lines that fit the width, broken between words and cut off if it is longer. */
+export function nameLines(name: string, width: number): string[] {
+  const room = Math.max(3, Math.floor(width / CHARACTER))
+  const cut = (text: string) => (text.length > room ? `${text.slice(0, room - 1).trimEnd()}…` : text)
+  if (name.length <= room) return [name]
+  const space = name.lastIndexOf(' ', room)
+  return space > 0 ? [name.slice(0, space), cut(name.slice(space + 1))] : [cut(name)]
 }

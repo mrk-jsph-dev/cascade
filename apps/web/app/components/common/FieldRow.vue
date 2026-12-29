@@ -17,6 +17,8 @@ const props = defineProps<{
   unit?: string
   help?: string
   isDefault?: boolean
+  /** Keeps a small control, such as a switch, beside the label at every width. */
+  inline?: boolean
 }>()
 
 const id = useId()
@@ -30,11 +32,19 @@ const helpId = useId()
     squeezed by the control. Only a wide container sets the label beside the control.
   -->
   <div class="@container">
-    <div class="grid min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] items-center gap-x-2 @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-1.5">
-      <div class="flex min-w-0 items-center gap-1.5 @max-[420px]:col-span-2">
+    <div
+      class="grid items-center gap-x-2"
+      :class="props.inline
+        ? 'min-h-6 grid-cols-[minmax(0,1fr)_auto]'
+        : 'min-h-9 grid-cols-[minmax(0,1fr)_minmax(0,11.5rem)_auto] @max-[420px]:min-h-0 @max-[420px]:grid-cols-[minmax(0,1fr)_auto] @max-[420px]:gap-y-1.5'"
+    >
+      <div
+        class="flex min-w-0 items-center gap-1.5"
+        :class="{ '@max-[420px]:col-span-2': !props.inline }"
+      >
         <Label
           :for="id"
-          class="text-sm leading-snug font-normal text-text"
+          class="text-sm leading-snug font-medium text-text"
         >{{ props.label }}</Label>
         <Tooltip v-if="props.help">
           <!-- A 24 px target (WCAG 2.5.8) around the 14 px icon. -->
@@ -63,7 +73,7 @@ const helpId = useId()
       </div>
       <div
         class="min-w-0"
-        :class="props.unit ? undefined : '@max-[420px]:col-span-2'"
+        :class="props.unit || props.inline ? undefined : '@max-[420px]:col-span-2'"
       >
         <slot
           :id="id"
@@ -72,7 +82,7 @@ const helpId = useId()
       </div>
       <span
         class="w-6 text-xs text-text-muted"
-        :class="props.unit ? undefined : '@max-[420px]:hidden'"
+        :class="props.unit ? undefined : props.inline ? 'hidden' : '@max-[420px]:hidden'"
         :aria-hidden="!props.unit"
       >{{ props.unit }}</span>
     </div>

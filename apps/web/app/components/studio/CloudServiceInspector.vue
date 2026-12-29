@@ -6,9 +6,10 @@ import { Button } from '~/components/ui/button'
 import { Label } from '~/components/ui/label'
 import { useCloudDesign } from '~/composables/useCloudDesign'
 import {
-  chooseService, confirmServices, connectServices, existingConnection, hideServices, renameService, setServiceComponents, setServiceEnvironment, setServiceIngress, setServiceNotes,
+  chooseService, confirmServices, connectServices, existingConnection, renameService, setServiceComponents, setServiceEnvironment, setServiceIngress, setServiceNotes,
   setServiceScaling,
 } from '~/studio/cloudCommands'
+import { hideCards } from '~/studio/cards'
 import { hostOf, isContainerService, serviceCloud, serviceEntry, serviceLabel, serviceName, searchServices } from '~/studio/cloudServices'
 import { languageOf } from '~/studio/componentLanguage'
 import { INGRESS_LABEL } from '~/studio/deliveryLabels'
@@ -152,7 +153,7 @@ function commitNotes(): void {
 
 function hide(): void {
   const page = studio.pageId.value
-  if (page && studio.execute(hideServices([id.value], page))) emit('close')
+  if (page && studio.execute(hideCards([{ kind: 'service', id: id.value }], page))) emit('close')
 }
 </script>
 
@@ -160,10 +161,8 @@ function hide(): void {
   <SidePanel
     :title="name"
     :icon="Cloud"
-    closable
-    @close="emit('close')"
   >
-    <div class="grid gap-4">
+    <div class="grid gap-5 pt-1">
       <InspectorSection title="Service">
         <TextField
           data-service-name
@@ -309,7 +308,7 @@ function hide(): void {
         <fieldset
           v-for="{ environment, own } in environments"
           :key="environment.id"
-          class="grid min-w-0 gap-1 rounded-lg border border-line p-3"
+          class="grid min-w-0 gap-3.5 rounded-lg border border-line p-3"
           :data-environment="environment.id"
         >
           <legend class="px-1 text-sm font-medium [overflow-wrap:anywhere] text-text">
@@ -442,7 +441,7 @@ function hide(): void {
           <EyeOff aria-hidden="true" /> Remove from this page
         </Button>
         <Button
-          variant="destructive"
+          variant="danger"
           size="sm"
           :disabled="disabled"
           @click="emit('delete')"

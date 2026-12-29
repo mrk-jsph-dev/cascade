@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Store for files and other unstructured objects. Described in the plan; not simulated.</summary>
+/// <summary>Store for files and other unstructured objects.</summary>
 public sealed record ObjectStorageNode : DescriptiveNode
 {
     /// <summary>Settings; none.</summary>

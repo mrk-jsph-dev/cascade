@@ -12,14 +12,14 @@ internal static class ComparisonLabels
     /// <summary>Properties that identify a part or record how the document was saved or last viewed.</summary>
     private static readonly HashSet<string> Ignored = new(StringComparer.Ordinal)
     {
-        "id", "format", "schemaVersion", "createdAt", "updatedAt", "createdWith", "viewport", "scope",
+        "id", "format", "schemaVersion", "createdAt", "updatedAt", "createdWith", "viewport", "collapsed", "scope",
     };
 
     private static readonly HashSet<string> Styles = new(StringComparer.Ordinal) { "color", "style" };
 
-    private static readonly HashSet<string> Positions = new(StringComparer.Ordinal) { "x", "y", "width", "height", "points", "start", "end" };
+    private static readonly HashSet<string> Positions = new(StringComparer.Ordinal) { "x", "y", "width", "height", "points", "start", "end", "layer" };
 
-    // Settings that only shape the simulation or the drawing. No plan document states them.
+    // Settings of the former simulation, and settings that only shape the drawing. No plan document states them.
     private static readonly HashSet<string> Modeling = new(StringComparer.Ordinal)
     {
         "sim", "resilience", "replicas", "concurrency", "queueCapacity", "rateLimit", "permitsPerSecond", "burst", "poolSize", "ttlMs",
@@ -44,7 +44,7 @@ internal static class ComparisonLabels
         ["slug"] = "Short name",
         ["kind"] = "Kind",
         ["description"] = "Description",
-        ["groupId"] = "Boundary",
+        ["groupId"] = "Group",
         ["linkPageId"] = "Linked page",
         ["label"] = "Kind name",
         ["icon"] = "Icon",
@@ -248,7 +248,7 @@ internal static class ComparisonLabels
     public static bool IsModeling(string property) => Modeling.Contains(property);
 
     public static bool IsStyle(string owner, string property) =>
-        Styles.Contains(property) && owner is "nodes" or "groups" or "annotations";
+        Styles.Contains(property) && owner is "nodes" or "services" or "stages" or "groups" or "annotations";
 
     public static bool IsPosition(string owner, string property) => owner == "annotations" && Positions.Contains(property);
 

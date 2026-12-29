@@ -1,31 +1,30 @@
-import type { CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import { deleteItems, dragCards, frameItems, hideCards } from '~/studio/cards'
 import catalogJson from '../../../../../catalog/catalog.json'
 import pipelineJson from '../../../../../catalog/pipeline.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle } from '~/engine/catalog'
-import { deleteElements, type Command } from '~/studio/commands'
+import type { Command } from '~/studio/commands'
 import { dependencyCandidates } from '~/studio/deliveryCommands'
 import type { DocumentStore } from '~/studio/documentStore'
 import { setEnvironments } from '~/studio/environments'
 import { gitRefList, schedule } from '~/studio/fieldRules'
 import { addPage } from '~/studio/pageCommands'
-import { createPipelineAdapter, pipelineValue } from '~/studio/pipelineAdapter'
+import { createStagePart, pipelineValue } from '~/studio/pipelinePart'
 import {
-  addStage, addStep, arrangeStages, changeStep, connectStages, deleteFromPipeline, dragStages, duplicateStages, findWait, frameStages, hiddenStages, hideStages, moveStep, reconnectStages, removeTrigger, renameStage,
+  addStage, addStep, arrangeStages, changeStep, connectStages, findWait, hiddenStages, moveStep, reconnectStages, removeTrigger, renameStage,
   setPlatform, setStageCondition, setStageEnvironment, setStageTriggers, setTrigger, showHiddenStages, suggestStages,
 } from '~/studio/pipelineCommands'
 import { placeAllStages, stageColumns } from '~/studio/pipelineLayout'
 import { exportedPractices, stageSubtitle, stepTitle } from '~/studio/pipelineStages'
 import { prunedSelection, waitId } from '~/studio/selectionState'
 import { switchCloud } from '~/studio/targetSwitch'
-import { createStore, example, expectLoadable, readModelFile } from './helpers'
+import { createStore, example, expectLoadable } from './helpers'
 
 const catalog = {
   dependencies: catalogJson, providers: providersJson, pipeline: pipelineJson,
   pipelineExports: [{ platform: 'github-actions', practices: ['checkout', 'run'] }],
 } as unknown as CatalogBundle
-const fixture = (name: string) => JSON.parse(readModelFile(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
 
 function run(store: DocumentStore, command: Command): void {
   expect(store.execute(command)).toEqual({ ok: true })
@@ -37,16 +36,17 @@ const refused = (store: DocumentStore, command: Command) => {
   expect(store.document.value).toBe(before)
   return result.ok ? undefined : result.reason
 }
+const stageCard = (id: string) => ({ kind: 'stage' as const, id })
 const pipeline = (store: DocumentStore) => store.document.value.design.delivery.pipeline
 const stageOf = (store: DocumentStore, id: string) => pipeline(store).stages.find(s => s.id === id)!
 const actions = (store: DocumentStore, id: string) => stageOf(store, id).steps.map(s => s.action)
 
-/** An empty pipeline page on the ecommerce example, with an environment to deploy to. */
+/** A second, empty page on the ecommerce example, with an environment to deploy to. */
 function pipelineStore(cloud?: string): { store: DocumentStore, page: string } {
   const doc = example('ecommerce')
   doc.design.delivery.environments = [{ id: 'prod', name: 'Production', kind: 'production', approval: 'none' }]
   const store = createStore(doc)
-  const { command, pageId } = addPage('pipeline')
+  const { command, pageId } = addPage()
   run(store, command)
   if (cloud) run(store, { label: 'Choose cloud', apply: doc => switchCloud(doc, catalog.providers.targets.find(t => t.id === cloud)!, catalog).doc })
   return { store, page: pageId }
@@ -57,20 +57,7 @@ function add(store: DocumentStore, page: string, choice: Parameters<typeof addSt
   return stageId
 }
 
-describe('the first pipeline page', () => {
-  it('starts with the stages the design already has, each to the right of what it waits for', () => {
-    const store = createStore(fixture('delivery'))
-    const { command, pageId } = addPage('pipeline')
-    const before = store.document.value
-    run(store, command)
-    const { stages } = store.document.value.pages.find(p => p.id === pageId)!.layout
-    const x = new Map(stages!.map(p => [p.stageId, p.x]))
-    expect(x.size).toBe(pipeline(store).stages.length)
-    for (const stage of pipeline(store).stages) for (const from of stage.dependsOn) expect(x.get(from)!).toBeLessThan(x.get(stage.id)!)
-    store.undo()
-    expect(store.document.value.pages).toEqual(before.pages)
-  })
-
+describe('the layout of stages', () => {
   it('places a loop last, and only offers stages that keep the order free of loops', () => {
     const stage = (id: string, dependsOn: string[] = []) => ({ id, name: id, kind: 'build' as const, dependsOn, steps: [] })
     const loop = [stage('a'), stage('x', ['y']), stage('y', ['x'])]
@@ -131,7 +118,7 @@ describe('adding', () => {
     expect(stageOf(store, build).steps.map(s => s.nodeId)).toEqual([node.id, node.id])
     expect(stepTitle(store.document.value, stageOf(store, build).steps[1]!, catalog)).toBe(`Push container image: ${node.name}`)
     // A deleted component leaves the step, which then has none.
-    run(store, deleteElements({ nodeIds: [node.id], edgeIds: [] }))
+    run(store, deleteItems({ nodeIds: [node.id], edgeIds: [] }))
     expect(stageOf(store, build).steps.map(s => [s.action, s.nodeId])).toEqual([['image-build', undefined], ['image-push', undefined]])
   })
 })
@@ -143,7 +130,7 @@ describe('stages a page leaves out', () => {
     run(store, connectStages(b, c).command)
     expect(hiddenStages(store.document.value, page)).toEqual([])
 
-    run(store, hideStages([b, c], page))
+    run(store, hideCards([stageCard(b), stageCard(c)], page))
     const before = store.document.value
     expect(hiddenStages(before, page).map(s => s.id)).toEqual([b, c])
     run(store, showHiddenStages(page))
@@ -163,30 +150,27 @@ describe('the order', () => {
     run(store, connectStages(a, b).command)
     run(store, connectStages(b, c).command)
     expect(refused(store, connectStages(c, a).command)).toBe('Scan already waits for Build, so Build cannot wait for Scan as well.')
-    expect(createPipelineAdapter(() => catalog).connect(store.document.value, c, a)).toMatchObject({ action: 'refuse' })
+    expect(createStagePart(() => catalog).connect(store.document.value, c, a)).toMatchObject({ action: 'refuse' })
     // The reverse of an arrow is a loop only while the arrow is there.
     run(store, reconnectStages(waitId(b, c), c, b))
     expect(stageOf(store, b).dependsOn).toEqual([a, c])
     expect(findWait(store.document.value, waitId(b, c))).toBeUndefined()
-    run(store, deleteFromPipeline({ stageIds: [], waitIds: [waitId(a, b)], annotationIds: [] }, page))
+    run(store, deleteItems({ waitIds: [waitId(a, b)] }, page))
     expect(stageOf(store, b).dependsOn).toEqual([c])
-    run(store, deleteFromPipeline({ stageIds: [c], waitIds: [], annotationIds: [] }, page))
+    run(store, deleteItems({ stageIds: [c] }, page))
     expect(stageOf(store, b).dependsOn).toEqual([])
     expect(store.document.value.pages.find(p => p.id === page)!.layout.stages!.map(p => p.stageId)).toEqual([a, b])
   })
 
-  it('copies stages with the order among them, groups them and arranges them', () => {
+  it('groups stages and arranges them', () => {
     const { store, page } = pipelineStore()
     const a = add(store, page, { stage: 'build' })
     const b = add(store, page, { stage: 'test' }, 400)
     run(store, connectStages(a, b).command)
-    const { command, stageIds } = duplicateStages([b], page)
-    run(store, command)
-    expect(stageOf(store, stageIds[0]!)).toMatchObject({ name: 'Test copy', dependsOn: [a] })
-    const { command: frame, groupId } = frameStages({ x: -20, y: -20, width: 2000, height: 400 }, page)
+    const { command: frame, groupId } = frameItems({ x: -20, y: -20, width: 2000, height: 400 }, page)
     run(store, frame)
     expect(pipeline(store).stages.every(s => s.groupId === groupId)).toBe(true)
-    run(store, dragStages([{ id: a, x: 5000, y: 5000 }], page))
+    run(store, dragCards([{ kind: 'stage', id: a, x: 5000, y: 5000 }], page))
     expect(stageOf(store, a).groupId).toBeUndefined()
     run(store, arrangeStages(page))
     const places = new Map(store.document.value.pages.find(p => p.id === page)!.layout.stages!.map(p => [p.stageId, p]))
@@ -240,14 +224,14 @@ it('records the platform, in own words too, and what its file can include', () =
 })
 
 it('tells a stage from a step in a palette value, and refuses what it does not know', () => {
-  const adapter = createPipelineAdapter(() => catalog)
+  const adapter = createStagePart(() => catalog)
   const { store, page } = pipelineStore()
   const a = add(store, page, { stage: 'custom' })
   const doc = store.document.value
   expect(adapter.addTo!(pipelineValue({ stage: 'build' }), a, doc)).toBeUndefined()
   expect(adapter.addTo!(pipelineValue({ practice: 'lint' }), a, doc)?.message).toBe('Added Check code style to Custom.')
-  expect(['service', 'practice:nope', 'stage:nope', 'other: ', 'stage:toString'].map(adapter.accepts)).toEqual([false, false, false, false, false])
-  expect(['stage:build', 'practice:lint', 'other:Call: the desk'].map(adapter.accepts)).toEqual([true, true, true])
+  expect(['service', 'practice:nope', 'stage:nope', 'stage-other: ', 'stage:toString'].map(adapter.accepts)).toEqual([false, false, false, false, false])
+  expect(['stage:build', 'practice:lint', 'stage-other:Call: the desk'].map(adapter.accepts)).toEqual([true, true, true])
 })
 
 it('drops from a selection only what is gone', () => {
@@ -258,7 +242,7 @@ it('drops from a selection only what is gone', () => {
   const shown = () => store.document.value.pages.find(p => p.id === page)
   const selection = { nodeIds: [], edgeIds: [], stageIds: [a, b], waitIds: [waitId(a, b)] }
   expect(prunedSelection(store.document.value, shown(), selection)).toBe(selection)
-  run(store, deleteFromPipeline({ stageIds: [a], waitIds: [], annotationIds: [] }, page))
+  run(store, deleteItems({ stageIds: [a] }, page))
   expect(prunedSelection(store.document.value, shown(), selection)).toEqual({ nodeIds: [], edgeIds: [], groupId: undefined, stageIds: [b] })
 })
 

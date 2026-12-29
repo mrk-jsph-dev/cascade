@@ -4,13 +4,12 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import {
-  addMessageHandler, addOperation, addStep, deleteOperation, updateOperation, withTriggerContract, type StepChoice,
-} from '~/studio/commands'
+import { addMessageHandler, updateOperation } from '~/studio/commands'
 import { edgeChannelId } from '~/studio/connectionRules'
 import { findNode, isServiceLike, type ServiceLike } from '~/studio/documentEdits'
 import { httpPath, identifier, unique } from '~/studio/fieldRules'
 import type { SelectOption } from './SelectField.vue'
+import { addOperation, addStep, deleteOperation, withTriggerContract, type StepChoice } from '~/studio/behaviorCommands'
 
 /**
  * Operations of a service or worker: how each is triggered (an HTTP route or messages from a
@@ -143,7 +142,7 @@ function addHandler(): void {
     <article
       v-for="op in props.node.spec.operations"
       :key="op.id"
-      class="grid gap-1 rounded-lg border border-line p-3"
+      class="grid gap-3.5 rounded-lg border border-line p-3"
       :aria-label="`Operation ${op.name}`"
     >
       <div class="flex items-center justify-between gap-2">
@@ -214,7 +213,7 @@ function addHandler(): void {
         />
       </template>
 
-      <h5 class="mt-2 text-xs font-semibold text-text-muted uppercase">
+      <h5 class="text-sm font-medium text-text">
         Steps
       </h5>
       <p
@@ -227,7 +226,7 @@ function addHandler(): void {
         <li
           v-for="(step, index) in op.steps"
           :key="index"
-          class="grid gap-1 rounded-md bg-elevated/50 p-2"
+          class="grid gap-2.5 rounded-md bg-elevated/50 p-2.5"
         >
           <div class="flex items-center gap-1">
             <span class="flex-1 truncate text-sm text-text">{{ index + 1 }}. {{ describeStep(step) }}</span>

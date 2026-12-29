@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { createBlankDocument, type CascadeDocument } from '@cascade/model'
-import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry, serviceIdWords } from '~/utils/architecturePreview'
+import { nameLines, previewGeometry, serviceIdWords } from '~/utils/architecturePreview'
 
 const require = createRequire(import.meta.url)
 const example = JSON.parse(readFileSync(require.resolve('@cascade/model/examples/ecommerce.cascade.json'), 'utf8')) as CascadeDocument
@@ -12,34 +12,59 @@ describe('previewGeometry', () => {
     const geometry = previewGeometry(example)
     expect(geometry.nodes).toHaveLength(example.nodes.length)
     expect(geometry.edges).toHaveLength(example.edges.length)
-    const gateway = geometry.nodes.find(n => n.id === 'n-gateway')!
-    expect(gateway).toMatchObject({ x: 260, y: 240, tone: 'neutral' })
-    expect(geometry.nodes.find(n => n.id === example.nodes.find(m => m.kind === 'database')!.id)!.tone).toBe('storage')
+    const gateway = geometry.nodes.find(n => n.id === 'component:n-gateway')!
+    expect(gateway).toMatchObject({ x: 260, y: 240, width: 240, height: 72, tone: 'neutral' })
+    expect(geometry.nodes.find(n => n.id === `component:${example.nodes.find(m => m.kind === 'database')!.id}`)!.tone).toBe('storage')
   })
 
   it('routes edges between facing box sides and dashes messaging edges', () => {
-    const geometry = previewGeometry(example)
-    const http = geometry.edges.find(e => e.id === 'e-shoppers-gateway')!
-    // Shoppers at x 0 and the gateway at x 260 share a row: the edge runs between facing sides.
-    const y = 240 + PREVIEW_NODE_HEIGHT / 2
-    expect(http).toMatchObject({ path: `M${PREVIEW_NODE_WIDTH} ${y}H230V${y}H260`, dashed: false })
-    expect(geometry.edges.find(e => e.id === 'e-orders-publish')!.dashed).toBe(true)
+    const { nodes, edges } = previewGeometry(example)
+    const [web, gateway] = [nodes.find(n => n.id === 'component:n-web-storefront')!, nodes.find(n => n.id === 'component:n-gateway')!]
+    const edge = edges.find(e => e.id === 'e-storefront-gateway')!
+    expect(edge.dashed).toBe(false)
+    expect(edge.path.startsWith(`M${web.x + web.width} ${web.y + web.height / 2}`)).toBe(true)
+    expect(edge.path.endsWith(`H${gateway.x}`)).toBe(true)
+    expect(edges.find(e => e.id === 'e-orders-publish')!.dashed).toBe(true)
   })
 
-  it('frames all nodes in the view box with padding', () => {
-    const [x, y, width, height] = previewGeometry(example).viewBox.split(' ').map(Number)
-    // The leftmost cards (traffic source, web storefront, mobile app) share the column at x = 0.
-    expect(x).toBe(0 - 40)
-    expect(y).toBe(-40)
-    expect(x! + width!).toBe(1340 + PREVIEW_NODE_WIDTH + 40)
-    expect(y! + height!).toBe(420 + PREVIEW_NODE_HEIGHT + 40)
-  })
-
-  it('lays out nodes without stored positions below the others', () => {
+  it('frames everything in the view box with padding, at the sizes the page gives', () => {
+    const box = (doc: CascadeDocument) => previewGeometry(doc).viewBox.split(' ').map(Number)
+    const [x, y, width, height] = box(example)
+    const cards = previewGeometry(example).nodes
+    expect([x, y]).toEqual([Math.min(...cards.map(c => c.x)) - 40, Math.min(...cards.map(c => c.y)) - 40])
+    expect([x! + width!, y! + height!]).toEqual([Math.max(...cards.map(c => c.x + c.width)) + 40, Math.max(...cards.map(c => c.y + c.height)) + 40])
     const page = example.pages[0]!
-    const doc = { ...example, pages: [{ ...page, layout: { ...page.layout, nodes: page.layout.nodes.slice(1) } }] }
-    const first = previewGeometry(doc).nodes[0]!
-    expect(first.y).toBe(420 + 160)
+    const wider = { ...example, pages: [{ ...page, layout: { ...page.layout, nodes: page.layout.nodes.map(n => ({ ...n, width: 2000, height: 72 })) } }] }
+    expect(box(wider)[2]).toBeGreaterThan(width!)
+  })
+
+  it('draws boxes, texts, arrows and pen strokes', () => {
+    const annotations: CascadeDocument['pages'][number]['annotations'] = [
+      { id: 'a', shape: 'rectangle', x: 0, y: 0, width: 160, height: 80, text: 'Checkout\nlater' },
+      { id: 'b', shape: 'arrow', points: [{ x: 160, y: 40 }, { x: 300, y: 40 }], text: '' },
+      { id: 'c', shape: 'draw', points: [{ x: 0, y: 200 }, { x: 9, y: 209 }], text: '' },
+    ]
+    const doc = createBlankDocument({ name: 'x', style: null, provenance: { app: '0', engine: '0' } })
+    const { nodes, edges, viewBox } = previewGeometry({ ...doc, pages: [{ ...doc.pages[0]!, annotations }] })
+    expect(nodes).toMatchObject([{ name: 'Checkout', width: 160, height: 80, drawn: 'rectangle' }])
+    expect(edges.map(e => [e.path, e.plain ?? false])).toEqual([['M160 40L300 40', false], ['M0 200L9 209', true]])
+    expect(viewBox).toBe('-40 -40 380 289')
+  })
+
+  it('draws a closed group as one card, with its lines ending there', () => {
+    const page = example.pages[0]!
+    const { nodes, edges } = previewGeometry({ ...example, pages: [{ ...page, layout: { ...page.layout, groups: page.layout.groups.map(g => ({ ...g, collapsed: true as const })) } }] })
+    expect(nodes.filter(n => n.id.startsWith('group:'))).toMatchObject([{ name: 'Payments', width: 240, height: 72 }])
+    expect(nodes).toHaveLength(10)
+    // The two connections inside are not drawn.
+    expect(edges).toHaveLength(10)
+  })
+
+  it('draws a page that is closed as one card', () => {
+    const page = example.pages[0]!
+    const { nodes, edges } = previewGeometry({ ...example, pages: [{ ...page, layout: { ...page.layout, collapsed: true } }] })
+    expect(nodes).toMatchObject([{ name: example.name, width: 240, height: 72 }])
+    expect(edges).toEqual([])
   })
 
   it('handles an empty document', () => {
@@ -48,14 +73,23 @@ describe('previewGeometry', () => {
   })
 
   it('draws the services of a cloud design and the stages of a pipeline', () => {
-    const load = (name: string) => JSON.parse(readFileSync(require.resolve(`@cascade/model/fixtures/readiness/${name}.cascade.json`), 'utf8')) as CascadeDocument
-    const cloud = load('cloud-only')
+    const load = (path: string) => JSON.parse(readFileSync(require.resolve(`@cascade/model/${path}.cascade.json`), 'utf8')) as CascadeDocument
+    const cloud = load('fixtures/readiness/cloud-only')
     expect(previewGeometry(cloud).nodes).toHaveLength(cloud.design.delivery.services.length)
     expect(previewGeometry(cloud).edges).toHaveLength(cloud.design.delivery.connections.length)
-    const { stages } = load('pipeline-only').design.delivery.pipeline
-    expect(previewGeometry(load('pipeline-only')).nodes.map(n => n.name)).toEqual(stages.map(s => s.name))
-    expect(previewGeometry(load('delivery'), 'pipeline').nodes).toHaveLength(load('delivery').design.delivery.pipeline.stages.length)
+    const pipeline = load('templates/tagged-release')
+    const names = previewGeometry(pipeline).nodes.map(n => n.name)
+    expect(names).toEqual(expect.arrayContaining(pipeline.design.delivery.pipeline.stages.map(s => s.name)))
+    // Its cloud services are on the same page.
+    expect(names).toEqual(expect.arrayContaining(['Container Registry', 'Web app']))
   })
+})
+
+it('puts a long name on two lines, between words, and cuts off what is still too long', () => {
+  expect(nameLines('Orders', 170)).toEqual(['Orders'])
+  expect(nameLines('Notification API', 170)).toEqual(['Notification', 'API'])
+  expect(nameLines('Order cancellation and refunds', 170)).toEqual(['Order', 'cancellation…'])
+  expect(nameLines('Supercalifragilistic', 170)).toEqual(['Supercalifrag…'])
 })
 
 describe('serviceIdWords', () => {

@@ -28,4 +28,8 @@ public enum AnnotationShape
     /// <summary>A freeform arrow.</summary>
     [JsonStringEnumMemberName("arrow")]
     Arrow,
+
+    /// <summary>A pen stroke.</summary>
+    [JsonStringEnumMemberName("draw")]
+    Draw,
 }

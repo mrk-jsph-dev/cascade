@@ -10,10 +10,11 @@ public sealed class ConnectionRulesTests
     private static readonly Dictionary<string, Node> NodesByKind = Examples.Load(Examples.Ecommerce).Nodes
         .Concat(Examples.Load("notifications").Nodes)
         .Concat(Described())
+        .Append(new TrafficSourceNode { Id = "source", Name = "Source", Slug = "source", Spec = new TrafficSourceSpec() })
         .GroupBy(KindOf)
         .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
-    // One component of each described kind; the examples have none.
+    // One component of each described kind.
     private static IEnumerable<Node> Described()
     {
         EmptySpec spec = new();

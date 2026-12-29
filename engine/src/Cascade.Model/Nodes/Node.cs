@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 namespace Cascade.Model;
 
 /// <summary>
-/// A component on the canvas. The kind determines the shape of its spec (generated and simulated
-/// settings) and sim (simulation-only parameters).
+/// A component on the canvas. The kind determines the shape of its spec and of
+/// <c>sim</c>, the parameters of the former simulation in older documents.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind", UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FailSerialization)]
 [JsonDerivedType(typeof(TrafficSourceNode), "trafficSource")]

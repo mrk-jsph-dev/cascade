@@ -1,52 +1,15 @@
 // Message contract between the page and the engine worker.
 //
-// Control messages are plain objects copied by the structured-clone algorithm. Event batches are
-// ArrayBuffers passed in postMessage's transfer list, so ownership moves to the receiver without
-// copying. Bump PROTOCOL_VERSION whenever a message shape or the binary record layout changes.
+// Messages are plain objects copied by the structured-clone algorithm. Archives are ArrayBuffers
+// passed in postMessage's transfer list, so ownership moves to the receiver without copying. Bump
+// PROTOCOL_VERSION whenever a message shape changes.
 
 import type { CatalogBundle } from './catalog'
 import type { DesignComparison } from './comparison'
 import type { DesignArea } from '~/studio/designArea'
 import type { PlanPreview, PlanReferences } from './plan'
 
-export const PROTOCOL_VERSION = 12
-
-/** Bytes per event record: int64 time, uint8 kind, then int32 node, edge, correlation, value, detail (little-endian). */
-export const EVENT_RECORD_SIZE = 29
-
-/** int32 fields per node metric row (layout: Cascade.Simulation.Runtime.MetricsRecorder). */
-export const NODE_ROW_FIELDS = 16
-
-/** int32 fields per edge metric row. */
-export const EDGE_ROW_FIELDS = 6
-
-export type BatchFormat = 'binary' | 'json'
-
-/** Mirrors Cascade.Simulation.Benchmarks.PipelineBenchmarkScenario (camel-case JSON). */
-export interface PipelineBenchmarkScenario {
-  seed: number
-  durationMicros: number
-  arrivalsPerSecond: number
-  replicas: number
-  workersPerReplica: number
-  queueCapacity: number
-  serviceMeanMicros: number
-  serviceFailureProbability: number
-  consumerWorkers: number
-  consumerMeanMicros: number
-  consumerFailureProbability: number
-  maxDeliveries: number
-  maxEvents: number
-  maxPendingEvents: number
-}
-
-/** Mirrors Cascade.Wasm.SliceResult. */
-export interface SliceStatus {
-  status: 'Running' | 'Completed' | 'EventLimitReached' | 'PendingLimitReached'
-  processedEvents: number
-  loggedEvents: number
-  virtualTimeMicros: number
-}
+export const PROTOCOL_VERSION = 13
 
 /** Mirrors Cascade.Validation.ValidationReport (camel-case JSON, string enums). */
 export interface ValidationReport {
@@ -60,63 +23,8 @@ export interface ValidationReport {
   }
 }
 
-/** Mirrors Cascade.Simulation.Runtime.SimulationSummary (camel-case JSON). */
-export interface SimulationSummary {
-  status: SliceStatus['status']
-  scenarioId: string
-  seed: number
-  durationMicros: number
-  virtualTimeMicros: number
-  processedEvents: number
-  loggedEvents: number
-  fingerprint: string
-  metricsFingerprint: string
-  requests: {
-    sent: number
-    succeeded: number
-    failed: number
-    failuresByReason: Array<{ reason: number, count: number }>
-    p50Micros: number
-    p95Micros: number
-    p99Micros: number
-    maxMicros: number
-  }
-  messages: {
-    published: number
-    delivered: number
-    acked: number
-    nacked: number
-    deadLettered: number
-    dropped: number
-    duplicatesProcessed: number
-    duplicatesSkipped: number
-    outboxStored: number
-    outboxPending: number
-  }
-  resilience: {
-    callAttempts: number
-    callFailures: number
-    retries: number
-    circuitOpenRejections: number
-    breakerOpened: number
-    breakerHalfOpened: number
-    breakerClosed: number
-  }
-  nodes: Array<{
-    index: number
-    id: string
-    arrivals: number
-    completions: number
-    errors: number
-    rejected: number
-    p50Micros: number
-    p95Micros: number
-    p99Micros: number
-  }>
-}
-
 export type IssueSeverity = 'error' | 'warning' | 'info'
-export type RuleScope = 'model' | 'simulation' | 'practice'
+export type RuleScope = 'model' | 'practice'
 
 /** Catalog entry of a validation code (C# RuleDescriptor). */
 export interface RuleDescriptor {
@@ -156,10 +64,6 @@ export interface PlanRequest {
 export type EngineRequest
   = | { type: 'init', frameworkUrl: string }
     | { type: 'validate', requestId: number, document: string }
-    | { type: 'bench.simulate', runId: number, scenario: PipelineBenchmarkScenario, sliceBudgetMs: number, format: BatchFormat }
-    | { type: 'simulate', runId: number, document: string, scenarioId: string, maxEvents: number, sliceBudgetMs: number }
-    | { type: 'ack', runId: number, seq: number }
-    | { type: 'cancel', runId: number }
     | { type: 'catalog', requestId: number }
     | { type: 'plan.preview', requestId: number, document: string, options: PlanRequest }
     | { type: 'plan.archive', requestId: number, document: string, options: PlanRequest }
@@ -169,11 +73,6 @@ export type EngineRequest
 
 export type EngineResponse
   = | { type: 'ready', protocol: number, engineVersion: string, initMs: number }
-    | { type: 'batch', runId: number, slice: SliceStatus, binary?: ArrayBuffer, json?: string, sliceMs: number }
-    | { type: 'done', runId: number, slice: SliceStatus, fingerprint: string, computeMs: number, wallMs: number, slices: number }
-    | { type: 'sim.batch', runId: number, seq: number, slice: SliceStatus, events: ArrayBuffer[], nodeMetrics: ArrayBuffer[], edgeMetrics: ArrayBuffer[] }
-    | { type: 'sim.done', runId: number, slice: SliceStatus, summary: SimulationSummary, computeMs: number }
-    | { type: 'cancelled', runId: number }
     | { type: 'validated', requestId: number, report: ValidationReport, ms: number }
     | { type: 'catalog', requestId: number, catalog: CatalogBundle }
     | { type: 'plan.preview', requestId: number, preview: PlanPreview, ms: number }
@@ -186,24 +85,4 @@ export type EngineResponse
      * `load`: the runtime's files could not be loaded (during init), for example while offline
      * before they were ever cached.
      */
-    | { type: 'error', runId?: number, requestId?: number, message: string, fatal?: boolean, load?: boolean }
-
-const SLICE_STATUSES = new Set<SliceStatus['status']>(['Running', 'Completed', 'EventLimitReached', 'PendingLimitReached'])
-
-/**
- * Parses the JSON returned by the engine's RunFor export and verifies its shape, so a contract
- * mismatch between the .NET and TypeScript sides fails loudly instead of propagating NaN/undefined.
- */
-export function parseSliceStatus(json: string): SliceStatus {
-  const value: unknown = JSON.parse(json)
-  if (typeof value !== 'object' || value === null) throw new TypeError('Slice status is not an object.')
-  const record = value as Record<string, unknown>
-  const { status, processedEvents, loggedEvents, virtualTimeMicros } = record
-  if (typeof status !== 'string' || !SLICE_STATUSES.has(status as SliceStatus['status'])) {
-    throw new TypeError(`Unknown slice status: ${String(status)}`)
-  }
-  for (const [name, field] of Object.entries({ processedEvents, loggedEvents, virtualTimeMicros })) {
-    if (typeof field !== 'number' || !Number.isFinite(field)) throw new TypeError(`Slice field ${name} is not a finite number.`)
-  }
-  return record as unknown as SliceStatus
-}
+    | { type: 'error', requestId?: number, message: string, fatal?: boolean, load?: boolean }

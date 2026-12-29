@@ -4,10 +4,11 @@ import { Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useStudioContext } from '~/composables/useStudio'
-import { addChannel, deleteChannel, updateChannel } from '~/studio/commands'
+import { updateChannel } from '~/studio/commands'
 import { FIELD_HELP } from '~/studio/fieldHelp'
-import { channelName, unique } from '~/studio/fieldRules'
+import { channelName, optionalNumber, unique } from '~/studio/fieldRules'
 import { defaultChannel } from '~/studio/nodeDefaults'
+import { addChannel, deleteChannel } from '~/studio/behaviorCommands'
 
 /**
  * The queues and topics of a broker. Type and the dead-letter queue stay visible; capacity,
@@ -22,8 +23,9 @@ function patch(channel: Channel, label: string, key: string, update: Partial<Cha
   studio.execute(updateChannel(props.node.id, channel.id, label, c => ({ ...c, ...update }), key))
 }
 
+const NOT_DECIDED = 'not-decided'
 const DEFAULT = defaultChannel('default', 'default')
-const atDefault = (channel: Channel, key: 'type' | 'capacity' | 'overflow' | 'maxDeliveries' | 'deadLetter'): boolean => channel[key] === DEFAULT[key]
+const atDefault = (channel: Channel, key: 'type' | 'maxDeliveries' | 'deadLetter'): boolean => channel[key] === DEFAULT[key]
 
 const nameRule = (channel: Channel) => unique(channelName, () => props.node.spec.channels.filter(c => c.id !== channel.id).map(c => c.name), 'channel')
 </script>
@@ -33,7 +35,7 @@ const nameRule = (channel: Channel) => unique(channelName, () => props.node.spec
     <article
       v-for="channel in props.node.spec.channels"
       :key="channel.id"
-      class="grid gap-1 rounded-lg border border-line p-3"
+      class="grid gap-3.5 rounded-lg border border-line p-3"
       :aria-label="`Channel ${channel.name}`"
     >
       <div class="flex items-center justify-between gap-2">
@@ -69,26 +71,22 @@ const nameRule = (channel: Channel) => unique(channelName, () => props.node.spec
         id="channel"
         title="Advanced: capacity and delivery"
       >
-        <NumberField
-          label="Capacity"
-          unit="msgs"
-          :value="channel.capacity"
-          :min="1"
-          :max="1000000"
-          :step="100"
+        <TextField
+          label="Capacity (messages)"
+          :value="channel.capacity === undefined ? '' : String(channel.capacity)"
+          placeholder="Not decided"
+          :validate="optionalNumber(1, 1000000)"
           :disabled="disabled"
           :help="FIELD_HELP['channel.capacity']"
-          :is-default="atDefault(channel, 'capacity')"
-          @commit="v => patch(channel, 'Change capacity', 'capacity', { capacity: v })"
+          @commit="v => patch(channel, 'Change capacity', 'capacity', { capacity: v.trim() === '' ? undefined : Number(v) })"
         />
         <SelectField
           label="When full"
-          :value="channel.overflow"
-          :options="[{ value: 'reject', label: 'Reject new messages' }, { value: 'drop-oldest', label: 'Drop the oldest' }]"
+          :value="channel.overflow ?? NOT_DECIDED"
+          :options="[{ value: NOT_DECIDED, label: 'Not decided' }, { value: 'reject', label: 'Reject new messages' }, { value: 'drop-oldest', label: 'Drop the oldest' }]"
           :disabled="disabled"
           :help="FIELD_HELP['channel.overflow']"
-          :is-default="atDefault(channel, 'overflow')"
-          @commit="v => patch(channel, 'Change overflow policy', 'overflow', { overflow: v as Channel['overflow'] })"
+          @commit="v => patch(channel, 'Change overflow policy', 'overflow', { overflow: v === NOT_DECIDED ? undefined : v as Channel['overflow'] })"
         />
         <NumberField
           label="Max deliveries"

@@ -1,10 +1,12 @@
 import type { CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import { deleteItems, dragCards, groupItems, hideCards, moveGroup } from '~/studio/cards'
 import { routeArrows, routePoints, sidePoint, type TargetBox } from '~/studio/arrowRouting'
-import { addNode, dragNodes, groupNodes, moveGroup } from '~/studio/commands'
+import { addNode } from '~/studio/commands'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH } from '~/studio/documentEdits'
-import { addAnnotation, deleteAnnotations, hideFromPage, moveAnnotations, moveArrowEnd, resizeAnnotation, setArrowEnd } from '~/studio/pageCommands'
-import { blank, createStore, expectLoadable } from './helpers'
+import { addAnnotation, moveAnnotations, moveArrowEnd } from '~/studio/pageCommands'
+import { blank, createStore, expectLoadable, components } from './helpers'
+import { resizeAnnotation, setArrowEnd } from '~/studio/drawingCommands'
 
 const box = (outline: TargetBox['outline']): TargetBox => ({ x: 0, y: 0, width: 200, height: 100, outline })
 
@@ -37,6 +39,21 @@ describe('routePoints', () => {
     expect(routePoints([{ x: 500, y: 300 }, { x: 0, y: 0 }], undefined, box('rectangle'))).toEqual([{ x: 500, y: 300 }, { x: 500, y: 50 }, { x: 200, y: 50 }])
   })
 
+  it('draws ends that nearly line up as one straight line, so the head never follows a tiny bend', () => {
+    const diamond = box('diamond')
+    expect(routePoints([{ x: 205, y: 52 }, { x: 500, y: 56 }], diamond)).toEqual([{ x: 200, y: 50 }, { x: 500, y: 50 }])
+    expect(routePoints([{ x: 110, y: 400 }, { x: 100, y: 105 }], undefined, diamond)).toEqual([{ x: 100, y: 400 }, { x: 100, y: 100 }])
+    // Two straight sides meet halfway; a pointed or round one is met at its tip.
+    const lower: TargetBox = { x: 400, y: 10, width: 200, height: 100, outline: 'rectangle' }
+    expect(routePoints([{ x: 0, y: 0 }, { x: 0, y: 0 }], box('rectangle'), lower)).toEqual([{ x: 200, y: 55 }, { x: 400, y: 55 }])
+    expect(routePoints([{ x: 0, y: 0 }, { x: 0, y: 0 }], diamond, lower)).toEqual([{ x: 200, y: 50 }, { x: 400, y: 50 }])
+    expect(routePoints([{ x: 0, y: 0 }, { x: 0, y: 0 }], diamond, { ...lower, outline: 'ellipse' })).toEqual([{ x: 200, y: 50 }, { x: 400, y: 60 }])
+  })
+
+  it('leaves a wide box on the side the free end lies beyond, never back over the box', () => {
+    expect(routePoints([{ x: 0, y: 0 }, { x: 190, y: 130 }], box('rectangle'))).toEqual([{ x: 100, y: 100 }, { x: 100, y: 130 }, { x: 190, y: 130 }])
+  })
+
   it('keeps an unattached arrow as drawn', () => {
     expect(routePoints([{ x: 0, y: 0 }, { x: 300, y: 300 }, { x: 10, y: 0 }])).toEqual([{ x: 0, y: 0 }, { x: 300, y: 300 }, { x: 10, y: 0 }])
   })
@@ -60,7 +77,7 @@ describe('attached arrows in the store', () => {
     expect(arrow(doc).points).toEqual([{ x: NODE_WIDTH, y: NODE_HEIGHT / 2 }, { x: 600, y: 36 }])
 
     const store = createStore(doc)
-    store.execute(dragNodes([{ nodeId: 'n-a', x: 0, y: 200 }]))
+    store.execute(dragCards([{ kind: 'component', id: 'n-a', x: 0, y: 200 }]))
     // The component now sits below-left; the end leaves its outline towards the box's centre.
     const moved = arrow(store.document.value).points!
     expect(moved[1]).not.toEqual(arrow(doc).points![1])
@@ -75,10 +92,10 @@ describe('attached arrows in the store', () => {
   it('free an end whose target is deleted or taken off the page, keeping where it was', () => {
     const doc = joined()
     const store = createStore(doc)
-    store.execute(deleteAnnotations('overview', ['box']))
+    store.execute(deleteItems({ annotationIds: ['box'] }, 'overview'))
     expect(arrow(store.document.value).end).toBeUndefined()
     expect(arrow(store.document.value).points![1]).toEqual(arrow(doc).points![1])
-    store.execute(hideFromPage('overview', ['n-a']))
+    store.execute(hideCards(components(['n-a']), 'overview'))
     expect(arrow(store.document.value).start).toBeUndefined()
     expectLoadable(store.document.value)
   })
@@ -88,7 +105,11 @@ describe('attached arrows in the store', () => {
     expect(arrow(alone)).toMatchObject({ points: [{ y: 336 }, { y: 336 }] })
     expect(arrow(alone).start).toBeUndefined()
     expect(arrow(alone).end).toBeUndefined()
-    const together = moveAnnotations('overview', [{ id: 'arrow', dx: 0, dy: 300 }, { id: 'box', dx: 0, dy: 300 }], new Set(['n-a'])).apply(joined())
+    // A nudge is not a drag: the arrow stays where it was, and stays attached.
+    const store = createStore(joined())
+    store.execute(moveAnnotations('overview', [{ id: 'arrow', dx: 3, dy: 8 }]))
+    expect(arrow(store.document.value)).toEqual(arrow(joined()))
+    const together = moveAnnotations('overview', [{ id: 'arrow', dx: 0, dy: 300 }, { id: 'box', dx: 0, dy: 300 }], components(['n-a'])).apply(joined())
     expect(arrow(together).start).toEqual({ kind: 'component', id: 'n-a' })
     expect(arrow(together).end).toEqual({ kind: 'shape', id: 'box' })
   })
@@ -122,7 +143,7 @@ describe('moveGroup', () => {
     const store = createStore(blank())
     store.execute(addNode('service', { x: 0, y: 0 }, () => 'n-a').command)
     store.execute(addNode('service', { x: 400, y: 0 }, () => 'n-b').command)
-    const { command, groupId } = groupNodes(['n-a', 'n-b'], () => 'g-1')
+    const { command, groupId } = groupItems(components(['n-a', 'n-b']), undefined, () => 'g-1')
     store.execute(command)
     store.execute(addAnnotation('overview', { shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 0, y: 400 }], start: { kind: 'component', id: 'n-b' } }, () => 'arrow').command)
     const before = arrow(store.document.value).points![0]!

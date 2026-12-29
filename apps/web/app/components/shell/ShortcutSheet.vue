@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type Component, ref, shallowRef, watch } from 'vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
-import { Kbd } from '~/components/ui/kbd'
+import { Kbd, KbdGroup } from '~/components/ui/kbd'
 import { formatKeys, restoreShortcutSheetFocus, shortcutSheetNote, shortcutSheetOpen as open, shortcutSheetView as view, useShortcutList } from '~/composables/useShortcuts'
 
 /**
@@ -98,12 +98,14 @@ watch(() => open.value && view.value === 'all', shown => shown && !reference.val
                     v-if="index > 0"
                     class="text-text-muted"
                   >or</span>
-                  <Kbd
-                    v-for="key in formatKeys(keys)"
-                    :key="key"
-                  >
-                    {{ key }}
-                  </Kbd>
+                  <KbdGroup class="shrink-0">
+                    <Kbd
+                      v-for="key in formatKeys(keys)"
+                      :key="key"
+                    >
+                      {{ key }}
+                    </Kbd>
+                  </KbdGroup>
                 </template>
               </dd>
             </div>

@@ -1,11 +1,12 @@
 import type { CascadeDocument, Edge } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import { deleteItems } from '~/studio/cards'
 import type { ValidationIssue } from '~/engine/protocol'
-import {
-  addNode, CommandError, connect, connectAsDraft, deleteElements, reconnect, refineDraft, setDraftIntent, setStyle, type Command,
-} from '~/studio/commands'
+import { addNode, CommandError, connect, connectAsDraft, reconnect, type Command } from '~/studio/commands'
 import { assessReadiness, describeDecision } from '~/studio/readiness'
 import { bareExample, blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
+import { refineDraft, setDraftIntent } from '~/studio/connectionCommands'
+import { setStyle } from '~/studio/designCommands'
 
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
 
@@ -14,9 +15,9 @@ function withDraft(doc: CascadeDocument, source: string, target: string, id = 'e
 }
 
 describe('draft connections', () => {
-  it('link any two different components without simulation parameters', () => {
-    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-shoppers')
-    expect(doc.edges.at(-1)).toEqual({ kind: 'draft', id: 'e-draft', source: { nodeId: 'n-orders-db' }, target: { nodeId: 'n-shoppers' }, spec: {} })
+  it('link any two different components as a draft', () => {
+    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-web-storefront')
+    expect(doc.edges.at(-1)).toEqual({ kind: 'draft', id: 'e-draft', source: { nodeId: 'n-orders-db' }, target: { nodeId: 'n-web-storefront' }, spec: {} })
     expectLoadable(doc)
     expect(() => connectAsDraft('n-orders', 'n-orders').command.apply(doc)).toThrow(CommandError)
   })
@@ -46,14 +47,14 @@ describe('draft connections', () => {
     const before = store.document.value
     expect(store.execute(refineDraft('e-draft'))).toEqual({ ok: true })
     const refined = store.document.value.edges.at(-1)!
-    expect(refined).toMatchObject({ kind: 'persistence', id: 'e-draft', source: { nodeId: service }, target: { nodeId: database }, sim: {} })
+    expect(refined).toMatchObject({ kind: 'persistence', id: 'e-draft', source: { nodeId: service }, target: { nodeId: database } })
     expectLoadable(store.document.value)
     expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(before)
   })
 
   it('refuse to refine a draft whose endpoints have no allowed kind, leaving the document unchanged', () => {
-    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-shoppers')
+    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-orders-cache')
     expect(() => refineDraft('e-draft').apply(doc)).toThrow('A database has no outgoing connections.')
     const store = createStore(doc)
     expect(store.execute(refineDraft('e-draft'))).toMatchObject({ ok: false })
@@ -61,15 +62,15 @@ describe('draft connections', () => {
   })
 
   it('reconnect to any other component and keep the draft', () => {
-    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-shoppers')
+    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-web-storefront')
     const moved = reconnect('e-draft', 'n-orders-db', 'n-provider').apply(doc)
     expect(moved.edges.at(-1)).toMatchObject({ kind: 'draft', id: 'e-draft', target: { nodeId: 'n-provider' } })
     expect(() => reconnect('e-draft', 'n-orders-db', 'n-orders-db').apply(doc)).toThrow('A component cannot connect to itself.')
   })
 
   it('go with a deleted component', () => {
-    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-shoppers')
-    const pruned = deleteElements({ nodeIds: ['n-shoppers'], edgeIds: [] }).apply(doc)
+    const doc = withDraft(example('ecommerce'), 'n-orders-db', 'n-web-storefront')
+    const pruned = deleteItems({ nodeIds: ['n-web-storefront'], edgeIds: [] }).apply(doc)
     expect(pruned.edges.some(e => e.id === 'e-draft')).toBe(false)
     expectLoadable(pruned)
   })
@@ -128,7 +129,7 @@ describe('design records on deletion', () => {
       },
     }
     expectLoadable(doc)
-    const pruned = deleteElements({ nodeIds: ['n-orders'], edgeIds: [] }).apply(doc)
+    const pruned = deleteItems({ nodeIds: ['n-orders'], edgeIds: [] }).apply(doc)
     expect(pruned.design.components).toEqual([{ nodeId: 'n-payments', responsibilities: [] }])
     expect(pruned.design.applications[0]!.nodeIds).toEqual(['n-payments'])
     expect(pruned.design.technologies.map(t => t.id)).toEqual(['t-system'])
@@ -139,7 +140,7 @@ describe('design records on deletion', () => {
 
   it('leave the design untouched when nothing it refers to is removed', () => {
     const doc = bareExample('ecommerce')
-    expect(deleteElements({ nodeIds: ['n-inventory'], edgeIds: [] }).apply(doc).design).toBe(doc.design)
+    expect(deleteItems({ nodeIds: ['n-inventory'], edgeIds: [] }).apply(doc).design).toBe(doc.design)
   })
 })
 
@@ -149,10 +150,10 @@ describe('readiness', () => {
 
   it('treats an empty or partly drafted design as a conceptual draft', () => {
     expect(assessReadiness(blank(), []).level).toBe('conceptual-draft')
-    const drafted = withDraft(setStyle({ action: 'confirm' }).apply(example('ecommerce')), 'n-orders-db', 'n-shoppers')
+    const drafted = withDraft(setStyle({ action: 'confirm' }).apply(example('ecommerce')), 'n-orders-db', 'n-web-storefront')
     const readiness = assessReadiness(drafted, [])
     expect(readiness.level).toBe('conceptual-draft')
-    expect(readiness.open).toEqual([{ key: 'edge:e-draft', label: 'Draft connection Orders DB → Shoppers', state: 'draft', target: { edgeId: 'e-draft' } }])
+    expect(readiness.open).toEqual([{ key: 'edge:e-draft', label: 'Draft connection Orders DB → Web storefront', state: 'draft', target: { edgeId: 'e-draft' } }])
   })
 
   it('lists unconfirmed and unresolved decisions, and does not count delegated ones as open', () => {

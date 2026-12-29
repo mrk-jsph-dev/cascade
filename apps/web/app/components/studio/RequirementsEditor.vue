@@ -17,7 +17,7 @@ import { describeDecision } from '~/studio/readiness'
 
 /**
  * Quality requirements and opt-in patterns for one scope (a component, a connection or the
- * system). The first view lists the seven attributes with a summary; choosing one lists its
+ * system). The first view asks the seven questions, each with its technical term and a summary; choosing one lists its
  * requirements and patterns, and a form adds or edits one. Forms change nothing until saved, and
  * each save is one undoable command. A target is the user's own number: it is never suggested,
  * and it is kept only when the user decides the requirement.
@@ -57,7 +57,7 @@ const patterns = computed(() => doc.value.design.patterns.filter(p => sameScope(
 function summary(attribute: QualityAttribute): string {
   const items = requirements.value.filter(r => r.attribute === attribute)
   const used = patterns.value.filter(p => PATTERNS.find(x => x.value === p.pattern)?.attribute === attribute)
-  if (items.length + used.length === 0) return QUALITY_ATTRIBUTES.find(a => a.value === attribute)!.hint
+  if (items.length + used.length === 0) return 'Nothing recorded'
   const open = items.filter(r => r.decision.status === 'unresolved').length
   const parts = [
     items.length ? `${items.length} requirement${items.length === 1 ? '' : 's'}` : '',
@@ -261,7 +261,7 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
         v-if="!editing.id"
         v-model="form.attribute"
         label="Quality attribute"
-        :options="QUALITY_ATTRIBUTES.map(a => ({ value: a.value, label: a.label }))"
+        :options="QUALITY_ATTRIBUTES.map(a => ({ value: a.value, label: `${a.question} (${a.label})` }))"
       />
       <LinesField
         v-model="form.requirement"
@@ -612,8 +612,8 @@ const usedPattern = (value: EngineeringPattern) => patterns.value.find(p => p.pa
               aria-hidden="true"
             />
             <span class="min-w-0 flex-1">
-              <span class="block text-sm font-semibold text-text">{{ item.label }}</span>
-              <span class="block text-xs break-words text-text-muted">{{ summary(item.value) }}</span>
+              <span class="block text-sm font-semibold break-words text-text">{{ item.question }}</span>
+              <span class="block text-xs break-words text-text-muted">{{ item.label }} · {{ summary(item.value) }}</span>
             </span>
             <ChevronRight
               class="size-4 shrink-0 text-text-muted"

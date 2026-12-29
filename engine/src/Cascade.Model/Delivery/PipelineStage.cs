@@ -27,6 +27,12 @@ public sealed record PipelineStage
     /// <summary>The boundary it is drawn in.</summary>
     public string? GroupId { get; init; }
 
+    /// <summary>Named color, or null for the default. Visual only.</summary>
+    public ColorToken? Color { get; init; }
+
+    /// <summary>How the name is drawn, or null for the default. Visual only.</summary>
+    public LabelStyle? Style { get; init; }
+
     /// <summary>Steps, in order.</summary>
     public required IReadOnlyList<PipelineStep> Steps { get; init; }
 }

@@ -58,7 +58,7 @@ jobs:
             # The engine's model tests read the shared documents in packages/model.
             # The catalog files are embedded in the engine. The web app's rule reference is engine
             # output checked in, and an engine test asserts it is current.
-            echo "engine=$(match '^(engine/|catalog/|packages/model/(schema|fixtures|examples)/|apps/web/app/docs/rules\.json$|global\.json$|\.editorconfig$)')"
+            echo "engine=$(match '^(engine/|catalog/|packages/model/(schema|fixtures|examples|templates)/|apps/web/app/docs/rules\.json$|global\.json$|\.editorconfig$)')"
             # The web build embeds the WebAssembly engine, so engine changes rerun it too.
             echo "web=$(match '^(apps/|packages/|engine/|catalog/|package\.json$|pnpm-|\.nvmrc$|global\.json$)')"
             echo "actions=$(match '^\.github/')"
@@ -82,10 +82,6 @@ jobs:
         run: dotnet format engine/Cascade.slnx --verify-no-changes --no-restore
       - run: dotnet build engine/Cascade.slnx --no-restore -c Release
       - run: dotnet test --solution engine/Cascade.slnx --no-build -c Release
-      - name: Native determinism reference
-        run: |
-          dotnet run --project engine/src/Cascade.Cli --no-build -c Release -- bench-sim --seed 42 | tee sim.json
-          grep -q '"fingerprint":"d47c8a8506eef9f4"' sim.json
       - name: Check for vulnerable NuGet packages
         run: |
           dotnet list engine/Cascade.slnx package --vulnerable --include-transitive 2>&1 | tee vuln.txt

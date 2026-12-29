@@ -5,7 +5,6 @@ import { openDatabase, type CascadeDatabase } from '~/persistence/db'
 import { clearLocalData, clearLocalPreferences, countOpenProjects, type KeyValueStorage } from '~/persistence/localData'
 import { projectLockName } from '~/persistence/locks'
 import { ProjectRepository } from '~/persistence/projectRepository'
-import { RunRepository } from '~/persistence/runRepository'
 import { setSetting } from '~/persistence/settings'
 
 /** In-memory Storage with the same index-based key access as localStorage. */
@@ -77,16 +76,15 @@ describe('clearLocalData', () => {
     expect(await repo.count()).toBe(1)
   })
 
-  it('also removes saved runs and their metric chunks', async () => {
+  it('also removes the runs an earlier version saved', async () => {
     const provenance = { app: '0.1.0', engine: '0.1.0' }
     const doc = createBlankDocument({ name: 'Runs', style: 'microservices', provenance })
     const project = await new ProjectRepository(db, { provenance }).create(doc)
-    await new RunRepository(db).save({
-      id: 'r1', projectId: project.id, createdAt: doc.createdAt, pinned: true, scenarioId: 'baseline', scenarioName: 'Baseline',
-      seed: 42, engineVersion: '0.1.0', document: serializeDocument(doc), summary: {} as never,
-    }, new ArrayBuffer(64), new ArrayBuffer(28))
-    expect(await db.runs.count()).toBe(1)
-    expect(await db.runChunks.count()).toBeGreaterThan(0)
+    await db.runs.add({
+      id: 'r1', projectId: project.id, createdAt: doc.createdAt, pinned: true, sizeBytes: 92, scenarioId: 'baseline', scenarioName: 'Baseline',
+      seed: 42, engineVersion: '0.1.0', document: serializeDocument(doc), summary: {},
+    })
+    await db.runChunks.add({ runId: 'r1', projectId: project.id, kind: 'latency', seq: 0, data: new ArrayBuffer(64) } as never)
 
     await clearLocalData(db, undefined)
 

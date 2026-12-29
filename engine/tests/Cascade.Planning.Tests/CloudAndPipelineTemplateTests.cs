@@ -5,13 +5,14 @@ using Cascade.Planning.References;
 namespace Cascade.Planning.Tests;
 
 /// <summary>
-/// The gallery's cloud and pipeline templates (packages/model/templates): which designs each holds, that its
-/// review is clean, and that its plan and example files are complete, so the gallery's description stays true.
+/// Whole cloud and pipeline designs, the gallery's (packages/model/templates) and one for each other cloud and
+/// pipeline shape (fixtures/designs): which designs each holds, that its review is clean, and that its plan and
+/// example files are complete, so the gallery's description stays true.
 /// </summary>
 public sealed class CloudAndPipelineTemplateTests
 {
     private static CascadeDocument Load(string name) =>
-        CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "templates", name + ".cascade.json")));
+        CascadeDocumentSerializer.Deserialize(File.ReadAllText(TemplateFiles.Find(name)));
 
     private static string Content(PlanPackage package, string path) => package.Files.Single(f => f.Path == path).Content;
 
@@ -30,7 +31,9 @@ public sealed class CloudAndPipelineTemplateTests
         Assert.DoesNotContain(ArchitectureValidator.Validate(document).Issues, i => i.Area != DesignArea.Architecture);
         PlanPackage package = PlanPackageBuilder.Build(document);
         Assert.True(package.Readiness.Exportable);
-        Assert.Equal(CascadeDocumentSerializer.Serialize(document), CascadeDocumentSerializer.Serialize(CascadeDocumentSerializer.Deserialize(Content(package, "design.json"))));
+        // The plan's design file has everything but the drawings, which are in the diagram.
+        CascadeDocument withoutDrawings = document with { Pages = [.. document.Pages.Select(page => page with { Annotations = [] })] };
+        Assert.Equal(CascadeDocumentSerializer.Serialize(withoutDrawings), CascadeDocumentSerializer.Serialize(CascadeDocumentSerializer.Deserialize(Content(package, "design.json"))));
     }
 
     [Theory]
@@ -46,11 +49,11 @@ public sealed class CloudAndPipelineTemplateTests
     }
 
     [Fact]
-    public void The_aws_card_is_right_that_the_files_create_the_load_balancer() =>
+    public void The_aws_files_create_the_load_balancer() =>
         Assert.Contains("resource \"aws_lb\"", Content(PlanPackageBuilder.Build(Load("web-app-aws"), new PlanOptions { IncludeTerraform = true }), "reference/terraform/main.tf"), StringComparison.Ordinal);
 
     [Fact]
-    public void The_google_card_is_right_that_the_files_allow_all_traffic_and_create_no_load_balancer()
+    public void The_google_files_allow_all_traffic_and_create_no_load_balancer()
     {
         string main = Content(PlanPackageBuilder.Build(Load("web-app-google-cloud"), new PlanOptions { IncludeTerraform = true }), "reference/terraform/main.tf");
 

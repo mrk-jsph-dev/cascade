@@ -1,15 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { choosePicker, openLibrary, openSidebar, showView, tools } from './helpers'
+import { addButton, chooseTool, drag, openSidebar, place, tools } from './helpers'
 
-const library = (page: Page): Locator => page.getByRole('complementary', { name: 'Components' })
-const search = (page: Page): Locator => library(page).getByRole('searchbox', { name: 'Search components' })
-/** Add component, at the top of the build rail: its popover links to the component library. */
-const more = (page: Page): Locator => choosePicker(page)
+// The first minute on an empty canvas: what it says, how something gets onto it, and how few
+// actions a first drawing takes.
+const list = (page: Page): Locator => page.getByTestId('add-list')
+const search = (page: Page): Locator => list(page).getByRole('combobox')
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
-const card = (page: Page, name: string): Locator =>
-  cards(page).filter({ has: page.locator('.arch-node span.font-semibold').getByText(name, { exact: true }) })
-const pick = (page: Page, kind: string): Promise<void> => library(page).getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
 const axe = (page: Page, selector: string) =>
   new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
 
@@ -29,62 +26,23 @@ async function expectInPane(page: Page, target: Locator): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(pane.y + pane.height + 0.5)
 }
 
-/** Drags from one card's bottom or right handle (just outside its edge) onto another card. */
-async function connectByDrag(page: Page, from: string, to: string, side: 'bottom' | 'right'): Promise<void> {
-  const source = (await card(page, from).locator('.arch-node').boundingBox())!
-  const target = (await card(page, to).locator('.arch-node').boundingBox())!
-  await page.mouse.move(
-    side === 'bottom' ? source.x + source.width / 2 : source.x + source.width + 6,
-    side === 'bottom' ? source.y + source.height + 6 : source.y + source.height / 2,
-  )
-  await page.mouse.down()
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 })
-  await page.mouse.up()
-}
-
 test.describe('empty canvas', () => {
-  test('welcomes with how to start, and More components opens the library card with its search focused', async ({ page }) => {
+  test('shows only how to start, the toolbar and the menus', async ({ page }) => {
     await blank(page, 1440)
-    await expect(page.getByTestId('canvas-empty')).toContainText('Pick a component in the toolbar, or press 1 to 7, then click where it goes.')
-    await openLibrary(page)
-    await expect(library(page)).toBeVisible()
-    await expect(search(page)).toBeFocused()
-    expect((await axe(page, '#design-library')).violations.map(v => v.id)).toEqual([])
-
-    await pick(page, 'Service')
-    await expect(cards(page)).toHaveCount(1)
-    await expect(page.getByTestId('canvas-empty')).toHaveCount(0)
-    await search(page).focus()
-    await page.keyboard.press('Escape')
-    await expect(library(page)).toBeHidden()
-    await expect(more(page)).toBeFocused()
+    await expect(page.getByTestId('canvas-empty')).toContainText('Draw your system')
+    await expect(page.getByTestId('canvas-empty')).toContainText('Boxes can stay plain. Say what they are when you are ready.')
+    // Nothing is asked, counted or warned about.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('#design-details')).toBeHidden()
+    await expect(page.getByTestId('selection-panel')).toHaveCount(0)
+    await expect(page.getByText(/issue|warning|not decided|required/i)).toHaveCount(0)
+    expect((await axe(page, 'body')).violations.map(v => v.id)).toEqual([])
   })
 
-  test('docks the library as an inset card below the project menu at 1440 px', async ({ page }) => {
+  test('has no welcome and nothing to draw with when editing is unavailable', async ({ page, context }) => {
     await blank(page, 1440)
-    await openLibrary(page)
-    const panel = page.locator('#design-library')
-    await expect(panel).toBeVisible()
-    const box = (await panel.boundingBox())!
-    expect(Math.round(box.width)).toBe(280)
-    // Inset 16 px from the editor's left and bottom edges, and 82 px from the top, below the
-    // project and page-action groups floating over the editor.
-    const inset = await panel.evaluate((el) => {
-      const own = el.getBoundingClientRect()
-      const area = el.parentElement!.getBoundingClientRect()
-      return { left: own.left - area.left, top: own.top - area.top, bottom: area.bottom - own.bottom }
-    })
-    expect(inset).toEqual({ left: 16, top: 82, bottom: 16 })
-    expect(await panel.evaluate(el => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThan(0)
-    // Nothing in the library is a dialog at this width, and no Done action is offered.
-    await expect(library(page).getByRole('button', { name: 'Done', exact: true })).toHaveCount(0)
-  })
-
-  test('has no welcome and no placing tools when editing is unavailable', async ({ page, context }) => {
-    await blank(page, 1440)
-    // Placing a component saves the project; a second tab of it is read-only.
-    await openLibrary(page)
-    await pick(page, 'Service')
+    // The first change saves the project; a second tab of it is read-only.
+    await place(page, 'Service')
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(page.getByTestId('canvas-empty')).toBeVisible()
     await expect(page).toHaveURL(/\/design$/)
@@ -92,168 +50,81 @@ test.describe('empty canvas', () => {
     // The undo is saved shortly after; reload the second tab until it shows the empty design.
     await expect(async () => {
       await second.goto(page.url())
-      await expect(second.getByTestId('canvas-empty')).toContainText('This architecture has no components yet.', { timeout: 1000 })
+      await expect(second.getByTestId('canvas-empty')).toBeVisible({ timeout: 1000 })
     }).toPass()
-    await expect(second.getByRole('heading', { name: 'Start your architecture' })).toHaveCount(0)
-    await expect(tools(second).getByRole('button', { name: 'Add component', exact: true })).toBeDisabled()
+    await expect(second.getByRole('heading', { name: 'Draw your system' })).toHaveCount(0)
+    await expect(tools(second).getByRole('button', { name: 'Box', exact: true })).toBeDisabled()
+    await expect(addButton(second)).toBeDisabled()
   })
 })
 
-for (const width of [850, 320]) {
-  test(`the library drawer stays open for repeated adds at ${width} px, and Escape returns focus to its opener`, async ({ page }) => {
+for (const width of [1440, 850, 320]) {
+  test(`the Add list opens with its search focused at ${width} px, and Escape returns to its button`, async ({ page }) => {
     await blank(page, width, 800)
-    await openLibrary(page)
-    await expect(page.getByRole('dialog', { name: 'Components' })).toBeVisible()
+    await addButton(page).click()
     await expect(search(page)).toBeFocused()
+    await expect(page.getByRole('option').first()).toBeVisible()
+    // The common parts first; everything else is one line away.
+    expect(await page.getByRole('option').count()).toBeLessThanOrEqual(14)
+    await expect.poll(() => list(page).evaluate(el => getComputedStyle(el).opacity)).toBe('1')
+    expect((await axe(page, '[data-testid="add-list"]')).violations.map(v => v.id)).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.keyboard.press('Escape')
-    await expect(library(page)).toBeHidden()
-    await expect(more(page)).toBeFocused()
-
-    await openLibrary(page)
-    const added = library(page).getByTestId('library-added')
-    await expect(added).toHaveText('Choose components to add.')
-    for (const kind of ['Service', 'Service', 'Database']) {
-      await pick(page, kind)
-      await expect(added).toHaveText(`Added ${kind}.`)
-      // Each new card is placed where it can be seen (behind the drawer, inside the canvas pane).
-      await expectInPane(page, page.locator('.vue-flow__node-arch.selected'))
-    }
-    await expect(library(page)).toBeVisible()
-    expect((await axe(page, '[role="dialog"]')).violations.map(v => v.id)).toEqual([])
-    await page.keyboard.press('Escape')
-    await expect(library(page)).toBeHidden()
-    await expect(more(page)).toBeFocused()
-    await expect(cards(page)).toHaveCount(3)
+    await expect(list(page)).toBeHidden()
+    await expect(addButton(page)).toBeFocused()
   })
 }
 
-test.describe('component search', () => {
-  test('maps backend, API and client words to the kinds that model them', async ({ page }) => {
+test.describe('search', () => {
+  test('finds a part by the words people use, wherever it belongs', async ({ page }) => {
     await blank(page, 1440)
-    await openLibrary(page)
-    const hint = library(page).getByTestId('component-search-hint')
-    const shown = () => library(page).locator('[data-kind]').evaluateAll(items => items.map(item => item.getAttribute('data-kind')))
-
-    await search(page).fill('backend')
-    expect(await shown()).toEqual(['gateway', 'service'])
-    await expect(hint).toHaveText('')
-
-    for (const term of ['web app', 'frontend', 'client']) {
-      await search(page).fill(term)
-      expect(await shown()).toEqual(['webApp', 'mobileApp'])
-      await expect(hint).toHaveText('')
+    await addButton(page).click()
+    for (const [words, part] of [['postgres', /^Database/], ['frontend', /^Web app/], ['deploy', /^Deploy stage/], ['s3', /^Amazon S3/], ['key vault', /^Azure Key Vault/]] as const) {
+      await search(page).fill(words)
+      await expect(page.getByRole('option', { name: part }).first()).toBeVisible({ timeout: 30_000 })
     }
   })
 
-  test('explains a search with no match and clears it', async ({ page }) => {
+  test('offers what it does not know as a name in own words', async ({ page }) => {
     await blank(page, 1440)
-    await openLibrary(page)
-    await search(page).fill('kubernetes')
-    await expect(library(page)).toContainText('No matching components')
-    await expect(library(page)).toContainText('Nothing matches “kubernetes”.')
-    await library(page).getByRole('button', { name: 'Clear search' }).click()
-    await expect(search(page)).toHaveValue('')
-    await expect(search(page)).toBeFocused()
-    await expect(library(page).locator('[data-kind]')).toHaveCount(20)
-  })
-})
-
-test.describe('/ shortcut', () => {
-  const popover = (page: Page): Locator => page.getByTestId('component-search')
-  const popoverInput = (page: Page): Locator => page.getByRole('combobox', { name: 'Component to place' })
-
-  for (const width of [1440, 850]) {
-    test(`opens the component search on the canvas at ${width} px, without typing the slash`, async ({ page }) => {
-      await blank(page, width)
-      await page.locator('#main').focus()
-      await page.keyboard.press('/')
-      await expect(popover(page)).toBeVisible()
-      await expect(popoverInput(page)).toBeFocused()
-      await expect(popoverInput(page)).toHaveValue('')
-      // Inside the search field, the slash is text.
-      await page.keyboard.press('/')
-      await expect(popoverInput(page)).toHaveValue('/')
-      await page.keyboard.press('Escape')
-      await expect(popover(page)).toHaveCount(0)
-      await expect(page.locator('#main')).toBeFocused()
-      await expect(cards(page)).toHaveCount(0)
-    })
-  }
-
-  test('in Outline view opens the library, and moves focus back to its search when already open', async ({ page }) => {
-    await blank(page, 850)
-    await showView(page, 'Outline')
-    await page.locator('#main').focus()
-    await page.keyboard.press('/')
-    await expect(search(page)).toBeFocused()
-    await library(page).getByRole('button', { name: /^Add Service / }).focus()
-    await page.keyboard.press('/')
-    await expect(search(page)).toBeFocused()
-    await expect(search(page)).toHaveValue('')
+    await place(page, 'Cloudflare DNS', { name: /Cloud service “Cloudflare DNS”/ })
+    await expect(cards(page)).toContainText('Cloudflare DNS')
   })
 
-  test('types into text fields and is listed in the shortcut sheet', async ({ page }) => {
+  test('the slash is text in a field', async ({ page }) => {
     await blank(page, 1440)
-    await openLibrary(page)
-    await pick(page, 'Service')
-    await library(page).getByRole('button', { name: 'Close panel' }).click()
+    await place(page, 'Service')
     const name = (await openSidebar(page, 'Details')).getByRole('textbox', { name: 'Name', exact: true })
     await name.fill('Orders')
     await name.press('/')
     await expect(name).toHaveValue('Orders/')
-    await expect(popover(page)).toHaveCount(0)
-
-    await page.locator('#main').focus()
-    await page.keyboard.press('?')
-    const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-    await expect(sheet).toContainText('Search for something to place')
+    await expect(page.getByTestId('add-search')).toHaveCount(0)
   })
 })
 
 test('new components stay fully in view when the canvas is zoomed in and crowded', async ({ page }) => {
   await blank(page, 1440)
   for (let step = 0; step < 4; step++) await page.getByRole('button', { name: 'Zoom in' }).click()
-  await openLibrary(page)
   for (let index = 0; index < 6; index++) {
-    await pick(page, 'Service')
+    await place(page, 'Service')
     await expect(cards(page)).toHaveCount(index + 1)
     await expectInPane(page, page.locator('.vue-flow__node-arch.selected'))
   }
 })
 
-test.describe('first connection', () => {
-  for (const width of [1440, 850]) {
-    test(`two Services and a Database are placed and connected in 7 actions at ${width} px`, async ({ page }) => {
-      await blank(page, width)
-      await openLibrary(page) // 1
-      for (const kind of ['Service', 'Service', 'Database']) await pick(page, kind) // 2–4
-      await library(page).getByRole('button', { name: width >= 1280 ? 'Close panel' : 'Done', exact: true }).click() // 5
-      await expect(library(page)).toBeHidden()
-      // Service 2 sits up and left of Service, and Database directly above Service (centre-out placement).
-      await connectByDrag(page, 'Service', 'Service 2', 'bottom') // 6
-      // Database sits right of Service 2; the placement gap keeps their facing handle targets apart.
-      await connectByDrag(page, 'Service 2', 'Database', 'right') // 7
-      await expect(page.locator('.vue-flow__edge')).toHaveCount(2)
-      await expect(page.locator('.vue-flow__edge[aria-label^="HTTP connection from Service to Service 2"]')).toHaveCount(1)
-      await expect(page.locator('.vue-flow__edge[aria-label^="SQL connection from Service 2 to Database"]')).toHaveCount(1)
-      await expect(page.getByRole('dialog')).toHaveCount(0)
-    })
+test('two labelled boxes and the arrow between them take three drags and nothing else', async ({ page }) => {
+  await blank(page, 1440)
+  for (const [label, x] of [['Orders', 400], ['Payments', 800]] as const) {
+    await chooseTool(page, 'Box')
+    await drag(page, { x, y: 300 }, { x: x + 200, y: 400 })
+    await page.keyboard.type(label)
+    await page.keyboard.press('Escape')
   }
-
-  test('two Services and a Database are placed and connected in 9 actions at 320 px with Connect mode', async ({ page }) => {
-    await blank(page, 320, 800)
-    await openLibrary(page) // 1
-    // Picked so the last one added, which stays selected, becomes Connect mode's source.
-    for (const kind of ['Database', 'Service', 'Service']) await pick(page, kind) // 2–4
-    await library(page).getByRole('button', { name: 'Done', exact: true }).click() // 5
-    await expect(library(page)).toBeHidden()
-    await tools(page).getByRole('button', { name: 'Connect mode' }).click() // 6
-    await card(page, 'Service').click() // 7: Service 2 → Service
-    await card(page, 'Service').click() // 8: new source
-    await card(page, 'Database').click() // 9
-    await expect(page.locator('.vue-flow__edge')).toHaveCount(2)
-    await expect(page.locator('.vue-flow__edge[aria-label^="HTTP connection from Service 2 to Service"]')).toHaveCount(1)
-    await expect(page.locator('.vue-flow__edge[aria-label^="SQL connection from Service to Database"]')).toHaveCount(1)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  })
+  await chooseTool(page, 'Arrow')
+  await drag(page, { x: 590, y: 350 }, { x: 810, y: 350 })
+  const shapes = page.locator('.vue-flow__node-annotation')
+  await expect(shapes).toHaveCount(3)
+  await expect(shapes.filter({ hasText: 'Orders' })).toHaveCount(1)
+  await expect(shapes.filter({ hasText: 'Payments' })).toHaveCount(1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

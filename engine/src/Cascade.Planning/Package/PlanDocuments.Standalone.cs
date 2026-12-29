@@ -75,7 +75,7 @@ internal sealed partial class PlanDocuments
         };
         files.AddRange(bodies.Select(b => new PlanFile { Path = b.Path, Content = b.Render() }));
         files.Add(new PlanFile { Path = DesignJson, Content = CanonicalJson() });
-        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, ShowsUnplaced(d.Path)) }));
+        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, d.Unplaced) }));
         if (_diagrams.Count > 0)
         {
             files.Add(new PlanFile { Path = DiagramText, Content = WriteStandaloneDiagrams() });
@@ -127,7 +127,7 @@ internal sealed partial class PlanDocuments
 
         if (_diagrams.Count > 0)
         {
-            md.Paragraph($"![{(_diagrams[0].Page.Kind == PageKind.Cloud ? "Cloud" : "Pipeline")} diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
+            md.Paragraph($"![{_diagrams[0].Kind} of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
         }
 
         WriteStandaloneSummary(md);
@@ -280,11 +280,7 @@ internal sealed partial class PlanDocuments
             WriteServices(md, QualifiedHosting.Target(target)!);
         }
 
-        if (!_pipelinePages)
-        {
-            WriteSystemNotes(md);
-        }
-
+        WriteSystemNotes(md);
         return md.ToString();
     }
 
@@ -383,9 +379,12 @@ internal sealed partial class PlanDocuments
         return md.ToString();
     }
 
-    // What holds for the whole system applies to each of its designs.
+    // The groups, and what holds for the whole system. They go in the document to start with: the
+    // cloud design, or the pipeline of a design without a cloud.
     private void WriteSystemNotes(M md)
     {
+        WriteGroups(md);
+        WriteOtherArrows(md);
         if (_design.Constraints.Count > 0)
         {
             md.Heading(2, "Constraints").Paragraph("Facts the design must respect.");

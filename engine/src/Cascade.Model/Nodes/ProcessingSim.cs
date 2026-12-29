@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Simulation parameters of services and workers.</summary>
+/// <summary>Former simulation parameters, kept from older documents, of services and workers.</summary>
 public sealed record ProcessingSim
 {
     /// <summary>Time a worker spends on one request, excluding downstream calls.</summary>

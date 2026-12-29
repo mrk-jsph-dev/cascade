@@ -7,6 +7,5 @@ namespace Cascade.Wasm;
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     UseStringEnumConverter = true)]
-[JsonSerializable(typeof(SliceResult))]
 [JsonSerializable(typeof(CatalogBundle))]
 public sealed partial class HostJsonContext : JsonSerializerContext;

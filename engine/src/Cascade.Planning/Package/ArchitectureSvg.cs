@@ -13,16 +13,13 @@ namespace Cascade.Planning.Package;
 /// </summary>
 internal static class ArchitectureSvg
 {
-    // The canvas card size, so arrows routed to a card's outline touch the drawn box.
-    private const int BoxWidth = 240;
-    private const int BoxHeight = 72;
     private const int Padding = 40;
 
-    // Inside a card: a 40 px icon tile 13 px from the edge, then the text, up to 13 px from the other edge.
+    // Inside a card: an icon tile 13 px from the edge, then the text, up to 13 px from the other edge.
+    // A narrow card has a smaller tile, to leave room for its name.
     private const int TileInset = 13;
-    private const int TileSize = 40;
-    private const int TextX = TileInset + TileSize + 12;
-    private const int TextWidth = BoxWidth - TextX - TileInset;
+    private const int NarrowCard = 200;
+    private const int TwoLineCard = 64;
     private const int MaxArrowLabelWidth = 222;
 
     // The canvas's colors, as its design tokens name them.
@@ -35,9 +32,13 @@ internal static class ArchitectureSvg
     // Displayed width cap; the viewBox keeps the full drawing, so a far-flung layout scales down.
     private const int MaxDisplayWidth = 1600;
 
-    // The schema's coordinate range. Clamping keeps every sum below int overflow (and the drawing
-    // width positive) for documents that reach the CLI without schema validation.
-    private const int MaxCoordinate = 100_000;
+    private const int MaxCoordinate = CardBox.MaxCoordinate;
+
+    // The drawing order of items without a layer of their own, as on the canvas: shapes and notes
+    // lie behind the cards, arrows and pen strokes over them. Connections are drawn between the
+    // items below 0 and the rest.
+    private const int ShapeLayer = -1;
+    private const int StrokeLayer = 1;
 
     // Stroke and fill per named color, matching the app's palette; a component without a color uses
     // its kind's default.
@@ -71,17 +72,48 @@ internal static class ArchitectureSvg
         _ => "Inter, sans-serif",
     };
 
-    /// <summary>An SVG path along the points of <see cref="ConnectionRoute.Rounded"/>: straight to each corner, then around it.</summary>
-    private static string Path(List<ConnectionRoute.Point> points)
+    /// <summary>
+    /// An SVG path along the points of <see cref="ConnectionRoute.Rounded"/>: straight to each corner, then
+    /// around it, with a small arc over every line of <paramref name="others"/> that it crosses.
+    /// </summary>
+    private static string Path(List<ConnectionRoute.Point> points, List<ConnectionRoute.Upright> others)
     {
         var path = new StringBuilder(Invariant($"M{points[0].X:0.##},{points[0].Y:0.##}"));
-        for (int i = 1; i + 2 < points.Count; i += 3)
+        for (int i = 0; i + 1 < points.Count; i += 3)
         {
-            path.Append(Invariant($" L{points[i].X:0.##},{points[i].Y:0.##} Q{points[i + 1].X:0.##},{points[i + 1].Y:0.##} {points[i + 2].X:0.##},{points[i + 2].Y:0.##}"));
+            AppendHops(path, points, i, others);
+            path.Append(Invariant($" L{points[i + 1].X:0.##},{points[i + 1].Y:0.##}"));
+            if (i + 3 < points.Count)
+            {
+                path.Append(Invariant($" Q{points[i + 2].X:0.##},{points[i + 2].Y:0.##} {points[i + 3].X:0.##},{points[i + 3].Y:0.##}"));
+            }
         }
 
-        return path.Append(Invariant($" L{points[^1].X:0.##},{points[^1].Y:0.##}")).ToString();
+        return path.ToString();
     }
+
+    private static void AppendHops(StringBuilder path, List<ConnectionRoute.Point> points, int index, List<ConnectionRoute.Upright> others)
+    {
+        bool right = points[index + 1].X > points[index].X;
+        double y = points[index + 1].Y;
+        List<ConnectionRoute.Hop> hops = ConnectionRoute.Hops(points, index, others);
+        if (!right)
+        {
+            hops.Reverse();
+        }
+
+        foreach (ConnectionRoute.Hop hop in hops)
+        {
+            double top = y - hop.Height;
+            double width = Math.Min(hop.Height, (hop.To - hop.From) / 2);
+            (double from, double to, double step, int sweep) = right ? (hop.From, hop.To, width, 1) : (hop.To, hop.From, -width, 0);
+            path.Append(Invariant($" L{from:0.##},{y:0.##} A{width:0.##},{hop.Height:0.##} 0 0 {sweep} {from + step:0.##},{top:0.##} L{to - step:0.##},{top:0.##} A{width:0.##},{hop.Height:0.##} 0 0 {sweep} {to:0.##},{y:0.##}"));
+        }
+    }
+
+    /// <summary>The corners of a drawn arrow, at places an image can have.</summary>
+    private static ConnectionRoute.Point[] Corners(Annotation arrow) =>
+        [.. (arrow.Points ?? []).Select(p => new ConnectionRoute.Point(Clamp(p.X), Clamp(p.Y)))];
 
     // The canvas's arrowhead, in the line's own color. Markers cannot inherit a color in every viewer,
     // so each color used has its own; ids are "arrow" and "arrow-<color>".
@@ -157,34 +189,53 @@ internal static class ArchitectureSvg
         svg.Append(Invariant($"  <text x=\"{center.X:0.##}\" y=\"{center.Y + (fontSize * 0.35):0.##}\" {textAttributes} font-size=\"{fontSize:0.##}\" text-anchor=\"middle\">{Xml(text)}</text>\n"));
     }
 
-    private static void AppendCard(StringBuilder svg, CascadeDocument document, Node node, int x, int y) =>
-        AppendCard(svg, node.Name, Subtitle(document, node), DiagramIcons.Of(node), node.Color ?? DefaultColor(node), node.Style, x, y);
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, Node node, CardBox box) =>
+        AppendCard(svg, node.Name, Subtitle(document, node), DiagramIcons.Of(node), node.Color ?? DefaultColor(node), node.Style, box);
 
-    private static void AppendCard(StringBuilder svg, CascadeDocument document, CloudService service, int x, int y) =>
-        AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), CloudDesign.Color(service), null, x, y, twoLines: true);
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, CloudService service, CardBox box) =>
+        AppendCard(svg, CloudDesign.Name(document, service), CloudDesign.Subtitle(document, service), DiagramIcons.OfService(CloudDesign.Icon(service)), service.Color ?? CloudDesign.Color(service), service.Style, box, twoLines: true);
 
-    private static void AppendCard(StringBuilder svg, CascadeDocument document, PipelineStage stage, int x, int y) =>
-        AppendCard(svg, stage.Name, StageCard.Subtitle(document, stage), DiagramIcons.OfStage(stage.Kind), StageCard.Color(stage.Kind), null, x, y, twoLines: true);
+    private static void AppendCard(StringBuilder svg, CascadeDocument document, PipelineStage stage, CardBox box) =>
+        AppendCard(svg, stage.Name, StageCard.Subtitle(document, stage), DiagramIcons.OfStage(stage.Kind), stage.Color ?? StageCard.Color(stage.Kind), stage.Style, box, twoLines: true);
 
-    private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, int x, int y, bool twoLines = false)
+    // The edges of the cards underneath show that this one stands for several.
+    private static void AppendClosedCard(StringBuilder svg, ClosedCard card)
+    {
+        (string stroke, _) = Palette(card.Color);
+        CardBox box = card.Box;
+        foreach (int depth in (int[])[2, 1])
+        {
+            svg.Append(Invariant($"  <rect x=\"{box.X + (6 * depth)}\" y=\"{box.Y + (5 * depth)}\" width=\"{box.Width - (12 * depth)}\" height=\"{box.Height}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\" stroke-opacity=\"0.5\"/>\n"));
+        }
+
+        AppendCard(svg, card.Name, card.Subtitle, DiagramIcons.ClosedGroup, card.Color, card.Style, box, twoLines: true);
+    }
+
+    private static void AppendCard(StringBuilder svg, string name, string subtitle, string icon, ColorToken color, LabelStyle? label, CardBox box, bool twoLines = false)
     {
         (string stroke, string fill) = Palette(color);
+        (int x, int y, int width, int height, _) = box;
+        bool narrow = width < NarrowCard;
+        (int tile, int gap, double iconSize) = narrow ? (24, 8, 16d) : (40, 12, 20d);
+        double iconInset = (tile - iconSize) / 2;
+        int textX = x + TileInset + tile + gap;
+        int textWidth = x + width - TileInset - textX;
         int nameSize = FontPx(label?.FontSize, 14);
         double nameLine = label?.FontSize is null ? 20 : nameSize * 1.25;
-        (string first, string? second) = twoLines ? Wrap(name, nameSize, TextWidth) : (Fit(name, nameSize, TextWidth), null);
+        (string first, string? second) = (twoLines || narrow) && height >= TwoLineCard ? Wrap(name, nameSize, textWidth) : (Fit(name, nameSize, textWidth), null);
         // A name on two lines is set tighter, so that it and the second line fit the card.
         nameLine = second is null ? nameLine : 18;
         double nameHeight = second is null ? nameLine : nameLine * 2;
-        double top = y + ((BoxHeight - nameHeight - 16) / 2);
-        string nameText = second is null ? Xml(first) : Invariant($"{Xml(first)} <tspan x=\"{x + TextX}\" dy=\"{nameLine:0.##}\">{Xml(second)}</tspan>");
+        double top = y + ((height - nameHeight - 16) / 2);
+        string nameText = second is null ? Xml(first) : Invariant($"{Xml(first)} <tspan x=\"{textX}\" dy=\"{nameLine:0.##}\">{Xml(second)}</tspan>");
 
         // The card's soft shadow, as an offset shape: filters are not drawn by every viewer.
-        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y + 2}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"{Ink}\" fill-opacity=\"0.07\"/>\n"));
-        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{BoxWidth}\" height=\"{BoxHeight}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\"/>\n"));
-        svg.Append(Invariant($"  <rect x=\"{x + TileInset}\" y=\"{y + ((BoxHeight - TileSize) / 2)}\" width=\"{TileSize}\" height=\"{TileSize}\" rx=\"6\" fill=\"{fill}\"/>\n"));
-        svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + 10} {y + 26}) scale(0.8333)\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{icon}</g>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{nameText}</text>\n"));
-        svg.Append(Invariant($"  <text x=\"{x + TextX}\" y=\"{top + nameHeight + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(subtitle, 12, TextWidth))}</text>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y + 2}\" width=\"{width}\" height=\"{height}\" rx=\"8\" fill=\"{Ink}\" fill-opacity=\"0.07\"/>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\" rx=\"8\" fill=\"#ffffff\" stroke=\"{stroke}\"/>\n"));
+        svg.Append(Invariant($"  <rect x=\"{x + TileInset}\" y=\"{y + ((height - tile) / 2)}\" width=\"{tile}\" height=\"{tile}\" rx=\"6\" fill=\"{fill}\"/>\n"));
+        svg.Append(Invariant($"  <g transform=\"translate({x + TileInset + iconInset:0.##} {y + ((height - iconSize) / 2):0.##}) scale({iconSize / 24:0.####})\" fill=\"none\" color=\"{stroke}\" stroke=\"{stroke}\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{icon}</g>\n"));
+        svg.Append(Invariant($"  <text x=\"{textX}\" y=\"{top + (nameLine / 2) + (nameSize * 0.35):0.##}\" font-family=\"{Family(label?.FontFamily)}\" font-size=\"{nameSize}\"{FontStyle(label?.Bold, label?.Italic, " font-weight=\"600\"")} fill=\"{Ink}\">{nameText}</text>\n"));
+        svg.Append(Invariant($"  <text x=\"{textX}\" y=\"{top + nameHeight + 12.2:0.##}\" font-family=\"{Family(null)}\" font-size=\"12\" fill=\"{MutedInk}\">{Xml(Fit(subtitle, 12, textWidth))}</text>\n"));
     }
 
     // A card's second line, as the canvas shows it: the technology chosen for a described component,
@@ -262,32 +313,42 @@ internal static class ArchitectureSvg
     };
 
     /// <summary>
-    /// Draws one page: its components, the connections between them and its annotations.
-    /// <paramref name="includeUnplaced"/> also draws, in a row below, components placed on no page,
-    /// so every component appears in at least one diagram.
+    /// Draws one page: its components, cloud services and pipeline stages, the lines between them and
+    /// its annotations. Parts of the <paramref name="unplaced"/> kinds that are on no page are drawn in
+    /// a row below, so every part appears in at least one diagram. A closed group is one card; a plan passes
+    /// its pages with every group open.
     /// </summary>
-    public static string Render(CascadeDocument document, Page page, bool includeUnplaced)
+    public static string Render(CascadeDocument document, Page page, PageParts unplaced)
     {
-        // A page shows the parts of its own kind: components, cloud services or pipeline stages.
-        bool cloud = page.Kind == PageKind.Cloud;
-        bool pipeline = page.Kind == PageKind.Pipeline;
-        bool components = !cloud && !pipeline;
-        Dictionary<string, (int X, int Y)> positions = cloud ? ServicePositions(document, page, includeUnplaced)
-            : pipeline ? StagePositions(document, page, includeUnplaced)
-            : Positions(document, page, includeUnplaced);
-        var boxes = new List<(int X, int Y, int Right, int Bottom)>();
-        boxes.AddRange(positions.Values.Select(p => (p.X, p.Y, p.X + BoxWidth, p.Y + BoxHeight)));
-        boxes.AddRange(page.Annotations.Select(Extent));
-        boxes.AddRange(page.Layout.Groups.Select(g => (Clamp(g.X), Clamp(g.Y), Clamp(g.X) + ClampSize(g.Width), Clamp(g.Y) + ClampSize(g.Height))));
-        if (boxes.Count == 0)
+        Dictionary<PartKey, CardBox> boxes = PageContent.Boxes(document, page, unplaced);
+        List<ClosedCard> closed = ClosedGroups.On(document, page, boxes);
+        if (closed.Count > 0)
         {
-            boxes.Add((0, 0, BoxWidth, BoxHeight));
+            page = ClosedGroups.Fold(page, closed, boxes);
+            foreach (ClosedCard card in closed)
+            {
+                foreach (PartKey part in card.Parts)
+                {
+                    boxes.Remove(part);
+                }
+
+                boxes.Add(card.Key, card.Box);
+            }
         }
 
-        int minX = boxes.Min(b => b.X) - Padding;
-        int minY = boxes.Min(b => b.Y) - Padding;
-        int width = boxes.Max(b => b.Right) + Padding - minX;
-        int height = boxes.Max(b => b.Bottom) + Padding - minY;
+        var extents = new List<(int X, int Y, int Right, int Bottom)>();
+        extents.AddRange(boxes.Values.Select(b => (b.X, b.Y, b.Right, b.Bottom)));
+        extents.AddRange(page.Annotations.Select(Extent));
+        extents.AddRange(page.Layout.Groups.Select(g => (Clamp(g.X), Clamp(g.Y), Clamp(g.X) + ClampSize(g.Width), Clamp(g.Y) + ClampSize(g.Height))));
+        if (extents.Count == 0)
+        {
+            extents.Add((0, 0, CardBox.StandardWidth, CardBox.StandardHeight));
+        }
+
+        int minX = extents.Min(b => b.X) - Padding;
+        int minY = extents.Min(b => b.Y) - Padding;
+        int width = extents.Max(b => b.Right) + Padding - minX;
+        int height = extents.Max(b => b.Bottom) + Padding - minY;
 
         int displayWidth = Math.Min(width, MaxDisplayWidth);
         int displayHeight = (int)Math.Max(1, (long)height * displayWidth / width);
@@ -315,84 +376,52 @@ internal static class ArchitectureSvg
             }
         }
 
-        // Annotations other than arrows sit behind the architecture, like on the canvas.
-        foreach (Annotation annotation in page.Annotations.Where(a => a.Shape != AnnotationShape.Arrow))
+        var routes = new List<(PageLine Line, List<ConnectionRoute.Point> Points)>();
+        foreach (PageLine line in ClosedGroups.Fold(PageLines.Of(document), closed))
         {
-            AppendAnnotation(svg, annotation);
+            if (line.From != line.To && boxes.TryGetValue(line.From, out CardBox from) && boxes.TryGetValue(line.To, out CardBox to))
+            {
+                routes.Add((line, ConnectionRoute.Rounded(ConnectionRoute.Between(from, to))));
+            }
+        }
+
+        // Every line hops over the others, whatever is drawn first.
+        List<ConnectionRoute.Upright> uprights =
+        [
+            .. routes.SelectMany(r => ConnectionRoute.Uprights(r.Points)),
+            .. page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow && a.Points is { Count: > 1 }).SelectMany(a => ConnectionRoute.Uprights(ConnectionRoute.Rounded(Corners(a)))),
+        ];
+        (int Layer, Action Draw)[] items = [.. Items(svg, document, page, boxes, closed, uprights).OrderBy(i => i.Layer)];
+        foreach ((_, Action draw) in items.Where(i => i.Layer < 0))
+        {
+            draw();
         }
 
         var labels = new List<ConnectionRoute.Label>();
-        foreach (CloudConnection connection in cloud ? document.Design.Delivery.Connections : [])
+        var undecided = new HashSet<string>(StringComparer.Ordinal);
+        foreach ((PageLine line, List<ConnectionRoute.Point> points) in routes)
         {
-            if (positions.TryGetValue(connection.From, out (int X, int Y) from) && positions.TryGetValue(connection.To, out (int X, int Y) to) && connection.From != connection.To)
+            string dash = line.Style switch
             {
-                List<ConnectionRoute.Point> points = ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight));
-                svg.Append(Invariant($"  <path d=\"{Path(points)}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n"));
-                if (connection.Label is { } purpose)
-                {
-                    labels.Add(new ConnectionRoute.Label(connection.Id, Fit(purpose, 12, MaxArrowLabelWidth), points));
-                }
-            }
-        }
-
-        foreach (PipelineStage stage in pipeline ? document.Design.Delivery.Pipeline.Stages : [])
-        {
-            foreach (string dependency in stage.DependsOn)
-            {
-                if (dependency != stage.Id && positions.TryGetValue(dependency, out (int X, int Y) from) && positions.TryGetValue(stage.Id, out (int X, int Y) to))
-                {
-                    svg.Append(Invariant($"  <path d=\"{Path(ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight)))}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\" marker-end=\"url(#arrow)\"/>\n"));
-                }
-            }
-        }
-
-        foreach (Edge edge in components ? document.Edges : [])
-        {
-            string source = ValidationContext.SourceNodeId(edge);
-            string target = ValidationContext.TargetNodeId(edge);
-            if (!positions.TryGetValue(source, out (int X, int Y) from) || !positions.TryGetValue(target, out (int X, int Y) to) || source == target)
-            {
-                continue;
-            }
-
-            List<ConnectionRoute.Point> points = ConnectionRoute.Rounded(ConnectionRoute.Between(from, to, BoxWidth, BoxHeight));
-            string dash = edge switch
-            {
-                DraftEdge => " stroke-dasharray=\"2 4\"",
-                PublishEdge or ConsumeEdge => " stroke-dasharray=\"6 4\"",
+                PageLineStyle.Undecided => " stroke-dasharray=\"2 4\"",
+                PageLineStyle.Message => " stroke-dasharray=\"6 4\"",
                 _ => string.Empty,
             };
-            svg.Append(Invariant($"  <path d=\"{Path(points)}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\"{dash} marker-end=\"url(#arrow)\"/>\n"));
-            labels.Add(new ConnectionRoute.Label(edge.Id, PlanLabels.EdgeKind(edge), points));
-        }
-
-        foreach (CloudService service in cloud ? document.Design.Delivery.Services : [])
-        {
-            if (positions.TryGetValue(service.Id, out (int X, int Y) position))
+            svg.Append(Invariant($"  <path d=\"{Path(points, uprights)}\" fill=\"none\" stroke=\"{Line}\" stroke-width=\"1.5\"{dash} marker-end=\"url(#arrow)\"/>\n"));
+            if (line.Label is { } text)
             {
-                AppendCard(svg, document, service, position.X, position.Y);
+                if (line.Style == PageLineStyle.Undecided)
+                {
+                    undecided.Add(line.Id);
+                }
+
+                labels.Add(new ConnectionRoute.Label(line.Id, Fit(text, 12, MaxArrowLabelWidth), points));
             }
         }
 
-        foreach (PipelineStage stage in pipeline ? document.Design.Delivery.Pipeline.Stages : [])
+        foreach ((_, Action draw) in items.Where(i => i.Layer >= 0))
         {
-            if (positions.TryGetValue(stage.Id, out (int X, int Y) position))
-            {
-                AppendCard(svg, document, stage, position.X, position.Y);
-            }
-        }
-
-        foreach (Node node in components ? document.Nodes : [])
-        {
-            if (positions.TryGetValue(node.Id, out (int X, int Y) position))
-            {
-                AppendCard(svg, document, node, position.X, position.Y);
-            }
-        }
-
-        foreach (Annotation annotation in page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow))
-        {
-            AppendAnnotation(svg, annotation);
+            draw();
         }
 
         // Labels come last: where two cards sit close together, a label stays readable above them.
@@ -401,7 +430,7 @@ internal static class ArchitectureSvg
         {
             if (placed.TryGetValue(label.Id, out ConnectionRoute.Point center))
             {
-                bool draft = components && label.Text == PlanLabels.DraftLabel;
+                bool draft = undecided.Contains(label.Id);
                 AppendPill(svg, center, label.Text, 12, $"font-family=\"{Family(null)}\" font-weight=\"500\"{(draft ? " font-style=\"italic\"" : string.Empty)} fill=\"{Ink}\"", draft);
             }
         }
@@ -409,14 +438,54 @@ internal static class ArchitectureSvg
         return svg.Append("  <!--\n").Append(DiagramIcons.License.ReplaceLineEndings("\n")).Append("\n  -->\n</svg>\n").ToString();
     }
 
+    // Everything on the page except frames and connections, in the canvas's order. Items on the same
+    // layer keep this order, so the caller's sort must be stable.
+    private static IEnumerable<(int Layer, Action Draw)> Items(StringBuilder svg, CascadeDocument document, Page page, Dictionary<PartKey, CardBox> boxes, List<ClosedCard> closed, List<ConnectionRoute.Upright> uprights)
+    {
+        foreach (Annotation annotation in page.Annotations)
+        {
+            bool stroke = annotation.Shape is AnnotationShape.Arrow or AnnotationShape.Draw;
+            yield return (annotation.Layer ?? (stroke ? StrokeLayer : ShapeLayer), () => AppendAnnotation(svg, annotation, uprights));
+        }
+
+        foreach (Node node in document.Nodes)
+        {
+            if (boxes.TryGetValue(PartKey.Of(node), out CardBox box))
+            {
+                yield return (box.Layer, () => AppendCard(svg, document, node, box));
+            }
+        }
+
+        foreach (CloudService service in document.Design.Delivery.Services)
+        {
+            if (boxes.TryGetValue(PartKey.Of(service), out CardBox box))
+            {
+                yield return (box.Layer, () => AppendCard(svg, document, service, box));
+            }
+        }
+
+        foreach (PipelineStage stage in document.Design.Delivery.Pipeline.Stages)
+        {
+            if (boxes.TryGetValue(PartKey.Of(stage), out CardBox box))
+            {
+                yield return (box.Layer, () => AppendCard(svg, document, stage, box));
+            }
+        }
+
+        foreach (ClosedCard card in closed)
+        {
+            yield return (card.Box.Layer, () => AppendClosedCard(svg, card));
+        }
+    }
+
     private static int Clamp(int? value) => Math.Clamp(value ?? 0, -MaxCoordinate, MaxCoordinate);
 
     private static int ClampSize(int? value) => Math.Clamp(value ?? 1, 1, MaxCoordinate);
 
     // The rectangle an annotation covers, for the drawing's bounds.
-    private static (int X, int Y, int Right, int Bottom) Extent(Annotation annotation)
+    internal static (int X, int Y, int Right, int Bottom) Extent(Annotation annotation)
     {
-        if (annotation.Shape == AnnotationShape.Arrow)
+        if (annotation.Shape is AnnotationShape.Arrow or AnnotationShape.Draw)
         {
             IReadOnlyList<CanvasPoint> points = annotation.Points ?? [];
             if (points.Count == 0)
@@ -464,14 +533,14 @@ internal static class ArchitectureSvg
 
     // Annotation text is the designer's free text: escaped for XML, split into at most four lines,
     // each cut to fit, and drawn as plain text content (never markup or links).
-    private static void AppendAnnotation(StringBuilder svg, Annotation annotation)
+    private static void AppendAnnotation(StringBuilder svg, Annotation annotation, List<ConnectionRoute.Upright> uprights)
     {
         ColorToken color = annotation.Color ?? (annotation.Shape == AnnotationShape.Note ? ColorToken.Amber : ColorToken.Slate);
         (string stroke, string fill) = Palette(color);
         if (annotation.Shape == AnnotationShape.Arrow)
         {
-            IReadOnlyList<CanvasPoint> points = annotation.Points ?? [];
-            if (points.Count < 2)
+            ConnectionRoute.Point[] corners = Corners(annotation);
+            if (corners.Length < 2)
             {
                 return;
             }
@@ -486,13 +555,23 @@ internal static class ArchitectureSvg
                 Arrowheads.Both => $" marker-start=\"url(#{marker})\" marker-end=\"url(#{marker})\"",
                 _ => $" marker-end=\"url(#{marker})\"",
             };
-            ConnectionRoute.Point[] corners = [.. points.Select(p => new ConnectionRoute.Point(Clamp(p.X), Clamp(p.Y)))];
-            svg.Append(Invariant($"  <path d=\"{Path(ConnectionRoute.Rounded(corners))}\" fill=\"none\" stroke=\"{(annotation.Color is null ? Line : stroke)}\" stroke-width=\"{Width(line?.StrokeWidth, "1.5")}\" stroke-linejoin=\"round\"{Dash(line?.Stroke)}{heads}/>\n"));
+            svg.Append(Invariant($"  <path d=\"{Path(ConnectionRoute.Rounded(corners), uprights)}\" fill=\"none\" stroke=\"{(annotation.Color is null ? Line : stroke)}\" stroke-width=\"{Width(line?.StrokeWidth, "1.5")}\" stroke-linejoin=\"round\"{Dash(line?.Stroke)}{heads}/>\n"));
             int labelSize = FontPx(line?.FontSize, 12);
             string label = Fit(annotation.Text.Replace('\n', ' ').Trim(), labelSize, MaxArrowLabelWidth);
             if (label.Length > 0)
             {
                 AppendPill(svg, ConnectionRoute.Anchor(corners), label, labelSize, $"font-family=\"{Family(line?.FontFamily)}\"{FontStyle(line?.Bold, line?.Italic, " font-weight=\"500\"")} fill=\"{TextFill(line?.TextColor, Ink)}\"", draft: false);
+            }
+
+            return;
+        }
+
+        if (annotation.Shape == AnnotationShape.Draw)
+        {
+            IReadOnlyList<CanvasPoint> points = annotation.Points ?? [];
+            if (points.Count > 0)
+            {
+                svg.Append(Invariant($"  <path d=\"{Stroke(points)}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"{Width(annotation.Style?.StrokeWidth, "2")}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"{Dash(annotation.Style?.Stroke)}/>\n"));
             }
 
             return;
@@ -558,50 +637,19 @@ internal static class ArchitectureSvg
         }
     }
 
-    // Positions of the components on this page; with includeUnplaced, components placed on no page
-    // go in a row below the rest, in document order. The first position recorded for a node wins.
-    internal static Dictionary<string, (int X, int Y)> Positions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
-        document.Nodes.Select(n => n.Id), page.Layout.Nodes.Select(n => (n.NodeId, n.X, n.Y)), document.Pages.SelectMany(p => p.Layout.Nodes.Select(n => n.NodeId)), includeUnplaced);
-
-    /// <summary>Positions of the cloud services on a cloud page, by the same rules.</summary>
-    internal static Dictionary<string, (int X, int Y)> ServicePositions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
-        document.Design.Delivery.Services.Select(s => s.Id), (page.Layout.Services ?? []).Select(s => (s.ServiceId, s.X, s.Y)), document.Pages.SelectMany(p => (p.Layout.Services ?? []).Select(s => s.ServiceId)), includeUnplaced);
-
-    /// <summary>Positions of the pipeline stages on a pipeline page, by the same rules.</summary>
-    internal static Dictionary<string, (int X, int Y)> StagePositions(CascadeDocument document, Page page, bool includeUnplaced) => Positions(
-        document.Design.Delivery.Pipeline.Stages.Select(s => s.Id), (page.Layout.Stages ?? []).Select(s => (s.StageId, s.X, s.Y)), document.Pages.SelectMany(p => (p.Layout.Stages ?? []).Select(s => s.StageId)), includeUnplaced);
-
-    private static Dictionary<string, (int X, int Y)> Positions(IEnumerable<string> ids, IEnumerable<(string Id, int X, int Y)> placed, IEnumerable<string> placedAnywhere, bool includeUnplaced)
+    // A pen stroke as the canvas draws it: a curve from the middle of one piece to the middle of the
+    // next, bending around the point between them, so a hand-drawn line has no corners.
+    private static string Stroke(IReadOnlyList<CanvasPoint> points)
     {
-        var known = new Dictionary<string, (int X, int Y)>(StringComparer.Ordinal);
-        foreach ((string id, int x, int y) in placed)
+        var path = new StringBuilder(Invariant($"M{Clamp(points[0].X)},{Clamp(points[0].Y)}"));
+        for (int i = 1; i < points.Count - 1; i++)
         {
-            known.TryAdd(id, (Math.Clamp(x, -MaxCoordinate, MaxCoordinate), Math.Clamp(y, -MaxCoordinate, MaxCoordinate)));
+            double middleX = (Clamp(points[i].X) + Clamp(points[i + 1].X)) / 2.0;
+            double middleY = (Clamp(points[i].Y) + Clamp(points[i + 1].Y)) / 2.0;
+            path.Append(Invariant($" Q{Clamp(points[i].X)},{Clamp(points[i].Y)} {middleX:0.##},{middleY:0.##}"));
         }
 
-        var elsewhere = new HashSet<string>(placedAnywhere, StringComparer.Ordinal);
-        var positions = new Dictionary<string, (int X, int Y)>(StringComparer.Ordinal);
-        int nextX = known.Count == 0 ? 0 : known.Values.Min(p => p.X);
-        int rowY = known.Count == 0 ? 0 : known.Values.Max(p => p.Y) + BoxHeight + (2 * Padding);
-        foreach (string id in ids)
-        {
-            if (positions.ContainsKey(id))
-            {
-                continue;
-            }
-
-            if (known.TryGetValue(id, out (int X, int Y) position))
-            {
-                positions[id] = position;
-            }
-            else if (includeUnplaced && !elsewhere.Contains(id))
-            {
-                positions[id] = (nextX, rowY);
-                nextX += BoxWidth + Padding;
-            }
-        }
-
-        return positions;
+        return path.Append(Invariant($" L{Clamp(points[^1].X)},{Clamp(points[^1].Y)}")).ToString();
     }
 
     private static string Truncate(string text, int maxRunes)

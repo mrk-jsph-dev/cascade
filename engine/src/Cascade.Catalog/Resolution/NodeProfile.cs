@@ -24,8 +24,4 @@ public sealed record NodeProfile
     /// <summary>Returns the effective option of a category, if the category is relevant.</summary>
     public string? OptionFor(string category) =>
         Options.FirstOrDefault(o => string.Equals(o.Category, category, StringComparison.Ordinal))?.Option;
-
-    /// <summary>Returns the pinned version of a package, if pinned.</summary>
-    public string? PinFor(string packageId) =>
-        Pins.FirstOrDefault(p => string.Equals(p.PackageId, packageId, StringComparison.OrdinalIgnoreCase))?.Version;
 }

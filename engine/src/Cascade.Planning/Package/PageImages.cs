@@ -20,7 +20,7 @@ public static class PageImages
         ArgumentNullException.ThrowIfNull(document);
         Page page = document.Pages.FirstOrDefault(p => p.Id == pageId)
             ?? throw new ArgumentException($"The document has no page with id '{pageId}'.", nameof(pageId));
-        return ArchitectureSvg.Render(document, page, includeUnplaced: false);
+        return ArchitectureSvg.Render(document, page, PageParts.None);
     }
 
     /// <summary>
@@ -35,7 +35,7 @@ public static class PageImages
         string root = $"{Names.SlugFromText(document.Name, "architecture")}-pages";
         IEnumerable<ArchiveEntry> files = document.Pages.Select((page, index) => new ArchiveEntry(
             $"{root}/{(index + 1).ToString("00", CultureInfo.InvariantCulture)}-{Names.SlugFromText(page.Name, "page")}.svg",
-            ArchitectureSvg.Render(document, page, includeUnplaced: false)));
+            ArchitectureSvg.Render(document, page, PageParts.None)));
         return DeterministicZip.Create(files);
     }
 }

@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Simulation-only parameters of an edge.</summary>
+/// <summary>Former simulation parameters, kept from older documents, of an edge.</summary>
 public sealed record EdgeSim
 {
     /// <summary>Added network latency, if any.</summary>

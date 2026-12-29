@@ -18,12 +18,9 @@ public sealed class StarterTemplateTests
     {
         ValidationReport report = ArchitectureValidator.Validate(Load());
 
-        // There is no traffic source, so simulation reports what it needs; the design itself has no
-        // errors. The open style is a plan decision, not a validation issue.
-        Assert.Equal(
-            ["CAS-E101 Simulation"],
-            report.Issues.Where(i => i.Severity == IssueSeverity.Error).Select(i => $"{i.Code} {i.Scope}").Order(StringComparer.Ordinal));
-        Assert.Equal(2, report.Counts.Warnings);
+        // The open style is a plan decision, not a validation issue.
+        Assert.Equal(0, report.Counts.Errors);
+        Assert.Equal(0, report.Counts.Warnings);
     }
 
     [Fact]
@@ -38,6 +35,6 @@ public sealed class StarterTemplateTests
         Assert.Contains("## To settle", open, StringComparison.Ordinal);
         Assert.Contains("| O1 | Which architecture style should the system use? | Not decided yet |", open, StringComparison.Ordinal);
         Assert.Contains("| O2 | Hosting for API: ", open, StringComparison.Ordinal);
-        Assert.Contains("| O3 | Reliability of API: How reliable the API must be is not decided yet. (R1) | Not decided yet |", open, StringComparison.Ordinal);
+        Assert.Contains("| O3 | Reliability of API: How reliable the API must be (R1) | Not decided yet |", open, StringComparison.Ordinal);
     }
 }

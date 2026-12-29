@@ -7,7 +7,7 @@
    example below and beside it keeps a readable scale. */
 @custom-variant short-screen (@media (min-width: 640px) and (max-height: 760px));
 
-/* The Design canvas's phone layout: narrow, or too short for the vertical build rail (a phone in
+/* The Design canvas's phone layout: narrow, or too short (a phone in
    landscape). Both variants must stay in step with CANVAS_PHONE_QUERY in app/utils/canvasLayout.ts.
    The phone query is the wide one negated: Tailwind keeps only the first query of a comma list. */
 @custom-variant canvas-phone (@media not all and (min-width: 640px) and (min-height: 500px));
@@ -89,7 +89,9 @@
   /* Motion. Durations collapse to 0 when reduced motion is requested (see below). */
   --cascade-duration-fast: 120ms;
   --cascade-duration-base: 200ms;
+  --cascade-duration-panel: 260ms;
   --cascade-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --cascade-ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
 
   /* shadcn-vue semantic variables. */
   --background: var(--cascade-canvas);
@@ -119,12 +121,14 @@
   :root:not([data-motion="full"]) {
     --cascade-duration-fast: 0ms;
     --cascade-duration-base: 0ms;
+    --cascade-duration-panel: 0ms;
   }
 }
 
 :root[data-motion="reduced"] {
   --cascade-duration-fast: 0ms;
   --cascade-duration-base: 0ms;
+  --cascade-duration-panel: 0ms;
 }
 
 /* With motion reduced, keyframe animations (spinners, tw-animate-css enter/exit) stop as well.
@@ -133,6 +137,8 @@
 :root[data-motion="reduced"] *::before,
 :root[data-motion="reduced"] *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0ms !important;
+  transition-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   scroll-behavior: auto !important;
 }
@@ -146,6 +152,8 @@
   :root:not([data-motion="full"]) *::before,
   :root:not([data-motion="full"]) *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
@@ -313,12 +321,12 @@
    * columns. A long label wraps inside its cell rather than widening the row.
    */
   .inspector-tabs {
-    @apply grid h-auto grid-cols-3 gap-1 rounded-lg border-0 bg-elevated p-1;
+    @apply grid h-auto grid-cols-[repeat(3,minmax(min-content,1fr))] gap-1 rounded-lg border-0 bg-elevated p-1;
   }
 
   .inspector-tabs:not(:has(> :nth-child(3))),
   .inspector-tabs:has(> :nth-child(4):last-child) {
-    @apply grid-cols-2;
+    @apply grid-cols-[repeat(2,minmax(min-content,1fr))];
   }
 
   .inspector-tabs > [role="tab"] {
@@ -375,6 +383,21 @@
 
 @keyframes float-menu-out {
   to { opacity: 0; }
+}
+
+/* One repeat of the dash pattern of a message line, towards its end. */
+@keyframes message-flow {
+  from { stroke-dashoffset: 10; }
+}
+
+/* While a menu fades out, what lies under it takes the next press. The box that positions the menu
+   is as large as the menu, so it is left out of hit testing too. */
+[data-reka-popper-content-wrapper]:has(> [data-state="closed"]) {
+  pointer-events: none;
+
+  & > * {
+    pointer-events: none !important;
+  }
 }
 
 @utility float-surface {

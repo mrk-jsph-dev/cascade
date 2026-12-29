@@ -5,8 +5,6 @@
       order and publishes an event through a transactional outbox. Payment and inventory consume
       the event independently, so either path can make progress without holding the checkout
       request open.
-      The web storefront and mobile app that shoppers use are described in the design but not
-      simulated; in the Simulation Lab the Shoppers traffic source stands in for them.
     </p>
 
     <h2>Follow an order</h2>
@@ -28,10 +26,10 @@
 
     <h2>Read and failure paths</h2>
     <p>
-      Order reads use a cache before querying the database. Payment-provider failures exercise the
-      retry and circuit-breaker settings on the payment call. In the Simulation Lab, compare the
-      steady-load scenario with Payment provider outage and inspect how failures propagate through
-      the event-driven paths.
+      Order reads use a cache before querying the database. One requirement of the
+      design is that orders are still accepted while the payment provider is unavailable. Payment runs
+      after the order is stored, and the plan asks for retries and a circuit breaker on the provider
+      call. It also says how to verify this: take the provider down in a test and place an order.
     </p>
 
     <h2>What to adapt</h2>

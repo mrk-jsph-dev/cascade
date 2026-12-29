@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "01JF0000000000000000000000",
   "name": "Blank",
   "description": "",
@@ -19,7 +19,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [],
         "groups": [],
@@ -32,9 +31,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { card, importDocument, openCloud, openSidebar, settleToasts } from './helpers'
+import { everyTechnology, importDocument, openSidebar, serviceCard, settleToasts, showParts } from './helpers'
 
 // Choosing Node.js for services, workers and gateways: options follow the language, switching clears
 // what does not fit in one undoable step, and misfits in imported designs are reported.
@@ -16,8 +16,8 @@ async function openTechnology(page: Page, name: string, surface: 'complementary'
   await openSidebar(page, 'Details')
   const panel = page.getByRole(surface, { name: 'Details' })
   await expect(panel.getByRole('heading', { level: 2, name })).toBeVisible()
-  await panel.getByRole('tab', { name: 'Technology' }).click()
   await expect(panel.locator('[data-capability="language-framework"]')).toBeVisible({ timeout: 60_000 })
+  await everyTechnology(panel)
   return panel
 }
 
@@ -88,9 +88,9 @@ test('a Node.js gateway is never offered YARP, and its hosting follows', async (
   await expect(page.getByText('Hosting changed from YARP on Container Apps to Container Apps.')).toBeVisible()
   expect(await optionsOf(page, panel, 'api-communication')).toEqual(['fastify-http-proxy', 'http-proxy-middleware'])
 
-  await openCloud(page)
-  await expect(card(page, 'API Gateway')).toContainText('Container Apps')
-  await expect(card(page, 'API Gateway')).not.toContainText('YARP')
+  await showParts(page, 'service')
+  await expect(serviceCard(page, 'API Gateway')).toContainText('Container Apps')
+  await expect(serviceCard(page, 'API Gateway')).not.toContainText('YARP')
 })
 
 test('a library without support for the connected database is disabled with the reason', async ({ page }, info) => {
@@ -115,8 +115,8 @@ test('an imported misfit stays, is named as one, and is reported in Design revie
   await importDocument(page, doc)
   const panel = await openTechnology(page, 'Notification API')
   await expect(row(panel, 'data-access')).toContainText('EF Core (for another language)')
-  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).first().click()
-  await expect(page.getByRole('complementary', { name: /^(Architecture|Cloud|Pipeline) review$/ })).toContainText('EF Core is for .NET, but Notification API uses Node.js.', { timeout: 60_000 })
+  await openSidebar(page, 'Review')
+  await expect(page.getByRole('complementary', { name: /^Review$/ })).toContainText('EF Core is for .NET, but Notification API uses Node.js.', { timeout: 60_000 })
 })
 
 test('stored hosting that does not fit stays selected and named, and a long unknown one stays inside the panel', async ({ page }, info) => {
@@ -128,12 +128,12 @@ test('stored hosting that does not fit stays selected and named, and a long unkn
   hosting(gateway.id).mappingId = 'azure-container-apps-yarp'
   hosting(service.id).mappingId = `azure-${'unknown-'.repeat(4)}service`
   await importDocument(page, doc)
-  await openCloud(page)
+  await showParts(page, 'service')
   const panel = await openSidebar(page, 'Details')
   const select = panel.getByRole('combobox', { name: 'Service', exact: true })
-  await card(page, gateway.name).click()
+  await serviceCard(page, gateway.name).click()
   await expect(select).toHaveText('YARP on Container Apps (for another language)', { timeout: 60_000 })
-  await card(page, service.name).click()
+  await serviceCard(page, service.name).click()
   await expect(select).toContainText('(not in the catalog)')
   const [inner, outer] = [await select.boundingBox(), await panel.boundingBox()]
   expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width)
@@ -162,3 +162,18 @@ for (const width of [1440, 850, 320] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
   })
 }
+
+test('every choice stays listed for the next component once asked for', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await importDocument(page, { ...read('delivery'), name: 'More choices' })
+  await page.locator('.vue-flow__node-arch', { hasText: 'Notification API' }).click()
+  const panel = await openSidebar(page, 'Details')
+  await expect(panel.getByTestId('more-technologies')).toBeVisible()
+  await everyTechnology(panel)
+  await expect(panel.getByTestId('more-technologies')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.locator('.vue-flow__node-arch', { hasText: 'Notification API' }).click()
+  await openSidebar(page, 'Details')
+  await expect(panel.locator('[data-capability="data-access"]')).toBeVisible()
+  await expect(panel.getByTestId('more-technologies')).toHaveCount(0)
+})

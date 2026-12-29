@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "template-starter",
   "name": "Starter: web app, API and database",
   "description": "A minimal three-part starting point: a web app calling an API that stores data in a database. Add the details you know and leave the rest open.",
@@ -17,8 +17,7 @@
       "id": "n-web",
       "name": "Web app",
       "slug": "web-app",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "service",
@@ -26,36 +25,7 @@
       "name": "API",
       "slug": "api",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     },
     {
@@ -64,20 +34,7 @@
       "name": "Database",
       "slug": "database",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     }
   ],
@@ -104,8 +61,7 @@
       "target": {
         "nodeId": "n-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "groups": [],
@@ -114,7 +70,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -143,19 +98,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -232,7 +174,7 @@
           "level": "component",
           "targetId": "n-api"
         },
-        "requirement": "How reliable the API must be is not decided yet.",
+        "requirement": "How reliable the API must be",
         "mechanisms": [],
         "implementation": [],
         "verification": [],

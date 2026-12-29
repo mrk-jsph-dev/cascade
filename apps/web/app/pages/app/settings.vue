@@ -19,16 +19,16 @@ onMounted(() => workspace.refresh())
 
 const rows = computed(() => usage.value.map(entry => ({
   ...entry,
+  // Data that earlier versions left with the project counts too; it goes when the project does.
   totalBytes: entry.documentBytes + entry.revisionBytes + entry.runBytes,
 })))
 const totals = computed(() => rows.value.reduce(
   (sum, row) => ({
     documentBytes: sum.documentBytes + row.documentBytes,
     revisionBytes: sum.revisionBytes + row.revisionBytes,
-    runBytes: sum.runBytes + row.runBytes,
     totalBytes: sum.totalBytes + row.totalBytes,
   }),
-  { documentBytes: 0, revisionBytes: 0, runBytes: 0, totalBytes: 0 },
+  { documentBytes: 0, revisionBytes: 0, totalBytes: 0 },
 ))
 const count = (value: number, one: string, many = `${one}s`) => `${value} ${value === 1 ? one : many}`
 
@@ -57,20 +57,12 @@ const motion = useMotionPreference()
 const systemMotion = usePreferredReducedMotion()
 const MOTION_OPTIONS: ReadonlyArray<{ value: MotionSetting, label: string, description: string }> = [
   { value: 'system', label: 'Match the system setting', description: 'Follows your device’s reduced-motion setting.' },
-  { value: 'reduced', label: 'Reduce motion', description: 'Transitions and animations stop, including the animated flow on the simulation canvas; flow rates stay visible as text.' },
+  { value: 'reduced', label: 'Reduce motion', description: 'Transitions and animations stop.' },
   { value: 'full', label: 'Full motion', description: 'Transitions and animations play even when the device asks for reduced motion.' },
 ]
 const systemMotionText = computed(() => (systemMotion.value === 'reduce'
   ? 'Your device currently asks for reduced motion.'
   : 'Your device does not currently ask for reduced motion.'))
-
-const SECTION_LINKS = [
-  { id: 'local-data', label: 'Local data' },
-  { id: 'backup', label: 'Backup and import' },
-  { id: 'motion', label: 'Motion' },
-  { id: 'shortcuts', label: 'Keyboard shortcuts' },
-  { id: 'clear', label: 'Clear all data' },
-] as const
 
 const clearOpen = ref(false)
 const CLEAR_PHRASE = 'clear all data'
@@ -88,14 +80,14 @@ async function clearAll(): Promise<void> {
 
     <main
       id="main"
-      class="mx-auto grid w-full max-w-[1296px] flex-1 content-start gap-8 px-5 py-10 sm:px-8 sm:py-14"
+      class="mx-auto grid w-full max-w-4xl flex-1 content-start gap-8 px-5 py-10 sm:px-8 sm:py-14"
     >
       <div class="grid gap-3 border-b border-line pb-8">
         <h1 class="text-4xl font-semibold tracking-tight text-text sm:text-5xl">
           Settings
         </h1>
         <p class="text-base text-text-muted">
-          Everything here applies to this browser only. Cascade has no accounts and uploads nothing.
+          For this browser only. Nothing is uploaded.
         </p>
       </div>
 
@@ -113,18 +105,7 @@ async function clearAll(): Promise<void> {
         @dismiss="importError = null; restoreReport = null"
       />
 
-      <div class="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-12">
-        <nav
-          aria-label="Settings sections"
-          class="hidden content-start gap-1 self-start text-sm md:sticky md:top-6 md:grid"
-        >
-          <a
-            v-for="link in SECTION_LINKS"
-            :key="link.id"
-            :href="`#${link.id}`"
-            class="rounded-sm border-l-2 border-transparent px-3 py-2 text-mint hover:border-mint hover:bg-mint/10"
-          >{{ link.label }}</a>
-        </nav>
+      <div>
         <div class="grid min-w-0 content-start divide-y divide-line">
           <section
             id="local-data"
@@ -186,12 +167,6 @@ async function clearAll(): Promise<void> {
                       </th>
                       <th
                         scope="col"
-                        class="py-2 pr-4 text-right font-medium"
-                      >
-                        Saved runs
-                      </th>
-                      <th
-                        scope="col"
                         class="py-2 text-right font-medium"
                       >
                         Total
@@ -217,10 +192,6 @@ async function clearAll(): Promise<void> {
                         {{ formatBytes(row.revisionBytes) }}
                         <span class="font-sans">({{ row.revisionCount }})</span>
                       </td>
-                      <td class="py-2 pr-4 text-right font-mono text-text-muted">
-                        {{ formatBytes(row.runBytes) }}
-                        <span class="font-sans">({{ row.runCount }})</span>
-                      </td>
                       <td class="py-2 text-right font-mono text-text">
                         {{ formatBytes(row.totalBytes) }}
                       </td>
@@ -240,9 +211,6 @@ async function clearAll(): Promise<void> {
                       <td class="py-2 pr-4 text-right font-mono">
                         {{ formatBytes(totals.revisionBytes) }}
                       </td>
-                      <td class="py-2 pr-4 text-right font-mono">
-                        {{ formatBytes(totals.runBytes) }}
-                      </td>
                       <td class="py-2 text-right font-mono">
                         {{ formatBytes(totals.totalBytes) }}
                       </td>
@@ -250,8 +218,10 @@ async function clearAll(): Promise<void> {
                   </tfoot>
                 </table>
                 <p class="mt-2 text-2xs text-text-muted">
-                  Sizes are of the stored text and run data. The browser's figure above also counts
-                  its own overhead, so it is larger.
+                  <template v-if="totals.totalBytes > totals.documentBytes + totals.revisionBytes">
+                    Totals include data that an earlier version of Cascade left behind.
+                  </template>
+                  The browser's figure above also counts its own overhead, so it is larger.
                 </p>
               </div>
             </template>
@@ -270,11 +240,8 @@ async function clearAll(): Promise<void> {
                 Backup and import
               </h2>
               <p class="text-xs text-text-muted">
-                A backup is one file with the current version of every project (several files if there
-                are too many for one). Version history and
-                saved simulation runs are not included; a run can be repeated from the same seed.
-                Import accepts a backup or a single .cascade.json project. Restored projects are added
-                next to the existing ones, as copies when the same project is already here.
+                A backup holds the current version of every project, without its version history. It is one
+                file, or several when there are too many projects for one. Importing adds projects next to the ones you have.
               </p>
             </div>
             <div class="flex flex-wrap gap-3">
@@ -363,8 +330,7 @@ async function clearAll(): Promise<void> {
                 Keyboard shortcuts
               </h2>
               <p class="text-xs text-text-muted">
-                Press <Kbd>?</Kbd> on any page except the home page to see the shortcuts available there. Shortcuts do not
-                fire while you type in a text field.
+                Press <Kbd>?</Kbd> on the canvas to see them there.
               </p>
             </div>
             <Button
@@ -389,9 +355,8 @@ async function clearAll(): Promise<void> {
                 Clear all data
               </h2>
               <p class="text-xs text-text-muted">
-                Removes every project, version and saved run from this browser, and resets these
-                settings and remembered panel sizes to their defaults. Back up first if you may need
-                your projects again.
+                Removes every project and saved version from this browser and resets the settings. Back up
+                first if you may need them again.
               </p>
             </div>
             <DisabledReason :reason="clearReason">
@@ -416,7 +381,7 @@ async function clearAll(): Promise<void> {
     <ConfirmDialog
       v-model:open="clearOpen"
       title="Clear all Cascade data?"
-      :description="`Every project, version and saved run stored by Cascade in this browser is removed, and settings are reset. This cannot be undone. Type “${CLEAR_PHRASE}” to confirm.`"
+      :description="`Every project and saved version in this browser is removed, and settings are reset. This cannot be undone. Type “${CLEAR_PHRASE}” to confirm.`"
       confirm-label="Clear all data"
       :confirm-text="CLEAR_PHRASE"
       destructive

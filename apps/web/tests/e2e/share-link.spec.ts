@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type BrowserContext, type Page } from './test'
-import { fromMore, importDocument, settled } from './helpers'
+import { fromMore, importDocument, openDesign, settled } from './helpers'
 
 // Share links from the Project menu to a saved copy in another browser, against the static build.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -11,12 +11,6 @@ const SHOTS = 'test-results/share-link'
 interface Json { [key: string]: unknown }
 
 const fixture = (path: string): Json & { name: string } => JSON.parse(readFileSync(resolve(REPO, 'packages/model', path), 'utf8'))
-
-async function openTemplate(page: Page, name = 'Digital Wallet'): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Share link' })
 
@@ -47,11 +41,11 @@ async function visitor(newVisitor: () => Promise<BrowserContext>): Promise<Page>
 
 async function expectNoProjects(page: Page): Promise<void> {
   await page.goto('/app')
-  await expect(page.getByRole('heading', { name: 'No projects yet.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 }
 
 test('a shared design opens in another browser and is stored only when a copy is saved', async ({ page, newVisitor }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   const link = await shareLink(page)
   expect(link.length).toBeLessThan(8000)
   await page.keyboard.press('Escape')
@@ -89,7 +83,7 @@ test('a shared design opens in another browser and is stored only when a copy is
 })
 
 test('the link follows the design, and the dialog copies it', async ({ page, context, browserName }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   const before = await shareLink(page)
   await page.keyboard.press('Escape')
   // Closing hands focus back to the menu button and committing a name hands it to the name; a click
@@ -147,7 +141,7 @@ test('a design too large for a link says so and offers the export', async ({ pag
 })
 
 test('links that cannot be opened say why, and another link in the same tab is read', async ({ page }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   const link = await shareLink(page)
   const fragment = link.slice(link.indexOf('#'))
   for (const [hash, title] of [
@@ -178,7 +172,7 @@ test('text in a shared design is shown as text', async ({ page }) => {
 })
 
 test('without browser storage the preview shows and saving says why it cannot', async ({ page, newVisitor }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   const link = await shareLink(page)
   const guest = await visitor(newVisitor)
   await guest.addInitScript(() => {
@@ -199,7 +193,7 @@ test('without browser storage the preview shows and saving says why it cannot', 
 })
 
 test('a link opens offline once the site is cached', async ({ page, context }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   const link = await shareLink(page)
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -215,7 +209,7 @@ test('a link opens offline once the site is cached', async ({ page, context }) =
 })
 
 test('sharing and saving work with the keyboard alone', async ({ page }) => {
-  await openTemplate(page)
+  await openDesign(page, 'Digital Wallet')
   await page.getByTestId('project-menu').focus()
   await page.keyboard.press('Enter')
   const item = page.getByRole('menuitem', { name: 'Share link' })
@@ -243,7 +237,7 @@ for (const width of [320, 850, 1440]) {
   test(`the dialog and the open page fit ${width} px and are accessible`, async ({ page, browserName }) => {
     mkdirSync(SHOTS, { recursive: true })
     await page.setViewportSize({ width, height: width === 320 ? 800 : 900 })
-    await openTemplate(page)
+    await openDesign(page, 'Digital Wallet')
     const link = await shareLink(page)
     const check = async (name: string) => {
       await expect.poll(() => page.evaluate(() => document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0)

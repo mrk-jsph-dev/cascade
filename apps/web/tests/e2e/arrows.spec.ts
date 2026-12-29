@@ -20,11 +20,11 @@ async function centre(locator: Locator): Promise<{ x: number, y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-/** Draws a rectangle with a name, using the R key, from `x`, `y` (160 × 100 screen pixels). */
+/** Draws a rectangle with a name, using the B key, from `x`, `y` (160 × 100 screen pixels). */
 async function rectangle(page: Page, text: string, x: number, y: number): Promise<void> {
-  await page.keyboard.press('r')
+  await page.keyboard.press('b')
   await drag(page, { x, y }, { x: x + 160, y: y + 100 })
-  // A new rectangle opens its text for typing; ⌘/Ctrl + Enter keeps it (Escape would discard it).
+  // A new rectangle opens its text for typing; ⌘/Ctrl + Enter keeps it.
   await expect(page.locator('.vue-flow__node-annotation textarea')).toBeFocused()
   await page.keyboard.type(text)
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
@@ -100,8 +100,8 @@ test('an arrow drawn from one shape onto another attaches to both and follows th
   await expect.poll(async () => Math.round((await ends(page)).end.y)).toBe(Math.round(drawn.end.y))
 
   const panel = await openArrowInspector(page)
-  await expect(panel.getByRole('combobox', { name: 'Starts at' })).toHaveText(/Rectangle: Alpha/)
-  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Rectangle: Beta/)
+  await expect(panel.getByRole('combobox', { name: 'Starts at' })).toHaveText(/Box: Alpha/)
+  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Box: Beta/)
 })
 
 test('a selected shape’s connection point draws an attached arrow, and an end handle re-aims or frees it', async ({ page }) => {
@@ -114,7 +114,7 @@ test('a selected shape’s connection point draws an attached arrow, and an end 
 
   // Drag the head off into empty canvas: it is freed where it was let go.
   const panel = await openArrowInspector(page)
-  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Rectangle: Beta/)
+  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Box: Beta/)
   const head = page.getByTestId('arrow-end')
   await drag(page, await centre(head), { x: 1000, y: 700 })
   await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Not attached/)
@@ -123,7 +123,7 @@ test('a selected shape’s connection point draws an attached arrow, and an end 
 
   // Drag it back onto Beta: attached again.
   await drag(page, await centre(page.getByTestId('arrow-end')), await centre(shape(page, 'Beta')))
-  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Rectangle: Beta/)
+  await expect(panel.getByRole('combobox', { name: 'Points to' })).toHaveText(/Box: Beta/)
 })
 
 test('from the keyboard, the inspector connects shapes and attaches or detaches arrow ends', async ({ page }) => {
@@ -132,12 +132,12 @@ test('from the keyboard, the inspector connects shapes and attaches or detaches 
   const connect = (await openSidebar(page, 'Details')).getByRole('combobox', { name: 'Draw an arrow to' })
   await connect.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('option', { name: 'Rectangle: Beta' }).press('Enter')
+  await page.getByRole('option', { name: 'Box: Beta' }).press('Enter')
   await expect(arrows(page)).toHaveCount(1)
 
   const panel = await openArrowInspector(page)
   const start = panel.getByRole('combobox', { name: 'Starts at' })
-  await expect(start).toHaveText(/Rectangle: Alpha/)
+  await expect(start).toHaveText(/Box: Alpha/)
   await start.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('option', { name: 'Not attached' }).press('Enter')
@@ -156,7 +156,7 @@ test('an arrow between shapes is drawn like a connection, and its label is edite
   const connect = (await openSidebar(page, 'Details')).getByRole('combobox', { name: 'Draw an arrow to' })
   await connect.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('option', { name: 'Rectangle: Beta' }).press('Enter')
+  await page.getByRole('option', { name: 'Box: Beta' }).press('Enter')
   await expect(arrows(page)).toHaveCount(1)
   const line = arrows(page).first().locator('path[marker-end]')
   // The connections' thin line and closed head.
@@ -182,4 +182,25 @@ test('an arrow between shapes is drawn like a connection, and its label is edite
   await panelField.fill('ships orders')
   await panelField.press('Enter')
   await expect(label).toHaveText('ships orders')
+})
+
+test('an arrow drawn nearly straight from a shape is straight, holds on when nudged, and shows its color while selected', async ({ page }) => {
+  await twoShapes(page)
+  // From Alpha's right side to empty canvas, ending a few pixels off its middle.
+  await page.keyboard.press('a')
+  await drag(page, { x: 583, y: 371 }, { x: 780, y: 377 })
+  const drawn = await ends(page)
+  expect(drawn.end.y).toBeCloseTo(drawn.start.y, 1)
+  expect(drawn.start.x).toBeCloseTo(580, 0)
+  expect(drawn.end.x).toBeGreaterThan(drawn.start.x)
+
+  await page.keyboard.press('Escape')
+  await drag(page, drawn.middle, { x: drawn.middle.x + 6, y: drawn.middle.y + 9 })
+  await expect.poll(async () => (await ends(page)).start).toEqual(drawn.start)
+
+  await page.getByTestId('style-bar').getByRole('button', { name: /^Color/ }).click()
+  await page.getByRole('radio', { name: 'Violet' }).first().click()
+  const line = arrows(page).first().locator('path[marker-end]')
+  await expect(arrows(page).first()).toHaveClass(/selected/)
+  await expect(line).toHaveClass(/stroke-tint-violet/)
 })

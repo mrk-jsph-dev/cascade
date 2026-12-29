@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A project's address without a mode opens it in Design mode.
+// A project's short address opens its canvas.
 const route = useRoute()
 await navigateTo(`/app/p/${encodeURIComponent(String(route.params.id))}/design`, { replace: true })
 </script>

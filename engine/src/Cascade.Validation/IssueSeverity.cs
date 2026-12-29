@@ -2,10 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace Cascade.Validation;
 
-/// <summary>How strongly an issue affects the plan package and simulation.</summary>
+/// <summary>How strongly an issue affects the plan package.</summary>
 public enum IssueSeverity
 {
-    /// <summary>Blocks the step the rule's scope belongs to (design errors block the plan package and simulation; simulation errors block simulation).</summary>
+    /// <summary>Blocks the plan package.</summary>
     [JsonStringEnumMemberName("error")]
     Error,
 

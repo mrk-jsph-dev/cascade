@@ -10,7 +10,7 @@
     <h3>Projects</h3>
     <ul>
       <li>Saved in this browser, with import and export as <code>.cascade.json</code> files up to 5 MB.</li>
-      <li>Up to 100 components, 300 connections and 20 scenarios per project, 100 cloud services with 300 connections, and 30 stages with up to 20 steps each.</li>
+      <li>Up to 100 components, 300 connections per project, 100 cloud services with 300 connections, and 30 stages with up to 20 steps each.</li>
       <li>
         Share links up to 8,000 characters that contain the whole design. Cascade does not upload it, and a link cannot
         be withdrawn or updated after you send it.
@@ -24,26 +24,30 @@
         A backup of every project's current version, in several files when there are more than 500 projects or 64 MB,
         restored through the same import.
       </li>
-      <li>Offline use after the first visit, including reviews and simulation once a project has been opened.</li>
-      <li>Thirteen <NuxtLink to="/templates">templates</NuxtLink>: seven architectures, three clouds and three pipelines.</li>
+      <li>Offline use after the first visit, including reviews once a project has been opened.</li>
+      <li>Six <NuxtLink to="/templates">templates</NuxtLink>, one of them two whole designs joined with an arrow.</li>
     </ul>
 
-    <h3>Every design</h3>
+    <h3>Canvas</h3>
+    <p>See <NuxtLink to="/docs/design">Design on the canvas</NuxtLink> for the steps.</p>
     <ul>
       <li>
-        A project holds an architecture, a cloud or a pipeline, or several of them. None of them needs another, and
-        each has its own review and its own plan.
+        Boxes, diamonds, ovals, arrows, lines, freehand pen, text, notes and frames, up to 200 drawings on a page and
+        20 pages in a project.
       </li>
       <li>
-        A cloud page records the services a system runs on, for Azure, AWS or Google Cloud, and how they connect. A pipeline page records the stages that build, test and deploy it, what starts them and their order. The plan package can then include reference files to adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
+        One canvas holds plain boxes and arrows, components, cloud services and pipeline stages, mixed as you like. Nothing needs a type before you draw it.
       </li>
-      <li>Each review has one-step fixes for many issues, the open decisions and a practice score. The Outline view shows the design as text.</li>
+      <li>Moving, resizing, grouping, copying, colors and front-to-back order work the same for every box and card. Copy and paste also work between projects.</li>
+      <li>A group, or everything on a page, can be shown as one card and opened again. The plan covers what is inside either way; an image of the page shows it as you see it.</li>
+      <li>Any page as an SVG or PNG file, or copied as an image where the browser allows it.</li>
+      <li>The Outline view shows the design as text, and Review lists issues, many with a one-step fix, and open decisions.</li>
     </ul>
 
     <h3>Plan package</h3>
     <ul>
       <li>
-        Generate plan downloads a ZIP for the design that is open or for the whole project: Markdown documents, a JSON copy of what it covers and, for each architecture, cloud or pipeline page it covers that is not empty, an SVG diagram with a Mermaid text version. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.
+        Generate plan downloads a ZIP that covers the whole project, or one part of it: Markdown documents, a JSON copy of the design and, for each page the plan covers, an SVG diagram with a Mermaid text version. The set of documents depends on what you have specified, and a design with blocking errors cannot be exported as a plan. Business requirements are not included; supply them separately.
       </li>
       <li>
         It includes <code>PLAN-PROMPT.md</code> for the coding agent you use, and <code>AGENTS-SNIPPET.md</code>, a
@@ -55,17 +59,13 @@
       </li>
     </ul>
 
-    <h3>Architecture</h3>
-    <p>See <NuxtLink to="/docs/design-architecture">Design an architecture</NuxtLink> for the steps.</p>
+    <h3>Components</h3>
     <ul>
       <li>
-        Eight simulated component kinds: gateway, service, worker, message broker, database (PostgreSQL or SQL
-        Server), cache (Redis-compatible), traffic source and external API.
-      </li>
-      <li>
-        Twelve kinds that the plan describes and the simulation leaves out: web app, mobile app, function, identity
+        Nineteen types: gateway, service, worker, message broker, database (PostgreSQL or SQL
+        Server), cache (Redis-compatible), external API, web app, mobile app, function, identity
         provider, object storage, CDN, model provider, model gateway, vector index, AI agent, tool server and custom
-        component.
+        component. Traffic sources from earlier versions still open, but can no longer be added.
       </li>
       <li>
         HTTP, publish, consume, persistence and cache connections. Typed connections follow allowed combinations; any other pair can be recorded as a draft.
@@ -74,11 +74,10 @@
         Technologies for C# (on .NET), TypeScript (on Node.js), Python and Java, and for web and mobile apps,
         functions, storage, sign-in and AI components. Cascade does not check them against your repository.
       </li>
-      <li>Engineering patterns, quality requirements and architecture decisions, each decided or left open.</li>
+      <li>Requirements in seven areas for a component, a connection or the whole system, with engineering patterns and architecture decisions, each decided or left open.</li>
     </ul>
 
-    <h3>Cloud</h3>
-    <p>See <NuxtLink to="/docs/design-cloud">Design a cloud</NuxtLink> for the steps.</p>
+    <h3>Cloud services</h3>
     <ul>
       <li>
         One main cloud per project: Azure, AWS or Google Cloud. The catalog covers common services, each checked on an
@@ -87,8 +86,7 @@
       <li>For each environment: whether a service is used, its size in your own words and its number of copies. Sizes and prices are not checked.</li>
     </ul>
 
-    <h3>Pipeline</h3>
-    <p>See <NuxtLink to="/docs/design-pipeline">Design a pipeline</NuxtLink> for the steps.</p>
+    <h3>Pipeline stages</h3>
     <ul>
       <li>One pipeline per project, with steps from a list of delivery practices, each with a source, or your own commands.</li>
       <li>
@@ -99,7 +97,10 @@
 
     <h3>Example files (optional)</h3>
     <p>
-      They are examples to adapt. Cascade's tests check representative ones with Bicep, actionlint, Terraform and
+      Cloud services say what a system runs on, for Azure, AWS or Google Cloud. Pipeline stages say how it is built, tested and deployed. The plan package can then include reference files to adapt: a GitHub Actions workflow, Terraform files and, for Azure, a Bicep template. Cascade does not deploy or run them.
+    </p>
+    <p>
+      Cascade's tests check representative ones with Bicep, actionlint, Terraform and
       OpenTofu, but Cascade has never deployed them.
     </p>
     <ul>
@@ -117,13 +118,6 @@
         <strong>Bicep template:</strong> for Azure only, when every component runs on a service it covers, one
         component per service.
       </li>
-    </ul>
-
-    <h3>Simulation (optional, architecture only)</h3>
-    <ul>
-      <li>Five traffic patterns and six fault kinds; see <NuxtLink to="/docs/simulation-model">How the simulation models a system</NuxtLink>.</li>
-      <li>Playback with pause, step and speed controls, per-second metrics and an event log.</li>
-      <li>Saved runs (the newest 20 per project, plus any you pin) that replay identically.</li>
     </ul>
 
     <h2>Not available yet</h2>
@@ -174,9 +168,13 @@
           <td>Deploying or creating cloud resources</td>
           <td>Not available, by design. Cascade never signs in to a cloud or runs a pipeline.</td>
         </tr>
+        <tr id="simulation">
+          <td>Simulation</td>
+          <td>Removed in version 2. Projects that used it still open, and a simulation you set up stays in the file, unused.</td>
+        </tr>
         <tr>
-          <td>Trace explorer for individual requests</td>
-          <td>Not available. The event log shows every event of a run.</td>
+          <td>Working on one canvas together, images on the canvas, and a dark theme</td>
+          <td>Not available. Send a share link or a project file to pass on a copy.</td>
         </tr>
       </tbody>
     </table>

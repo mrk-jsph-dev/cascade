@@ -5,7 +5,7 @@ using Cascade.Planning.Package;
 namespace Cascade.Planning.Tests;
 
 /// <summary>
-/// The four example architectures in the template gallery: each validates without errors and
+/// Example architectures: each validates without errors and
 /// exports a complete, consistent and deterministic plan package that carries the design it
 /// records (responsibilities, patterns, quality requirements) instead of placeholders.
 /// </summary>

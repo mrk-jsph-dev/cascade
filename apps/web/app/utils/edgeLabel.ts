@@ -1,5 +1,5 @@
-// Where a connection's label goes. Connections are orthogonal polylines (the studio and simulation
-// canvases draw xyflow's smooth-step paths, the landing example its own three-segment routes), so
+// Where a connection's label goes. Connections are orthogonal polylines (the studio
+// canvas draws xyflow's smooth-step paths, the landing example its own three-segment routes), so
 // the label is centred on one straight run rather than on the path's midpoint, which can fall on a
 // bend. Pure geometry, unit-tested without rendering.
 
@@ -7,6 +7,9 @@ export interface Point { x: number, y: number }
 
 /** A horizontal run shorter than this (world px) is too short to carry a label; a vertical run is used instead. */
 export const MIN_LABEL_RUN = 32
+
+/** Runs closer in length than this (world px) are a tie. The browser measures cards with a small error, which must not decide where a label goes. */
+const SAME_LENGTH = 0.5
 
 /**
  * The point a connection's label is centred on: the middle of the polyline's longest horizontal
@@ -33,7 +36,7 @@ export function labelAnchor(points: readonly Point[]): Point {
     else runs.push({ horizontal, from, to })
   }
   const length = (run: { from: Point, to: Point }) => Math.abs(run.to.x - run.from.x) + Math.abs(run.to.y - run.from.y)
-  const longest = (horizontal: boolean) => runs.filter(r => r.horizontal === horizontal).reduce<typeof runs[number] | undefined>((best, r) => (!best || length(r) >= length(best) ? r : best), undefined)
+  const longest = (horizontal: boolean) => runs.filter(r => r.horizontal === horizontal).reduce<typeof runs[number] | undefined>((best, r) => (!best || length(r) > length(best) - SAME_LENGTH ? r : best), undefined)
   const horizontal = longest(true)
   const vertical = longest(false)
   const run = horizontal && (length(horizontal) >= MIN_LABEL_RUN || !vertical) ? horizontal : vertical
@@ -61,11 +64,6 @@ export function pathVertices(path: string): Point[] {
   const points: Point[] = []
   for (let i = 0; i + 1 < numbers.length; i += 2) points.push({ x: numbers[i]!, y: numbers[i + 1]! })
   return points
-}
-
-/** The CSS transform that centres a label on `point`, over the line. */
-export function labelTransform(point: Point): string {
-  return `translate(${point.x}px, ${point.y}px) translate(-50%, -50%)`
 }
 
 /**

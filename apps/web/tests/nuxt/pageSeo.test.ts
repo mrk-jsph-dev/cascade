@@ -12,7 +12,7 @@ const Page = defineComponent({
   },
 })
 // The site header inside the article has tooltips, whose provider the app supplies.
-const Guide = defineComponent(() => () => h(TooltipProvider, () => h(DocsArticle, { path: '/docs/pattern-flash-sale' })))
+const Guide = defineComponent(() => () => h(TooltipProvider, () => h(DocsArticle, { path: '/docs/pattern-ecommerce' })))
 const meta = (name: string) => document.head.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content')
 const setOrigin = (origin: string) => {
   useRuntimeConfig().public.siteUrl = origin
@@ -47,10 +47,10 @@ describe('link metadata with a known origin', () => {
 
   it('gives a guide its search title and a breadcrumb with its visible title', async () => {
     setOrigin('https://example.test')
-    wrapper = await mountSuspended(Guide, { route: '/docs/pattern-flash-sale' })
-    await vi.waitFor(() => expect(document.title).toBe('Flash sale system design: rate limits, stock reservation and queues · Cascade docs'))
+    wrapper = await mountSuspended(Guide, { route: '/docs/pattern-ecommerce' })
+    await vi.waitFor(() => expect(document.title).toBe('E-commerce order system design: outbox, payment and inventory events · Cascade docs'))
     const data = JSON.parse(document.head.querySelector('script[type="application/ld+json"]')!.textContent!)
     expect(data['@type']).toBe('BreadcrumbList')
-    expect(data.itemListElement[1]).toMatchObject({ name: 'Flash sale guide', item: 'https://example.test/docs/pattern-flash-sale' })
+    expect(data.itemListElement[1]).toMatchObject({ name: 'E-commerce guide', item: 'https://example.test/docs/pattern-ecommerce' })
   })
 })

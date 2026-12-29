@@ -69,54 +69,35 @@ public sealed class RuleTests
         var service = (JsonObject)JsonNode.Parse("""{"id":"s-vault","mappingId":"azure-key-vault","decision":{"status":"confirmed","source":"user"},"nodeIds":[],"environments":[]}""")!;
         service["groupId"] = groupId;
         document["design"]!["delivery"]!["services"] = new JsonArray(service);
-        var page = (JsonObject)JsonNode.Parse("""{"id":"p-cloud","name":"Cloud","kind":"cloud","layout":{"nodes":[],"groups":[],"services":[{"x":0,"y":0}],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}""")!;
+        var page = (JsonObject)JsonNode.Parse("""{"id":"p-cloud","name":"Cloud","layout":{"nodes":[],"groups":[],"services":[{"x":0,"y":0}],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}""")!;
         page["layout"]!["services"]![0]!["serviceId"] = placedId;
         document["pages"]!.AsArray().Add(page);
     }
 
     [Fact]
-    public void Faults_cannot_target_a_draft_connection()
+    public void Described_components_connect_only_by_uses()
     {
         CascadeDocument doc = Examples.Ecommerce_(d =>
         {
-            d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-payments"));
-            d["simulation"]!["scenarios"]![0]!["faults"]!.AsArray().Add(JsonNode.Parse("""{"type":"partition","id":"f-draft","edgeId":"e-draft","startMs":0,"durationMs":1000}"""));
-        });
-
-        ValidationIssue issue = Assert.Single(ArchitectureValidator.Validate(doc).Issues, i => i.Code == "CAS-E105");
-        Assert.Equal("e-draft", issue.Target.EdgeId);
-        Assert.Contains("draft connections are not simulated", issue.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Described_components_connect_only_by_uses_and_cannot_fail()
-    {
-        CascadeDocument doc = Examples.Ecommerce_(d =>
-        {
-            d["nodes"]!.AsArray().Add(JsonNode.Parse("""{"kind":"webApp","id":"n-web","name":"Web","slug":"web","color":"violet","spec":{},"sim":{}}"""));
+            d["nodes"]!.AsArray().Add(JsonNode.Parse("""{"kind":"webApp","id":"n-web","name":"Web","slug":"web","color":"violet","spec":{}}"""));
             d.Edges().Add(JsonNode.Parse("""{"kind":"uses","id":"e-web","source":{"nodeId":"n-web"},"target":{"nodeId":"n-gateway"},"spec":{"description":"Calls the API"}}"""));
             d.Edges().Add(JsonNode.Parse("""{"kind":"uses","id":"e-bad","source":{"nodeId":"n-orders"},"target":{"nodeId":"n-orders-db"},"spec":{}}"""));
-            JsonArray faults = d["simulation"]!["scenarios"]![0]!["faults"]!.AsArray();
-            faults.Add(JsonNode.Parse("""{"type":"crash","id":"f-web","nodeId":"n-web","startMs":0,"durationMs":1000}"""));
-            faults.Add(JsonNode.Parse("""{"type":"partition","id":"f-uses","edgeId":"e-web","startMs":0,"durationMs":1000}"""));
         });
 
         ValidationReport report = ArchitectureValidator.Validate(doc);
 
-        Assert.DoesNotContain(report.Issues, i => i.Target.EdgeId == "e-web" && i.Code is "CAS-E003" or "CAS-W005" or "CAS-E013");
+        Assert.DoesNotContain(report.Issues, i => i.Target.EdgeId == "e-web" && i.Code is "CAS-E003" or "CAS-E013");
         Assert.Contains(report.Issues, i => i.Target.EdgeId == "e-bad" && i.Severity == IssueSeverity.Error);
-        Assert.Contains(report.Issues, i => i.Code == "CAS-E105" && i.Target.NodeId == "n-web" && i.Message.Contains("not simulated", StringComparison.Ordinal));
-        Assert.Contains(report.Issues, i => i.Code == "CAS-E105" && i.Target.EdgeId == "e-web" && i.Message.Contains("uses relationships are not simulated", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Draft_connections_are_allowed_between_any_two_different_components()
     {
-        CascadeDocument doc = Examples.Ecommerce_(d => d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-shoppers")));
+        CascadeDocument doc = Examples.Ecommerce_(d => d.Edges().Add(Violations.Draft("e-draft", "n-orders-db", "n-web-storefront")));
 
         ValidationReport report = ArchitectureValidator.Validate(doc);
 
-        Assert.DoesNotContain(report.Issues, i => i.Code is "CAS-E003" or "CAS-W005" or "CAS-E013");
+        Assert.DoesNotContain(report.Issues, i => i.Code is "CAS-E003" or "CAS-E013");
         Assert.Contains(report.Issues, i => i.Code == "CAS-I001" && i.Severity == IssueSeverity.Info);
     }
 
@@ -160,7 +141,7 @@ public sealed class RuleTests
     [Fact]
     public void Practice_rules_offer_fixes_where_the_document_can_change_mechanically()
     {
-        string[] withFix = ["CAS-P001", "CAS-P002", "CAS-P003", "CAS-P004", "CAS-P005", "CAS-P006", "CAS-P007", "CAS-P010", "CAS-P011", "CAS-P013"];
+        string[] withFix = ["CAS-P001", "CAS-P002", "CAS-P003"];
 
         foreach (string code in withFix)
         {
@@ -192,22 +173,6 @@ public sealed class RuleTests
     }
 
     [Fact]
-    public void Timeout_inversion_is_reported_against_the_inner_call()
-    {
-        CascadeDocument document = Examples.Ecommerce_(d =>
-        {
-            d.Edges().Add(Violations.Http("e-orders-provider", "n-orders", "n-provider", timeoutMs: 5000));
-            d.Operation("n-orders", "op-place-order")["steps"]!.AsArray().Add(Violations.CallStep("e-orders-provider", null));
-        });
-
-        ValidationIssue issue = Assert.Single(ArchitectureValidator.Validate(document).Issues, i => i.Code == "CAS-P005");
-
-        Assert.Equal("e-orders-provider", issue.Target.EdgeId);
-        Assert.Contains("gives up after 3000 ms", issue.Message, StringComparison.Ordinal);
-        Assert.Equal("1500", issue.Fix!.Arguments["timeoutMs"]);
-    }
-
-    [Fact]
     public void Chains_deeper_than_three_calls_are_reported_once_at_their_entry()
     {
         CascadeDocument document = Examples.Ecommerce_(d =>
@@ -228,11 +193,6 @@ public sealed class RuleTests
                 previousOperation = $"op-chain-{i}";
             }
 
-            // Only the entry operation retries, so amplification does not also fire.
-            for (int i = 1; i <= 4; i++)
-            {
-                d.NodeById($"n-chain-{i}")["spec"]!["resilience"]!["retry"]!["enabled"] = false;
-            }
         });
 
         ValidationIssue issue = Assert.Single(ArchitectureValidator.Validate(document).Issues, i => i.Code == "CAS-P009");
@@ -247,7 +207,7 @@ public sealed class RuleTests
         ValidationReport failing = ArchitectureValidator.Validate(Violations.ByCode["CAS-P002"]());
 
         Assert.Equal(clean.Practice.Applicable, clean.Practice.Passed);
-        Assert.Equal(13, clean.Practice.Rules.Count);
+        Assert.Equal(6, clean.Practice.Rules.Count);
         Assert.Equal(clean.Practice.Passed - 1, failing.Practice.Passed);
         Assert.Equal(PracticeRuleStatus.Failed, failing.Practice.Rules.Single(r => r.Code == "CAS-P002").Status);
     }
@@ -262,9 +222,6 @@ public sealed class RuleTests
             d["groups"] = new JsonArray();
             d["pages"]![0]!["layout"]!["nodes"] = new JsonArray();
             d["pages"]![0]!["layout"]!["groups"] = new JsonArray();
-            d["simulation"]!["scenarios"]![0]!["traffic"] = new JsonArray();
-            d["simulation"]!["scenarios"]![1]!["traffic"] = new JsonArray();
-            d["simulation"]!["scenarios"]![1]!["faults"] = new JsonArray();
         });
 
         ValidationReport report = ArchitectureValidator.Validate(empty);
@@ -280,7 +237,7 @@ public sealed class RuleTests
         {
             for (int i = 0; i < 600; i++)
             {
-                d.Nodes().Add(Violations.Cache($"n-c{i}", $"c{i}", 90_000_000));
+                d.Nodes().Add(Violations.Cache($"n-c{i}", $"c{i}"));
             }
         });
 

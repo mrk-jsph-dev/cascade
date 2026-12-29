@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import type { Annotation, ColorToken, FontFamily, ShapeStyle } from '@cascade/model'
 import { AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, Bold, Italic, Minus, MoveRight, Type } from '@lucide/vue'
-import { computed, h, ref, useId, watch, type Component, type FunctionalComponent } from 'vue'
+import { computed, h, ref, useId, watch, type Component, type FunctionalComponent, useTemplateRef } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
 import { annotationColor, COLOR_CLASSES, COLOR_OPTIONS } from '~/studio/colors'
-import { setGroupStyle, setNodeColor, setNodeLabelStyle, type Command } from '~/studio/commands'
-import { setAnnotationColor, setAnnotationStyle, setAnnotationText } from '~/studio/pageCommands'
+import { useCatalog } from '~/composables/useCatalog'
+import { cardsOf } from '~/studio/cardIds'
+import { serviceColor } from '~/studio/cloudServices'
+import type { Command } from '~/studio/commands'
+import { STAGE_COLOR } from '~/studio/pipelineStages'
+import { nodeColor } from '~/studio/projection'
+import { setAnnotationText } from '~/studio/pageCommands'
 import { clampFontSize, FONT_FAMILY_CSS, FONT_SIZE_PRESETS, MAX_FONT_PX, MIN_FONT_PX, STROKE_DASH, STROKE_PX } from '~/studio/styles'
+import { CANVAS_WIDE_QUERY } from '~/utils/canvasLayout'
 import type { Swatch } from './StyleSwatches.vue'
+import { setGroupStyle, setAnnotationColor, setAnnotationStyle, setCardColor, setCardLabelStyle } from '~/studio/lookCommands'
 
 /**
- * The style bar: how the selected components, group, shapes, notes, text and arrows are drawn.
+ * The style controls of the selection panel: how the selected cards (components, services and stages), group, shapes, notes, text and arrows are drawn.
  * Three panels open from it, each showing only what applies to the selection: Color (every color
  * in one place: outline or card color, a background for shapes and groups, and the text color, as
  * swatch grids), Text (typeface, size as presets or any whole pixel value, and alignment) and Line
@@ -26,10 +34,21 @@ const annotations = computed<Annotation[]>(() => {
   const ids = new Set(studio.selection.value.annotationIds ?? [])
   return (studio.page.value?.annotations ?? []).filter(a => ids.has(a.id))
 })
-const nodes = computed(() => {
-  const ids = new Set(studio.selection.value.nodeIds)
-  return doc.value.nodes.filter(n => ids.has(n.id))
-})
+const { catalog } = useCatalog()
+/** The selected cards, with the color each kind has when nobody chose one. */
+const cards = computed(() => cardsOf(studio.selection.value).flatMap((card) => {
+  const { nodes, design: { delivery } } = doc.value
+  if (card.kind === 'component') {
+    const node = nodes.find(n => n.id === card.id)
+    return node ? [{ card, color: node.color, style: node.style, fallback: nodeColor({ ...node, color: undefined }) }] : []
+  }
+  if (card.kind === 'service') {
+    const service = delivery.services.find(s => s.id === card.id)
+    return service ? [{ card, color: service.color, style: service.style, fallback: serviceColor({ ...service, color: undefined }, catalog.value) }] : []
+  }
+  const stage = delivery.pipeline.stages.find(s => s.id === card.id)
+  return stage ? [{ card, color: stage.color, style: stage.style, fallback: STAGE_COLOR[stage.kind] }] : []
+}))
 const group = computed(() => doc.value.groups.find(g => g.id === studio.selection.value.groupId))
 const hasArrow = computed(() => annotations.value.some(a => a.shape === 'arrow'))
 /** The one selected arrow, whose label the Line panel edits (double-click on the canvas does too). */
@@ -40,19 +59,21 @@ function setLabel(text: string): void {
   const arrow = singleArrow.value
   if (pageId && arrow && text !== arrow.text) studio.execute(setAnnotationText(pageId, arrow.id, text.slice(0, 1000)))
 }
-const hasBox = computed(() => annotations.value.some(a => a.shape !== 'arrow' && a.shape !== 'text') || !!group.value)
-const hasText = computed(() => annotations.value.length > 0 || !!group.value)
+const hasStroke = computed(() => annotations.value.some(a => a.shape === 'draw'))
+const hasBox = computed(() => annotations.value.some(a => !a.points && a.shape !== 'text') || !!group.value)
+/** A line has text only once it has a label. */
+const hasText = computed(() => annotations.value.some(a => a.shape !== 'draw' && (a.shape !== 'arrow' || a.text !== '')) || !!group.value)
 /**
  * A text box's own color is its text color, so a selection of text boxes alone shows one "Color"
  * row; any other shape shows its outline color and, below it, its text color.
  */
-const onlyTextBoxes = computed(() => annotations.value.length > 0 && !group.value && nodes.value.length === 0
+const onlyTextBoxes = computed(() => annotations.value.length > 0 && !group.value && cards.value.length === 0
   && annotations.value.every(a => a.shape === 'text'))
-const firstColorLabel = computed(() => nodes.value.length && !annotations.value.length ? 'Card color' : onlyTextBoxes.value ? 'Color' : 'Outline')
-const visible = computed(() => studio.editable.value && (annotations.value.length > 0 || nodes.value.length > 0 || !!group.value))
+const firstColorLabel = computed(() => cards.value.length && !annotations.value.length ? 'Card color' : onlyTextBoxes.value || !hasBox.value ? 'Color' : 'Outline')
+const visible = computed(() => studio.editable.value && (annotations.value.length > 0 || cards.value.length > 0 || !!group.value))
 
 /** The first selected item's style, for the current values shown. */
-const current = computed<ShapeStyle>(() => annotations.value[0]?.style ?? group.value?.style ?? nodes.value[0]?.style ?? {})
+const current = computed<ShapeStyle>(() => annotations.value[0]?.style ?? group.value?.style ?? cards.value[0]?.style ?? {})
 /**
  * The color shown as chosen. A text box draws its text color when it has one, so for text boxes
  * that is the color in use and the one shown.
@@ -60,7 +81,7 @@ const current = computed<ShapeStyle>(() => annotations.value[0]?.style ?? group.
 const currentColor = computed(() => {
   const first = annotations.value[0]
   const textColor = first?.shape === 'text' ? first.style?.textColor : undefined
-  return textColor ?? first?.color ?? nodes.value[0]?.color ?? 'default'
+  return textColor ?? first?.color ?? cards.value[0]?.color ?? 'default'
 })
 
 function run(label: string, commands: Command[]): void {
@@ -80,8 +101,8 @@ function apply(change: Change, nameChange: Change = change): void {
   if (pageId && annotations.value.length) commands.push(setAnnotationStyle(pageId, annotations.value.map(a => a.id), change))
   if (group.value) commands.push(setGroupStyle(group.value.id, { ...nameChange, arrowheads: undefined }))
   const { fontSize, fontFamily, bold, italic } = nameChange
-  if (nodes.value.length && (fontSize !== undefined || fontFamily !== undefined || bold !== undefined || italic !== undefined)) {
-    commands.push(setNodeLabelStyle(nodes.value.map(n => n.id), { fontSize, fontFamily, bold, italic }))
+  if (cards.value.length && (fontSize !== undefined || fontFamily !== undefined || bold !== undefined || italic !== undefined)) {
+    commands.push(setCardLabelStyle(cards.value.map(c => c.card), { fontSize, fontFamily, bold, italic }))
   }
   run('Change style', commands)
 }
@@ -95,16 +116,26 @@ function setColor(value: string): void {
   run('Change color', [
     ...(pageId ? annotations.value.map(a => setAnnotationColor(pageId, a.id, color)) : []),
     ...(pageId && tinted.length ? [setAnnotationStyle(pageId, tinted, { textColor: null })] : []),
-    ...nodes.value.map(n => setNodeColor(n.id, color)),
+    ...(cards.value.length ? [setCardColor(cards.value.map(c => c.card), color)] : []),
   ])
 }
 
+const bar = useTemplateRef<HTMLElement>('bar')
+const wide = useMediaQuery(CANVAS_WIDE_QUERY)
+/**
+ * Left of the whole bar rather than of the button, past the panel's 12 px padding, so neither the
+ * panel nor what is being styled is covered. On a phone it opens above its button.
+ */
+const placement = computed(() => (wide.value
+  ? { side: 'left' as const, align: 'start' as const, sideOffset: 24, collisionPadding: 12, reference: bar.value ?? undefined }
+  : { side: 'top' as const, align: 'start' as const, sideOffset: 12, collisionPadding: 12 }))
+
 const label = (value: string) => COLOR_OPTIONS.find(o => o.value === value)?.label ?? 'Default'
 const palette: Swatch[] = COLOR_OPTIONS.map(o => ({ value: o.value, label: o.label, swatch: COLOR_CLASSES[o.value].swatch }))
-/** Default shows, faded, the color used when there is none of its own (a shape's, or slate). */
+/** Default shows, faded, the color used when there is none of its own. */
 const defaultSwatch = computed<Swatch>(() => {
   const shape = annotations.value[0]?.shape
-  const fallback = shape ? annotationColor(shape, undefined) : 'slate'
+  const fallback = shape ? annotationColor(shape, undefined) : cards.value[0]?.fallback ?? 'slate'
   return { value: 'default', label: 'Default', swatch: `${COLOR_CLASSES[fallback].swatch} opacity-40` }
 })
 const lineSwatches = computed(() => [defaultSwatch.value, ...palette])
@@ -165,13 +196,22 @@ const HEADS = [
 ] as const
 const icon = (list: ReadonlyArray<{ value: string, icon: Component }>, value: string) => list.find(o => o.value === value)!.icon
 
+/** How the first selected item is drawn when nobody chose a line, so that the choice in use is always marked. Arrows are between two widths. */
+const lineDefault = computed(() => {
+  const shape = annotations.value[0]?.shape
+  return {
+    stroke: shape ? 'solid' as const : 'dashed' as const,
+    width: shape === undefined || shape === 'note' ? 'thin' as const : shape === 'arrow' ? undefined : 'medium' as const,
+  }
+})
+
 const toggled = (key: 'bold' | 'italic') => current.value[key] === true
 /**
  * Group and component names are bold by default and other text is not, so Bold shows the weight
  * drawn and each target stores only what differs from its default: false for a lighter name, true
  * for bold text. Back at the default, the property is removed.
  */
-const boldByDefault = computed(() => annotations.value.length === 0 && (!!group.value || nodes.value.length > 0))
+const boldByDefault = computed(() => annotations.value.length === 0 && (!!group.value || cards.value.length > 0))
 const boldShown = computed(() => current.value.bold ?? boldByDefault.value)
 function toggleBold(): void {
   const on = !boldShown.value
@@ -183,13 +223,14 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
 <template>
   <div
     v-if="visible"
+    ref="bar"
     role="toolbar"
     aria-label="Style"
-    class="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl float-surface p-1"
+    class="flex max-w-full items-center gap-0.5"
     data-testid="style-bar"
   >
     <!-- Every color lives in this one panel: outline (or card), background, then text. -->
-    <Popover v-if="annotations.length || nodes.length || hasBox || hasText">
+    <Popover v-if="annotations.length || cards.length || hasBox || hasText">
       <PopoverTrigger as-child>
         <IconButton
           :label="`Color: ${currentColor === 'default' ? 'default' : label(currentColor)}`"
@@ -198,11 +239,11 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
       </PopoverTrigger>
       <PopoverContent
         class="grid w-auto gap-4 p-3"
-        :side-offset="8"
+        v-bind="placement"
         data-testid="style-color"
       >
         <StyleSwatches
-          v-if="annotations.length || nodes.length"
+          v-if="annotations.length || cards.length"
           :label="firstColorLabel"
           :value="currentColor"
           :options="lineSwatches"
@@ -225,7 +266,7 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
       </PopoverContent>
     </Popover>
 
-    <Popover>
+    <Popover v-if="hasText || cards.length">
       <PopoverTrigger as-child>
         <IconButton
           :label="`Text: ${textSummary}`"
@@ -234,7 +275,7 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
       </PopoverTrigger>
       <PopoverContent
         class="grid w-64 gap-4 p-3"
-        :side-offset="8"
+        v-bind="placement"
         data-testid="style-text"
       >
         <StyleSegments
@@ -314,35 +355,37 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
     </Popover>
 
     <IconButton
+      v-if="hasText || cards.length"
       label="Bold"
       :icon="Bold"
       :pressed="boldShown"
       @click="toggleBold"
     />
     <IconButton
+      v-if="hasText || cards.length"
       label="Italic"
       :icon="Italic"
       :pressed="toggled('italic')"
       @click="apply({ italic: toggled('italic') ? null : true })"
     />
 
-    <Popover v-if="hasBox || hasArrow">
+    <Popover v-if="hasBox || hasArrow || hasStroke">
       <PopoverTrigger as-child>
         <IconButton
-          :label="`Line: ${current.stroke ?? 'default'}, ${current.strokeWidth ?? 'default'}${hasArrow ? `, arrowheads ${current.arrowheads ?? 'end'}` : ''}`"
+          :label="`Line: ${current.stroke ?? lineDefault.stroke}, ${current.strokeWidth ?? lineDefault.width}${hasArrow ? `, arrowheads ${current.arrowheads ?? 'end'}` : ''}`"
           :icon="hasArrow ? (current.arrowheads === 'both' ? ArrowLeftRight : current.arrowheads === 'none' ? Minus : MoveRight) : Minus"
         />
       </PopoverTrigger>
       <PopoverContent
         class="grid w-64 gap-4 p-3"
-        :side-offset="8"
+        v-bind="placement"
         data-testid="style-line"
       >
         <StyleSegments
           label="Line style"
-          :value="current.stroke"
+          :value="current.stroke ?? lineDefault.stroke"
           :options="STROKES"
-          @commit="v => apply({ stroke: v })"
+          @commit="v => apply({ stroke: v === lineDefault.stroke ? null : v })"
         >
           <template #option="{ value }">
             <svg
@@ -364,7 +407,7 @@ const textSummary = computed(() => `${sizeValue.value ? `${sizeValue.value} px` 
         </StyleSegments>
         <StyleSegments
           label="Line width"
-          :value="current.strokeWidth"
+          :value="current.strokeWidth ?? lineDefault.width"
           :options="WIDTHS"
           @commit="v => apply({ strokeWidth: v })"
         >

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "fixture-full",
   "name": "Design",
   "description": "Exercises each union variant and optional field.\nLine two: “quotes”, emoji 🚀, CJK 漢字, escapes \\ \" / a tab\there, and a line separator   end.",
@@ -17,8 +17,7 @@
       "id": "n-src",
       "name": "Load — “peak” ✓",
       "slug": "load",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "trafficSource",
@@ -27,8 +26,7 @@
       "slug": "load-two",
       "spec": {
         "operationId": "op-create"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "gateway",
@@ -199,9 +197,6 @@
       "name": "Internal callee",
       "slug": "callee",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-ext",
@@ -213,25 +208,7 @@
             },
             "steps": []
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
+        ]
       },
       "sim": {
         "processingTime": {
@@ -262,25 +239,7 @@
             },
             "steps": []
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
+        ]
       },
       "sim": {
         "processingTime": {
@@ -314,19 +273,10 @@
             "id": "ch-t",
             "name": "a.b-c",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -337,18 +287,6 @@
       "spec": {
         "family": "postgresql",
         "poolSize": 1
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
       }
     },
     {
@@ -359,18 +297,6 @@
       "spec": {
         "family": "sqlserver",
         "poolSize": 1000
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
       }
     },
     {
@@ -436,14 +362,7 @@
       "target": {
         "nodeId": "n-svc"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -475,14 +394,7 @@
       "target": {
         "nodeId": "n-ext"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -495,13 +407,6 @@
       },
       "spec": {
         "timeoutMs": 1
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
       }
     },
     {
@@ -513,8 +418,7 @@
       "target": {
         "nodeId": "n-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -544,8 +448,7 @@
       "target": {
         "nodeId": "n-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -574,8 +477,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "consume",
@@ -589,8 +491,7 @@
       },
       "spec": {
         "idempotency": "none"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "draft",
@@ -727,7 +628,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {

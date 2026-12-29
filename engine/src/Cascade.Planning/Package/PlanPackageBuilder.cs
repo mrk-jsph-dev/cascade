@@ -68,7 +68,7 @@ public static class PlanPackageBuilder
             {
                 Exportable = false,
                 BlockedReason = changes.HasDifferences
-                    ? "There is nothing to plan. Since the earlier design, only the drawing, simulation or modeling settings changed."
+                    ? "There is nothing to plan. Since the earlier design, only the drawing or settings the plan does not use changed."
                     : "There is nothing to plan. The design has not changed since the earlier one.",
             };
         }

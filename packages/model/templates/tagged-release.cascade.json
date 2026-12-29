@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "template-tagged-release",
   "name": "Tagged release",
   "description": "A version tag starts a release: one image goes to staging, then to production once a person approves. A failed deployment or check starts a rollback.",
@@ -18,36 +18,7 @@
       "name": "Web app",
       "slug": "web-app",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     }
   ],
@@ -57,10 +28,26 @@
   "pages": [
     {
       "id": "p-pipeline",
-      "name": "Pipeline",
-      "kind": "pipeline",
+      "name": "Overview",
       "layout": {
         "nodes": [],
+        "services": [
+          {
+            "serviceId": "s-images",
+            "x": 260,
+            "y": 640
+          },
+          {
+            "serviceId": "n-app",
+            "x": 680,
+            "y": 640
+          },
+          {
+            "serviceId": "s-monitor",
+            "x": 1100,
+            "y": 640
+          }
+        ],
         "stages": [
           {
             "stageId": "st-test",
@@ -105,44 +92,19 @@
           "zoom": 1
         }
       },
-      "annotations": []
-    },
-    {
-      "id": "p-cloud",
-      "name": "Cloud",
-      "kind": "cloud",
-      "layout": {
-        "nodes": [],
-        "services": [
-          {
-            "serviceId": "s-images",
-            "x": 0,
-            "y": 0
-          },
-          {
-            "serviceId": "n-app",
-            "x": 360,
-            "y": 0
-          },
-          {
-            "serviceId": "s-monitor",
-            "x": 720,
-            "y": 0
-          }
-        ],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
+      "annotations": [
+        {
+          "id": "a-where",
+          "shape": "text",
+          "x": 260,
+          "y": 588,
+          "width": 240,
+          "height": 32,
+          "text": "Where it runs"
         }
-      },
-      "annotations": []
+      ]
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

@@ -14,10 +14,10 @@ public sealed class PipelineDesignTests
     private static readonly PlanOptions WithWorkflow = new() { IncludePipeline = true };
 
     [Theory]
-    [InlineData("pipeline-azure", "b6266b789e1d1a3be4363ded30f00a332121a370b8f49f4979fca582355cef08")]
-    [InlineData("pipeline-aws", "60e44e04c6b2a35e564eb8b13a4db2db9500e7fea018bba109008e68c9273d37")]
-    [InlineData("pipeline-gcp", "7471aa1c162eca1509353faf84ea4649290dc0d474b49a5f40934d1d3160e216")]
-    [InlineData("pipeline-only", "b5f89c53c0beb9ff7b8f2c77c9503a220bd7272bd0a9d87ac83367e371e3cce0")]
+    [InlineData("pipeline-azure", "a4a8f6e91f3238b3e29a15fc8e9db19f71da779e49b34487ed13f4b63d91c4b0")]
+    [InlineData("pipeline-aws", "5f644b5b44a698139afbc2802e1b1b951259ae6247ecedfa58ad11c241962ec4")]
+    [InlineData("pipeline-gcp", "1aec234c53ac297bc275dc89bc59e28b9b8c818694ce882235eeb4d14ad896ba")]
+    [InlineData("pipeline-only", "b9b7e4060d4c04388b3d1188397a0dfec0cfcfb6ad6a40a53f2e89f12aa4532d")]
     public void The_archive_matches_its_golden_hash(string name, string expected) =>
         Assert.Equal(expected, Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), WithWorkflow)))));
 

@@ -19,7 +19,7 @@ function resolveImport(from: string, specifier: string): string | undefined {
 it('the landing page reaches no storage, session or engine module', () => {
   const seen = new Set<string>()
   // The page and the components it uses through auto-import, which have no import statement.
-  const queue = ['pages/index.vue', 'components/landing/LandingCanvas.vue', 'components/landing/LandingDrawer.vue', 'components/common/IconButton.vue', 'components/brand/ArchitectureIllustration.vue', 'components/brand/CascadeLogo.vue']
+  const queue = ['pages/index.vue', 'components/landing/LandingCanvas.vue', 'components/landing/LandingPicture.vue', 'components/landing/LandingDrawer.vue', 'components/common/IconButton.vue', 'components/brand/CascadeLogo.vue']
     .map(path => join(APP, path))
   while (queue.length) {
     const file = queue.pop()!
@@ -32,6 +32,6 @@ it('the landing page reaches no storage, session or engine module', () => {
     }
   }
   const reached = [...seen].map(path => path.slice(APP.length))
-  expect(reached).toContain('landing/exampleDocument.ts')
+  expect(reached).toContain('landing/example.ts')
   expect(reached.filter(path => FORBIDDEN.some(prefix => path.startsWith(prefix)))).toEqual([])
 })

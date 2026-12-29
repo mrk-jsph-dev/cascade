@@ -5,7 +5,7 @@ import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
 
-/** Renames a page on narrow screens, where there is no tab to edit in place. */
+/** Renames the page that is shown. */
 const props = defineProps<{ name: string }>()
 const emit = defineEmits<{ rename: [name: string], restoreFocus: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -32,7 +32,7 @@ function save(): void {
       <DialogHeader>
         <DialogTitle>Rename page</DialogTitle>
         <DialogDescription class="text-text-muted">
-          The name shows on the page's tab. An architecture page's name also titles its diagram in the plan.
+          The name is in the list of pages and titles the page's diagram in the plan.
         </DialogDescription>
       </DialogHeader>
       <form

@@ -17,4 +17,7 @@ public sealed record GroupBounds
 
     /// <summary>Height in canvas units.</summary>
     public required int Height { get; init; }
+
+    /// <summary>True when the page shows the group as one card; null when it shows what is inside.</summary>
+    public bool? Collapsed { get; init; }
 }

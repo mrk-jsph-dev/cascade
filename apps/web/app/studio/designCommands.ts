@@ -3,7 +3,7 @@
 // result that breaks the schema or the integrity rules, such as a quality target without the
 // user's confirmation.
 import { createId } from '@cascade/model'
-import type {
+import type { ArchitectureStyle,
   ApplicationDesign, ApplicationModule, ApplicationOrganization, CapabilityGroup, CascadeDocument, Decision, DependencyRule, DesignScope,
   EngineeringPattern, PatternSelection, QualityAttribute, QualityRequirement, QualityTarget,
 } from '@cascade/model'
@@ -205,6 +205,49 @@ export function setPattern(scope: DesignScope, pattern: EngineeringPattern, inpu
         verification: input.verification,
       }
       return withDesign(doc, { patterns: index < 0 ? [...patterns, next] : patterns.map((p, i) => (i === index ? next : p)) })
+    },
+  }
+}
+
+/** What the user does with the architecture style, and the provenance each choice records. */
+export type StyleChoice
+  = | { action: 'choose', style: ArchitectureStyle }
+    | { action: 'confirm' }
+    | { action: 'clear' }
+    | { action: 'delegate' }
+
+/**
+ * Sets the style together with its provenance, so the two never disagree. Choosing a style or
+ * confirming the current one records the user's decision; clearing leaves it unresolved; and
+ * delegating leaves it to the coding agent, which also means no value.
+ */
+export function setStyle(choice: StyleChoice): Command {
+  const labels = { choose: 'Choose architecture style', confirm: 'Confirm architecture style', clear: 'Clear architecture style', delegate: 'Leave architecture style to the coding agent' }
+  return {
+    label: labels[choice.action],
+    apply(doc) {
+      let style: ArchitectureStyle | null
+      let decision: Decision
+      switch (choice.action) {
+        case 'choose':
+          style = choice.style
+          decision = { status: 'confirmed', source: 'user' }
+          break
+        case 'confirm':
+          if (doc.style === null) throw new CommandError('There is no architecture style to confirm.')
+          style = doc.style
+          decision = { status: 'confirmed', source: 'user' }
+          break
+        case 'clear':
+          style = null
+          decision = { status: 'unresolved' }
+          break
+        case 'delegate':
+          style = null
+          decision = { status: 'delegated' }
+          break
+      }
+      return { ...doc, style, design: { ...doc.design, system: { ...doc.design.system, styleDecision: decision } } }
     },
   }
 }

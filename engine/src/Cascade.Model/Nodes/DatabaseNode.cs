@@ -3,9 +3,9 @@ namespace Cascade.Model;
 /// <summary>Relational database.</summary>
 public sealed record DatabaseNode : Node
 {
-    /// <summary>Generated and simulated settings.</summary>
+    /// <summary>Settings.</summary>
     public required DatabaseSpec Spec { get; init; }
 
-    /// <summary>Simulation-only parameters.</summary>
-    public required DatabaseSim Sim { get; init; }
+    /// <summary>Parameters of the former simulation, kept from older documents.</summary>
+    public DatabaseSim? Sim { get; init; }
 }

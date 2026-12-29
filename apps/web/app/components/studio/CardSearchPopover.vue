@@ -14,11 +14,13 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 const root = useTemplateRef<HTMLElement>('root')
 
-const WIDTH = 304
+const WIDTH = 368
+/** The tallest it gets, so that all of it stays on the canvas. */
+const HEIGHT = 480
 const MARGIN = 8
 const style = computed(() => {
   const x = Math.min(Math.max(MARGIN, props.at.x), Math.max(MARGIN, props.pane.width - WIDTH - MARGIN))
-  const y = Math.min(Math.max(MARGIN, props.at.y), Math.max(MARGIN, props.pane.height - 400 - MARGIN))
+  const y = Math.min(Math.max(MARGIN, props.at.y), Math.max(MARGIN, props.pane.height - HEIGHT - MARGIN))
   return { width: `${Math.min(WIDTH, props.pane.width - 2 * MARGIN)}px`, transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)` }
 })
 

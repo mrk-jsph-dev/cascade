@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Simulation parameters of a cache.</summary>
+/// <summary>Former simulation parameters, kept from older documents, of a cache.</summary>
 public sealed record CacheSim
 {
     /// <summary>Latency of cache operations.</summary>

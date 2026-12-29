@@ -1,16 +1,20 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { expect, type Locator, type Page } from './test'
 
-/** The Design editor's build rail: Add component, Connect, Select, Pan and the Sketch tools. */
+const require = createRequire(import.meta.url)
+
+/** The Design editor's toolbar: Select, Pan, the drawing tools, Keep and Add. */
 export const tools = (page: Page): Locator => page.getByRole('toolbar', { name: 'Canvas tools' })
 
 /**
- * Opens the Design editor's sidebar at `tab` (Details, Review or Quality). The tab names can carry
- * a count, such as "Review (3)", so they match by prefix.
+ * Opens the Design editor's sidebar at `tab`. The Review tab can carry a count, such as
+ * "Review (3)", so the names match by prefix.
  */
-export async function openSidebar(page: Page, tab: 'Details' | 'Review' | 'Quality'): Promise<Locator> {
-  const toggle = page.getByRole('button', { name: 'Sidebar', exact: true })
-  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click()
-  const tabButton = page.getByRole('tab', { name: new RegExp(`^${tab}`) })
+export async function openSidebar(page: Page, tab: 'Details' | 'Review'): Promise<Locator> {
+  // On a narrow screen the open sidebar is a drawer, which leaves nothing else to press.
+  if (!(await page.locator('#design-details').isVisible())) await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+  const tabButton = page.getByRole('tablist', { name: 'Sidebar' }).getByRole('tab', { name: new RegExp(`^${tab}`) })
   if (await tabButton.getAttribute('aria-selected') !== 'true') await tabButton.click()
   return page.locator('#design-details')
 }
@@ -27,6 +31,23 @@ export async function viewOption(page: Page, name: string | RegExp): Promise<voi
 /** Fits the Design canvas to its components. */
 export async function fitCanvas(page: Page): Promise<void> {
   await viewOption(page, 'Fit canvas')
+  await viewSettled(page)
+}
+
+/** Waits until a design that was just opened has been fitted into view, which takes a moment on a busy machine. */
+export async function viewFitted(page: Page): Promise<void> {
+  await expect.poll(() => page.locator('.vue-flow__viewport').evaluate(view => new DOMMatrix((view as HTMLElement).style.transform).a)).not.toBe(1)
+  await viewSettled(page)
+}
+
+/** Waits until the view stops gliding, after a fit or after something was brought into view. */
+export async function viewSettled(page: Page): Promise<void> {
+  const view = page.locator('.vue-flow__viewport')
+  await expect.poll(async () => {
+    const before = await view.getAttribute('style')
+    await page.waitForTimeout(60)
+    return before === await view.getAttribute('style')
+  }).toBe(true)
 }
 
 /**
@@ -49,6 +70,22 @@ export async function importDocument(page: Page, doc: { name: string }): Promise
   await expect(page.getByRole('heading', { level: 1, name: doc.name })).toBeVisible()
 }
 
+/** Example designs the gallery does not offer, by name. */
+const EXAMPLES: Record<string, string> = { 'Digital Wallet': 'wallet', 'Flash Sale': 'flash-sale', 'Notification Hub': 'notifications' }
+
+/** Opens a whole design in a project of its own: a copy from the gallery, or an example from its file. */
+export async function openDesign(page: Page, name: string): Promise<void> {
+  const file = EXAMPLES[name]
+  if (file) {
+    await importDocument(page, JSON.parse(readFileSync(require.resolve(`@cascade/model/examples/${file}.cascade.json`), 'utf8')) as { name: string })
+    return
+  }
+  await page.goto('/templates')
+  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page).toHaveURL(/\/app\/p\/[^/]+\/design$/)
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+}
+
 /** Shows the Design page's Canvas or Outline, through the View options menu. */
 export async function showView(page: Page, view: 'Canvas' | 'Outline'): Promise<void> {
   const button = page.getByRole('button', { name: 'View options', exact: true })
@@ -65,19 +102,74 @@ export async function fromMore(page: Page, name: string): Promise<void> {
   await page.getByRole('menuitem', { name, exact: true }).first().click()
 }
 
+/** The menu with the pages, which a project with more than one has beside its name. */
+export const pageMenu = (page: Page): Locator => page.getByTestId('page-menu')
+
+/** Shows a page of the project by its name. */
+export async function openPage(page: Page, name: string): Promise<void> {
+  await pageMenu(page).click()
+  await page.getByRole('menuitemradio', { name, exact: true }).click()
+  await expect(pageMenu(page)).toHaveAccessibleName(`Page: ${name}. Change page`)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+}
+
+/** Runs an entry of the page menu, such as Rename page… or Move up. */
+export async function pageAction(page: Page, name: string): Promise<void> {
+  await pageMenu(page).click()
+  await page.getByRole('menuitem', { name, exact: true }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+}
+
 /** Leaves the Design page for the local projects list through the project menu. */
 export async function backToProjects(page: Page): Promise<void> {
   await page.getByTestId('project-menu').click()
   await page.getByRole('menuitem', { name: 'Local projects' }).click()
 }
 
-/** The build rail's Add component button, which opens the component picker popover. */
-export const choosePicker = (page: Page): Locator => tools(page).getByRole('button', { name: 'Add component', exact: true })
+/** The toolbar's Add button, which opens the list of components, cloud services and pipeline stages. */
+export const addButton = (page: Page): Locator => tools(page).getByRole('button', { name: 'Add a component, service or stage', exact: true })
 
-/** Opens the full component library: the picker, then its "All components" link. */
-export async function openLibrary(page: Page): Promise<void> {
-  await choosePicker(page).click()
-  await page.getByRole('button', { name: 'All components, with descriptions' }).click()
+/**
+ * Puts a part on the canvas from the Add list: `text` finds it and `name` is its entry, the first one
+ * unless given. It goes to the centre of the view, or to the point of the window that is given.
+ */
+export async function place(page: Page, text: string, { name, at }: { name?: string | RegExp, at?: { x: number, y: number } } = {}): Promise<void> {
+  await addButton(page).click()
+  await page.getByRole('combobox', { name: 'Search everything you can add' }).fill(text)
+  await page.getByRole('option', name === undefined ? {} : { name }).first().click()
+  await expect(page.getByTestId('canvas-hint')).toContainText(/^\s*(Click|Tap) where the/)
+  // The list gives the focus back to its button when it has faded out, so later focus changes wait for that.
+  await expect(page.getByTestId('add-list')).toHaveCount(0)
+  if (at) await page.mouse.click(at.x, at.y)
+  else await page.keyboard.press('Enter')
+  await expect(page.getByTestId('canvas-hint').filter({ hasText: /where the .* goes/ })).toHaveCount(0)
+}
+
+/** Opens a new canvas with the given parts, placed one after another around its centre and fitted into view. */
+export async function startDesign(page: Page, parts: readonly string[], width = 1440): Promise<void> {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/app/sketch')
+  await expect(page.getByTestId('canvas-empty')).toBeVisible()
+  for (const part of parts) await place(page, part)
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(parts.length)
+  await fitCanvas(page)
+}
+
+/** Chooses a drawing tool on the toolbar by its label, such as Box or Arrow. */
+export async function chooseTool(page: Page, name: string): Promise<void> {
+  const button = tools(page).getByRole('button', { name, exact: true })
+  if (await button.count()) return button.click()
+  // The tools used less have no button of their own.
+  await tools(page).getByRole('button', { name: /^(More tools|Draw)/ }).click()
+  await page.getByRole('menuitem', { name: new RegExp(`^${name}`) }).click()
+}
+
+/** Drags on the canvas between two points of the window, in a few steps, as a hand would. */
+export async function drag(page: Page, from: { x: number, y: number }, to: { x: number, y: number }): Promise<void> {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
 }
 
 /**
@@ -89,22 +181,7 @@ export async function settled(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle')
 }
 
-/** Opens the cloud design from the project menu: its page, or a new one. */
-export async function openCloud(page: Page): Promise<void> {
-  await page.getByTestId('project-menu').click()
-  await page.getByTestId('menu-cloud').click()
-  await expect(page.getByTestId('cloud-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
-}
-
-/** Opens the pipeline from the project menu: its page, or a new one with the design's stages. */
-export async function openPipeline(page: Page): Promise<void> {
-  await page.getByTestId('project-menu').click()
-  await page.getByTestId('menu-pipeline').click()
-  await expect(page.getByTestId('pipeline-empty').or(page.locator('.vue-flow__node-arch')).first()).toBeVisible()
-  await expect(page.locator('.vue-flow[aria-label="Pipeline canvas"], [aria-label="Pipeline canvas"]').first()).toBeVisible()
-}
-
-/** A card on the canvas: a component's, or on a cloud page a service's, on a pipeline page a stage's. */
+/** A card on the canvas: a component, a cloud service or a pipeline stage. */
 export const card = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch').filter({ has: page.getByText(name, { exact: true }) }).first()
 
 /**
@@ -152,9 +229,18 @@ export async function expectFocusKeepsCanvasInPlace(page: Page, from: Locator, t
   })).toEqual({ scroll: [0, 0], visible: true })
 }
 
-/** Chooses the main cloud in the cloud page's Details, with nothing selected. */
-export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
+/** Opens the project's Cloud, Pipeline or Environments section in Details, which show the project while nothing is selected. */
+export async function openProjectSection(page: Page, title: string): Promise<Locator> {
+  if (await page.locator('.vue-flow__node.selected, .vue-flow__edge.selected').count()) await deselect(page)
   const details = await openSidebar(page, 'Details')
+  await details.getByRole('tab', { name: 'More details' }).click()
+  await unfold(page, title)
+  return details
+}
+
+/** Chooses the main cloud in the project's details, with nothing selected. */
+export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
+  const details = await openProjectSection(page, 'Cloud')
   const select = details.getByRole('combobox', { name: 'Main cloud' })
   await select.click()
   await page.getByRole('option', { name: cloud, exact: true }).click()
@@ -162,17 +248,47 @@ export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
   return details
 }
 
-/** In the open plan dialog, plans every design of the project; a project with one design has no such choice. */
-export async function planWholeProject(page: Page): Promise<void> {
-  const dialog = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
-  await expect(dialog.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
-  const whole = dialog.getByRole('radio', { name: 'Whole project' })
-  if (await whole.count() > 0) await whole.check()
-  await expect(dialog.getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+/** Puts the project's services, or its pipeline stages, that the page does not show on it. */
+export async function showParts(page: Page, kind: 'service' | 'stage'): Promise<void> {
+  const details = await openProjectSection(page, kind === 'service' ? 'Cloud' : 'Pipeline')
+  await details.getByTestId(`hidden-${kind}s`).getByRole('button').click()
+  await expect(details.getByTestId(`hidden-${kind}s`)).toHaveCount(0)
+}
+
+/** The card of a cloud service; it can have the name of the component it runs. */
+export const serviceCard = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch[data-id^="service:"]').filter({ has: page.getByText(name, { exact: true }) }).first()
+
+/** The card of a pipeline stage. */
+export const stageCard = (page: Page, name: string): Locator => page.locator('.vue-flow__node-arch[data-id^="stage:"]').filter({ has: page.getByText(name, { exact: true }) }).first()
+
+/** Waits until the open plan dialog has worked out the plan. */
+export async function planReady(page: Page): Promise<void> {
+  await expect(page.getByRole('dialog', { name: 'Generate plan' }).getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
+}
+
+/** Selects nothing. Escape closes an open sidebar first, and then ends the selection. */
+export async function deselect(page: Page): Promise<void> {
+  const sidebar = page.locator('#design-details')
+  if (await sidebar.isVisible()) {
+    // A menu that is still closing takes the first press.
+    await expect(async () => {
+      await page.keyboard.press('Escape')
+      await expect(sidebar).toBeHidden({ timeout: 1000 })
+    }).toPass()
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.vue-flow__node.selected')).toHaveCount(0)
 }
 
 /** Opens a section of the sidebar that starts folded; one that is open stays open. */
 export async function unfold(page: Page, title: string): Promise<void> {
   const section = page.locator('#design-details details').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
   if (await section.getAttribute('open') === null) await section.locator('summary').click()
+}
+
+/** Lists every technology choice of the component in the open panel, not only the first and those made. */
+export async function everyTechnology(panel: Locator): Promise<void> {
+  await expect(panel.locator('[data-capability]').first()).toBeVisible()
+  const more = panel.getByTestId('more-technologies')
+  if (await more.isVisible()) await more.click()
 }

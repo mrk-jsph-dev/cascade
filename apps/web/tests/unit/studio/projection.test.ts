@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ValidationIssue } from '~/engine/protocol'
-import { currentIssues, projectEdges, projectNodes } from '~/studio/projection'
+import { currentIssues, projectEdges, projectBackdrop } from '~/studio/projection'
 import { example } from './helpers'
 
 const edgeError = (edgeId: string): ValidationIssue => ({
@@ -24,7 +24,7 @@ function project(issues: readonly ValidationIssue[], validated: boolean) {
   })
 }
 
-describe('projectNodes', () => {
+describe('projectBackdrop', () => {
   it('offers a group\'s page link only where following it changes the page', () => {
     const doc = example('wallet')
     const [first] = doc.pages
@@ -35,7 +35,7 @@ describe('projectNodes', () => {
       groups: [{ id: 'g', name: 'Core', linkPageId: 'second' }],
     }
     const link = (pageId?: string) => {
-      const nodes = projectNodes({ doc: linked, pageId, issues: [], validated: false, editable: true, previousNodes: new Map(), previousEdges: new Map() })
+      const nodes = projectBackdrop({ doc: linked, pageId, issues: [], validated: false, editable: true, previousNodes: new Map(), previousEdges: new Map() })
       const group = nodes.find(n => n.type === 'archGroup')
       expect(group).toBeDefined()
       return (group!.data as { linkPageName?: string }).linkPageName
@@ -50,7 +50,7 @@ describe('projectEdges', () => {
   it('labels every connection with its protocol, also in the compact canvas', () => {
     const edges = project([], true)
     // The wallet's mobile app relates to the gateway and the identity provider by "uses".
-    expect(edges.map(edge => edge.data?.label)).toEqual(['HTTP', 'HTTP', 'HTTP', 'SQL', 'Publish', 'Consume', 'SQL', 'Uses', 'Uses'])
+    expect(edges.map(edge => edge.data?.label)).toEqual(['HTTP', 'HTTP', 'SQL', 'Publish', 'Consume', 'SQL', 'Uses', 'Uses'])
     expect(edges.every(edge => !('labelOnDemand' in (edge.data ?? {})))).toBe(true)
   })
 

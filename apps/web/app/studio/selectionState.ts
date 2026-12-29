@@ -1,44 +1,41 @@
 // Keeps a selection to what its page still shows, and names the arrows between pipeline stages.
 import type { CascadeDocument, Page } from '@cascade/model'
 import type { StudioSelection } from '~/composables/useStudio'
+import { WHOLE_PAGE } from './cardIds'
+import { runId } from './cards'
+import { waitId } from './waitIds'
 
-/** An arrow between stages has no record of its own, so its two stages name it. Ids never contain ">". */
-export const waitId = (from: string, to: string) => `${from}>${to}`
+export { waitId }
 
 /**
  * `selection` without what was deleted or is no longer on `page` (after an undo, for example), or
  * the same object when all of it is still there.
  */
 export function prunedSelection(doc: CascadeDocument, page: Page | undefined, selection: StudioSelection): StudioSelection {
-  const { nodeIds, edgeIds, groupId, serviceIds = [], connectionIds = [], stageIds = [], waitIds = [], annotationIds = [] } = selection
-  const { connections, pipeline } = doc.design.delivery
-  const keep = (ids: readonly string[], shown: Iterable<string>) => {
-    if (ids.length === 0) return ids
-    const known = new Set(shown)
-    return ids.filter(id => known.has(id))
+  const { groupId } = selection
+  const { services, connections, pipeline } = doc.design.delivery
+  // Each list is read only when something of its kind is selected.
+  const shown: Record<Exclude<keyof StudioSelection, 'groupId'>, () => readonly string[]> = {
+    nodeIds: () => page?.layout.nodes.map(p => p.nodeId).filter(id => doc.nodes.some(n => n.id === id)) ?? [],
+    edgeIds: () => doc.edges.map(e => e.id),
+    serviceIds: () => page?.layout.services?.map(p => p.serviceId) ?? [],
+    connectionIds: () => connections.map(c => c.id),
+    runIds: () => services.flatMap(s => s.nodeIds.map(id => runId(s.id, id))),
+    stageIds: () => page?.layout.stages?.map(p => p.stageId) ?? [],
+    waitIds: () => pipeline.stages.flatMap(s => s.dependsOn.map(from => waitId(from, s.id))),
+    annotationIds: () => page?.annotations.map(a => a.id) ?? [],
   }
-  const existing = new Set(doc.nodes.map(n => n.id))
-  const kept = {
-    nodeIds: keep(nodeIds, page?.layout.nodes.map(p => p.nodeId).filter(id => existing.has(id)) ?? []),
-    edgeIds: keep(edgeIds, doc.edges.map(e => e.id)),
-    serviceIds: keep(serviceIds, page?.layout.services?.map(p => p.serviceId) ?? []),
-    connectionIds: keep(connectionIds, connections.map(c => c.id)),
-    stageIds: keep(stageIds, page?.layout.stages?.map(p => p.stageId) ?? []),
-    waitIds: keep(waitIds, waitIds.length ? pipeline.stages.flatMap(s => s.dependsOn.map(from => waitId(from, s.id))) : []),
-    annotationIds: keep(annotationIds, page?.annotations.map(a => a.id) ?? []),
+  let changed = false
+  const next: Record<string, readonly string[]> = {}
+  for (const key of Object.keys(shown) as Array<keyof typeof shown>) {
+    const ids = selection[key]
+    if (!ids) continue
+    const known = ids.length ? new Set(shown[key]()) : undefined
+    const kept = known ? ids.filter(id => known.has(id)) : ids
+    changed ||= kept.length !== ids.length
+    if (kept.length || key === 'nodeIds' || key === 'edgeIds') next[key] = kept
   }
-  const group = groupId !== undefined && doc.groups.some(g => g.id === groupId) ? groupId : undefined
-  const before = nodeIds.length + edgeIds.length + serviceIds.length + connectionIds.length + stageIds.length + waitIds.length + annotationIds.length
-  const after = Object.values(kept).reduce((count, ids) => count + ids.length, 0)
-  if (before === after && group === groupId) return selection
-  return {
-    nodeIds: kept.nodeIds,
-    edgeIds: kept.edgeIds,
-    groupId: group,
-    ...(kept.serviceIds.length ? { serviceIds: kept.serviceIds } : {}),
-    ...(kept.connectionIds.length ? { connectionIds: kept.connectionIds } : {}),
-    ...(kept.stageIds.length ? { stageIds: kept.stageIds } : {}),
-    ...(kept.waitIds.length ? { waitIds: kept.waitIds } : {}),
-    ...(kept.annotationIds.length ? { annotationIds: kept.annotationIds } : {}),
-  }
+  const group = (groupId === WHOLE_PAGE ? page?.layout.collapsed : doc.groups.some(g => g.id === groupId)) ? groupId : undefined
+  if (!changed && group === groupId) return selection
+  return { nodeIds: [], edgeIds: [], ...next, ...(group ? { groupId: group } : {}) }
 }

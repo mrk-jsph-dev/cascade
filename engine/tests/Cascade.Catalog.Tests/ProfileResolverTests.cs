@@ -65,19 +65,4 @@ public sealed class ProfileResolverTests
             [new ResolvedPin("dapper", "2.1.100", Provenance.Overridden), new ResolvedPin("Npgsql", "10.0.3", Provenance.Inherited)],
             orders.Pins);
     }
-
-    [Fact]
-    public void Applying_a_profile_sets_global_options_and_clears_override_options()
-    {
-        CascadeDocument document = Documents.Load("ecommerce", json =>
-            json.Implementation()["overrides"] = new JsonArray(Documents.Override("n-orders", [Documents.Choice("api", "controllers")], [Documents.Pin("Dapper", "2.1.100")])));
-
-        CascadeDocument applied = ProfileApplication.Apply(document, CatalogSet.Embedded.Dependencies, "controllers-dapper");
-
-        Assert.Equal(7, applied.Implementation.Global.Options.Count);
-        NodeOverride orders = Assert.Single(applied.Implementation.Overrides);
-        Assert.Empty(orders.Options);
-        Assert.Single(orders.PackageVersions);
-        Assert.Throws<KeyNotFoundException>(() => ProfileApplication.Apply(document, CatalogSet.Embedded.Dependencies, "missing"));
-    }
 }

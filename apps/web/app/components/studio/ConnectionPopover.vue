@@ -5,10 +5,10 @@ import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { refineDraft, setDraftIntent } from '~/studio/commands'
 import { checkConnection, EDGE_KIND_LABEL } from '~/studio/connectionRules'
 import { findEdge, findNode } from '~/studio/documentEdits'
 import { statement } from '~/studio/fieldRules'
+import { refineDraft, setDraftIntent } from '~/studio/connectionCommands'
 
 /**
  * Pan and zoom move the anchor with a CSS transform, which layout observers do not report, so the
@@ -16,7 +16,7 @@ import { statement } from '~/studio/fieldRules'
  *
  * What a selected connection means, edited in place: its communication kind, its direction and,
  * for a draft, its purpose. Anchored to the connection's Edit action on wide layouts and shown as
- * a dialog on narrower ones. Detailed protocol and simulation settings stay in the inspector,
+ * a dialog on narrower ones. Detailed protocol settings stay in the inspector,
  * which Configure opens.
  */
 const props = defineProps<{ docked: boolean }>()
@@ -78,7 +78,7 @@ const KIND_DESCRIPTION = {
   persistence: 'Database access (SQL)',
   cache: 'Cache access',
   draft: 'Not chosen yet (draft)',
-  uses: 'Described relationship (not simulated)',
+  uses: 'One needs the other',
 } as const
 
 function refine(): void {
@@ -177,7 +177,7 @@ function configure(): void {
               v-if="refinement && !refinement.ok"
               class="text-xs text-text-muted"
             >
-              {{ refinement.reason }} It stays a draft, outside simulation, and the plan is marked as a draft.
+              {{ refinement.reason }} It stays a draft, and the plan lists it as an open question.
             </p>
           </template>
           <p

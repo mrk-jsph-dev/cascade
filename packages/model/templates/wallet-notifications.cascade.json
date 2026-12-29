@@ -1,0 +1,1531 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 8,
+  "id": "template-wallet-notifications",
+  "name": "Wallet and notifications",
+  "description": "A wallet that moves money and a hub that sends messages, as two designs that work together. Each completed transfer makes the wallet ask the hub to tell the customer.",
+  "style": "event-driven",
+  "createdAt": "2026-12-29T09:00:00.000Z",
+  "updatedAt": "2026-12-29T09:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "gateway",
+      "id": "n-wallet-gateway",
+      "name": "Wallet Gateway",
+      "slug": "wallet-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 300,
+          "burst": 50
+        }
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "service",
+      "id": "n-wallet-wallet",
+      "name": "Wallet Service",
+      "slug": "wallet-service",
+      "spec": {
+        "operations": [
+          {
+            "id": "op-wallet-transfer",
+            "name": "CreateTransfer",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/transfers",
+              "requestContractId": "c-wallet-transfer",
+              "responseContractId": "c-wallet-transfer-result"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-wallet-wallet-fraud",
+                "operationId": "op-wallet-screen"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-wallet-wallet-ledger",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-wallet-wallet-publish",
+                "contractId": "c-wallet-transfer-completed",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-wallet-balance",
+            "name": "GetBalance",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/accounts/{accountId}/balance",
+              "responseContractId": "c-wallet-balance"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-wallet-wallet-ledger",
+                "mode": "read"
+              }
+            ]
+          }
+        ]
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "database",
+      "id": "n-wallet-ledger",
+      "name": "Ledger DB",
+      "slug": "ledger-db",
+      "spec": {
+        "family": "sqlserver"
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "service",
+      "id": "n-wallet-fraud",
+      "name": "Fraud Screening",
+      "slug": "fraud-screening",
+      "spec": {
+        "operations": [
+          {
+            "id": "op-wallet-screen",
+            "name": "ScreenTransfer",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/screenings",
+              "requestContractId": "c-wallet-screen",
+              "responseContractId": "c-wallet-screen-result"
+            },
+            "steps": []
+          }
+        ]
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "broker",
+      "id": "n-wallet-broker",
+      "name": "Transfer Broker",
+      "slug": "transfer-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "per-key",
+        "channels": [
+          {
+            "id": "ch-wallet-transfers",
+            "name": "transfers.completed",
+            "type": "topic",
+            "maxDeliveries": 5,
+            "deadLetter": true
+          }
+        ]
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "worker",
+      "id": "n-wallet-statements",
+      "name": "Statement Worker",
+      "slug": "statement-worker",
+      "spec": {
+        "operations": [
+          {
+            "id": "op-wallet-record",
+            "name": "RecordStatementLine",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-wallet-statements-consume",
+              "contractId": "c-wallet-transfer-completed"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-wallet-statements-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ]
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "database",
+      "id": "n-wallet-statements-db",
+      "name": "Statements DB",
+      "slug": "statements-db",
+      "spec": {
+        "family": "postgresql"
+      },
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "mobileApp",
+      "id": "n-wallet-mobile-app",
+      "name": "Wallet App",
+      "slug": "wallet-app",
+      "spec": {},
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "identityProvider",
+      "id": "n-wallet-identity",
+      "name": "Customer sign-in",
+      "slug": "customer-sign-in",
+      "spec": {},
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "function",
+      "id": "n-wallet-notifier",
+      "name": "Transfer Notifier",
+      "slug": "transfer-notifier",
+      "spec": {},
+      "groupId": "g-wallet"
+    },
+    {
+      "kind": "gateway",
+      "id": "n-hub-gateway",
+      "name": "Notification Gateway",
+      "slug": "notification-gateway",
+      "spec": {
+        "rateLimit": {
+          "permitsPerSecond": 1000,
+          "burst": 200
+        }
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "service",
+      "id": "n-hub-api",
+      "name": "Notification API",
+      "slug": "notification-api",
+      "spec": {
+        "operations": [
+          {
+            "id": "op-hub-notify",
+            "name": "RequestNotification",
+            "trigger": {
+              "type": "http",
+              "method": "POST",
+              "path": "/notifications",
+              "requestContractId": "c-hub-notify",
+              "responseContractId": "c-hub-notify-accepted"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-hub-api-db",
+                "mode": "write"
+              },
+              {
+                "type": "publish",
+                "edgeId": "e-hub-api-publish",
+                "contractId": "c-hub-requested",
+                "delivery": "transactional-outbox"
+              }
+            ]
+          },
+          {
+            "id": "op-hub-status",
+            "name": "GetNotificationStatus",
+            "trigger": {
+              "type": "http",
+              "method": "GET",
+              "path": "/notifications/{notificationId}",
+              "responseContractId": "c-hub-status"
+            },
+            "steps": [
+              {
+                "type": "query",
+                "edgeId": "e-hub-api-db",
+                "mode": "read"
+              }
+            ]
+          }
+        ]
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "database",
+      "id": "n-hub-api-db",
+      "name": "Notifications DB",
+      "slug": "notifications-db",
+      "spec": {
+        "family": "postgresql"
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "broker",
+      "id": "n-hub-broker",
+      "name": "Notification Broker",
+      "slug": "notification-broker",
+      "spec": {
+        "delivery": "at-least-once",
+        "ordering": "none",
+        "channels": [
+          {
+            "id": "ch-hub-requested",
+            "name": "notifications.requested",
+            "type": "queue",
+            "maxDeliveries": 8,
+            "deadLetter": true
+          }
+        ]
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "worker",
+      "id": "n-hub-delivery",
+      "name": "Delivery Worker",
+      "slug": "delivery-worker",
+      "spec": {
+        "operations": [
+          {
+            "id": "op-hub-deliver",
+            "name": "DeliverNotification",
+            "trigger": {
+              "type": "message",
+              "edgeId": "e-hub-delivery-consume",
+              "contractId": "c-hub-requested"
+            },
+            "steps": [
+              {
+                "type": "call",
+                "edgeId": "e-hub-delivery-email"
+              },
+              {
+                "type": "call",
+                "edgeId": "e-hub-delivery-sms"
+              },
+              {
+                "type": "query",
+                "edgeId": "e-hub-delivery-db",
+                "mode": "write"
+              }
+            ]
+          }
+        ]
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "database",
+      "id": "n-hub-delivery-db",
+      "name": "Delivery DB",
+      "slug": "delivery-db",
+      "spec": {
+        "family": "postgresql"
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "external",
+      "id": "n-hub-email",
+      "name": "Email Provider",
+      "slug": "email-provider",
+      "spec": {
+        "baseUrlEnvVar": "EMAIL_PROVIDER_BASE_URL"
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "external",
+      "id": "n-hub-sms",
+      "name": "SMS Provider",
+      "slug": "sms-provider",
+      "spec": {
+        "baseUrlEnvVar": "SMS_PROVIDER_BASE_URL"
+      },
+      "groupId": "g-hub"
+    },
+    {
+      "kind": "identityProvider",
+      "id": "n-hub-identity",
+      "name": "Application sign-in",
+      "slug": "application-sign-in",
+      "spec": {},
+      "groupId": "g-hub"
+    }
+  ],
+  "edges": [
+    {
+      "kind": "http",
+      "id": "e-wallet-gateway-wallet",
+      "source": {
+        "nodeId": "n-wallet-gateway"
+      },
+      "target": {
+        "nodeId": "n-wallet-wallet"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-wallet-wallet-fraud",
+      "source": {
+        "nodeId": "n-wallet-wallet"
+      },
+      "target": {
+        "nodeId": "n-wallet-fraud"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-wallet-wallet-ledger",
+      "source": {
+        "nodeId": "n-wallet-wallet"
+      },
+      "target": {
+        "nodeId": "n-wallet-ledger"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-wallet-wallet-publish",
+      "source": {
+        "nodeId": "n-wallet-wallet"
+      },
+      "target": {
+        "nodeId": "n-wallet-broker",
+        "channelId": "ch-wallet-transfers"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-wallet-statements-consume",
+      "source": {
+        "nodeId": "n-wallet-broker",
+        "channelId": "ch-wallet-transfers"
+      },
+      "target": {
+        "nodeId": "n-wallet-statements"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-wallet-statements-db",
+      "source": {
+        "nodeId": "n-wallet-statements"
+      },
+      "target": {
+        "nodeId": "n-wallet-statements-db"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-wallet-mobile-gateway",
+      "source": {
+        "nodeId": "n-wallet-mobile-app"
+      },
+      "target": {
+        "nodeId": "n-wallet-gateway"
+      },
+      "spec": {
+        "description": "Sends customers’ transfers and balance requests through the gateway."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-wallet-mobile-identity",
+      "source": {
+        "nodeId": "n-wallet-mobile-app"
+      },
+      "target": {
+        "nodeId": "n-wallet-identity"
+      },
+      "spec": {
+        "description": "Signs customers in and gets their access tokens."
+      }
+    },
+    {
+      "kind": "http",
+      "id": "e-hub-gateway-api",
+      "source": {
+        "nodeId": "n-hub-gateway"
+      },
+      "target": {
+        "nodeId": "n-hub-api"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "persistence",
+      "id": "e-hub-api-db",
+      "source": {
+        "nodeId": "n-hub-api"
+      },
+      "target": {
+        "nodeId": "n-hub-api-db"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "publish",
+      "id": "e-hub-api-publish",
+      "source": {
+        "nodeId": "n-hub-api"
+      },
+      "target": {
+        "nodeId": "n-hub-broker",
+        "channelId": "ch-hub-requested"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "consume",
+      "id": "e-hub-delivery-consume",
+      "source": {
+        "nodeId": "n-hub-broker",
+        "channelId": "ch-hub-requested"
+      },
+      "target": {
+        "nodeId": "n-hub-delivery"
+      },
+      "spec": {
+        "idempotency": "inbox"
+      }
+    },
+    {
+      "kind": "persistence",
+      "id": "e-hub-delivery-db",
+      "source": {
+        "nodeId": "n-hub-delivery"
+      },
+      "target": {
+        "nodeId": "n-hub-delivery-db"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-hub-delivery-email",
+      "source": {
+        "nodeId": "n-hub-delivery"
+      },
+      "target": {
+        "nodeId": "n-hub-email"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "http",
+      "id": "e-hub-delivery-sms",
+      "source": {
+        "nodeId": "n-hub-delivery"
+      },
+      "target": {
+        "nodeId": "n-hub-sms"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "e-hub-gateway-identity",
+      "source": {
+        "nodeId": "n-hub-gateway"
+      },
+      "target": {
+        "nodeId": "n-hub-identity"
+      },
+      "spec": {
+        "description": "Validates the tokens of calling applications."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-wallet-notifier",
+      "source": {
+        "nodeId": "n-wallet-broker"
+      },
+      "target": {
+        "nodeId": "n-wallet-notifier"
+      },
+      "spec": {
+        "description": "Starts it for each TransferCompleted event."
+      }
+    },
+    {
+      "kind": "uses",
+      "id": "e-wallet-hub",
+      "source": {
+        "nodeId": "n-wallet-notifier"
+      },
+      "target": {
+        "nodeId": "n-hub-gateway"
+      },
+      "spec": {
+        "description": "Asks for a message about the transfer."
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "g-wallet",
+      "name": "Digital Wallet"
+    },
+    {
+      "id": "g-hub",
+      "name": "Notification Hub"
+    }
+  ],
+  "contracts": [
+    {
+      "id": "c-wallet-transfer",
+      "name": "TransferRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "toAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "currency",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "reference",
+          "type": "string",
+          "list": false,
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "c-wallet-transfer-result",
+      "name": "TransferResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "transferId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-wallet-screen",
+      "name": "ScreeningRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-wallet-screen-result",
+      "name": "ScreeningResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "approved",
+          "type": "bool",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "score",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-wallet-transfer-completed",
+      "name": "TransferCompleted",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "transferId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "fromAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "toAccountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "completedAt",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-wallet-balance",
+      "name": "BalanceResponse",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "accountId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "balance",
+          "type": "decimal",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "asOf",
+          "type": "datetime",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-hub-notify",
+      "name": "NotificationRequest",
+      "kind": "request",
+      "version": 1,
+      "fields": [
+        {
+          "name": "requestKey",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "recipientId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "template",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "variables",
+          "type": "string",
+          "list": true,
+          "required": false
+        }
+      ]
+    },
+    {
+      "id": "c-hub-notify-accepted",
+      "name": "NotificationAccepted",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-hub-requested",
+      "name": "NotificationRequested",
+      "kind": "message",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "recipientId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "template",
+          "type": "string",
+          "list": false,
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "c-hub-status",
+      "name": "NotificationStatus",
+      "kind": "response",
+      "version": 1,
+      "fields": [
+        {
+          "name": "notificationId",
+          "type": "guid",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "list": false,
+          "required": true
+        },
+        {
+          "name": "attempts",
+          "type": "int",
+          "list": false,
+          "required": true
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "overview",
+      "name": "Overview",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "n-wallet-gateway",
+            "x": 330,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-wallet",
+            "x": 660,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-ledger",
+            "x": 660,
+            "y": 150
+          },
+          {
+            "nodeId": "n-wallet-fraud",
+            "x": 330,
+            "y": 150
+          },
+          {
+            "nodeId": "n-wallet-broker",
+            "x": 990,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-statements",
+            "x": 1320,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-statements-db",
+            "x": 1650,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-mobile-app",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "nodeId": "n-wallet-identity",
+            "x": 0,
+            "y": 150
+          },
+          {
+            "nodeId": "n-wallet-notifier",
+            "x": 1320,
+            "y": 150
+          },
+          {
+            "nodeId": "n-hub-gateway",
+            "x": 1320,
+            "y": 370
+          },
+          {
+            "nodeId": "n-hub-api",
+            "x": 990,
+            "y": 370
+          },
+          {
+            "nodeId": "n-hub-api-db",
+            "x": 990,
+            "y": 520
+          },
+          {
+            "nodeId": "n-hub-broker",
+            "x": 660,
+            "y": 370
+          },
+          {
+            "nodeId": "n-hub-delivery",
+            "x": 330,
+            "y": 370
+          },
+          {
+            "nodeId": "n-hub-delivery-db",
+            "x": 330,
+            "y": 520
+          },
+          {
+            "nodeId": "n-hub-email",
+            "x": 0,
+            "y": 370
+          },
+          {
+            "nodeId": "n-hub-sms",
+            "x": 0,
+            "y": 520
+          },
+          {
+            "nodeId": "n-hub-identity",
+            "x": 1650,
+            "y": 370
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g-wallet",
+            "x": -40,
+            "y": -60,
+            "width": 1970,
+            "height": 322,
+            "collapsed": true
+          },
+          {
+            "groupId": "g-hub",
+            "x": -40,
+            "y": 310,
+            "width": 1970,
+            "height": 322,
+            "collapsed": true
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": []
+    }
+  ],
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": true,
+        "openTelemetry": true,
+        "ci": true,
+        "devContainer": false,
+        "docs": true,
+        "sampleSeed": true
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "proposed",
+        "source": "default"
+      },
+      "summary": "A wallet that moves money and a hub that sends messages, as two designs that work together. Each completed transfer makes the wallet ask the hub to tell the customer."
+    },
+    "components": [
+      {
+        "nodeId": "n-wallet-gateway",
+        "responsibilities": [
+          "Routes customer requests to Wallet Service.",
+          "Limits accepted requests per second."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-wallet",
+        "responsibilities": [
+          "Creates transfers after a fraud-screening decision and returns balances.",
+          "Writes the ledger entry and its outgoing event in one transaction."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-ledger",
+        "responsibilities": [
+          "Stores ledger entries and the outbox of events waiting to be published."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-fraud",
+        "responsibilities": [
+          "Screens each transfer and returns an allow or deny decision."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-broker",
+        "responsibilities": [
+          "Delivers TransferCompleted events to Statement Worker and Transfer Notifier and dead-letters repeated failures."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-statements",
+        "responsibilities": [
+          "Records a statement line for each completed transfer."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-statements-db",
+        "responsibilities": [
+          "Stores statement lines and the inbox of processed events."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-mobile-app",
+        "responsibilities": [
+          "Lets customers sign in, send money and view balances and statements."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-identity",
+        "responsibilities": [
+          "Signs customers in and issues the tokens the mobile app presents."
+        ]
+      },
+      {
+        "nodeId": "n-wallet-notifier",
+        "responsibilities": [
+          "Asks the Notification Hub to tell the customer about each completed transfer.",
+          "Sends the transfer id as the request key, so a repeated event asks for the same message."
+        ]
+      },
+      {
+        "nodeId": "n-hub-gateway",
+        "responsibilities": [
+          "Checks the calling application's token with Application sign-in and routes requests to Notification API.",
+          "Limits accepted requests per second."
+        ]
+      },
+      {
+        "nodeId": "n-hub-api",
+        "responsibilities": [
+          "Validates and records notification requests and reports their status.",
+          "Publishes each accepted request through a transactional outbox.",
+          "Answers a repeated request key with the first result, without a second message."
+        ]
+      },
+      {
+        "nodeId": "n-hub-api-db",
+        "responsibilities": [
+          "Stores notification requests, their status and the outbox."
+        ]
+      },
+      {
+        "nodeId": "n-hub-broker",
+        "responsibilities": [
+          "Queues requested notifications for delivery and dead-letters repeated failures."
+        ]
+      },
+      {
+        "nodeId": "n-hub-delivery",
+        "responsibilities": [
+          "Sends each notification through the email or SMS provider and records the result."
+        ]
+      },
+      {
+        "nodeId": "n-hub-delivery-db",
+        "responsibilities": [
+          "Stores delivery attempts and the inbox of processed messages."
+        ]
+      },
+      {
+        "nodeId": "n-hub-email",
+        "responsibilities": [
+          "Third-party email delivery API."
+        ]
+      },
+      {
+        "nodeId": "n-hub-sms",
+        "responsibilities": [
+          "Third-party SMS delivery API."
+        ]
+      },
+      {
+        "nodeId": "n-hub-identity",
+        "responsibilities": [
+          "Issues and validates the access tokens that calling applications present."
+        ]
+      }
+    ],
+    "applications": [],
+    "technologies": [],
+    "patterns": [
+      {
+        "id": "p-wallet-wallet-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "purpose": "A ledger entry must never be committed without its TransferCompleted event.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the ledger write and the publish neither loses nor duplicates the event in a test."
+        ]
+      },
+      {
+        "id": "p-wallet-statements-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-statements"
+        },
+        "purpose": "A redelivered event must not add a statement line twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same event twice adds one statement line."
+        ]
+      },
+      {
+        "id": "p-wallet-wallet-timeout",
+        "pattern": "timeout",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "purpose": "A slow fraud check must not hold transfers open indefinitely.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A screening call slower than the timeout fails the attempt."
+        ]
+      },
+      {
+        "id": "p-wallet-wallet-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "purpose": "Stop calling Fraud Screening while it is down.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "While Fraud Screening is down, the breaker opens and transfers fail fast."
+        ]
+      },
+      {
+        "id": "p-wallet-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-broker"
+        },
+        "purpose": "An event that keeps failing must not block statement processing.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails five deliveries appears in the dead-letter queue."
+        ]
+      },
+      {
+        "id": "p-wallet-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-gateway"
+        },
+        "purpose": "Protect the wallet from more requests than it can handle.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      },
+      {
+        "id": "p-hub-api-outbox",
+        "pattern": "transactional-outbox",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-api"
+        },
+        "purpose": "An accepted request must never be stored without being queued for delivery.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A crash between the write and the publish neither loses nor duplicates the message in a test."
+        ]
+      },
+      {
+        "id": "p-hub-delivery-inbox",
+        "pattern": "idempotent-consumer",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-delivery"
+        },
+        "purpose": "A redelivered message must not send the same notification twice.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Delivering the same message twice sends one notification."
+        ]
+      },
+      {
+        "id": "p-hub-delivery-retry",
+        "pattern": "retry",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-delivery"
+        },
+        "purpose": "Recover from brief provider errors without losing the notification.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A transient provider error is retried with exponential backoff."
+        ]
+      },
+      {
+        "id": "p-hub-delivery-breaker",
+        "pattern": "circuit-breaker",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-delivery"
+        },
+        "purpose": "Stop calling a provider while it is failing.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "While the SMS provider fails, the breaker opens for that provider."
+        ]
+      },
+      {
+        "id": "p-hub-broker-dlq",
+        "pattern": "dead-letter-queue",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-broker"
+        },
+        "purpose": "A notification that keeps failing ends in the dead-letter queue instead of retrying forever.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "A message that fails eight deliveries appears in the dead-letter queue."
+        ]
+      },
+      {
+        "id": "p-hub-gateway-limit",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-gateway"
+        },
+        "purpose": "Protect the API from more requests than it can handle.",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Requests above the configured rate are refused at the gateway."
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "q-wallet-ledger-integrity",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "requirement": "Every committed transfer appears exactly once in the ledger and once in the customer's statement.",
+        "mechanisms": [
+          "Transactional outbox in Wallet Service",
+          "Idempotent consumer (inbox) in Statement Worker"
+        ],
+        "implementation": [
+          "Write the ledger entry and the outgoing event in one database transaction."
+        ],
+        "verification": [
+          "Replay duplicate deliveries in a test and reconcile ledger entries with statement lines."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-wallet-no-unscreened",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "requirement": "No transfer completes without a fraud-screening decision.",
+        "mechanisms": [
+          "Synchronous fraud screening before the ledger write",
+          "Fail closed when screening times out or the breaker is open"
+        ],
+        "implementation": [
+          "Treat a screening timeout or error as a denied transfer."
+        ],
+        "verification": [
+          "Stop Fraud Screening in a test and check that no transfer completes while it is down."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-hub-accept-fast",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-api"
+        },
+        "requirement": "Notification requests are accepted while the email or SMS provider is failing.",
+        "mechanisms": [
+          "Delivery runs asynchronously through the broker",
+          "Retries, circuit breaker and dead-letter queue in delivery"
+        ],
+        "implementation": [
+          "Respond to the caller once the request is stored and queued, not after delivery."
+        ],
+        "verification": [
+          "Make the SMS provider fail in a test and check that requests are still accepted."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-hub-caller-auth",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-gateway"
+        },
+        "requirement": "Only authenticated applications can request notifications.",
+        "mechanisms": [
+          "Token validation at the gateway against the identity provider"
+        ],
+        "implementation": [
+          "Reject requests without a valid token before they reach Notification API."
+        ],
+        "verification": [
+          "Call the API without a token and with an expired token and check that both are refused."
+        ],
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        }
+      },
+      {
+        "id": "q-hub-down",
+        "attribute": "reliability",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-wallet"
+        },
+        "requirement": "Transfers complete while the Notification Hub is unavailable.",
+        "mechanisms": [
+          "Transfer Notifier runs from the event, after the transfer is written"
+        ],
+        "implementation": [
+          "Do not call the Notification Hub from the transfer request."
+        ],
+        "verification": [
+          "Stop the Notification Hub in a test and check that a transfer completes."
+        ],
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        }
+      },
+      {
+        "id": "q-one-message",
+        "attribute": "data-integrity",
+        "scope": {
+          "level": "component",
+          "targetId": "n-hub-api"
+        },
+        "requirement": "A transfer event that arrives twice leads to one message.",
+        "mechanisms": [
+          "Request key on each notification request"
+        ],
+        "implementation": [
+          "Store the request key with the request and return the first result when it comes again."
+        ],
+        "verification": [
+          "Send the same request twice and check that one message is sent."
+        ],
+        "decision": {
+          "status": "proposed",
+          "source": "default"
+        }
+      },
+      {
+        "id": "q-who-is-told",
+        "attribute": "security",
+        "scope": {
+          "level": "component",
+          "targetId": "n-wallet-notifier"
+        },
+        "requirement": "Which person belongs to an account, and which channel they chose",
+        "mechanisms": [],
+        "implementation": [],
+        "verification": [],
+        "decision": {
+          "status": "unresolved"
+        }
+      }
+    ],
+    "decisions": [
+      {
+        "id": "d-joined",
+        "title": "Join the two designs through an event",
+        "statement": "Transfer Notifier listens for completed transfers and asks the Notification Hub for a message. Wallet Service does not call the hub.",
+        "rationale": "The wallet can finish a transfer without waiting for a message, and each design can change on its own. The cost is one more part, and a message that arrives a little after the transfer.",
+        "status": "proposed",
+        "relatedIds": [
+          "n-wallet-notifier",
+          "e-wallet-hub"
+        ]
+      }
+    ],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "unresolved"
+      },
+      "environments": [],
+      "services": [],
+      "connections": [],
+      "pipeline": {
+        "platformDecision": {
+          "status": "unresolved"
+        },
+        "stages": []
+      }
+    }
+  }
+}

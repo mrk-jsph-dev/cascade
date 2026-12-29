@@ -98,10 +98,7 @@ describe('design integrity', () => {
     ])
   })
 
-  it('keeps draft connections out of simulation faults and operation steps', () => {
-    expect(issuesAfter((doc) => {
-      doc.simulation.scenarios[0]!.faults.push({ type: 'partition', id: 'f-draft', edgeId: 'e-draft', startMs: 0, durationMs: 1000 })
-    })).toContainEqual(expect.stringMatching(/faults\/\d+: Edge "e-draft" is a draft connection, which is not simulated\./))
+  it('keeps draft connections out of operation steps', () => {
     const doc = design()
     const service = doc.nodes.find(node => node.id === 'n-svc')!
     if (service.kind !== 'service') throw new Error('fixture changed')
@@ -154,14 +151,14 @@ describe('delivery integrity', () => {
     const cloud = doc.design.delivery
     cloud.services.push({ id: 's-dns', name: 'DNS', customService: 'Our DNS provider', decision: { status: 'confirmed', source: 'user' }, nodeIds: [], notes: 'Kept as it is.', environments: [{ environmentId: 'env-prod', used: true, size: 'Two zones' }] })
     cloud.connections.push({ id: 'c-1', from: 's-dns', to: cloud.services[0]!.id, label: 'names' })
-    doc.pages.push({ id: 'cloud', name: 'Cloud', kind: 'cloud', layout: { nodes: [], services: [{ serviceId: 's-dns', x: 0, y: 0 }], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [
+    doc.pages.push({ id: 'cloud', name: 'Cloud', layout: { nodes: [], services: [{ serviceId: 's-dns', x: 0, y: 0 }], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [
       { id: 'a1', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }], text: '', start: { kind: 'service', id: 's-dns' } },
     ] })
     expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
     expect(checkIntegrity(doc)).toEqual([])
   })
 
-  it('reports services, connections and cloud pages that do not fit together', () => {
+  it('reports services, connections and their places that do not fit together', () => {
     expect(after((doc) => {
       const cloud = doc.design.delivery
       cloud.services.push({ id: 's-x', mappingId: 'azure-service-bus', customService: 'Mine', decision: { status: 'confirmed', source: 'user' }, nodeIds: [], groupId: 'g-missing', environments: [
@@ -172,11 +169,11 @@ describe('delivery integrity', () => {
       cloud.connections.push({ id: 'c-1', from: 's-x', to: 's-x' }, { id: 'c-1', from: 's-gone', to: 's-x' })
       const layout = { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }
       doc.pages.push(
-        { id: 'p-1', name: 'One', kind: 'cloud', layout: { ...layout, nodes: [{ nodeId: 'n-delivery', x: 0, y: 0 }], services: [{ serviceId: 's-x', x: 0, y: 0 }, { serviceId: 's-x', x: 1, y: 1 }, { serviceId: 's-gone', x: 0, y: 0 }] }, annotations: [
+        { id: 'p-1', name: 'One', layout: { ...layout, nodes: [{ nodeId: 'n-delivery', x: 0, y: 0 }], services: [{ serviceId: 's-x', x: 0, y: 0 }, { serviceId: 's-x', x: 1, y: 1 }, { serviceId: 's-gone', x: 0, y: 0 }] }, annotations: [
           { id: 'a1', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 10, y: 10 }], text: '', start: { kind: 'service', id: 's-other' } },
         ] },
-        { id: 'p-2', name: 'Two', kind: 'cloud', layout, annotations: [] },
-        { id: 'p-3', name: 'Three', kind: 'architecture', layout: { ...layout, services: [] }, annotations: [] },
+        { id: 'p-2', name: 'Two', layout, annotations: [] },
+        { id: 'p-3', name: 'Three', layout: { ...layout, services: [] }, annotations: [] },
       )
     }).map(issue => issue.replace(/delivery\/services\/\d+\//, 'delivery/services/N/').replace(/^\/pages\/\d+/, '/pages/N')).sort((a, b) => Number(a.startsWith('/pages')) - Number(b.startsWith('/pages')))).toEqual([
       '/design/delivery/services/N/customService: A service is either from the catalog or your own, not both.',
@@ -187,12 +184,9 @@ describe('delivery integrity', () => {
       '/design/delivery/connections/1/id: Duplicate cloud connection id "c-1".',
       '/design/delivery/connections/0/to: A service cannot connect to itself.',
       '/design/delivery/connections/1/from: Cloud service "s-gone" does not exist.',
-      '/pages/N/layout/nodes: A cloud page holds cloud services, not components.',
       '/pages/N/layout/services/1/serviceId: Cloud service "s-x" is positioned twice.',
       '/pages/N/layout/services/2/serviceId: Cloud service "s-gone" does not exist.',
       '/pages/N/annotations/0/start: Cloud service "s-other" is not on this page.',
-      '/pages/N/layout/services: A cloud page needs a list of services.',
-      '/pages/N/layout/services: Only a cloud page places cloud services.',
     ])
   })
 
@@ -230,7 +224,7 @@ describe('delivery integrity', () => {
 })
 
 describe('page integrity', () => {
-  const planning = { id: 'notes', name: 'Notes', kind: 'planning' as const, layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
+  const planning = { id: 'notes', name: 'Notes', layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
 
   it('accepts several pages, shared components and every annotation shape', async () => {
     const doc = design()
@@ -246,6 +240,7 @@ describe('page integrity', () => {
           { id: 't', shape: 'text', x: 0, y: 0, width: 80, height: 40, text: 'Heading' },
           { id: 'n', shape: 'note', x: 0, y: 0, width: 160, height: 120, text: 'Ask the team', includeInPlan: true, linkPageId: 'detail' },
           { id: 'a', shape: 'arrow', points: [{ x: 0, y: 0 }, { x: 40, y: 10 }], text: '' },
+          { id: 'p', shape: 'draw', points: Array.from({ length: 256 }, (_, i) => ({ x: i, y: i })), text: '', layer: 3 },
         ],
       },
     )
@@ -255,15 +250,13 @@ describe('page integrity', () => {
     expect(checkIntegrity(doc)).toEqual([])
   })
 
-  it('rejects duplicate pages, components on planning pages and broken links', () => {
+  it('rejects duplicate pages and broken links', () => {
     expect(issuesAfter((doc) => {
       doc.pages.push({ ...planning, id: 'overview' })
-      doc.pages.push({ ...planning, layout: { ...planning.layout, nodes: [{ nodeId: doc.nodes[0]!.id, x: 0, y: 0 }] } })
       doc.groups.push({ id: 'g', name: 'G', linkPageId: 'gone' })
     })).toEqual([
       `/groups/${design().groups.length}/linkPageId: Page "gone" does not exist.`,
       '/pages/1/id: Duplicate page id "overview".',
-      '/pages/2/layout: A planning page holds only shapes and notes, not components.',
     ])
   })
 
@@ -281,9 +274,43 @@ describe('page integrity', () => {
       '/pages/0/annotations/1/id: Duplicate annotation id "a".',
       '/pages/0/annotations/0: A rectangle needs x, y, width and height.',
       '/pages/0/annotations/1: An arrow has points instead of a box.',
-      '/pages/0/annotations/2/includeInPlan: Only a note can be included in the plan.',
+      '/pages/0/annotations/2/includeInPlan: Only a note, rectangle, ellipse or diamond can be included in the plan.',
       '/pages/0/annotations/3/linkPageId: A note cannot link to its own page.',
       '/pages/0/annotations/4: An arrow needs at least two points.',
+    ])
+  })
+
+  it('lets one page hold a component, a cloud service, a stage and shapes, with sizes and layers', async () => {
+    const doc = readDocument('fixtures/readiness/delivery.cascade.json')
+    const { services, pipeline } = doc.design.delivery
+    doc.pages.push({
+      ...planning,
+      layout: {
+        ...planning.layout,
+        nodes: [{ nodeId: doc.nodes[0]!.id, x: 0, y: 0, width: 320, height: 120, layer: -2 }],
+        services: [{ serviceId: services[0]!.id, x: 400, y: 0, height: 96 }],
+        stages: [{ stageId: pipeline.stages[0]!.id, x: 800, y: 0, layer: 5 }],
+      },
+      annotations: [{ id: 'box', shape: 'diamond', x: 0, y: 300, width: 80, height: 40, text: 'Later', includeInPlan: false }],
+    })
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+  })
+
+  it('checks the points of pen strokes and arrows', () => {
+    const line = (count: number) => Array.from({ length: count }, (_, i) => ({ x: i, y: i }))
+    expect(issuesAfter((doc) => {
+      doc.pages[0]!.annotations = [
+        { id: 'a', shape: 'draw', text: '', points: line(1) },
+        { id: 'b', shape: 'draw', text: '', points: line(2), start: { kind: 'shape', id: 'a' } },
+        { id: 'c', shape: 'arrow', text: '', points: line(33) },
+        { id: 'd', shape: 'arrow', text: '', points: line(2), end: { kind: 'shape', id: 'a' } },
+      ]
+    })).toEqual([
+      '/pages/0/annotations/0: A pen stroke needs at least two points.',
+      '/pages/0/annotations/1/start: Only an arrow can be attached.',
+      '/pages/0/annotations/2/points: An arrow has at most 32 points.',
+      '/pages/0/annotations/3/end: Shape "a" is not a box shape on this page.',
     ])
   })
 
@@ -355,7 +382,7 @@ describe('pipeline integrity', () => {
       pipeline.stages[1]!.groupId = 'g-missing'
       pipeline.stages[1]!.steps[0]!.nodeId = 'n-missing'
       delete pipeline.stages[3]!.steps[1]!.name
-      const page = doc.pages.find(p => p.kind === 'pipeline')!
+      const page = doc.pages.find(p => p.layout.stages !== undefined)!
       page.layout.stages!.push({ stageId: 'st-gone', x: 0, y: 0 }, { stageId: 'st-dev', x: 0, y: 0 })
       page.annotations[1]!.end = { kind: 'stage', id: 'st-other' }
     })

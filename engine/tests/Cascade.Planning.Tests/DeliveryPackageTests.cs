@@ -61,12 +61,12 @@ public sealed class DeliveryPackageTests
         Assert.Equal(ArtifactStatus.Unsupported, infrastructure.Status);
         Assert.Contains("Azure Managed Redis (Order Cache)", infrastructure.Reason, StringComparison.Ordinal);
         Assert.Equal(ArtifactStatus.NeedsConfiguration, pipeline.Status);
-        Assert.Equal("Choose GitHub Actions as the pipeline platform in Pipeline.", pipeline.Reason);
+        Assert.Equal("Choose GitHub Actions as the pipeline platform in the project's details.", pipeline.Reason);
         Assert.DoesNotContain(package.Files, f => f.Path.StartsWith("reference/", StringComparison.Ordinal));
     }
 
     [Theory]
-    [InlineData("target-proposed", "Confirm the deployment target in Cloud design.")]
+    [InlineData("target-proposed", "Confirm the main cloud in the project's details.")]
     [InlineData("hosting-proposed", "Confirm hosting for Notification API.")]
     [InlineData("no-ingress", "Choose ingress for Notification API.")]
     [InlineData("misfit", "Choose hosting that fits Notifications DB.")]
@@ -279,14 +279,14 @@ public sealed class DeliveryPackageTests
 
     // Pinned like the plan-only hashes in PlanPackageTests; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("delivery", "162cc7535531a7e5a099ebb9919bd47ad35d972985abf27d2c99b080dd3ae151")]
-    [InlineData("node-services", "c8b4d3f5310a2786d07c7f80070bd206b1b2fb122976b0446c36fe3cba4a5e52")]
-    [InlineData("python-services", "7b851b9266990711d72309d08a08124f2d77d2643aa56c42e527987d7cdabb64")]
-    [InlineData("java-services", "c0f23d9a7e49993c8cec509754c2163b27009e98408aa24752459f345c8b1311")]
-    [InlineData("shared-steps", "e477bb8158847775e3b1219fd44824f59f6e8ccd9a3fd9164e4f4030b4404e5c")]
-    [InlineData("aws-services", "aad68f03cda924c8bbc0a56caf7cf18a23d57b90b35f2ff1babccf58a06e8252")]
-    [InlineData("gcp-services", "c483e4ae3d36ba418bdcfc91e07029c5105666d141ebb00c446aa3718c0434d7")]
-    [InlineData("cloud-azure", "551ff0cd5325a5be5389b62b365a65a97e33da7cba8ae0269251755da1c90896")]
+    [InlineData("delivery", "feaf9cb2cf01faaa9036dde6b96c4890e22111aee5043241fec9f77eb0ae6b30")]
+    [InlineData("node-services", "df0fbf42200f9ba29383d32e901dbc91a6ffa1b20cd31ae529375e322e5cf58c")]
+    [InlineData("python-services", "ab93bc87ced27c7c838e3d500e325fa081753218f8ea71d17e706c3c2b0999ee")]
+    [InlineData("java-services", "9ad1656fdbd764798d365d20a7eda5ee38bfb700d25c4dfbca15e45d18aaafbf")]
+    [InlineData("shared-steps", "5d5d20633c1c6ac3ed24f612a4b7866462dea9fce7317b859c2a67f8019e62f8")]
+    [InlineData("aws-services", "f8bb8fbe9cf8b8a1d4cbaf59f5bea22eb747a3a785ba56cc439f0648eca6bbf1")]
+    [InlineData("gcp-services", "ea6f1118f7d83ebbe9a65645da889c93614e5a40c4721786d2835c6772b70aa5")]
+    [InlineData("cloud-azure", "f033dcbd49e66f431effe5a4a8de70646de41629a101558956d8211da1d66142")]
     public void The_archive_with_references_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), Both));

@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBlankDocument, serializeDocument, type CascadeDocument } from '@cascade/model'
-import { recordedDesigns } from '~/studio/designArea'
 import { designCounts } from '~/utils/designCounts'
 import { openDatabase, type CascadeDatabase } from '~/persistence/db'
 import {
@@ -39,7 +38,7 @@ describe('ProjectRepository', () => {
   it('creates, lists and opens a project', async () => {
     const doc = blank()
     const project = await repo.create(doc)
-    expect(project).toMatchObject({ id: doc.id, name: 'Shop', nodeCount: 0, schemaVersion: 7 })
+    expect(project).toMatchObject({ id: doc.id, name: 'Shop', nodeCount: 0, schemaVersion: 8 })
     expect(project.sizeBytes).toBe(serializeDocument(doc).length)
     expect(await repo.list()).toEqual([project])
     expect(await repo.open(doc.id)).toEqual({ status: 'ok', project, document: doc, migratedFrom: null })
@@ -54,8 +53,6 @@ describe('ProjectRepository', () => {
     const project = await repo.create(doc)
     expect(project.designs).toEqual(designs)
     expect(designCounts(doc)).toMatch(counts)
-    // A project saved before the designs were recorded is read from its counts.
-    expect(recordedDesigns({ ...project, designs: undefined })).toEqual(designs)
   })
 
   it('refuses to create a project whose id exists', async () => {
@@ -197,7 +194,7 @@ describe('ProjectRepository', () => {
     expect(opened.document.style).toBe((JSON.parse(v1) as { style: string }).style)
     expect(opened.document.design.system.styleDecision).toEqual({ status: 'proposed', source: 'inherited' })
     expect((await db.documents.get(doc.id))!.text).toBe(current)
-    expect((await db.projects.get(doc.id))!.schemaVersion).toBe(7)
+    expect((await db.projects.get(doc.id))!.schemaVersion).toBe(8)
     const [backup] = await repo.revisions(doc.id)
     expect(backup).toMatchObject({ kind: 'backup', schemaVersion: 1, text: v1, label: 'Before upgrade from schema version 1' })
   })

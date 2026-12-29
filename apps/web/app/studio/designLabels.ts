@@ -2,14 +2,15 @@
 // The Design page always loads these; what only the editing panels need is in designOptions.ts.
 import type { CapabilityGroup, CascadeDocument, DesignScope, EngineeringPattern, QualityAttribute, QualityTarget } from '@cascade/model'
 
-export const QUALITY_ATTRIBUTES: ReadonlyArray<{ value: QualityAttribute, label: string, hint: string }> = [
-  { value: 'performance-scaling', label: 'Scalability', hint: 'Load, latency and capacity' },
-  { value: 'reliability', label: 'Reliability', hint: 'Timeouts, retries and recovery' },
-  { value: 'observability', label: 'Observability', hint: 'Logs, metrics and tracing' },
-  { value: 'security', label: 'Security', hint: 'Identity, access and secrets' },
-  { value: 'data-integrity', label: 'Data consistency', hint: 'Transactions and ordering' },
-  { value: 'maintainability-testability', label: 'Maintainability', hint: 'Structure and testing' },
-  { value: 'operations-cost', label: 'Operations and cost', hint: 'Running and paying for it' },
+/** The seven things a system must be good at: the question to answer, and the term used for it. */
+export const QUALITY_ATTRIBUTES: ReadonlyArray<{ value: QualityAttribute, label: string, question: string }> = [
+  { value: 'performance-scaling', label: 'Scalability', question: 'How fast must it be, and for how many?' },
+  { value: 'reliability', label: 'Reliability', question: 'What if it fails?' },
+  { value: 'security', label: 'Security', question: 'Who may use it?' },
+  { value: 'data-integrity', label: 'Data consistency', question: 'What must never be lost or wrong?' },
+  { value: 'observability', label: 'Observability', question: 'How will you know that it works?' },
+  { value: 'maintainability-testability', label: 'Maintainability', question: 'How will you change and test it?' },
+  { value: 'operations-cost', label: 'Operations and cost', question: 'What may it cost to run?' },
 ]
 
 export const QUALITY_ATTRIBUTE_LABEL = Object.fromEntries(QUALITY_ATTRIBUTES.map(a => [a.value, a.label])) as Record<QualityAttribute, string>
@@ -56,7 +57,6 @@ export const PATTERNS: ReadonlyArray<{ value: EngineeringPattern, label: string,
 ]
 
 export const PATTERN_LABEL = Object.fromEntries(PATTERNS.map(p => [p.value, p.label])) as Record<EngineeringPattern, string>
-export const PATTERN_ATTRIBUTE = Object.fromEntries(PATTERNS.map(p => [p.value, p.attribute])) as Record<EngineeringPattern, QualityAttribute>
 
 export const COMPARATOR_LABEL: Record<QualityTarget['comparator'], string> = {
   'at-most': 'at most',

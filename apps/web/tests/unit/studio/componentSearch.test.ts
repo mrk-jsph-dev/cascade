@@ -17,7 +17,7 @@ describe('searchComponents', () => {
   })
 
   it('maps "backend" and "API" to Service and API gateway, with no hint', () => {
-    expect(kinds('backend')).toEqual(['gateway', 'service'])
+    expect(kinds('backend')).toEqual(['service', 'gateway'])
     // "API" also matches the External API label by text.
     expect(kinds('API')).toEqual(['gateway', 'service', 'external'])
     expect(searchComponents('backend').hint).toBeUndefined()
@@ -50,12 +50,17 @@ describe('searchComponents', () => {
 
   it('also maps a four-character prefix, alongside plain text matches', () => {
     // "Front door" (API gateway) still matches by text.
-    expect(kinds('fron')).toEqual(['gateway', 'webApp', 'mobileApp'])
+    expect(kinds('fron')).toEqual(['webApp', 'mobileApp', 'gateway'])
   })
 
-  it('never offers Traffic source for an aliased term, even where its text would match', () => {
-    for (const query of ['web app', 'frontend', 'client', 'backend', 'api']) expect(kinds(query)).not.toContain('trafficSource')
-    expect(kinds('simulated requests')).toEqual(['trafficSource'])
+  it('puts the kind that is named first', () => {
+    expect(kinds('service')[0]).toBe('service')
+    expect(kinds('Cache')[0]).toBe('cache')
+    expect(kinds('work')[0]).toBe('worker')
+  })
+
+  it('never offers Traffic source', () => {
+    for (const query of ['web app', 'frontend', 'client', 'backend', 'api', 'traffic', 'simulated requests']) expect(kinds(query)).not.toContain('trafficSource')
   })
 
   it('matches an alias only whole or by a prefix of four characters', () => {
@@ -63,7 +68,7 @@ describe('searchComponents', () => {
     // A longer phrase that merely starts with an alias is a plain text search.
     expect(kinds('api gateway')).toEqual(['gateway'])
     expect(kinds('apiary')).toEqual([])
-    expect(kinds('apis')).toEqual(['gateway', 'service'])
+    expect(kinds('apis')).toEqual(['service', 'gateway'])
   })
 
   it('returns no items for a term nothing matches', () => {

@@ -2,18 +2,18 @@
 // part it did not change, so undo snapshots stay cheap and unchanged nodes keep their identity
 // (the canvas re-renders only what changed).
 import { canonicalNode } from './styles'
-import { reachableOperationIds } from '@cascade/model'
 import type {
-  CascadeDocument, CloudService, Delivery, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page, PageKind, PipelineDesign,
+  Annotation, CascadeDocument, CloudService, Delivery, Design, DesignScope, Edge, GroupBounds, Layout, Node, NodePosition, Operation, OperationStep, Page, PipelineDesign,
 } from '@cascade/model'
 import { isAllowedEdge } from './connectionRules'
 import { layoutOf, pageOf } from './pages'
+import { areaOfDrawing, NODE_HEIGHT, NODE_WIDTH, sizeOf, spanOf } from './placement'
 
-export { layoutOf, pageOf }
+export { layoutOf, pageOf, NODE_HEIGHT, NODE_WIDTH, sizeOf }
 
-/** Rendered size of a component on the canvas, used to size groups around their members. */
-export const NODE_WIDTH = 240
-export const NODE_HEIGHT = 72
+/** The longest name the document format allows. */
+export const NAME_MAX_LENGTH = 80
+
 /** Space between a group's border and its members; the top includes room for the group's label. */
 export const GROUP_PADDING = 24
 export const GROUP_LABEL_SPACE = 28
@@ -140,54 +140,32 @@ export function pagesShowing(doc: CascadeDocument, nodeId: string): Page[] {
   return doc.pages.filter(page => page.layout.nodes.some(p => p.nodeId === nodeId))
 }
 
-export function positionOf(doc: CascadeDocument, nodeId: string, pageId?: string): NodePosition | undefined {
-  return layoutOf(doc, pageId).nodes.find(p => p.nodeId === nodeId)
-}
-
 /**
  * Sets positions for the given nodes on one page, adding entries (showing the node there) for
- * nodes the page did not show. Only an architecture page holds components, so placing one elsewhere is refused.
+ * nodes the page did not show. A component that moves keeps its size and layer.
  */
 export function setPositions(doc: CascadeDocument, positions: ReadonlyArray<{ nodeId: string, x: number, y: number }>, pageId?: string): CascadeDocument {
   const page = pageOf(doc, pageId)
-  if (page.kind !== 'architecture' && positions.length > 0) throw new ComponentPageError(page.kind)
-  const next = new Map(positions.map(p => [p.nodeId, { nodeId: p.nodeId, x: clampCoordinate(p.x), y: clampCoordinate(p.y) }]))
+  const next = new Map<string, NodePosition>(positions.map(p => [p.nodeId, { nodeId: p.nodeId, x: clampCoordinate(p.x), y: clampCoordinate(p.y) }]))
   const nodes = page.layout.nodes.map((p) => {
     const moved = next.get(p.nodeId)
     if (!moved) return p
     next.delete(p.nodeId)
-    return moved.x === p.x && moved.y === p.y ? p : moved
+    return moved.x === p.x && moved.y === p.y ? p : { ...p, x: moved.x, y: moved.y }
   })
   nodes.push(...next.values())
   return refitGroups(replacePage(doc, page.id, current => ({ ...current, layout: { ...current.layout, nodes } })))
 }
 
-const HOLDS: Record<Exclude<PageKind, 'architecture'>, string> = {
-  planning: 'A planning page holds only shapes and notes.',
-  cloud: 'A cloud page holds cloud services.',
-  pipeline: 'A pipeline page holds stages.',
-}
-
 /**
- * Thrown by edits that would place a component on a page of another kind. The store treats it like a
- * refused command: it reports the message and changes nothing.
+ * Makes every group's frame reach around the members each page shows. A frame grows for them and
+ * never shrinks by itself, so the room in it stays when a member moves or leaves; the groups in
+ * `tight` are fitted closely around their members instead.
  */
-export class ComponentPageError extends Error {
-  constructor(kind: Exclude<PageKind, 'architecture'>) {
-    super(`${HOLDS[kind]} Switch to an architecture page to add components.`)
-    this.name = 'ComponentPageError'
-  }
-}
-
-/**
- * Recomputes every group's bounds on every page from its members' positions there, so a group
- * always frames the members a page shows. Groups are visual only; their bounds are derived, never
- * edited directly.
- */
-export function refitGroups(doc: CascadeDocument): CascadeDocument {
+export function refitGroups(doc: CascadeDocument, tight: ReadonlySet<string> = new Set()): CascadeDocument {
   let changed = false
   const pages = doc.pages.map((page) => {
-    const layout = refitLayout(doc, page.layout)
+    const layout = refitLayout(doc, page, tight)
     if (layout === page.layout) return page
     changed = true
     return { ...page, layout }
@@ -195,27 +173,57 @@ export function refitGroups(doc: CascadeDocument): CascadeDocument {
   return changed ? { ...doc, pages } : doc
 }
 
-function refitLayout(doc: CascadeDocument, layout: Layout): Layout {
-  if (doc.groups.length === 0 && layout.groups.length === 0) return layout
+/**
+ * `after` with the frames `before` had, reaching around the members they have now. A drag moves its
+ * items and changes their groups one after the other, and a frame must not grow for an item that
+ * is about to leave it.
+ */
+export function withFramesOf(before: CascadeDocument, after: CascadeDocument): CascadeDocument {
+  if (before === after) return after
+  const frames = new Map(before.pages.flatMap(page => page.layout.groups.map(g => [`${page.id}:${g.groupId}`, g] as const)))
+  return refitGroups({
+    ...after,
+    pages: after.pages.map(page => ({ ...page, layout: { ...page.layout, groups: page.layout.groups.map(g => frames.get(`${page.id}:${g.groupId}`) ?? g) } })),
+  })
+}
+
+/** Whether a group's frame reaches around a drawing. An attached arrow follows what it is attached to, so it takes no room of its own. */
+const takesRoom = (a: Annotation) => !a.start && !a.end
+
+/** The least a group's frame can be on a page: the area of the members it shows, with some space around them. */
+export function roomOf(doc: CascadeDocument, { layout, annotations }: Page, groupId: string): Box | undefined {
   const positions = new Map(layout.nodes.map(p => [p.nodeId, p]))
   const placedServices = new Map(layout.services?.map(p => [p.serviceId, p]))
   const placedStages = new Map(layout.stages?.map(p => [p.stageId, p]))
   const { services, pipeline } = doc.design.delivery
+  const members = [
+    ...doc.nodes.filter(n => n.groupId === groupId).map(n => positions.get(n.id)),
+    ...services.filter(s => s.groupId === groupId).map(s => placedServices.get(s.id)),
+    ...pipeline.stages.filter(s => s.groupId === groupId).map(s => placedStages.get(s.id)),
+  ].filter(p => p !== undefined)
+  const area = spanOf([
+    ...members.map(p => ({ x: p.x, y: p.y, ...sizeOf(p) })),
+    ...annotations.filter(a => a.groupId === groupId && takesRoom(a)).map(areaOfDrawing),
+  ])
+  return area && {
+    x: clampCoordinate(area.x - GROUP_PADDING),
+    y: clampCoordinate(area.y - GROUP_PADDING - GROUP_LABEL_SPACE),
+    width: area.width + 2 * GROUP_PADDING,
+    height: area.height + 2 * GROUP_PADDING + GROUP_LABEL_SPACE,
+  }
+}
+
+function refitLayout(doc: CascadeDocument, page: Page, tight: ReadonlySet<string>): Layout {
+  const { layout } = page
+  if (doc.groups.length === 0 && layout.groups.length === 0) return layout
   const bounds: GroupBounds[] = []
   for (const group of doc.groups) {
-    const members = [
-      ...doc.nodes.filter(n => n.groupId === group.id).map(n => positions.get(n.id)),
-      ...services.filter(s => s.groupId === group.id).map(s => placedServices.get(s.id)),
-      ...pipeline.stages.filter(s => s.groupId === group.id).map(s => placedStages.get(s.id)),
-    ].filter(p => p !== undefined)
-    if (members.length === 0) continue
-    const minX = Math.min(...members.map(p => p.x)) - GROUP_PADDING
-    const minY = Math.min(...members.map(p => p.y)) - GROUP_PADDING - GROUP_LABEL_SPACE
-    const maxX = Math.max(...members.map(p => p.x)) + NODE_WIDTH + GROUP_PADDING
-    const maxY = Math.max(...members.map(p => p.y)) + NODE_HEIGHT + GROUP_PADDING
-    const fitted = { groupId: group.id, x: clampCoordinate(minX), y: clampCoordinate(minY), width: maxX - minX, height: maxY - minY }
+    const needed = roomOf(doc, page, group.id)
+    if (!needed) continue
     const previous = layout.groups.find(g => g.groupId === group.id)
-    bounds.push(previous && previous.x === fitted.x && previous.y === fitted.y && previous.width === fitted.width && previous.height === fitted.height ? previous : fitted)
+    const { x, y, width, height } = previous && !tight.has(group.id) ? spanOf([previous, needed])! : needed
+    const fitted = { groupId: group.id, x, y, width: Math.min(width, COORDINATE_LIMIT), height: Math.min(height, COORDINATE_LIMIT) }
+    bounds.push(previous && previous.x === fitted.x && previous.y === fitted.y && previous.width === fitted.width && previous.height === fitted.height ? previous : { ...fitted, ...(previous?.collapsed ? { collapsed: true } : {}) })
   }
   const unchanged = bounds.length === layout.groups.length && bounds.every((b, i) => b === layout.groups[i])
   return unchanged ? layout : { ...layout, groups: bounds }
@@ -275,38 +283,23 @@ function prunePass(doc: CascadeDocument): CascadeDocument {
     return next
   })
   const nodesAfter = new Map(prunedNodes.map(n => [n.id, n]))
-  const withTargets = prunedNodes.map((node) => {
-    if (node.kind !== 'trafficSource' || node.spec.operationId === undefined) return node
-    return reachableOperationIds(node.id, edges, nodesAfter).has(node.spec.operationId) ? node : { ...node, spec: {} }
-  })
 
   const design = pruneDesign(doc, nodesAfter, edgeById, groupIds)
   const serviceIds = new Set(design.delivery.services.map(s => s.id))
   const stageIds = new Set(design.delivery.pipeline.stages.map(s => s.id))
-  const usedGroups = new Set([...withTargets, ...design.delivery.services, ...design.delivery.pipeline.stages].map(item => item.groupId).filter(id => id !== undefined))
+  const usedGroups = new Set([...prunedNodes, ...design.delivery.services, ...design.delivery.pipeline.stages, ...doc.pages.flatMap(p => p.annotations)].map(item => item.groupId).filter(id => id !== undefined))
   const pageIds = new Set(doc.pages.map(p => p.id))
   const groups = doc.groups
     .filter(g => usedGroups.has(g.id))
-    .map(g => (g.linkPageId === undefined || pageIds.has(g.linkPageId) ? g : { id: g.id, name: g.name }))
-
-  const scenarios = doc.simulation.scenarios.map((scenario) => {
-    const traffic = scenario.traffic.filter(t => nodesAfter.get(t.sourceNodeId)?.kind === 'trafficSource')
-    const faults = scenario.faults.filter((fault) => {
-      const nodeRef = 'nodeId' in fault ? fault.nodeId : 'target' in fault ? fault.target.nodeId : undefined
-      const edgeRef = 'edgeId' in fault ? fault.edgeId : 'target' in fault ? fault.target.edgeId : undefined
-      return (nodeRef === undefined || nodesAfter.has(nodeRef)) && (edgeRef === undefined || edgeById.has(edgeRef))
-    })
-    return traffic.length === scenario.traffic.length && faults.length === scenario.faults.length ? scenario : { ...scenario, traffic, faults }
-  })
+    .map(g => (g.linkPageId === undefined || pageIds.has(g.linkPageId) ? g : { id: g.id, name: g.name, ...(g.style ? { style: g.style } : {}) }))
 
   const next: CascadeDocument = {
     ...doc,
     design,
-    nodes: withTargets,
+    nodes: prunedNodes,
     edges,
     groups,
-    pages: prunePages(doc, nodesAfter, serviceIds, stageIds, usedGroups),
-    simulation: { ...doc.simulation, scenarios },
+    pages: prunePages(doc, nodesAfter, serviceIds, stageIds, new Set(groups.map(g => g.id))),
     implementation: {
       ...doc.implementation,
       overrides: doc.implementation.overrides.filter(o => nodesAfter.has(o.nodeId)),
@@ -404,7 +397,7 @@ function pruneDesign(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, edg
     return relatedIds === decision.relatedIds ? decision : { ...decision, relatedIds }
   })
 
-  const delivery = pruneDelivery(design.delivery, nodes, groups, doc.pages.some(p => p.kind === 'cloud'))
+  const delivery = pruneDelivery(design.delivery, nodes, groups, new Set(doc.pages.flatMap(p => p.layout.services?.map(s => s.serviceId) ?? [])))
   const unchanged = components === design.components
     && delivery === design.delivery
     && applications.every((app, i) => app === design.applications[i])
@@ -423,10 +416,10 @@ function isOnlyHost(service: CloudService): boolean {
 
 /**
  * Unlinks removed components from the services that ran them, and drops connections, group links and
- * environment differences whose other side is gone. Without a cloud page nobody would see a service
- * that was only a removed component's host, so it goes with the component.
+ * environment differences whose other side is gone. A service on no page that was only a removed
+ * component's host would be seen by nobody, so it goes with the component.
  */
-function pruneDelivery(delivery: Delivery, nodes: ReadonlyMap<string, Node>, groups: ReadonlySet<string>, hasCloudPage: boolean): Delivery {
+function pruneDelivery(delivery: Delivery, nodes: ReadonlyMap<string, Node>, groups: ReadonlySet<string>, placed: ReadonlySet<string>): Delivery {
   const environments = new Set(delivery.environments.map(e => e.id))
   let changed = false
   const services = delivery.services.flatMap((service) => {
@@ -435,7 +428,7 @@ function pruneDelivery(delivery: Delivery, nodes: ReadonlyMap<string, Node>, gro
     const groupGone = service.groupId !== undefined && !groups.has(service.groupId)
     if (nodeIds.length === service.nodeIds.length && kept.length === service.environments.length && !groupGone) return [service]
     changed = true
-    if (nodeIds.length === 0 && service.nodeIds.length > 0 && !hasCloudPage && isOnlyHost(service)) return []
+    if (nodeIds.length === 0 && service.nodeIds.length > 0 && !placed.has(service.id) && isOnlyHost(service)) return []
     const next = { ...service, nodeIds, environments: kept }
     if (groupGone) delete next.groupId
     return [next]
@@ -479,11 +472,14 @@ function prunePages(doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, serv
     const servicesKept = page.layout.services?.filter(p => services.has(p.serviceId))
     const stagesKept = page.layout.stages?.filter(p => stages.has(p.stageId))
     const groupsKept = page.layout.groups.filter(g => groups.has(g.groupId))
-    const annotations = page.annotations.some(a => a.linkPageId !== undefined && !pageIds.has(a.linkPageId))
+    const linkGone = (a: Annotation) => a.linkPageId !== undefined && !pageIds.has(a.linkPageId)
+    const groupGone = (a: Annotation) => a.groupId !== undefined && !groups.has(a.groupId)
+    const annotations = page.annotations.some(a => linkGone(a) || groupGone(a))
       ? page.annotations.map((annotation) => {
-          if (annotation.linkPageId === undefined || pageIds.has(annotation.linkPageId)) return annotation
-          const { linkPageId: _gone, ...rest } = annotation
-          return rest
+          const next = { ...annotation }
+          if (linkGone(annotation)) delete next.linkPageId
+          if (groupGone(annotation)) delete next.groupId
+          return next
         })
       : page.annotations
     if (nodesKept.length === page.layout.nodes.length && servicesKept?.length === page.layout.services?.length && stagesKept?.length === page.layout.stages?.length && groupsKept.length === page.layout.groups.length && annotations === page.annotations) return page
@@ -498,7 +494,6 @@ function sameDocument(a: CascadeDocument, b: CascadeDocument): boolean {
     && a.groups.length === b.groups.length
     && a.groups.every((g, i) => g === b.groups[i])
     && a.pages.every((p, i) => p === b.pages[i])
-    && a.simulation.scenarios.every((s, i) => s === b.simulation.scenarios[i])
     && a.implementation.overrides.length === b.implementation.overrides.length
     && a.implementation.deployment.mapping.length === b.implementation.deployment.mapping.length
 }

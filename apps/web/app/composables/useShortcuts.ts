@@ -114,9 +114,27 @@ function blockedByDialog(shortcut: ShortcutDefinition, scope: 'all' | 'escape' |
   return scope === 'all' || parseKeys(shortcut.keys).key === 'escape'
 }
 
+let claim: ((event: KeyboardEvent) => boolean) | undefined
+
+/**
+ * Offers every key pressed outside a text field to `take` before any shortcut sees it, for a field
+ * that is about to open. Returns the function that ends this.
+ */
+export function claimKeys(take: (event: KeyboardEvent) => boolean): () => void {
+  ensureListener()
+  claim = take
+  return () => {
+    if (claim === take) claim = undefined
+  }
+}
+
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.isComposing) return
   const typing = isTextEntry(event.target)
+  if (!typing && claim?.(event)) {
+    event.preventDefault()
+    return
+  }
   const scope = dialogScope(event.target)
   const candidates = [...registry.values()].reverse()
   const match = candidates.find(s => (!typing || s.allowInInputs) && !blockedByDialog(s, scope) && matchesShortcut(event, s.keys) && (s.when?.(event) ?? true))
@@ -196,7 +214,7 @@ export function useShortcutList() {
       list.push(shortcut)
       groups.set(shortcut.group, list)
     }
-    // Alternative bindings of one action (a letter and a number key, say) share a row.
+    // Alternative bindings of one action (Delete and Backspace, say) share a row.
     return [...groups.entries()].map(([group, shortcuts]) => {
       const rows = new Map<string, { id: string, description: string, keys: string[] }>()
       for (const entry of shortcuts) {

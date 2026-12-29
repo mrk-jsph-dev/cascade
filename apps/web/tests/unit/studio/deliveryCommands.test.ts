@@ -1,12 +1,12 @@
 import type { CascadeDocument, Delivery, PipelineStage } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import { deleteItems } from '~/studio/cards'
 import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
-import { deleteElements } from '~/studio/commands'
 import { defaultIngress, hostableNodes, hostingOptions } from '~/studio/hosting'
 import {
-  changeTool, pipelineLanguages, presetSteps, removeStage, suggestedTool, toolChoices,
+  changeTool, pipelineLanguages, presetSteps, suggestedTool, toolChoices,
 } from '~/studio/deliveryCommands'
 import { stepLabel } from '~/studio/deliveryLabels'
 import { assessReadiness } from '~/studio/readiness'
@@ -54,7 +54,7 @@ describe('deleting a component', () => {
   it('drops the service that only ran it so the delete is accepted, and undo restores it', () => {
     const doc = withDelivery(example('ecommerce'), designed(example('ecommerce')))
     const store = createStore(doc)
-    expect(store.execute(deleteElements({ nodeIds: ['n-orders-cache'], edgeIds: [] }))).toEqual({ ok: true })
+    expect(store.execute(deleteItems({ nodeIds: ['n-orders-cache'], edgeIds: [] }))).toEqual({ ok: true })
     expect(store.document.value.design.delivery.services.map(s => s.id)).toEqual(['n-orders'])
     expect(store.undo()).toBeTruthy()
     expect(store.document.value.design.delivery.services).toHaveLength(2)
@@ -96,9 +96,8 @@ describe('hosting options', () => {
 
 describe('draft helpers', () => {
   it('removing a stage clears it from the stages that waited for it', () => {
-    const delivery = designed(example('ecommerce'))
-    const stages = removeStage(delivery.pipeline.stages, 'st-build')
-    expect(stages.map(s => [s.id, s.dependsOn])).toEqual([['st-prod', []]])
+    const next = deleteItems({ stageIds: ['st-build'] }).apply({ ...example('ecommerce'), design: { ...example('ecommerce').design, delivery: designed(example('ecommerce')) } })
+    expect(next.design.delivery.pipeline.stages.map(s => [s.id, s.dependsOn])).toEqual([['st-prod', []]])
   })
 
   it('gives each stage kind its preset steps; a custom stage starts empty', () => {

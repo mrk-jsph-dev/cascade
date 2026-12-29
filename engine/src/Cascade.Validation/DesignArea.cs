@@ -5,7 +5,7 @@ namespace Cascade.Validation;
 /// <summary>One of the designs a project can hold. It is derived from the document and never stored.</summary>
 public enum DesignArea
 {
-    /// <summary>Components, their connections, contracts, technologies and simulation inputs.</summary>
+    /// <summary>Components, their connections, contracts and technologies.</summary>
     [JsonStringEnumMemberName("architecture")]
     Architecture,
 

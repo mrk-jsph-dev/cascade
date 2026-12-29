@@ -1,0 +1,313 @@
+{
+  "format": "cascade.architecture",
+  "schemaVersion": 8,
+  "id": "template-build-and-deploy-container",
+  "name": "Build and deploy a container",
+  "description": "Tests a Node.js web app, builds and scans its image, then deploys that image to staging on Azure Container Apps and checks it.",
+  "style": null,
+  "createdAt": "2026-12-28T00:00:00.000Z",
+  "updatedAt": "2026-12-28T00:00:00.000Z",
+  "createdWith": {
+    "app": "0.1.0",
+    "engine": "0.1.0"
+  },
+  "nodes": [
+    {
+      "kind": "service",
+      "id": "n-app",
+      "name": "Web app",
+      "slug": "web-app",
+      "spec": {
+        "operations": []
+      }
+    }
+  ],
+  "edges": [],
+  "groups": [],
+  "contracts": [],
+  "pages": [
+    {
+      "id": "p-pipeline",
+      "name": "Overview",
+      "layout": {
+        "nodes": [],
+        "services": [
+          {
+            "serviceId": "s-images",
+            "x": 260,
+            "y": 260
+          },
+          {
+            "serviceId": "n-app",
+            "x": 680,
+            "y": 260
+          },
+          {
+            "serviceId": "s-monitor",
+            "x": 1100,
+            "y": 260
+          }
+        ],
+        "stages": [
+          {
+            "stageId": "st-test",
+            "x": 0,
+            "y": 0
+          },
+          {
+            "stageId": "st-image",
+            "x": 340,
+            "y": 0
+          },
+          {
+            "stageId": "st-staging",
+            "x": 680,
+            "y": 0
+          },
+          {
+            "stageId": "st-check",
+            "x": 1020,
+            "y": 0
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "a-where",
+          "shape": "text",
+          "x": 260,
+          "y": 208,
+          "width": 240,
+          "height": 32,
+          "text": "Where it runs"
+        }
+      ]
+    }
+  ],
+  "implementation": {
+    "catalogVersion": "1.0.0",
+    "global": {
+      "ecosystem": "dotnet",
+      "options": [],
+      "packageVersions": [],
+      "include": {
+        "tests": false,
+        "openTelemetry": false,
+        "ci": false,
+        "devContainer": false,
+        "docs": false,
+        "sampleSeed": false
+      }
+    },
+    "overrides": [],
+    "deployment": {
+      "target": "local",
+      "environment": "dev",
+      "mapping": [],
+      "iac": "opentofu-hcl",
+      "pipeline": "github-actions-oidc"
+    }
+  },
+  "design": {
+    "system": {
+      "styleDecision": {
+        "status": "unresolved"
+      },
+      "summary": ""
+    },
+    "components": [],
+    "applications": [],
+    "technologies": [],
+    "patterns": [],
+    "qualityRequirements": [],
+    "decisions": [],
+    "constraints": [],
+    "assumptions": [],
+    "delivery": {
+      "targetDecision": {
+        "status": "confirmed",
+        "source": "user"
+      },
+      "environments": [
+        {
+          "id": "env-staging",
+          "name": "Staging",
+          "kind": "staging",
+          "approval": "none"
+        }
+      ],
+      "services": [
+        {
+          "id": "n-app",
+          "mappingId": "azure-container-apps",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "n-app"
+          ],
+          "ingress": "external",
+          "scaling": {
+            "minReplicas": 1,
+            "maxReplicas": 3
+          },
+          "notes": "Create it before the first run. The pipeline only gives it a new image.",
+          "environments": []
+        },
+        {
+          "id": "s-images",
+          "mappingId": "azure-container-registry",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "The pipeline pushes the web app's images here.",
+          "environments": []
+        },
+        {
+          "id": "s-monitor",
+          "mappingId": "azure-monitor",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [],
+          "notes": "Collects logs and metrics from the web app.",
+          "environments": []
+        }
+      ],
+      "connections": [
+        {
+          "id": "k-1",
+          "from": "n-app",
+          "to": "s-images",
+          "label": "gets its image"
+        },
+        {
+          "id": "k-2",
+          "from": "n-app",
+          "to": "s-monitor",
+          "label": "sends logs and metrics"
+        }
+      ],
+      "pipeline": {
+        "platform": "github-actions",
+        "platformDecision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "triggers": [
+          {
+            "kind": "branch-updated",
+            "branches": [
+              "main"
+            ]
+          },
+          {
+            "kind": "manual"
+          }
+        ],
+        "stages": [
+          {
+            "id": "st-test",
+            "name": "Test",
+            "kind": "test",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "st-test-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-test-2",
+                "action": "setup-runtime",
+                "tool": "npm"
+              },
+              {
+                "id": "st-test-3",
+                "action": "test",
+                "tool": "npm"
+              }
+            ]
+          },
+          {
+            "id": "st-image",
+            "name": "Build image",
+            "kind": "build",
+            "dependsOn": [
+              "st-test"
+            ],
+            "steps": [
+              {
+                "id": "st-image-1",
+                "action": "checkout"
+              },
+              {
+                "id": "st-image-2",
+                "action": "image-build",
+                "nodeId": "n-app"
+              },
+              {
+                "id": "st-image-3",
+                "action": "image-scan",
+                "nodeId": "n-app"
+              },
+              {
+                "id": "st-image-4",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-image-5",
+                "action": "image-push",
+                "nodeId": "n-app"
+              }
+            ]
+          },
+          {
+            "id": "st-staging",
+            "name": "Deploy to Staging",
+            "kind": "deploy",
+            "dependsOn": [
+              "st-image"
+            ],
+            "environmentId": "env-staging",
+            "steps": [
+              {
+                "id": "st-staging-1",
+                "action": "azure-login"
+              },
+              {
+                "id": "st-staging-2",
+                "action": "deploy-app",
+                "nodeId": "n-app"
+              }
+            ]
+          },
+          {
+            "id": "st-check",
+            "name": "Check staging",
+            "kind": "test",
+            "dependsOn": [
+              "st-staging"
+            ],
+            "steps": [
+              {
+                "id": "st-check-1",
+                "action": "smoke-test"
+              }
+            ]
+          }
+        ]
+      },
+      "target": "azure"
+    }
+  }
+}

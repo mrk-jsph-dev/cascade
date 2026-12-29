@@ -12,11 +12,10 @@ public sealed class PagesPackageTests
 
     private static string FileText(PlanPackage package, string path) => package.Files.Single(f => f.Path == path).Content;
 
-    private static JsonObject Page(string id, string name, string kind, JsonArray nodes, JsonArray annotations) => new()
+    private static JsonObject Page(string id, string name, JsonArray nodes, JsonArray annotations) => new()
     {
         ["id"] = id,
         ["name"] = name,
-        ["kind"] = kind,
         ["layout"] = new JsonObject { ["nodes"] = nodes, ["groups"] = new JsonArray(), ["viewport"] = new JsonObject { ["x"] = 0, ["y"] = 0, ["zoom"] = 1 } },
         ["annotations"] = annotations,
     };
@@ -33,8 +32,8 @@ public sealed class PagesPackageTests
         ["includeInPlan"] = include,
     };
 
-    // simple-ready with a second architecture page showing the orders service and its database, a
-    // planning page, and notes and shapes on the overview.
+    // simple-ready with a second page showing the orders service and its database, a
+    // page with only a note, and notes and shapes on the overview.
     private static CascadeDocument MultiPage() => Fixtures.Mutate("simple-ready", json =>
     {
         JsonArray pages = json["pages"]!.AsArray();
@@ -43,10 +42,10 @@ public sealed class PagesPackageTests
         annotations.Add(new JsonObject { ["id"] = "a-arrow", ["shape"] = "arrow", ["points"] = new JsonArray(new JsonObject { ["x"] = 0, ["y"] = 0 }, new JsonObject { ["x"] = 50, ["y"] = 20 }), ["text"] = string.Empty });
         annotations.Add(Note("a-kept", "Ask ops about the backup window", include: true));
         annotations.Add(Note("a-private", "Private scribble", include: false));
-        pages.Add(Page("orders", "Orders detail", "architecture", new JsonArray(
+        pages.Add(Page("orders", "Orders detail", new JsonArray(
             new JsonObject { ["nodeId"] = "n-orders", ["x"] = 0, ["y"] = 0 },
             new JsonObject { ["nodeId"] = "n-orders-db", ["x"] = 300, ["y"] = 0 }), new JsonArray()));
-        pages.Add(Page("ideas", "Ideas", "planning", new JsonArray(), new JsonArray(Note("p-note", "Planning-page note", include: true))));
+        pages.Add(Page("ideas", "Ideas", new JsonArray(), new JsonArray(Note("p-note", "Planning-page note", include: true))));
     });
 
     private static JsonObject Arrow(string id, string text, params (int X, int Y)[] points) => new()
@@ -68,7 +67,7 @@ public sealed class PagesPackageTests
             JsonObject attached = Arrow("a-attached", string.Empty, (240, 36), (300, 36));
             attached["start"] = new JsonObject { ["kind"] = "component", ["id"] = "n-orders" };
             attached["end"] = new JsonObject { ["kind"] = "component", ["id"] = "n-orders-db" };
-            pages.Add(Page("orders", "Orders detail", "architecture", new JsonArray(
+            pages.Add(Page("orders", "Orders detail", new JsonArray(
                 new JsonObject { ["nodeId"] = "n-orders", ["x"] = 0, ["y"] = 0 },
                 new JsonObject { ["nodeId"] = "n-orders-db", ["x"] = 300, ["y"] = 0 }), new JsonArray(
                 attached,
@@ -92,7 +91,7 @@ public sealed class PagesPackageTests
     }
 
     [Fact]
-    public void Each_architecture_page_gets_a_diagram_listed_in_the_readme_and_planning_pages_get_none()
+    public void Each_page_with_components_gets_a_diagram_listed_in_the_readme_and_pages_with_only_notes_get_none()
     {
         PlanPackage package = PlanPackageBuilder.Build(MultiPage());
         string[] svgs = [.. package.Files.Select(f => f.Path).Where(p => p.EndsWith(".svg", StringComparison.Ordinal))];
@@ -179,10 +178,10 @@ public sealed class PagesPackageTests
     }
 
     [Fact]
-    public void A_planning_only_design_exports_without_diagrams_or_errors()
+    public void A_design_with_only_a_note_exports_without_diagrams_or_errors()
     {
         PlanPackage package = PlanPackageBuilder.Build(Fixtures.Mutate("empty", json =>
-            json["pages"]!.AsArray().Add(Page("ideas", "Ideas", "planning", new JsonArray(), new JsonArray(Note("p", "Whiteboard", include: false))))));
+            json["pages"]!.AsArray().Add(Page("ideas", "Ideas", new JsonArray(), new JsonArray(Note("p", "Whiteboard", include: false))))));
         Assert.DoesNotContain(package.Files, f => f.Path.EndsWith(".svg", StringComparison.Ordinal));
         Assert.Contains("DRAFT. This design has no components yet.", FileText(package, "README.md"), StringComparison.Ordinal);
     }

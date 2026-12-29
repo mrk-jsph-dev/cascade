@@ -17,16 +17,15 @@ const model = computed({
     :label="props.label"
     :is-default="props.isDefault"
     :help="props.help"
+    inline
   >
     <template #default="{ id, describedBy }">
-      <div class="flex justify-end">
-        <Switch
-          :id="id"
-          v-model="model"
-          :disabled="props.disabled"
-          :aria-describedby="describedBy"
-        />
-      </div>
+      <Switch
+        :id="id"
+        v-model="model"
+        :disabled="props.disabled"
+        :aria-describedby="describedBy"
+      />
     </template>
   </FieldRow>
 </template>

@@ -212,8 +212,94 @@ function serviceFromResource(resource: unknown): unknown {
  */
 const v6ToV7: Migration = document => ({ ...document, schemaVersion: 7 })
 
+const lognormal = (p50Us: number, p99Us: number) => ({ type: 'lognormal', p50Us, p99Us })
+const V7_RESILIENCE = {
+  timeoutMs: 2000,
+  retry: { enabled: true, maxAttempts: 3, backoff: 'exponential', initialMs: 100, maxMs: 2000, jitter: true },
+  circuitBreaker: { enabled: true, failureRatio: 0.5, minThroughput: 20, windowMs: 10_000, breakMs: 30_000 },
+}
+const V7_PROCESSING = { processingTime: lognormal(8000, 60_000), errorProbability: 0.005 }
+
+/** What version 7 gave a new component of each kind: the values nobody chose. */
+const V7_DEFAULTS: Record<string, { spec?: JsonObject, sim?: JsonObject }> = {
+  gateway: { sim: { latency: lognormal(500, 3000) } },
+  service: { spec: { replicas: 2, concurrency: 16, queueCapacity: 200, resilience: V7_RESILIENCE }, sim: V7_PROCESSING },
+  worker: { spec: { replicas: 2, concurrency: 8, resilience: V7_RESILIENCE }, sim: V7_PROCESSING },
+  broker: { sim: { deliveryLatency: lognormal(2000, 15_000) } },
+  database: { spec: { poolSize: 20 }, sim: { readLatency: lognormal(1500, 12_000), writeLatency: lognormal(3000, 25_000) } },
+  cache: { spec: { ttlMs: 300_000 }, sim: { latency: { type: 'uniform', minUs: 200, maxUs: 900 }, hitProbability: 0.85 } },
+  external: { sim: { latency: lognormal(120_000, 900_000), errorProbability: 0.02 } },
+}
+const V7_CHANNEL = { capacity: 10_000, overflow: 'reject' }
+const V7_HTTP_SIM = { networkLatency: { type: 'uniform', minUs: 300, maxUs: 1200 } }
+const V7_ROUTE_TIMEOUT_MS = 3000
+
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (Array.isArray(a) || Array.isArray(b) || !isObject(a) || !isObject(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length && keys.every(key => sameJson(a[key], b[key]))
+}
+
+/** `value` without the properties that still equal their default. */
+function withoutDefaults(value: unknown, defaults: JsonObject | undefined): unknown {
+  if (!isObject(value) || !defaults) return value
+  return Object.fromEntries(Object.entries(value).filter(([key, item]) => !(key in defaults && sameJson(item, defaults[key]))))
+}
+
+function withoutSim(item: JsonObject, untouched: JsonObject): JsonObject {
+  const { sim, ...rest } = item
+  return sim === undefined || sameJson(sim, untouched) || sameJson(sim, {}) ? rest : item
+}
+
+const mapObjects = (items: unknown, update: (item: JsonObject) => unknown): unknown =>
+  Array.isArray(items) ? items.map(item => (isObject(item) ? update(item) : item)) : items
+
+/**
+ * Version 8 lets one page hold components, cloud services, stages and shapes together, so a page
+ * no longer has a kind. It also makes every value of the former simulation optional: the ones that
+ * still equal the default are dropped, because nobody chose them, and the ones that were changed
+ * are kept. Scenarios are kept once one of them has traffic or a fault; without either there was
+ * nothing to simulate. Nothing moves and nothing else changes.
+ */
+const v7ToV8: Migration = (document) => {
+  const gateways = new Set(Array.isArray(document.nodes) ? document.nodes.flatMap(node => (isObject(node) && node.kind === 'gateway' ? [node.id] : [])) : [])
+  const result: JsonObject = {}
+  for (const [key, value] of Object.entries(document)) {
+    if (key === 'schemaVersion') result[key] = 8
+    else if (key === 'nodes') {
+      result[key] = mapObjects(value, (node) => {
+        const defaults = typeof node.kind === 'string' && Object.hasOwn(V7_DEFAULTS, node.kind) ? V7_DEFAULTS[node.kind] : undefined
+        const kept = withoutSim(node, defaults?.sim ?? {})
+        if (!('spec' in kept)) return kept
+        const spec = withoutDefaults(kept.spec, defaults?.spec)
+        return { ...kept, spec: node.kind === 'broker' && isObject(spec) ? { ...spec, channels: mapObjects(spec.channels, channel => withoutDefaults(channel, V7_CHANNEL)) } : spec }
+      })
+    }
+    else if (key === 'edges') {
+      result[key] = mapObjects(value, (edge) => {
+        const kept = withoutSim(edge, edge.kind === 'http' ? V7_HTTP_SIM : {})
+        const fromGateway = edge.kind === 'http' && isObject(edge.source) && gateways.has(edge.source.nodeId)
+        return fromGateway && 'spec' in kept ? { ...kept, spec: withoutDefaults(kept.spec, { timeoutMs: V7_ROUTE_TIMEOUT_MS }) } : kept
+      })
+    }
+    else if (key === 'pages') {
+      result[key] = mapObjects(value, ({ kind: _kind, ...page }) => page)
+    }
+    else if (key !== 'simulation' || !isUnusedSimulation(value)) result[key] = value
+  }
+  return result
+}
+
+/** Whether no scenario has traffic or a fault, as in a project whose simulation was never set up. */
+function isUnusedSimulation(simulation: unknown): boolean {
+  return isObject(simulation) && Array.isArray(simulation.scenarios) && simulation.scenarios.every(scenario => isObject(scenario)
+    && Array.isArray(scenario.traffic) && scenario.traffic.length === 0
+    && Array.isArray(scenario.faults) && scenario.faults.length === 0)
+}
+
 /** migrations[n] upgrades a version-n document to version n + 1. */
-export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
+export const MIGRATIONS: readonly Migration[] = [v0ToV1, v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7, v7ToV8]
 
 /**
  * Upgrades `document` to the current schema version. The input is not modified. Throws

@@ -12,7 +12,7 @@
       "title": "Missing reference",
       "scope": "model",
       "severity": "error",
-      "rationale": "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it."
+      "rationale": "Every reference must resolve to an existing entity of the right kind, or the plan package cannot interpret it."
     },
     {
       "code": "CAS-E003",
@@ -79,19 +79,11 @@
       "area": "architecture"
     },
     {
-      "code": "CAS-E011",
-      "title": "Traffic source cannot reach its operation",
-      "scope": "model",
-      "severity": "error",
-      "rationale": "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere.",
-      "area": "architecture"
-    },
-    {
       "code": "CAS-E012",
       "title": "Document too large",
       "scope": "model",
       "severity": "error",
-      "rationale": "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory."
+      "rationale": "Size limits keep drawing the canvas and writing the plan fast enough to run in a browser tab without running out of memory."
     },
     {
       "code": "CAS-E013",
@@ -126,27 +118,11 @@
       "area": "architecture"
     },
     {
-      "code": "CAS-W004",
-      "title": "Component has no operations",
-      "scope": "model",
-      "severity": "warning",
-      "rationale": "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-W005",
-      "title": "Connection not used by any operation",
-      "scope": "model",
-      "severity": "warning",
-      "rationale": "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan.",
-      "area": "architecture"
-    },
-    {
       "code": "CAS-I001",
       "title": "Draft connection",
       "scope": "model",
       "severity": "info",
-      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen.",
+      "rationale": "A draft connection records that two components are related before deciding how. It is kept out of verified relationships until its meaning is chosen.",
       "area": "architecture"
     },
     {
@@ -154,7 +130,7 @@
       "title": "Unconnected component",
       "scope": "model",
       "severity": "warning",
-      "rationale": "A component with no connections takes no part in the simulated system.",
+      "rationale": "A component with no connections has no described relation to the rest of the system, so the plan cannot say how it is used.",
       "area": "architecture"
     },
     {
@@ -163,78 +139,6 @@
       "scope": "model",
       "severity": "warning",
       "rationale": "A gateway\u0027s routes come from its outgoing HTTP connections; without one it rejects every request.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-W008",
-      "title": "Traffic source has no target operation",
-      "scope": "model",
-      "severity": "warning",
-      "rationale": "A traffic source sends its simulated requests to one operation; until it names one, it generates no load.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-E101",
-      "title": "Active scenario has no traffic",
-      "scope": "simulation",
-      "severity": "error",
-      "rationale": "The simulation is driven entirely by traffic profiles; a scenario without one has nothing to simulate.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-E102",
-      "title": "Invalid latency distribution",
-      "scope": "simulation",
-      "severity": "error",
-      "rationale": "A latency range needs its minimum at or below its maximum, and a log-normal latency needs a median above zero that is at or below its 99th percentile. Otherwise the simulation cannot pick a value.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-E103",
-      "title": "Probability out of range",
-      "scope": "simulation",
-      "severity": "error",
-      "rationale": "Probabilities are fractions between 0 and 1.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-E104",
-      "title": "Fault starts after the scenario ends",
-      "scope": "simulation",
-      "severity": "error",
-      "rationale": "A fault that starts at or after the end of its scenario never takes effect.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-E105",
-      "title": "Fault targets the wrong kind of component",
-      "scope": "simulation",
-      "severity": "error",
-      "rationale": "Broker delays apply to brokers, database slowdowns to databases, and no fault applies to a traffic source (which models clients rather than infrastructure) or to a draft connection (which is not simulated).",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-W101",
-      "title": "Fault outlasts the scenario",
-      "scope": "simulation",
-      "severity": "warning",
-      "rationale": "A fault that would end after the scenario is cut off, so its recovery is never observed.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-W102",
-      "title": "Traffic profile sends no requests",
-      "scope": "simulation",
-      "severity": "warning",
-      "rationale": "A profile whose rates are all zero generates no load.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-W103",
-      "title": "Draft connection is not simulated",
-      "scope": "simulation",
-      "severity": "warning",
-      "rationale": "A draft connection has no protocol or behavior, so nothing travels over it in a run. Results describe only the confirmed connections.",
       "area": "architecture"
     },
     {
@@ -469,38 +373,6 @@
       "area": "architecture"
     },
     {
-      "code": "CAS-P004",
-      "title": "Unsafe retry policy",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "Retries that all wait the same fixed time arrive together in waves that keep a struggling dependency down; waiting longer after each attempt, with some randomness, spreads them out. More than 5 attempts multiply the load during an outage.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-P005",
-      "title": "Missing or inverted timeout",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "Every synchronous call needs a timeout, and a callee\u0027s outbound timeouts must be shorter than the timeout its caller applies; otherwise the caller gives up while the callee still waits, and the work is wasted.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-P006",
-      "title": "Retry amplification",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "When two layers of a synchronous chain both retry, attempts multiply: 3 retries at each of two layers send up to 9 requests to the deepest dependency during an outage. Retry at one layer only.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-P007",
-      "title": "No circuit breaker on external call",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "Third-party APIs fail outside your control. Without a circuit breaker, every request keeps waiting on a dependency that is known to be down.",
-      "area": "architecture"
-    },
-    {
       "code": "CAS-P008",
       "title": "Shared database",
       "scope": "practice",
@@ -517,35 +389,11 @@
       "area": "architecture"
     },
     {
-      "code": "CAS-P010",
-      "title": "Single point of failure",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "A service on a user-facing path with one replica takes the path down whenever it restarts or crashes.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-P011",
-      "title": "Unbounded queue",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "A queue set to the largest size allowed effectively never fills, so under overload it keeps growing until memory runs out instead of turning work away. Give queues a realistic size and decide what happens when they are full.",
-      "area": "architecture"
-    },
-    {
       "code": "CAS-P012",
       "title": "Message contract mismatch",
       "scope": "practice",
       "severity": "warning",
       "rationale": "Consumers must expect the contract, and the version, that publishers send on a channel. Change a message contract by publishing a new version alongside the old one until every consumer has moved.",
-      "area": "architecture"
-    },
-    {
-      "code": "CAS-P013",
-      "title": "Cache entries live too long",
-      "scope": "practice",
-      "severity": "warning",
-      "rationale": "Cached data diverges from its source of truth until it expires. TTLs beyond a day serve stale data for long after a change.",
       "area": "architecture"
     }
   ]

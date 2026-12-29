@@ -136,17 +136,7 @@ describe('integrity rules', () => {
       if (svc.kind === 'service') svc.spec.operations[0]!.steps[0] = { type: 'call', edgeId: 'e-svc-ext' }
     }, /must name the called operation/],
     ['ref fields without a contract', (d) => { delete d.contracts[1]!.fields[0]!.refContractId }, /must name a contract/],
-    ['traffic from a non-source node', (d) => { d.simulation.scenarios[0]!.traffic[0]!.sourceNodeId = 'n-svc' }, /not a traffic source/],
-    ['broker delay on a non-broker', (d) => {
-      const fault = d.simulation.scenarios[0]!.faults.find(f => f.type === 'brokerDelay')!
-      if (fault.type === 'brokerDelay') fault.nodeId = 'n-db'
-    }, /is not a broker/],
-    ['an unknown active scenario', (d) => { d.simulation.activeScenarioId = 'nope' }, /Scenario "nope" does not exist/],
     ['duplicate overrides', (d) => { d.implementation.overrides[1]!.nodeId = d.implementation.overrides[0]!.nodeId }, /has two overrides/],
-    ['an unreachable traffic operation', (d) => {
-      const src = d.nodes.find(n => n.id === 'n-src2')!
-      if (src.kind === 'trafficSource') src.spec.operationId = 'op-consume'
-    }, /not on a node this traffic source connects to/],
   ])('detects %s', async (_, mutate, message) => {
     expect(await issuesFor(mutate)).toEqual(expect.arrayContaining([expect.stringMatching(message)]))
   })

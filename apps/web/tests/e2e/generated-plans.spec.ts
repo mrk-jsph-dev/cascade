@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, openLibrary, planWholeProject } from './helpers'
+import { card, chooseTool, drag, fromMore, importDocument, place, planReady } from './helpers'
 
 // Plans for designs nobody prepared: one sketched on a blank canvas through the editor, and
 // designs generated from random editing sessions (several pages, groups, notes in the plan, names
@@ -22,8 +22,7 @@ const SEEDS = ['seed-35', 'seed-10', 'seed-31', 'seed-07']
 
 const sha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const cli = (...args: string[]) => execFileSync('dotnet', ['run', '--project', CLI, '-c', 'Release', '--', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
-const library = (page: Page): Locator => page.getByRole('complementary', { name: 'Components' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate plan$/ })
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 
 test.describe.configure({ mode: 'serial' })
@@ -53,11 +52,18 @@ function zipEntry(path: string, suffix: string): string {
   throw new Error(`${suffix} is not in ${path}`)
 }
 
-/** Downloads the browser's plan archive and returns its path. */
+/** Downloads the browser's plan archive and returns its path. Boxes without a type go in as open questions. */
 async function browserArchive(page: Page, dir: string): Promise<string> {
   await page.getByTestId('generate-plan').click()
+  const undecided = dialog(page).getByRole('button', { name: 'Not decided', exact: true })
+  await expect(undecided.first().or(dialog(page).getByTestId('plan-readiness'))).toBeVisible({ timeout: 60_000 })
+  // An answered box leaves the list.
+  for (let left = await undecided.count(); left > 0; left--) {
+    await undecided.first().click()
+    await expect(undecided).toHaveCount(left - 1)
+  }
   await expect(dialog(page).getByTestId('plan-readiness')).toBeVisible({ timeout: 60_000 })
-  await planWholeProject(page)
+  await planReady(page)
   const download = page.waitForEvent('download')
   await dialog(page).getByRole('button', { name: 'Generate ZIP' }).click()
   const path = join(dir, 'browser.zip')
@@ -66,29 +72,22 @@ async function browserArchive(page: Page, dir: string): Promise<string> {
   return path
 }
 
-const card = (page: Page, name: string): Locator =>
-  cards(page).filter({ has: page.locator('.arch-node span.font-semibold').getByText(name, { exact: true }) })
-
-test('a design sketched from a blank canvas exports the native plan archive of the same document', async ({ page }) => {
+test('a design drawn on a blank canvas exports the native plan archive of the same document', async ({ page }) => {
   test.setTimeout(300_000)
   const foreign = watchForeignRequests(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
 
-  await openLibrary(page)
-  for (const kind of ['Web app', 'Service', 'Database']) await library(page).getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
-  await library(page).getByRole('searchbox', { name: 'Search components' }).focus()
-  await page.keyboard.press('Escape')
+  for (const [part, x] of [['Web app', 320], ['Service', 680], ['Database', 1040]] as const) await place(page, part, { at: { x, y: 450 } })
   await expect(cards(page)).toHaveCount(3)
-  // Connect mode: the component added last (Database) is the first source; each tap on a target
-  // connects in the allowed direction, and the next tap picks a new source.
-  await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Connect mode' }).click()
-  await card(page, 'Service').click()
-  await card(page, 'Web App').click()
-  await card(page, 'Service').click()
+  // One arrow tool: what each arrow means follows from what it joins.
+  for (const [from, to] of [['Web App', 'Service'], ['Service', 'Database']] as const) {
+    await chooseTool(page, 'Arrow')
+    const [a, b] = [(await card(page, from).boundingBox())!, (await card(page, to).boundingBox())!]
+    await drag(page, { x: a.x + a.width / 2, y: a.y + a.height / 2 }, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+  }
   await expect(page.locator('.vue-flow__edge')).toHaveCount(2)
-  await page.keyboard.press('Escape')
 
   const dir = mkdtempSync(join(tmpdir(), 'cascade-sketched-'))
   const archive = await browserArchive(page, dir)
@@ -129,7 +128,16 @@ for (const { seed, file } of DESIGNS) {
     const dir = mkdtempSync(join(tmpdir(), `cascade-${seed}-`))
     const archive = await browserArchive(page, dir)
     const native = join(dir, 'native.zip')
-    cli('plan', file, '--out', native)
+    // The same answer for the native plan: every named box without a type is "Not decided".
+    const design = JSON.parse(readFileSync(file, 'utf8')) as { updatedAt: string, pages: Array<{ annotations: Array<{ shape: string, text: string, includeInPlan?: boolean }> }> }
+    for (const drawing of design.pages.flatMap(p => p.annotations)) {
+      if (['rectangle', 'ellipse', 'diamond'].includes(drawing.shape) && drawing.text.trim() !== '') drawing.includeInPlan ??= true
+    }
+    // Answering is an edit, so it changes the time of the last one.
+    design.updatedAt = (JSON.parse(zipEntry(archive, '/architecture.json')) as { updatedAt: string }).updatedAt
+    const planned = join(dir, 'planned.cascade.json')
+    writeFileSync(planned, JSON.stringify(design))
+    cli('plan', planned, '--out', native)
     expect(sha256(archive)).toBe(sha256(native))
     expect(foreign).toEqual([])
   })

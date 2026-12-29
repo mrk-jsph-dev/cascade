@@ -13,8 +13,8 @@ import { environmentProblems, MAX_ENVIRONMENTS, setEnvironments } from '~/studio
 import StackedSelect from './StackedSelect.vue'
 
 /**
- * The design's environments, edited in place. The Cloud and the Pipeline page both use it: a cloud
- * service can differ in one, and deploy stages name one.
+ * The design's environments, edited in place. A cloud service can differ in one, and
+ * deploy stages name one.
  */
 const props = defineProps<{
   /** Said when there are none. */

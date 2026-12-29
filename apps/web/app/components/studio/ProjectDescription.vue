@@ -23,7 +23,7 @@ function commit(): void {
 </script>
 
 <template>
-  <div class="grid gap-1.5 pt-1">
+  <div class="grid gap-1.5">
     <Label :for="id">Description</Label>
     <textarea
       :id="id"

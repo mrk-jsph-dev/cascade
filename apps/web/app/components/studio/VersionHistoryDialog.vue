@@ -21,7 +21,6 @@ import { useEngineClient } from '~/engine/engineClient'
 import type { RevisionKind } from '~/persistence/db'
 import type { VersionSummary } from '~/persistence/projectRepository'
 import { formatBytes } from '~/persistence/quota'
-import { designAreas, type DesignArea } from '~/studio/designArea'
 import { designCounts } from '~/utils/designCounts'
 
 /**
@@ -29,8 +28,6 @@ import { designCounts } from '~/utils/designCounts'
  * what changed since, and bring it back. Restoring replaces the open document as one undoable edit.
  * The dialog is modal, so the current design cannot change while versions are compared with it.
  */
-/** The design on screen, which the preview shows when the version has it. */
-const props = defineProps<{ area?: DesignArea }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ restoreFocus: [], restored: [] }>()
 
@@ -527,7 +524,7 @@ async function select(id: number): Promise<void> {
                 <ArchitecturePreview
                   :key="selected.id"
                   :document="content.document"
-                  :area="props.area && designAreas(content.document).includes(props.area) ? props.area : undefined"
+                  :page-id="content.document.pages.some(p => p.id === studio.pageId.value) ? studio.pageId.value : undefined"
                 />
               </div>
 

@@ -1,10 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, MAX_EDGES, MAX_IMPORT_BYTES, MAX_NODES, MAX_SCENARIOS } from '@cascade/model'
+import { MAX_ANNOTATIONS_PER_PAGE, MAX_BACKUP_BYTES, MAX_BACKUP_DOCUMENTS, MAX_CLOUD_CONNECTIONS, MAX_EDGES, MAX_IMPORT_BYTES, MAX_NODES, MAX_PAGES, MAX_SERVICES, MAX_STAGES, MAX_STEPS } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import { DOCS_PAGES } from '~/docs/pages'
 import { REMINDER_DAYS, REMINDER_SAVES } from '~/persistence/backupReminder'
-import { MAX_RUNS_PER_PROJECT } from '~/persistence/runRepository'
 
 const APP_DIR = fileURLToPath(new URL('../../app/', import.meta.url))
 const PAGES_DIR = `${APP_DIR}pages/docs/`
@@ -26,10 +25,10 @@ describe('docs pages bind to their registry entry', () => {
 // text is left behind.
 describe('docs state the limits the product enforces', () => {
   const supported = normalize(read(`${PAGES_DIR}supported-features.vue`))
-  const simulationModel = normalize(read(`${PAGES_DIR}simulation-model.vue`))
 
   it('project limits and import size match the model package', () => {
-    expect(supported).toContain(`Up to ${MAX_NODES} components, ${MAX_EDGES} connections and ${MAX_SCENARIOS} scenarios per project`)
+    expect(supported).toContain(`Up to ${MAX_NODES} components, ${MAX_EDGES} connections per project, ${MAX_SERVICES} cloud services with ${MAX_CLOUD_CONNECTIONS} connections, and ${MAX_STAGES} stages with up to ${MAX_STEPS} steps each`)
+    expect(supported).toContain(`up to ${MAX_ANNOTATIONS_PER_PAGE} drawings on a page and ${MAX_PAGES} pages`)
     expect(supported).toContain(`up to ${MAX_IMPORT_BYTES / (1024 * 1024)} MB`)
   })
 
@@ -41,17 +40,6 @@ describe('docs state the limits the product enforces', () => {
 
   it('backup limits match the model package', () => {
     expect(supported).toContain(`more than ${MAX_BACKUP_DOCUMENTS} projects or ${MAX_BACKUP_BYTES / (1024 * 1024)} MB`)
-  })
-
-  it('the retained saved-run count matches the run repository', () => {
-    expect(supported).toContain(`the newest ${MAX_RUNS_PER_PROJECT} per project`)
-  })
-
-  it('the default event budget matches the Simulation Lab', () => {
-    const lab = read(`${APP_DIR}composables/useSimulationLab.ts`)
-    const budget = Number(/LAB_MAX_EVENTS = ([\d_]+)/.exec(lab)?.[1]?.replaceAll('_', ''))
-    expect(budget).toBe(2_000_000)
-    expect(simulationModel).toContain(`The default budget is ${budget / 1_000_000} million events`)
   })
 })
 

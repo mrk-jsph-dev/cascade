@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '~/components/ui/sheet'
+import { cn } from '~/lib/utils'
+import { DOCK_WIDTH } from '~/utils/canvasLayout'
 
+/**
+ * The sidebar of the canvas, in the form the window has room for: docked beside the canvas on a wide
+ * one, a drawer floating over its right side on a tablet, and on a phone a sheet over its lower part,
+ * which can be swiped away. In each form part of the drawing stays in view, so an edit is seen where
+ * it lands.
+ */
 const props = defineProps<{
   id: string
   label: string
-  side: 'left' | 'right'
   docked: boolean
 }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ activated: [], restoreFocus: [] }>()
+const dockWidth = `${DOCK_WIDTH}px`
+const phone = useMediaQuery('(max-width: 639.98px)')
 const dockHost = useTemplateRef<HTMLElement>('dockHost')
 const drawerHost = useTemplateRef<HTMLElement>('drawerHost')
 // Move one editor between hosts so uncommitted fields survive drawer closure and resize.
@@ -23,30 +33,60 @@ function onDrawerClosed(event: Event): void {
   const active = document.activeElement
   if (!active || active === document.body || (event.target as Element).contains(active)) emit('restoreFocus')
 }
-// A docked panel starts 82 px down (16 px under them), below the project and page-action groups floating over the
-// top of the editor.
+
+/** How far the sheet has been pulled down by its handle, in pixels; null while nobody holds it. */
+const pulled = shallowRef<number | null>(null)
+let from = 0
+const SWIPE_AWAY = 96
+
+function onPullStart(event: PointerEvent): void {
+  from = event.clientY
+  pulled.value = 0;
+  (event.currentTarget as Element).setPointerCapture(event.pointerId)
+}
+function onPull(event: PointerEvent): void {
+  if (pulled.value !== null) pulled.value = Math.max(0, event.clientY - from)
+}
+function onPullEnd(event: PointerEvent): void {
+  if (pulled.value === null) return
+  if (event.type === 'pointerup') onPull(event)
+  // A sheet that is let go far enough down keeps its place while it leaves.
+  if (event.type === 'pointerup' && pulled.value > SWIPE_AWAY) open.value = false
+  else pulled.value = null
+}
+watch(open, (now) => {
+  if (now) pulled.value = null
+})
 </script>
 
 <template>
-  <aside
+  <!--
+    The docked panel has a fixed width inside a frame that opens and closes, so its content never wraps
+    anew while it slides.
+  -->
+  <div
     v-if="docked"
-    v-show="open"
-    :id="id"
-    ref="dockHost"
-    :aria-label="label"
-    class="min-h-0 shrink-0 overflow-hidden bg-panel outline-none"
-    :class="side === 'left'
-      ? 'order-first mt-[82px] mb-4 ml-4 w-[280px] rounded-xl float-surface'
-      : 'order-last mt-[82px] mb-4 mr-4 w-[340px] rounded-xl float-surface'"
-    tabindex="-1"
-  />
+    class="design-dock order-last min-h-0 shrink-0"
+    :data-open="open || undefined"
+  >
+    <aside
+      :id="id"
+      ref="dockHost"
+      :aria-label="label"
+      class="mt-[82px] mr-4 h-[calc(100%-98px)] w-[340px] overflow-hidden rounded-xl bg-panel float-surface outline-none"
+      tabindex="-1"
+    />
+  </div>
   <Sheet
     v-else
     v-model:open="open"
   >
     <SheetContent
-      :side="side"
-      class="w-[min(26rem,92vw)] gap-0 border-line bg-panel p-0 [&>[data-slot=sheet-close]]:hidden"
+      :side="phone ? 'bottom' : 'right'"
+      :class="cn('gap-0 overflow-hidden border-line bg-panel p-0 [&>[data-slot=sheet-close]]:hidden', phone
+        ? 'h-[70dvh] rounded-t-2xl'
+        : 'inset-y-3 right-3 h-auto w-[min(24rem,92vw)] rounded-xl border')"
+      :style="pulled === null ? undefined : { translate: `0 ${pulled}px` }"
       data-page-shortcuts
       @open-auto-focus.prevent="emit('activated')"
       @close-auto-focus="onDrawerClosed"
@@ -57,11 +97,28 @@ function onDrawerClosed(event: Event): void {
       <SheetDescription class="sr-only">
         {{ label }} workspace panel
       </SheetDescription>
+      <!--
+        Swiping down closes the sheet; so do its Close button, Escape and a tap outside it. A mouse may
+        not select text from here: the next pull would drag that text, and WebKit then stops sending
+        pointer events.
+      -->
+      <div
+        v-if="phone"
+        class="-mb-1 flex shrink-0 cursor-grab touch-none justify-center py-2.5"
+        data-testid="sheet-handle"
+        @mousedown.prevent
+        @pointerdown="onPullStart"
+        @pointermove="onPull"
+        @pointerup="onPullEnd"
+        @pointercancel="onPullEnd"
+      >
+        <span class="h-1 w-9 rounded-full bg-line-strong" />
+      </div>
       <aside
         :id="id"
         ref="drawerHost"
         :aria-label="label"
-        class="h-full min-h-0 outline-none"
+        class="min-h-0 flex-1 outline-none"
         tabindex="-1"
       />
     </SheetContent>
@@ -71,7 +128,7 @@ function onDrawerClosed(event: Event): void {
     :disabled="!host"
   >
     <div
-      v-show="open && host"
+      v-show="host && (docked || open)"
       class="h-full min-h-0"
       data-preserve-drafts
     >
@@ -81,3 +138,21 @@ function onDrawerClosed(event: Event): void {
     </div>
   </Teleport>
 </template>
+
+<style scoped>
+.design-dock {
+  width: 0;
+  visibility: hidden;
+  opacity: 0;
+  /* Clips the panel while the frame is narrower than it, and leaves its shadow alone. */
+  clip-path: inset(0 0 0 -24px);
+  transition: width var(--cascade-duration-panel) var(--cascade-ease-panel), opacity var(--cascade-duration-panel) var(--cascade-ease-panel), visibility var(--cascade-duration-panel);
+}
+.design-dock[data-open] {
+  width: v-bind(dockWidth);
+  visibility: visible;
+  opacity: 1;
+  /* Visible from the first frame: a field in a panel that is still hidden cannot take the focus. */
+  transition-property: width, opacity;
+}
+</style>

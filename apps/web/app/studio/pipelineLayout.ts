@@ -1,5 +1,4 @@
-// Where stages go on a pipeline page. Kept apart from the pipeline's other code, which loads only
-// with a pipeline page, because adding the first one from any page lays out the stages it starts with.
+// Where stages go when they are arranged by the order they run in.
 import type { PipelineStage, StagePosition } from '@cascade/model'
 import { NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
 

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "01JFDELIVERY00000000000000",
   "name": "Notifications delivery",
   "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
@@ -19,8 +19,7 @@
       "slug": "client-applications",
       "spec": {
         "operationId": "op-notify"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "gateway",
@@ -47,9 +46,6 @@
       "name": "Notification API",
       "slug": "notification-api",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-notify",
@@ -92,33 +88,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -127,20 +97,7 @@
       "name": "Notifications DB",
       "slug": "notifications-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -156,19 +113,10 @@
             "id": "ch-requested",
             "name": "notifications.requested",
             "type": "queue",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 8,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -239,20 +187,7 @@
       "name": "Delivery DB",
       "slug": "delivery-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -300,14 +235,7 @@
       "target": {
         "nodeId": "n-gateway"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -320,13 +248,6 @@
       },
       "spec": {
         "timeoutMs": 2000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
       }
     },
     {
@@ -338,8 +259,7 @@
       "target": {
         "nodeId": "n-api-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -351,8 +271,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-requested"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -366,8 +285,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "persistence",
@@ -378,8 +296,7 @@
       "target": {
         "nodeId": "n-delivery-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "http",
@@ -533,7 +450,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { fromMore, importDocument, planWholeProject } from './helpers'
+import { fromMore, importDocument, planReady } from './helpers'
 
 // The optional Terraform files in the plan export, for each cloud, against the static build with the
 // real engine. The archive must equal `cascade plan --include terraform` byte for byte.
@@ -13,14 +13,14 @@ const REPO = resolve(import.meta.dirname, '../../../..')
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const fixture = (name: string) => JSON.parse(readFileSync(join(REPO, `packages/model/fixtures/${name}.cascade.json`), 'utf8')) as { id: string, name: string }
 
-const plan = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+const plan = (page: Page) => page.getByRole('dialog', { name: /^Generate plan$/ })
 const terraform = (page: Page) => plan(page).getByRole('checkbox', { name: 'Infrastructure files (Terraform)' })
 const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex')
 
 async function openPlan(page: Page): Promise<void> {
   await page.getByTestId('generate-plan').click()
   await expect(plan(page).getByTestId('plan-file-name')).toBeVisible({ timeout: 60_000 })
-  await planWholeProject(page)
+  await planReady(page)
 }
 
 for (const [cloud, include] of [['aws', 'terraform'], ['gcp', 'terraform'], ['azure', 'infrastructure,terraform']] as const) {
@@ -63,7 +63,7 @@ test('a design without a cloud says why the files are not available', async ({ p
   await importDocument(page, fixture('readiness/simple-ready'))
   await openPlan(page)
   await expect(terraform(page)).toBeDisabled()
-  await expect(plan(page).getByTestId('plan-artifact-terraform')).toContainText('No deployment design yet. Set one up in Cloud design.')
+  await expect(plan(page).getByTestId('plan-artifact-terraform')).toContainText('There are no cloud services on the canvas yet.')
 })
 
 for (const width of [1440, 850, 320]) {

@@ -131,7 +131,7 @@ public sealed class CloudDesignTests
     public void Adding_a_cloud_page_does_not_read_as_new_hosting()
     {
         CascadeDocument after = Fixtures.Mutate("delivery", json => json["pages"]!.AsArray().Add(JsonNode.Parse("""
-            {"id":"p-cloud","name":"Cloud","kind":"cloud","layout":{"nodes":[],"services":[],"groups":[],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}
+            {"id":"p-cloud","name":"Cloud","layout":{"nodes":[],"services":[],"groups":[],"viewport":{"x":0,"y":0,"zoom":1}},"annotations":[]}
             """)));
 
         Assert.Equal("Pages and notes", Assert.Single(DesignComparer.Compare(Fixtures.Load("delivery"), after).Areas).Title);

@@ -8,8 +8,8 @@ import { computed } from 'vue'
  * Persistence state of the open project. Rendered as a polite live region so screen readers hear
  * "Saving…" / "Saved" transitions without stealing focus. useTimeAgo re-renders the relative
  * time every 30 s (an interval scheduler), so "Saved 2 min ago" stays accurate.
- * `compact` shows the settled "Saved" state as its check alone (the text stays for screen readers
- * and as the tooltip); saving, unsaved and error states always show their text.
+ * `compact` shows an icon alone while all is well (the text stays for screen readers and as the
+ * tooltip): changes are saved a moment after each edit, so only a failure needs words.
  */
 export type SaveState = 'saved' | 'saving' | 'unsaved' | 'error'
 
@@ -21,12 +21,12 @@ const props = defineProps<{
 
 const ago = useTimeAgo(() => props.savedAt ?? new Date(), { scheduler: refresh => useIntervalFn(refresh, 30_000) })
 
-const quiet = computed(() => props.compact && props.state === 'saved')
+const quiet = computed(() => props.compact && props.state !== 'error')
 
 const view = computed<{ icon: Component, text: string, tone: string }>(() => {
   switch (props.state) {
     case 'saving': return { icon: LoaderCircle, text: 'Saving…', tone: 'text-text-muted' }
-    case 'unsaved': return { icon: CircleDot, text: 'Unsaved changes', tone: 'text-messaging' }
+    case 'unsaved': return { icon: CircleDot, text: 'Unsaved changes', tone: props.compact ? 'text-text-muted' : 'text-messaging' }
     case 'error': return { icon: CircleAlert, text: 'Not saved: storage error', tone: 'text-failure' }
     default: return { icon: Check, text: props.savedAt ? `Saved ${ago.value}` : 'Saved', tone: 'text-text' }
   }

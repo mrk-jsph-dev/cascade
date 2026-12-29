@@ -82,3 +82,11 @@ export function unique(rule: FieldRule, taken: () => Iterable<string>, what: str
 export function componentNameRule(names: () => Iterable<string>): FieldRule {
   return unique(displayName, names, 'component')
 }
+
+/** A whole number in a range. */
+export const wholeNumber = (min: number, max: number) => (text: string): string | null =>
+  /^\d+$/.test(text.trim()) && Number(text) >= min && Number(text) <= max ? null : `Enter a whole number from ${min} to ${max}.`
+
+/** A whole number in a range, or nothing when it is not decided. */
+export const optionalNumber = (min: number, max: number) => (text: string): string | null =>
+  text.trim() === '' || !wholeNumber(min, max)(text) ? null : `Enter a whole number from ${min} to ${max}, or leave it empty.`

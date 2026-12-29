@@ -2,9 +2,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createBlankDocument, serializeDocument, type ArchitectureStyle, type CascadeDocument, type NodeKind } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
-import { addMessageHandler, addNode, addOperation, addStep, connect, connectAsDraft, setStyle, setTrafficTarget, updateDocumentInfo, type StepChoice } from '~/studio/commands'
+import { addMessageHandler, addNode, connect, connectAsDraft, updateDocumentInfo } from '~/studio/commands'
 import { resolveNewConnection } from '~/studio/connectionIntent'
 import { createStore, expectLoadable } from '../studio/helpers'
+import { addOperation, addStep, type StepChoice } from '~/studio/behaviorCommands'
+import { setStyle } from '~/studio/designCommands'
 
 // Representative designs for release qualification, built through the same commands the editor
 // runs, so each one is a design a person could make. They are written once to
@@ -21,8 +23,8 @@ interface Design {
   nodes: Array<[id: string, kind: NodeKind, x: number, y: number]>
   /** Connections in order; the n-th is edge `e-n`. */
   links: Array<[source: string, target: string]>
-  /** The HTTP operation the traffic calls, on `node`, with its steps. */
-  entry: { source: string, node: string, steps: StepChoice[] }
+  /** An HTTP operation on `node`, with its steps. */
+  entry: { node: string, steps: StepChoice[] }
   /** Message handlers on the consumer of a broker connection, with their steps. */
   handlers?: Array<{ edge: string, consumer: string, steps: StepChoice[] }>
 }
@@ -33,28 +35,28 @@ const DESIGNS: Design[] = [
     name: 'Task Tracker',
     description: 'A web app that creates, reads, updates and deletes tasks through one API backed by a database.',
     style: null,
-    nodes: [['users', 'trafficSource', 0, 0], ['web', 'webApp', 0, 150], ['api', 'service', 300, 75], ['db', 'database', 600, 75]],
-    links: [['users', 'api'], ['web', 'api'], ['api', 'db']],
-    entry: { source: 'users', node: 'api', steps: [{ type: 'query', edgeId: 'e-3', mode: 'write' }] },
+    nodes: [['web', 'webApp', 0, 150], ['api', 'service', 300, 75], ['db', 'database', 600, 75]],
+    links: [['web', 'api'], ['api', 'db']],
+    entry: { node: 'api', steps: [{ type: 'query', edgeId: 'e-2', mode: 'write' }] },
   },
   {
     id: 'modular-monolith',
     name: 'Clinic Booking',
     description: 'One deployable application with booking, billing and patient modules, a shared database and a cache.',
     style: 'modular-monolith',
-    nodes: [['users', 'trafficSource', 0, 0], ['web', 'webApp', 0, 150], ['app', 'service', 300, 75], ['db', 'database', 600, 0], ['cache', 'cache', 600, 150]],
-    links: [['users', 'app'], ['web', 'app'], ['app', 'db'], ['app', 'cache']],
-    entry: { source: 'users', node: 'app', steps: [{ type: 'cacheGet', edgeId: 'e-4' }, { type: 'query', edgeId: 'e-3', mode: 'read' }] },
+    nodes: [['web', 'webApp', 0, 150], ['app', 'service', 300, 75], ['db', 'database', 600, 0], ['cache', 'cache', 600, 150]],
+    links: [['web', 'app'], ['app', 'db'], ['app', 'cache']],
+    entry: { node: 'app', steps: [{ type: 'cacheGet', edgeId: 'e-3' }, { type: 'query', edgeId: 'e-2', mode: 'read' }] },
   },
   {
     id: 'event-driven',
     name: 'Order Events',
     description: 'Orders are accepted by an API and processed asynchronously by workers through a message broker.',
     style: 'event-driven',
-    nodes: [['users', 'trafficSource', 0, 0], ['api', 'service', 300, 0], ['broker', 'broker', 600, 0], ['worker', 'worker', 900, 0], ['db', 'database', 1200, 0]],
-    links: [['users', 'api'], ['api', 'broker'], ['broker', 'worker'], ['worker', 'db']],
-    entry: { source: 'users', node: 'api', steps: [{ type: 'publish', edgeId: 'e-2' }] },
-    handlers: [{ edge: 'e-3', consumer: 'worker', steps: [{ type: 'query', edgeId: 'e-4', mode: 'write' }] }],
+    nodes: [['api', 'service', 300, 0], ['broker', 'broker', 600, 0], ['worker', 'worker', 900, 0], ['db', 'database', 1200, 0]],
+    links: [['api', 'broker'], ['broker', 'worker'], ['worker', 'db']],
+    entry: { node: 'api', steps: [{ type: 'publish', edgeId: 'e-1' }] },
+    handlers: [{ edge: 'e-2', consumer: 'worker', steps: [{ type: 'query', edgeId: 'e-3', mode: 'write' }] }],
   },
   {
     id: 'distributed',
@@ -62,18 +64,18 @@ const DESIGNS: Design[] = [
     description: 'A gateway in front of independently deployed catalog, order and payment services, each with its own database, sharing events through a broker.',
     style: 'microservices',
     nodes: [
-      ['users', 'trafficSource', 0, 150], ['gateway', 'gateway', 300, 150],
+      ['gateway', 'gateway', 300, 150],
       ['catalog', 'service', 600, 0], ['orders', 'service', 600, 150], ['payments', 'service', 600, 300],
       ['catalog-db', 'database', 900, 0], ['orders-db', 'database', 900, 150], ['payments-db', 'database', 900, 300],
       ['events', 'broker', 1200, 225], ['psp', 'external', 300, 375],
     ],
     links: [
-      ['users', 'gateway'], ['gateway', 'catalog'], ['gateway', 'orders'], ['gateway', 'payments'],
+      ['gateway', 'catalog'], ['gateway', 'orders'], ['gateway', 'payments'],
       ['catalog', 'catalog-db'], ['orders', 'orders-db'], ['payments', 'payments-db'],
       ['orders', 'events'], ['events', 'payments'], ['payments', 'psp'],
     ],
-    entry: { source: 'users', node: 'orders', steps: [{ type: 'query', edgeId: 'e-6', mode: 'write' }, { type: 'publish', edgeId: 'e-8' }] },
-    handlers: [{ edge: 'e-9', consumer: 'payments', steps: [{ type: 'query', edgeId: 'e-7', mode: 'write' }, { type: 'call', edgeId: 'e-10' }] }],
+    entry: { node: 'orders', steps: [{ type: 'query', edgeId: 'e-5', mode: 'write' }, { type: 'publish', edgeId: 'e-7' }] },
+    handlers: [{ edge: 'e-8', consumer: 'payments', steps: [{ type: 'query', edgeId: 'e-6', mode: 'write' }, { type: 'call', edgeId: 'e-9' }] }],
   },
 ]
 
@@ -97,7 +99,6 @@ function build(design: Design): CascadeDocument {
   const entry = addOperation(`n-${design.entry.node}`, 'http', newId)
   store.execute(entry.command)
   for (const step of design.entry.steps) store.execute(addStep(`n-${design.entry.node}`, entry.operationId, step, newId))
-  store.execute(setTrafficTarget(`n-${design.entry.source}`, entry.operationId))
   for (const handler of design.handlers ?? []) {
     const added = addMessageHandler(handler.edge, newId)
     store.execute(added.command)

@@ -1,11 +1,10 @@
 namespace Cascade.Model;
 
 /// <summary>
-/// A component Cascade describes in the plan but does not simulate: it has no simulation
-/// parameters, and its connections are <see cref="UsesEdge"/> relationships.
+/// A component the plan describes by its technology choices alone: it has no settings of its own, and its connections are <see cref="UsesEdge"/> relationships.
 /// </summary>
 public abstract record DescriptiveNode : Node
 {
-    /// <summary>Simulation parameters; always empty.</summary>
-    public required EmptySim Sim { get; init; }
+    /// <summary>Always empty; kept from older documents.</summary>
+    public EmptySim? Sim { get; init; }
 }

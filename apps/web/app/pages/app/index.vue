@@ -2,21 +2,17 @@
 // Workspace: every project stored in this browser, with create, import, export, duplicate and
 // delete. Imports accept a project or backup file, picked with the button or dropped anywhere on
 // the page; an imported project opens, a restored backup stays on the listing.
-import { ChevronDown, Layers, Plus, Upload } from '@lucide/vue'
+import { Plus, Upload } from '@lucide/vue'
 import { useDropZone } from '@vueuse/core'
 import { MAX_IMPORT_BYTES } from '@cascade/model'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import type { ProjectRecord } from '~/persistence/db'
 import { Button } from '~/components/ui/button'
-import { EXAMPLE_DOCUMENT } from '~/landing/exampleDocument'
 
 useSeoMeta({ title: 'Projects · Cascade' })
 
-// Their code would put the page over its JavaScript budget, so they download when they are asked for.
-const NewProjectMenu = lazyDialog('The new project menu', () => import('~/components/project/NewProjectMenu.vue'))
+// Its code would put the page over its JavaScript budget, so it downloads when it is asked for.
 const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
-const menuAsked = ref(false)
-const menuReady = ref(false)
 
 const workspace = useWorkspace()
 const { status, projects, busy, importError, restoreReport, reminder } = workspace
@@ -70,7 +66,7 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
       ref="main"
       class="relative mx-auto grid w-full max-w-[1296px] flex-1 content-start gap-8 px-5 py-10 sm:px-8 sm:py-14"
     >
-      <div class="flex flex-wrap items-end gap-4 border-b border-line pb-8">
+      <div class="flex flex-wrap items-end gap-4">
         <div class="mr-auto grid gap-3">
           <h1 class="text-4xl font-semibold tracking-tight text-text sm:text-5xl">
             Projects
@@ -102,25 +98,16 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
           aria-hidden="true"
           @change="onFileChange"
         >
-        <!-- Asks what the project starts with. The menu takes this button's place once it has loaded. -->
-        <template v-if="status !== 'unavailable'">
-          <Button
-            v-if="!menuReady"
-            size="lg"
-            aria-haspopup="menu"
-            aria-expanded="false"
-            @click="menuAsked = true"
-          >
+        <Button
+          v-if="status !== 'unavailable'"
+          size="lg"
+          as-child
+        >
+          <NuxtLink to="/app/sketch">
             <Plus aria-hidden="true" />
             New project
-            <ChevronDown aria-hidden="true" />
-          </Button>
-          <NewProjectMenu
-            v-if="menuAsked"
-            @ready="menuReady = true"
-            @close="menuAsked = false"
-          />
-        </template>
+          </NuxtLink>
+        </Button>
         <DisabledReason
           v-else
           reason="Browser storage is unavailable."
@@ -166,60 +153,47 @@ const maxImportMb = MAX_IMPORT_BYTES / (1024 * 1024)
       <section
         v-else-if="projects.length === 0"
         aria-labelledby="empty-title"
-        class="grid overflow-hidden rounded-md border border-line md:grid-cols-2"
+        class="grid justify-items-center gap-3 rounded-xl border border-dashed border-control-border px-6 py-16 text-center"
       >
-        <div class="grid content-center gap-4 p-6 sm:p-10">
-          <h2
-            id="empty-title"
-            class="text-3xl font-semibold tracking-tight text-text"
-          >
-            No projects yet.
-          </h2>
-          <p class="max-w-md text-base text-text-muted">
-            A project holds an architecture, a cloud or a pipeline, or several of them. Start with
-            New project above or from a template. You can also drop a .cascade.json file (up to {{ maxImportMb }} MB)
-            or a Cascade backup anywhere on this page.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <Button
-              size="lg"
-              variant="outline"
-              as-child
-            >
-              <NuxtLink to="/templates">
-                <Layers aria-hidden="true" />
-                Browse templates
-              </NuxtLink>
-            </Button>
-          </div>
-        </div>
-        <div class="aspect-[2/1] border-t border-line p-4 md:aspect-auto md:min-h-80 md:border-t-0 md:border-l">
-          <ArchitecturePreview :document="EXAMPLE_DOCUMENT" />
-        </div>
-      </section>
-      <div
-        v-else
-        class="grid border-y border-line"
-      >
-        <ul
-          aria-label="Projects"
-          class="grid divide-y divide-line"
+        <h2
+          id="empty-title"
+          class="text-xl font-semibold text-text"
         >
-          <li
-            v-for="project in projects"
-            :key="project.id"
-          >
-            <ProjectCard
-              :project="project"
-              :busy="busy"
-              :preview="() => workspace.preview(project.id)"
-              @export="workspace.exportProject(project)"
-              @duplicate="workspace.duplicate(project)"
-              @delete="askDelete(project)"
-            />
-          </li>
-        </ul>
-      </div>
+          Nothing here yet
+        </h2>
+        <p class="max-w-md text-base text-text-muted">
+          Open an empty canvas and draw, or start from a template. You can also drop a project file
+          or a backup here (up to {{ maxImportMb }} MB).
+        </p>
+        <Button
+          class="mt-2"
+          variant="outline"
+          as-child
+        >
+          <NuxtLink to="/templates">
+            Browse templates
+          </NuxtLink>
+        </Button>
+      </section>
+      <ul
+        v-else
+        aria-label="Projects"
+        class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-6"
+      >
+        <li
+          v-for="project in projects"
+          :key="project.id"
+        >
+          <ProjectCard
+            :project="project"
+            :busy="busy"
+            :preview="() => workspace.preview(project.id)"
+            @export="workspace.exportProject(project)"
+            @duplicate="workspace.duplicate(project)"
+            @delete="askDelete(project)"
+          />
+        </li>
+      </ul>
 
       <div
         v-if="isOverDropZone"

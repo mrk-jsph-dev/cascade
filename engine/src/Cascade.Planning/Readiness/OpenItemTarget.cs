@@ -11,4 +11,7 @@ public sealed record OpenItemTarget
 
     /// <summary>Cloud service id, for a service that does not run exactly one component.</summary>
     public string? ServiceId { get; init; }
+
+    /// <summary>Id of a drawn box without a type.</summary>
+    public string? AnnotationId { get; init; }
 }

@@ -4,7 +4,6 @@
 // meaning is chosen later. Moving an existing connection's endpoint never goes through here: a
 // reconnect keeps its kind and is refused rather than flipped or turned into a draft.
 import type { CascadeDocument, Edge, Node } from '@cascade/model'
-import type { InjectionKey, ShallowRef } from 'vue'
 import { checkConnection, drawnKindFor, EDGE_KIND_LABEL, type DrawnKind } from './connectionRules'
 import { findNode } from './documentEdits'
 
@@ -74,30 +73,3 @@ export function connectedMessage(doc: CascadeDocument, outcome: Extract<NewConne
   const target = findNode(doc, outcome.targetId)?.name ?? 'Unknown component'
   return `Connected ${source} → ${target} (${EDGE_KIND_LABEL[outcome.kind]}), in the allowed direction.`
 }
-
-/** How each other component would respond to a connection drawn from `sourceId`. */
-export type ConnectPreview = ReadonlyMap<string, 'connect' | 'blocked'>
-
-/**
- * Marks every other component as a typed connection target ('connect', in either direction) or
- * not ('blocked': refused, or only a draft). Computed once when a connection starts, so pointer
- * movement never re-evaluates the matrix.
- */
-export function connectPreview(doc: CascadeDocument, sourceId: string): ConnectPreview {
-  const preview = new Map<string, 'connect' | 'blocked'>()
-  for (const node of doc.nodes) {
-    if (node.id === sourceId) continue
-    preview.set(node.id, resolveNewConnection(doc, sourceId, node.id).action === 'connect' ? 'connect' : 'blocked')
-  }
-  return preview
-}
-
-/** What the canvas shares with its component cards while a connection is being made. */
-export interface ConnectState {
-  /** Set while a connection is dragged, or once Connect mode has a source. */
-  preview: ShallowRef<ConnectPreview | null>
-  /** The source chosen in Connect mode. */
-  sourceId: ShallowRef<string | null>
-}
-
-export const CONNECT_STATE: InjectionKey<ConnectState> = Symbol('connect-state')

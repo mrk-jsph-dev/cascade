@@ -33,6 +33,12 @@ public sealed record CloudService
     /// <summary>The group whose frame it sits in.</summary>
     public string? GroupId { get; init; }
 
+    /// <summary>Named color, or null for the default. Visual only.</summary>
+    public ColorToken? Color { get; init; }
+
+    /// <summary>How the name is drawn, or null for the default. Visual only.</summary>
+    public LabelStyle? Style { get; init; }
+
     /// <summary>How it differs in single environments.</summary>
     public required IReadOnlyList<ServiceEnvironment> Environments { get; init; }
 }

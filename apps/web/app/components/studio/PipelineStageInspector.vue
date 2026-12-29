@@ -7,15 +7,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover
 import { usePipelineDesign } from '~/composables/usePipelineDesign'
 import { STAGE_KIND_LABEL, TRIGGER_LABEL } from '~/studio/deliveryLabels'
 import { displayName } from '~/studio/fieldRules'
-import { createPipelineAdapter } from '~/studio/pipelineAdapter'
+import { hideCards } from '~/studio/cards'
+import { createStagePart } from '~/studio/pipelinePart'
 import {
-  connectStages, disconnectStages, hideStages, renameStage, setStageCondition, setStageEnvironment, setStageKind, setStageTriggers, stageNameTaken, waitProblem,
+  connectStages, disconnectStages, renameStage, setStageCondition, setStageEnvironment, setStageKind, setStageTriggers, stageNameTaken, waitProblem,
   type TriggerKind,
 } from '~/studio/pipelineCommands'
 import { STAGE_ICON } from '~/studio/pipelineStages'
 import PipelineStepEditor from './PipelineStepEditor.vue'
 
-const PipelinePracticeList = lazyDialog('The list of steps', () => import('./PipelinePracticeList.vue'), { inline: true })
+const StepList = lazyDialog('The list of steps', () => import('./StepList.vue'), { inline: true })
 
 /** Everything about one stage: what it is, its steps in order, when it runs and what it waits for. */
 const props = defineProps<{ stage: PipelineStage }>()
@@ -34,12 +35,12 @@ const environmentOptions = computed(() => [{ value: NO_ENVIRONMENT, label: 'No e
 const environment = computed(() => environments.value.find(e => e.id === props.stage.environmentId))
 
 // ---- Steps
-const adapter = createPipelineAdapter(() => catalog.value)
+const part = createStagePart(() => catalog.value)
 const openSteps = reactive(new Set<string>())
 const adding = ref(false)
 const addReason = computed(() => editReason.value ?? (props.stage.steps.length >= MAX_STEPS ? `Use at most ${MAX_STEPS} steps.` : undefined))
 function addStep(value: string): void {
-  const into = adapter.addTo!(value, id, doc.value)
+  const into = part.addTo!(value, id, doc.value)
   const before = props.stage.steps.length
   adding.value = false
   if (!into || !studio.execute(into.command)) return
@@ -80,7 +81,7 @@ const nextOptions = computed(() => others.value
 
 function hide(): void {
   const page = studio.pageId.value
-  if (page && studio.execute(hideStages([id], page))) emit('close')
+  if (page && studio.execute(hideCards([{ kind: 'stage', id }], page))) emit('close')
 }
 </script>
 
@@ -88,10 +89,8 @@ function hide(): void {
   <SidePanel
     :title="props.stage.name"
     :icon="STAGE_ICON[props.stage.kind]"
-    closable
-    @close="emit('close')"
   >
-    <div class="grid gap-4">
+    <div class="grid gap-5 pt-1">
       <InspectorSection title="Stage">
         <TextField
           data-stage-name
@@ -182,9 +181,8 @@ function hide(): void {
             class="w-[min(20rem,calc(100vw-2rem))] p-2"
             aria-label="Add a step"
           >
-            <PipelinePracticeList
-              steps
-              :into="id"
+            <StepList
+              :stage="props.stage"
               @choose="addStep"
               @close="adding = false"
             />
@@ -204,7 +202,7 @@ function hide(): void {
           v-if="triggers.length > 1"
           class="grid gap-1"
         >
-          <legend class="mb-1 text-sm text-text">
+          <legend class="mb-1.5 text-sm font-medium text-text">
             Runs for
           </legend>
           <label
@@ -245,7 +243,7 @@ function hide(): void {
         title="Order"
       >
         <fieldset class="grid gap-1">
-          <legend class="mb-1 text-sm text-text">
+          <legend class="mb-1.5 text-sm font-medium text-text">
             Waits for
           </legend>
           <label
@@ -295,7 +293,7 @@ function hide(): void {
           <EyeOff aria-hidden="true" /> Remove from this page
         </Button>
         <Button
-          variant="destructive"
+          variant="danger"
           size="sm"
           :disabled="disabled"
           @click="emit('delete')"

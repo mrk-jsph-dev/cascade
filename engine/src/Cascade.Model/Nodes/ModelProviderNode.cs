@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Service that runs AI models and answers requests to them. Described in the plan; not simulated.</summary>
+/// <summary>Service that runs AI models and answers requests to them.</summary>
 public sealed record ModelProviderNode : DescriptiveNode
 {
     /// <summary>Settings; none.</summary>

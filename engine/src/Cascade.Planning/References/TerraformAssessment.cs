@@ -18,13 +18,13 @@ internal sealed record TerraformAssessment(ArtifactStatus Status, string Reason,
         if (delivery.Target is not { } target)
         {
             return Needs(delivery.Services.Count == 0 && delivery.Environments.Count == 0 && delivery.TargetDecision.Status == DecisionStatus.Unresolved
-                ? "No deployment design yet. Set one up in Cloud design."
-                : "Choose a deployment target in Cloud design.");
+                ? "There are no cloud services on the canvas yet."
+                : "Choose the main cloud in the project's details.");
         }
 
         if (delivery.TargetDecision.Status != DecisionStatus.Confirmed)
         {
-            return Needs("Confirm the deployment target in Cloud design.");
+            return Needs("Confirm the main cloud in the project's details.");
         }
 
         var components = new List<TerraformComponent>();

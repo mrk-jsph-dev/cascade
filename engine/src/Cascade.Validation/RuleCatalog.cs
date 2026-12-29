@@ -2,7 +2,10 @@ using Cascade.Validation.Rules;
 
 namespace Cascade.Validation;
 
-/// <summary>Every rule the validator runs, in the order its issues are reported.</summary>
+/// <summary>
+/// Every rule the validator runs, in the order its issues are reported. Codes of retired rules
+/// (E011, E101-E105, W004, W005, W008, W101-W103, P004-P007, P010, P011 and P013) are not reused.
+/// </summary>
 public static class RuleCatalog
 {
     internal static readonly IReadOnlyList<ValidationRule> Rules =
@@ -17,26 +20,14 @@ public static class RuleCatalog
         new ContractKindRule(),
         new DuplicateRouteRule(),
         new CallTargetRule(),
-        new TrafficTargetRule(),
         new LimitsRule(),
         new DuplicateConnectionRule(),
         new ChannelWithoutPublisherRule(),
         new ConsumeWithoutHandlerRule(),
         new ChannelWithoutConsumerRule(),
-        new NoOperationsRule(),
-        new UnusedConnectionRule(),
         new DraftConnectionRule(),
         new UnconnectedComponentRule(),
         new GatewayWithoutRoutesRule(),
-        new TrafficSourceTargetRule(),
-        new NoTrafficRule(),
-        new DistributionRule(),
-        new ProbabilityRule(),
-        new FaultWindowRule(),
-        new FaultTargetKindRule(),
-        new FaultPastEndRule(),
-        new ZeroTrafficRule(),
-        new DraftNotSimulatedRule(),
         new PipelineCycleRule(),
         new DeployWithoutEnvironmentRule(),
         new ProductionWithoutApprovalRule(),
@@ -61,16 +52,9 @@ public static class RuleCatalog
         new DualWriteRule(),
         new IdempotentConsumerRule(),
         new DeadLetterRule(),
-        new RetryPolicyRule(),
-        new TimeoutBudgetRule(),
-        new RetryAmplificationRule(),
-        new ExternalBreakerRule(),
         new SharedDatabaseRule(),
         new DeepSyncChainRule(),
-        new SinglePointOfFailureRule(),
-        new UnboundedQueueRule(),
         new ContractMismatchRule(),
-        new CacheTtlRule(),
     ];
 
     /// <summary>Descriptors of every rule, in catalog order.</summary>

@@ -45,3 +45,6 @@ export function expectLoadable(doc: CascadeDocument): void {
 export function createStore(doc: CascadeDocument, now: () => number = () => 0): DocumentStore {
   return new DocumentStore(doc, { validateSchema, now })
 }
+
+/** References to components, which most of these tests place, group and delete. */
+export const components = (ids: readonly string[]) => ids.map(id => ({ kind: 'component' as const, id }))

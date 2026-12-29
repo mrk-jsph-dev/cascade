@@ -4,7 +4,7 @@
 import type { ShortcutDefinition } from '~/composables/useShortcuts'
 
 /** Where a shortcut works, used to group the reference. */
-export type ShortcutScope = 'Every page' | 'Design' | 'Simulate'
+export type ShortcutScope = 'Every page' | 'Design'
 
 export interface ShortcutEntry {
   keys: string

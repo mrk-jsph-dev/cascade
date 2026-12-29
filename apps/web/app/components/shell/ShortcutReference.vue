@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Kbd } from '~/components/ui/kbd'
+import { Kbd, KbdGroup } from '~/components/ui/kbd'
 import { formatKeys } from '~/composables/useShortcuts'
 import { shortcutReference } from '~/shell/shortcutCatalog'
 
@@ -42,12 +42,14 @@ const shortcutSections = shortcutReference()
                 v-if="index > 0"
                 class="text-text-muted"
               >or</span>
-              <Kbd
-                v-for="key in formatKeys(keys)"
-                :key="key"
-              >
-                {{ key }}
-              </Kbd>
+              <KbdGroup class="shrink-0">
+                <Kbd
+                  v-for="key in formatKeys(keys)"
+                  :key="key"
+                >
+                  {{ key }}
+                </Kbd>
+              </KbdGroup>
             </template>
           </dd>
         </div>

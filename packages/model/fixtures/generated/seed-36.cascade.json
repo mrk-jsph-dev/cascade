@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "generated-36",
   "name": "Generated 36 &lt;b&gt; entity",
   "description": "&lt;b&gt; entity",
@@ -17,141 +17,97 @@
       "id": "g36-1",
       "name": "Orders",
       "slug": "orders",
-      "groupId": "g36-16",
-      "spec": {},
-      "sim": {}
+      "groupId": "g36-14",
+      "spec": {}
     },
     {
       "kind": "external",
-      "id": "g36-4",
+      "id": "g36-3",
       "name": "![image](https://example.test/x.png)",
       "slug": "image-https-example-test-x-png",
-      "groupId": "g36-16",
+      "groupId": "g36-14",
       "spec": {
         "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
+      }
+    },
+    {
+      "kind": "worker",
+      "id": "g36-6",
+      "name": "Worker",
+      "slug": "worker",
+      "spec": {
+        "operations": []
       }
     },
     {
       "kind": "cdn",
-      "id": "g36-19",
+      "id": "g36-17",
       "name": "CDN",
       "slug": "cdn",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "modelGateway",
-      "id": "g36-25",
+      "id": "g36-21",
       "name": "Model Gateway",
       "slug": "model-gateway",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
-      "kind": "trafficSource",
-      "id": "g36-28",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "gateway",
-      "id": "g36-32",
-      "name": "API Gateway",
-      "slug": "api-gateway",
-      "spec": {},
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 500,
-          "p99Us": 3000
-        }
+      "kind": "external",
+      "id": "g36-23",
+      "name": "External API 2",
+      "slug": "external-api-2",
+      "spec": {
+        "baseUrlEnvVar": "EXTERNAL_API_2_BASE_URL"
       }
     },
     {
+      "kind": "gateway",
+      "id": "g36-26",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "spec": {}
+    },
+    {
       "kind": "service",
-      "id": "g36-38",
+      "id": "g36-31",
       "name": "Service",
       "slug": "service",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     }
   ],
   "edges": [
     {
       "kind": "uses",
-      "id": "g36-37",
+      "id": "g36-30",
       "source": {
-        "nodeId": "g36-28"
+        "nodeId": "g36-21"
       },
       "target": {
-        "nodeId": "g36-25"
+        "nodeId": "g36-17"
       },
       "spec": {
         "description": "Kundenkonto"
       }
     },
     {
-      "kind": "http",
-      "id": "g36-41",
+      "kind": "draft",
+      "id": "g36-33",
       "source": {
-        "nodeId": "g36-28"
+        "nodeId": "g36-23"
       },
       "target": {
-        "nodeId": "g36-32"
+        "nodeId": "g36-26"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     }
   ],
   "groups": [
     {
-      "id": "g36-16",
+      "id": "g36-14",
       "name": "Group 2"
     }
   ],
@@ -160,7 +116,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -169,29 +124,34 @@
             "y": 688
           },
           {
-            "nodeId": "g36-4",
+            "nodeId": "g36-3",
             "x": 120,
             "y": 793
           },
           {
-            "nodeId": "g36-19",
+            "nodeId": "g36-6",
+            "x": 267,
+            "y": 792
+          },
+          {
+            "nodeId": "g36-17",
             "x": 463,
             "y": 381
           },
           {
-            "nodeId": "g36-25",
+            "nodeId": "g36-21",
             "x": 1198,
             "y": 690
           },
           {
-            "nodeId": "g36-28",
+            "nodeId": "g36-23",
             "x": 629,
             "y": 122
           }
         ],
         "groups": [
           {
-            "groupId": "g36-16",
+            "groupId": "g36-14",
             "x": 96,
             "y": 636,
             "width": 1709,
@@ -206,7 +166,7 @@
       },
       "annotations": [
         {
-          "id": "g36-17",
+          "id": "g36-15",
           "shape": "note",
           "x": 0,
           "y": -200,
@@ -216,7 +176,7 @@
           "includeInPlan": true
         },
         {
-          "id": "g36-36",
+          "id": "g36-29",
           "shape": "note",
           "x": 0,
           "y": -200,
@@ -228,18 +188,17 @@
       ]
     },
     {
-      "id": "g36-14",
-      "name": "Kundenkonto",
-      "kind": "architecture",
+      "id": "g36-10",
+      "name": "%%{init: {}}%%",
       "layout": {
         "nodes": [
           {
-            "nodeId": "g36-32",
+            "nodeId": "g36-26",
             "x": 824,
             "y": 666
           },
           {
-            "nodeId": "g36-38",
+            "nodeId": "g36-31",
             "x": 931,
             "y": 159
           }
@@ -254,28 +213,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "g36-30",
-            "sourceNodeId": "g36-28",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -310,14 +247,31 @@
     "components": [],
     "applications": [],
     "technologies": [],
-    "patterns": [],
-    "qualityRequirements": [
+    "patterns": [
       {
-        "id": "g36-31",
-        "attribute": "data-integrity",
+        "id": "g36-16",
+        "pattern": "saga",
         "scope": {
           "level": "component",
-          "targetId": "g36-28"
+          "targetId": "g36-6"
+        },
+        "purpose": "Δεδομένα",
+        "decision": {
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": [
+          "Δεδομένα"
+        ]
+      }
+    ],
+    "qualityRequirements": [
+      {
+        "id": "g36-25",
+        "attribute": "observability",
+        "scope": {
+          "level": "component",
+          "targetId": "g36-21"
         },
         "requirement": "Pipe | and \\ backslash",
         "mechanisms": [
@@ -334,23 +288,23 @@
     ],
     "decisions": [
       {
-        "id": "g36-7",
+        "id": "g36-5",
         "title": "Kundenkonto",
         "statement": "Search",
         "rationale": "*bold* _em_ ~~gone~~",
         "status": "proposed",
         "relatedIds": [
-          "g36-4"
+          "g36-3"
         ]
       },
       {
-        "id": "g36-35",
+        "id": "g36-28",
         "title": "Orders",
         "statement": "```",
         "rationale": "Kundenkonto",
         "status": "accepted",
         "relatedIds": [
-          "g36-4"
+          "g36-3"
         ]
       }
     ],

@@ -9,10 +9,6 @@ public enum RuleScope
     [JsonStringEnumMemberName("model")]
     Model,
 
-    /// <summary>Inputs the simulation needs to produce meaningful results.</summary>
-    [JsonStringEnumMemberName("simulation")]
-    Simulation,
-
     /// <summary>Distributed-systems practices whose absence makes the designed system unreliable.</summary>
     [JsonStringEnumMemberName("practice")]
     Practice,

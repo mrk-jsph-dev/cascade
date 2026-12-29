@@ -15,11 +15,12 @@ export function canonicalNode(node: Node, change: { groupId?: string | null, col
     ...(groupId === undefined ? {} : { groupId }),
     ...(color === undefined ? {} : { color }),
     ...(style === undefined ? {} : { style }),
-    spec, sim,
+    spec,
+    ...(sim === undefined ? {} : { sim }),
   } as Node
 }
 
-const ANNOTATION_ORDER = ['id', 'shape', 'x', 'y', 'width', 'height', 'points', 'start', 'end', 'text', 'color', 'style', 'includeInPlan', 'linkPageId'] as const
+const ANNOTATION_ORDER = ['id', 'shape', 'x', 'y', 'width', 'height', 'points', 'start', 'end', 'text', 'color', 'style', 'layer', 'groupId', 'includeInPlan', 'linkPageId'] as const
 
 /** An annotation with its properties in schema order. */
 export function canonicalAnnotation(annotation: Annotation): Annotation {

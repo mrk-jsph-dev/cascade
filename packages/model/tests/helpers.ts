@@ -16,5 +16,6 @@ export function readDocument(relativePath: string): CascadeDocument {
 export const CURRENT_DOCUMENTS: string[] = [
   ...readdirSync(join(ROOT, 'examples')).map(name => `examples/${name}`),
   ...readdirSync(join(ROOT, 'templates')).map(name => `templates/${name}`),
+  ...readdirSync(join(ROOT, 'fixtures/designs')).map(name => `fixtures/designs/${name}`),
   ...readdirSync(join(ROOT, 'fixtures')).filter(name => name.endsWith('.cascade.json') && !/\.v\d+\./.test(name)).map(name => `fixtures/${name}`),
 ].sort()

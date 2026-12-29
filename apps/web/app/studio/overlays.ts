@@ -1,121 +1,84 @@
-// Quality overlays: a read-only view of the requirements and patterns recorded for one quality
-// attribute, placed on the components and connections they are scoped to. Overlays are derived
-// from the document on demand and never stored in it; they show design intent, not measurements.
-import type { CascadeDocument, DesignScope, QualityAttribute } from '@cascade/model'
-import { formatTarget, PATTERN_ATTRIBUTE, PATTERN_LABEL, QUALITY_ATTRIBUTE_LABEL, scopeName, scopeTarget } from './designLabels'
+// Chips on the canvas, on the items they are about: the recorded requirements, and what the review
+// finds open. Derived from the document when they are shown and never stored. They say what the user
+// asked for; nothing here is measured or suggested.
+import type { CascadeDocument } from '@cascade/model'
+import { cardId } from './cardIds'
+import { formatTarget, QUALITY_ATTRIBUTE_LABEL, scopeTarget } from './designLabels'
+import type { OpenItem } from './readiness'
 
-export type OverlayId = 'scalability' | 'reliability' | 'observability' | 'security'
-
-export const OVERLAYS: ReadonlyArray<{ id: OverlayId, attribute: QualityAttribute, verifyTitle: string }> = [
-  { id: 'scalability', attribute: 'performance-scaling', verifyTitle: 'Verify capacity' },
-  { id: 'reliability', attribute: 'reliability', verifyTitle: 'Verify behavior' },
-  { id: 'observability', attribute: 'observability', verifyTitle: 'Verify telemetry' },
-  { id: 'security', attribute: 'security', verifyTitle: 'Verify permissions' },
-]
-
-export function overlayLabel(id: OverlayId): string {
-  return QUALITY_ATTRIBUTE_LABEL[OVERLAYS.find(o => o.id === id)!.attribute]
-}
-
-/** set: a decided item. open: nobody has decided it yet. delegated: left to the coding agent. */
+/** set: decided. open: nobody has decided it yet. delegated: left to the coding agent. */
 export type ChipTone = 'set' | 'open' | 'delegated'
 
-export interface OverlayChip {
+/** About how many characters fit on one line of a chip. */
+export const CHIP_LINE = 38
+
+export interface RequirementChip {
   key: string
   label: string
   tone: ChipTone
 }
 
-export interface OverlayItem {
-  key: string
-  /** Requirement or pattern id in the document. */
-  id: string
-  kind: 'requirement' | 'pattern'
-  scope: DesignScope
-  scopeName: string
-  summary: string
-  target?: string
-  tone: ChipTone
+export interface RequirementChips {
+  /** By canvas node id and by canvas line id. */
+  nodes: Map<string, RequirementChip[]>
+  edges: Map<string, RequirementChip[]>
+  /** Requirements of the whole system or an application, which no single item can carry. */
+  elsewhere: number
 }
 
-export interface OverlayView {
-  id: OverlayId
-  attribute: QualityAttribute
-  items: OverlayItem[]
-  nodeChips: Map<string, OverlayChip[]>
-  edgeChips: Map<string, OverlayChip[]>
-  /** Verification criteria of the overlay's items, deduplicated, in document order. */
-  verification: string[]
-  /** Applications drawn as trust boundaries; only the security overlay has them. */
-  boundaries: Array<{ id: string, name: string, nodeIds: string[] }>
+// The words of a note stay on one line together.
+const TONE_NOTE: Record<ChipTone, string> = { set: '', open: ' ·\u00a0not\u00a0decided', delegated: ' ·\u00a0left\u00a0to\u00a0the\u00a0agent' }
+/** Two lines of a chip. */
+const MAX_LENGTH = 2 * CHIP_LINE
+
+/** The text in at most `max` characters, cut between words. */
+export function shortened(text: string, max: number): string {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const words = cut.slice(0, Math.max(cut.lastIndexOf(' '), 0)).replace(/[\s,;:.·]+$/, '')
+  return `${words.length > max / 2 ? words : cut.slice(0, max - 1)}…`
 }
 
-function toneOf(status: string): ChipTone {
-  return status === 'confirmed' ? 'set' : status === 'delegated' ? 'delegated' : 'open'
-}
-
-function chipLabel(text: string, tone: ChipTone): string {
-  const short = text.length > 40 ? `${text.slice(0, 39)}…` : text
-  return tone === 'open' ? `${short} · undecided` : tone === 'delegated' ? `${short} · delegated` : short
-}
-
-export function deriveOverlay(doc: CascadeDocument, id: OverlayId): OverlayView {
-  const { attribute, id: overlayId } = OVERLAYS.find(o => o.id === id)!
-  const items: OverlayItem[] = []
-  for (const r of doc.design.qualityRequirements) {
-    if (r.attribute !== attribute) continue
-    items.push({
-      key: `requirement:${r.id}`,
-      id: r.id,
-      kind: 'requirement',
-      scope: r.scope,
-      scopeName: scopeName(doc, r.scope),
-      summary: r.requirement,
-      target: r.target ? formatTarget(r.target) : undefined,
-      tone: toneOf(r.decision.status),
-    })
-  }
-  for (const p of doc.design.patterns) {
-    if (PATTERN_ATTRIBUTE[p.pattern] !== attribute) continue
-    items.push({
-      key: `pattern:${p.id}`,
-      id: p.id,
-      kind: 'pattern',
-      scope: p.scope,
-      scopeName: scopeName(doc, p.scope),
-      summary: p.purpose ? `${PATTERN_LABEL[p.pattern]}: ${p.purpose}` : PATTERN_LABEL[p.pattern],
-      tone: toneOf(p.decision.status),
-    })
-  }
-
-  const nodeChips = new Map<string, OverlayChip[]>()
-  const edgeChips = new Map<string, OverlayChip[]>()
-  for (const item of items) {
-    const target = scopeTarget(item.scope)
-    if (!target) continue
-    const text = item.kind === 'pattern'
-      ? PATTERN_LABEL[doc.design.patterns.find(p => p.id === item.id)!.pattern]
-      : item.target ?? item.summary
-    const chip = { key: item.key, label: chipLabel(text, item.tone), tone: item.tone }
-    const map = target.nodeId ? nodeChips : edgeChips
-    const key = target.nodeId ?? target.edgeId!
+export function requirementChips(doc: CascadeDocument): RequirementChips {
+  const chips: RequirementChips = { nodes: new Map(), edges: new Map(), elsewhere: 0 }
+  for (const { id, attribute, requirement, target, scope, decision } of doc.design.qualityRequirements) {
+    const at = scopeTarget(scope)
+    if (!at) {
+      chips.elsewhere++
+      continue
+    }
+    const text = `${QUALITY_ATTRIBUTE_LABEL[attribute]}: ${target ? formatTarget(target) : requirement.replace(/\.$/, '')}`
+    const tone: ChipTone = decision.status === 'confirmed' ? 'set' : decision.status === 'delegated' ? 'delegated' : 'open'
+    const chip = { key: id, label: `${shortened(text, MAX_LENGTH - TONE_NOTE[tone].length)}${TONE_NOTE[tone]}`, tone }
+    const [map, key] = at.nodeId ? [chips.nodes, at.nodeId] : [chips.edges, at.edgeId!]
     map.set(key, [...(map.get(key) ?? []), chip])
   }
+  return chips
+}
 
-  const verification: string[] = []
-  const seen = new Set<string>()
-  const add = (list: readonly string[]) => list.forEach((v) => {
-    if (!seen.has(v)) {
-      seen.add(v)
-      verification.push(v)
+/**
+ * What the review finds open, as one short mark on each item it is about. The review lists every
+ * decision in full, so a mark only names the topics, or counts them when they do not fit on its line.
+ */
+export function reviewChips(open: readonly OpenItem[]): Pick<RequirementChips, 'nodes' | 'edges'> {
+  const chips = { nodes: new Map<string, RequirementChip[]>(), edges: new Map<string, RequirementChip[]>() }
+  const topics = new Map<string, string[]>()
+  for (const { target, topic, state } of open) {
+    if (state === 'draft' || !target) continue
+    const { serviceId, stageId, nodeId, edgeId } = target
+    if (serviceId || stageId) {
+      const id = cardId(serviceId ? { kind: 'service', id: serviceId } : { kind: 'stage', id: stageId! })
+      chips.nodes.set(id, [{ key: id, label: state === 'unconfirmed' ? 'Not confirmed' : 'Undecided', tone: 'open' }])
+      continue
     }
-  })
-  for (const r of doc.design.qualityRequirements) if (r.attribute === attribute) add(r.verification)
-  for (const p of doc.design.patterns) if (PATTERN_ATTRIBUTE[p.pattern] === attribute) add(p.verification)
-
-  const boundaries = overlayId === 'security'
-    ? doc.design.applications.filter(app => app.nodeIds.length > 0).map(app => ({ id: app.id, name: app.name, nodeIds: [...app.nodeIds] }))
-    : []
-
-  return { id: overlayId, attribute, items, nodeChips, edgeChips, verification, boundaries }
+    const id = nodeId ?? edgeId
+    if (!id || !topic) continue
+    const all = [...new Set([...(topics.get(id) ?? []), topic])]
+    topics.set(id, all)
+    const named = `${all.join(', ')} · undecided`
+    const label = all.length === 1 || named.length <= CHIP_LINE ? named : `${all.length} undecided`
+    const map = nodeId ? chips.nodes : chips.edges
+    map.set(id, [{ key: id, label, tone: 'open' }])
+  }
+  return chips
 }

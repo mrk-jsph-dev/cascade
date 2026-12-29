@@ -12,11 +12,11 @@ public sealed record Channel
     /// <summary>Queue or topic.</summary>
     public required ChannelType Type { get; init; }
 
-    /// <summary>Messages the channel holds before overflowing.</summary>
-    public required int Capacity { get; init; }
+    /// <summary>Messages the channel holds before overflowing; kept from older documents.</summary>
+    public int? Capacity { get; init; }
 
-    /// <summary>Behavior when full.</summary>
-    public required ChannelOverflow Overflow { get; init; }
+    /// <summary>Behavior when full; kept from older documents.</summary>
+    public ChannelOverflow? Overflow { get; init; }
 
     /// <summary>Delivery attempts before a message is dead-lettered or dropped.</summary>
     public required int MaxDeliveries { get; init; }

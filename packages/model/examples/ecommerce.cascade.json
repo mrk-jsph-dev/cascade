@@ -1,9 +1,9 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "example-ecommerce",
   "name": "E-commerce Platform",
-  "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox. The web storefront and mobile app are described for the plan; in the simulation the Shoppers traffic source stands in for them.",
+  "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -12,16 +12,6 @@
     "engine": "0.1.0"
   },
   "nodes": [
-    {
-      "kind": "trafficSource",
-      "id": "n-shoppers",
-      "name": "Shoppers",
-      "slug": "shoppers",
-      "spec": {
-        "operationId": "op-place-order"
-      },
-      "sim": {}
-    },
     {
       "kind": "gateway",
       "id": "n-gateway",
@@ -32,13 +22,6 @@
           "permitsPerSecond": 500,
           "burst": 100
         }
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 800,
-          "p99Us": 4000
-        }
       }
     },
     {
@@ -47,9 +30,6 @@
       "name": "Order Service",
       "slug": "order-service",
       "spec": {
-        "replicas": 3,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-place-order",
@@ -100,33 +80,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -135,20 +89,7 @@
       "name": "Orders DB",
       "slug": "orders-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -157,16 +98,7 @@
       "name": "Order Cache",
       "slug": "order-cache",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 300000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.85
+        "family": "redis-compatible"
       }
     },
     {
@@ -182,8 +114,6 @@
             "id": "ch-order-placed",
             "name": "orders.placed",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           },
@@ -191,19 +121,10 @@
             "id": "ch-payment-completed",
             "name": "payments.completed",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -213,9 +134,6 @@
       "slug": "payment-service",
       "groupId": "g-payments",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-handle-order-placed",
@@ -243,33 +161,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -279,20 +171,7 @@
       "slug": "payments-db",
       "groupId": "g-payments",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -303,14 +182,6 @@
       "groupId": "g-payments",
       "spec": {
         "baseUrlEnvVar": "PAYMENT_PROVIDER_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
       }
     },
     {
@@ -319,9 +190,6 @@
       "name": "Inventory Service",
       "slug": "inventory-service",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-reserve-stock",
@@ -339,33 +207,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -374,20 +216,7 @@
       "name": "Inventory DB",
       "slug": "inventory-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -395,37 +224,17 @@
       "id": "n-web-storefront",
       "name": "Web storefront",
       "slug": "web-storefront",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "mobileApp",
       "id": "n-mobile-app",
       "name": "Mobile app",
       "slug": "mobile-app",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "edges": [
-    {
-      "kind": "http",
-      "id": "e-shoppers-gateway",
-      "source": {
-        "nodeId": "n-shoppers"
-      },
-      "target": {
-        "nodeId": "n-gateway"
-      },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
     {
       "kind": "http",
       "id": "e-gateway-orders",
@@ -435,16 +244,7 @@
       "target": {
         "nodeId": "n-orders"
       },
-      "spec": {
-        "timeoutMs": 3000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -455,8 +255,7 @@
       "target": {
         "nodeId": "n-orders-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "cache",
@@ -467,8 +266,7 @@
       "target": {
         "nodeId": "n-orders-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -480,8 +278,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-order-placed"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -495,8 +292,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "consume",
@@ -510,8 +306,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "http",
@@ -522,16 +317,7 @@
       "target": {
         "nodeId": "n-provider"
       },
-      "spec": {
-        "timeoutMs": 5000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 5000,
-          "maxUs": 20000
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -542,8 +328,7 @@
       "target": {
         "nodeId": "n-payments-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -555,8 +340,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-payment-completed"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -567,8 +351,7 @@
       "target": {
         "nodeId": "n-inventory-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "uses",
@@ -773,14 +556,8 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
-          {
-            "nodeId": "n-shoppers",
-            "x": 0,
-            "y": 240
-          },
           {
             "nodeId": "n-gateway",
             "x": 260,
@@ -845,10 +622,10 @@
         "groups": [
           {
             "groupId": "g-payments",
-            "x": 1040,
-            "y": -40,
-            "width": 560,
-            "height": 260
+            "x": 1056,
+            "y": -52,
+            "width": 548,
+            "height": 268
           }
         ],
         "viewport": {
@@ -860,56 +637,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "s-steady",
-        "name": "Steady load",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "t-steady",
-            "sourceNodeId": "n-shoppers",
-            "pattern": {
-              "type": "poisson",
-              "meanRps": 120
-            }
-          }
-        ],
-        "faults": []
-      },
-      {
-        "id": "s-provider-outage",
-        "name": "Payment provider outage",
-        "seed": 7,
-        "durationMs": 120000,
-        "traffic": [
-          {
-            "id": "t-outage",
-            "sourceNodeId": "n-shoppers",
-            "pattern": {
-              "type": "constant",
-              "rps": 150
-            }
-          }
-        ],
-        "faults": [
-          {
-            "type": "errorRate",
-            "id": "f-provider-errors",
-            "target": {
-              "nodeId": "n-provider"
-            },
-            "startMs": 30000,
-            "durationMs": 45000,
-            "probability": 0.6
-          }
-        ]
-      }
-    ],
-    "activeScenarioId": "s-steady"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -943,12 +670,6 @@
       "summary": "Event-driven order processing: Order Service accepts orders and publishes OrderPlaced through a transactional outbox; Payment and Inventory consume it independently, so a slow or failing payment provider does not hold the checkout request open."
     },
     "components": [
-      {
-        "nodeId": "n-shoppers",
-        "responsibilities": [
-          "Stands in for the web storefront and mobile app in the simulation by sending order requests."
-        ]
-      },
       {
         "nodeId": "n-gateway",
         "responsibilities": [
@@ -1124,7 +845,7 @@
           "source": "user"
         },
         "verification": [
-          "In the Payment provider outage scenario the breaker opens and calls fail fast."
+          "While the payment provider is down, the breaker opens and calls fail fast."
         ]
       },
       {
@@ -1216,7 +937,7 @@
           "Accept the order before charging, and report the payment status separately."
         ],
         "verification": [
-          "Run the Payment provider outage scenario and check that orders are still accepted."
+          "Take the payment provider down in a test and check that orders are still accepted."
         ],
         "decision": {
           "status": "confirmed",

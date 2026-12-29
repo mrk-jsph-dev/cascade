@@ -1,7 +1,7 @@
 import type { CascadeDocument, NodeKind } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
 import { addNode, connect, connectAsDraft, renameNode, type Command } from '~/studio/commands'
-import { connectedMessage, connectPreview, DRAFT_CREATED_MESSAGE, resolveNewConnection } from '~/studio/connectionIntent'
+import { connectedMessage, DRAFT_CREATED_MESSAGE, resolveNewConnection } from '~/studio/connectionIntent'
 import { blank, expectLoadable, sequentialIds } from './helpers'
 
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
@@ -72,32 +72,5 @@ describe('resolveNewConnection', () => {
     const { doc, id } = build({ A: 'service' })
     expect(resolveNewConnection(doc, id.A!, id.A!)).toEqual({ action: 'none' })
     expect(resolveNewConnection(doc, id.A!, 'missing')).toEqual({ action: 'none' })
-  })
-})
-
-describe('connectPreview', () => {
-  it('marks typed targets in either direction as connectable and the rest as blocked', () => {
-    const { doc, id } = build({ API: 'service', DB: 'database', Cache: 'cache', Traffic: 'trafficSource' })
-    const preview = connectPreview(doc, id.DB!)
-    expect([...preview]).toEqual([[id.API, 'connect'], [id.Cache, 'blocked'], [id.Traffic, 'blocked']])
-    expect(preview.has(id.DB!)).toBe(false)
-  })
-
-  it('stays well inside one 50 fps frame at 100 components and 300 connections', () => {
-    const kinds: NodeKind[] = ['service', 'service', 'worker', 'database', 'cache']
-    const { doc: start, id } = build(Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`N${i}`, kinds[i % kinds.length]!])))
-    const names = Object.keys(id)
-    const ids = sequentialIds('edge')
-    let doc = start
-    for (let i = 0; doc.edges.length < 300; i++) {
-      const source = id[names[i % 100]!]!
-      const target = id[names[(i * 7 + 3) % 100]!]!
-      if (source !== target) doc = run(doc, connectAsDraft(source, target, { newId: ids }).command)
-    }
-    connectPreview(doc, id.N0!)
-    const started = performance.now()
-    for (let i = 0; i < 10; i++) connectPreview(doc, id[names[i]!]!)
-    // One preview is computed per drag; 20 ms is one frame at 50 fps.
-    expect((performance.now() - started) / 10).toBeLessThan(20)
   })
 })

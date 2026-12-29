@@ -146,8 +146,8 @@ internal sealed class ReferenceArtifacts
         if (_delivery.Target is not DeliveryTarget target)
         {
             return Needs(_delivery.Services.Count == 0 && _delivery.Environments.Count == 0 && _delivery.TargetDecision.Status == DecisionStatus.Unresolved
-                ? "No deployment design yet. Set one up in Cloud design."
-                : "Choose Azure as the deployment target in Cloud design.");
+                ? "There are no cloud services on the canvas yet."
+                : "Choose Azure as the main cloud in the project's details.");
         }
 
         if (target != DeliveryTarget.Azure)
@@ -157,7 +157,7 @@ internal sealed class ReferenceArtifacts
 
         if (_delivery.TargetDecision.Status != DecisionStatus.Confirmed)
         {
-            return Needs("Confirm the deployment target in Cloud design.");
+            return Needs("Confirm the main cloud in the project's details.");
         }
 
         var hosted = new List<HostedComponent>();
@@ -258,15 +258,15 @@ internal sealed class ReferenceArtifacts
         if (pipeline.Platform is not PipelinePlatform.GitHubActions)
         {
             return Needs(pipeline.Stages.Count == 0 && pipeline.PlatformDecision.Status == DecisionStatus.Unresolved
-                ? "No pipeline design yet. Set one up in Pipeline."
+                ? "There are no pipeline stages on the canvas yet."
                 : pipeline.CustomPlatform is not null
                     ? $"The workflow file covers GitHub Actions only. {PlanDocuments.Pipeline} describes your pipeline."
-                    : "Choose GitHub Actions as the pipeline platform in Pipeline.");
+                    : "Choose GitHub Actions as the pipeline platform in the project's details.");
         }
 
         if (pipeline.PlatformDecision.Status != DecisionStatus.Confirmed)
         {
-            return Needs("Confirm the pipeline platform in Pipeline.");
+            return Needs("Confirm the pipeline platform in the project's details.");
         }
 
         if (pipeline.Stages.Count == 0)
@@ -366,7 +366,7 @@ internal sealed class ReferenceArtifacts
                 {
                     if (_delivery.Target is not (DeliveryTarget.Azure or DeliveryTarget.Aws or DeliveryTarget.Gcp) || _delivery.TargetDecision.Status != DecisionStatus.Confirmed)
                     {
-                        return $"Confirm the deployment target in Cloud design; {label} uses it.";
+                        return $"Confirm the main cloud in the project's details; {label} uses it.";
                     }
 
                     string login = ContainerSteps.Login(_delivery.Target.Value);

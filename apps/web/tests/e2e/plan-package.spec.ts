@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { fromMore, importDocument } from './helpers'
+import { fromMore, importDocument, openDesign, openSidebar } from './helpers'
 
 // Plan package export from the Design workspace, against the static build with the real engine.
 // The browser archive must be byte-identical to `cascade plan` for the same document, and the
@@ -14,13 +14,11 @@ const REPO = resolve(import.meta.dirname, '../../../..')
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const FILE_NAME = 'digital-wallet-technical-and-non-functional-plan.zip'
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+const dialog = (page: Page) => page.getByRole('dialog', { name: /^Generate plan$/ })
 
 async function openWallet(page: Page, width = 1440): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
-  await page.goto('/templates')
-  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await openDesign(page, 'Digital Wallet')
 }
 
 async function expectAccessible(page: Page, selector: string): Promise<void> {
@@ -102,9 +100,9 @@ test('the browser plan archive matches the native CLI byte for byte and the dial
 
 test('Design review opens the export, and Cancel returns focus to it', async ({ page }) => {
   await openWallet(page)
-  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).first().click()
-  const review = page.getByRole('complementary', { name: /^(Architecture|Cloud|Pipeline) review$/ })
-  const button = review.getByRole('button', { name: /^Generate \w+ plan$/ })
+  await openSidebar(page, 'Review')
+  const review = page.getByRole('complementary', { name: 'Review' })
+  const button = review.getByRole('button', { name: /^Generate plan$/ })
   await expect(button).toBeEnabled()
   await button.click()
   await expect(dialog(page).getByTestId('plan-file-name')).toHaveText(FILE_NAME, { timeout: 60_000 })

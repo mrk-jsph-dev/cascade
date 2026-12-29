@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "ai-assistant",
   "name": "Support Assistant",
   "description": "Answers customer questions from the help articles and can open a support ticket.",
@@ -17,8 +17,7 @@
       "id": "n-web",
       "name": "Help Center",
       "slug": "help-center",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "service",
@@ -27,35 +26,7 @@
       "slug": "chat-api",
       "spec": {
         "replicas": 3,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     },
     {
@@ -63,40 +34,35 @@
       "id": "n-agent",
       "name": "Support Agent",
       "slug": "support-agent",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "modelGateway",
       "id": "n-gateway",
       "name": "Model Gateway",
       "slug": "model-gateway",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "modelProvider",
       "id": "n-model",
       "name": "Chat Model",
       "slug": "chat-model",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "vectorIndex",
       "id": "n-index",
       "name": "Article Index",
       "slug": "article-index",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "toolServer",
       "id": "n-tools",
       "name": "Ticket Tools",
       "slug": "ticket-tools",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "edges": [
@@ -181,7 +147,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -230,9 +195,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

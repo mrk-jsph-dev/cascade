@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLE_DOCUMENT } from '~/landing/exampleDocument'
+import { EXAMPLE_BOXES } from '~/landing/example'
 import { docsBreadcrumb, publicUrl, webApplication } from '~/utils/structuredData'
 
 const ORIGIN = 'https://example.test'
@@ -35,9 +35,9 @@ describe('link preview picture', () => {
     expect(png.length).toBeLessThan(300_000)
   })
 
-  it('is drawn with the components of the landing example', () => {
+  it('is drawn with the boxes of the landing example', () => {
     const source = readFileSync(new URL('../../scripts/social-image.html', import.meta.url), 'utf8')
     const drawn = [...source.matchAll(/<b>([^<]+)<\/b>/g)].map(match => match[1])
-    expect(drawn.sort()).toEqual(EXAMPLE_DOCUMENT.nodes.map(node => node.name).sort())
+    expect(drawn.sort()).toEqual(EXAMPLE_BOXES.map(box => box.name).sort())
   })
 })

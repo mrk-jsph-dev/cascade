@@ -108,7 +108,7 @@ internal sealed partial class PlanDocuments
 
     private string WriteArchitectureText()
     {
-        bool pipelineDiagram = _diagrams.Any(d => d.Page.Kind == PageKind.Pipeline);
+        bool pipelineDiagram = _diagrams.Any(d => d.Holds.HasFlag(PageParts.Stages));
         var md = new M()
             .Heading(1, "Architecture diagrams as text")
             .Paragraph($"Each diagram as a Mermaid flowchart. The box ids (C1, C2, …) are the references used in [{TechnicalDesign}]({TechnicalDesign}). A dotted arrow is a message being published or consumed, or a connection that is not decided yet. Group frames, shapes and notes appear only in the images.{(_cloud ? $" In a cloud diagram the ids are S1, S2, …, as in [{Deployment}]({Deployment})." : string.Empty)}{(pipelineDiagram ? $" In a pipeline diagram each box is a stage of [{Pipeline}]({Pipeline}), and an arrow leads to the stage that waits." : string.Empty)}")
@@ -119,11 +119,17 @@ internal sealed partial class PlanDocuments
 
     private void AppendCharts(M md)
     {
-        foreach ((string path, Page page) in _diagrams)
+        foreach ((string path, Page page, PageParts holds, PageParts unplaced) in _diagrams)
         {
+            if ((holds | unplaced) == PageParts.None)
+            {
+                md.Heading(2, $"{M.Quoted(page.Name)} ([{path}]({path}))").Paragraph("This page holds only drawings. They are in the image.");
+                continue;
+            }
+
             md.Heading(2, $"{M.Quoted(page.Name)} ([{path}]({path}))")
                 .Line("```mermaid")
-                .Line(ArchitectureMermaid.Render(document, page, ShowsUnplaced(path)).TrimEnd('\n'))
+                .Line(ArchitectureMermaid.Render(document, page, unplaced).TrimEnd('\n'))
                 .Line("```")
                 .Line();
         }

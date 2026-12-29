@@ -10,7 +10,7 @@ import { describeSwitch, switchCloud } from '~/studio/targetSwitch'
 /** The clouds a design can choose, in the order they are offered. */
 export const CLOUDS = Object.entries(DELIVERY_TARGET_LABEL).map(([id, label]) => ({ id, label }))
 
-/** What the cloud page's panels, palette and welcome share: the cloud, and the edits to the whole design. */
+/** What the panels about the cloud share: the cloud, and the edits to all services. */
 export function useCloudDesign() {
   const studio = useStudioContext()
   const doc = useStudioDocument()

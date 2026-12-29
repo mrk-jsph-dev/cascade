@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument } from './helpers'
+import { openSidebar, fromMore, importDocument } from './helpers'
 
 // Version history from the Project menu: naming, comparing and restoring versions, against the
 // static build.
@@ -255,7 +255,7 @@ test('versions can be compared and restored offline', async ({ page, context }) 
   })
   // Reloading under the service worker lets it keep the engine's files, which it caches on first use.
   await page.reload()
-  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
+  await openSidebar(page, 'Review')
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
   await context.setOffline(true)
   await page.reload()

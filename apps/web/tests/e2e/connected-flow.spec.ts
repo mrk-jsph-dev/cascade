@@ -1,15 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { backToProjects, openLibrary, settleToasts } from './helpers'
+import { backToProjects, openDesign, place, settleToasts } from './helpers'
 
 // Connection legibility, draft handling, clipboard shortcuts and save-failure recovery in the
-// Connected Flow design workspace, against the static build.
-
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
+// design workspace, against the static build.
 
 /** Fails every project write until the page dispatches `allow-project-write`. */
 async function failProjectWrites(page: Page): Promise<void> {
@@ -28,14 +22,14 @@ async function failProjectWrites(page: Page): Promise<void> {
 
 test('connection kinds stay distinguishable without selection or color', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   const canvas = page.locator('.vue-flow')
-  await expect(canvas.locator('.vue-flow__edge')).toHaveCount(9)
+  await expect(canvas.locator('.vue-flow__edge')).toHaveCount(8)
   await expect(canvas.locator('.vue-flow__edge.selected')).toHaveCount(0)
   await expect(canvas.getByText('Publish', { exact: true })).toBeVisible()
   await expect(canvas.getByText('Consume', { exact: true })).toBeVisible()
   await expect(canvas.getByText('SQL', { exact: true })).toHaveCount(2)
-  await expect(canvas.getByText('HTTP', { exact: true })).toHaveCount(3)
+  await expect(canvas.getByText('HTTP', { exact: true })).toHaveCount(2)
 
   const dash = (kind: string) => canvas.locator(`.vue-flow__edge[aria-label^="${kind} connection"] path.vue-flow__edge-path`)
     .first().evaluate(path => getComputedStyle(path).strokeDasharray)
@@ -49,9 +43,7 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
   test(`Escape in an inspector field at ${width} px keeps the draft uncommitted`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/app/sketch')
-    await openLibrary(page)
-    await page.getByRole('button', { name: /^Add Service / }).click()
-    if (width <= 1000) await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await place(page, 'Service')
     const node = page.locator('.vue-flow__node-arch')
     await expect(node).toContainText('Service')
 
@@ -76,15 +68,17 @@ for (const { width, surface } of [{ width: 1440, surface: 'complementary' }, { w
 test('copy shortcuts leave page text and empty selections to the browser', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await openLibrary(page)
-  await page.getByRole('button', { name: /^Add Service / }).click()
-  await page.getByRole('button', { name: 'Close panel' }).click()
-  // A bubble-phase listener runs after the capture-phase shortcut dispatcher.
-  await page.evaluate(() => window.addEventListener('keydown', (event) => {
-    if (event.key.toLowerCase() === 'c') document.body.dataset.copyPrevented = String(event.defaultPrevented)
+  await place(page, 'Service')
+  // The last listener to see the copy: whoever takes it over prevents the browser's own.
+  await page.evaluate(() => window.addEventListener('copy', (event) => {
+    setTimeout(() => {
+      document.body.dataset.copyPrevented = String(event.defaultPrevented)
+    })
   }))
   const copyPrevented = async () => {
+    await page.evaluate(() => delete document.body.dataset.copyPrevented)
     await page.keyboard.press('ControlOrMeta+c')
+    await expect(page.locator('body')).toHaveAttribute('data-copy-prevented', /.+/)
     return page.evaluate(() => document.body.dataset.copyPrevented)
   }
 
@@ -104,15 +98,14 @@ test('copy shortcuts leave page text and empty selections to the browser', async
 
   await page.evaluate(() => getSelection()!.removeAllRanges())
   expect(await copyPrevented()).toBe('true')
-  await expect(page.getByText('Copied components.')).toBeAttached()
+  await expect(page.getByText('Copied.')).toBeAttached()
 })
 
 test('a failed save explains blocked navigation, offers leaving, and its toast passes axe', async ({ page }) => {
   await failProjectWrites(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await openLibrary(page)
-  await page.getByRole('button', { name: /^Add Service / }).click()
+  await place(page, 'Service')
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible()
 
   const toaster = page.locator('[data-sonner-toaster]')

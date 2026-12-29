@@ -1,10 +1,10 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "generated-14",
   "name": "Generated 14 Δεδομένα",
   "description": "Δεδομένα",
-  "style": null,
+  "style": "event-driven",
   "createdAt": "2026-12-24T00:00:00.000Z",
   "updatedAt": "2026-12-24T00:00:00.000Z",
   "createdWith": {
@@ -13,156 +13,82 @@
   },
   "nodes": [
     {
-      "kind": "webApp",
-      "id": "g14-5",
-      "name": "注文サービス",
-      "slug": "component",
-      "groupId": "g14-21",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "service",
-      "id": "g14-23",
-      "name": "1. Write the code now",
-      "slug": "c-1-write-the-code-now",
-      "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
-      }
-    },
-    {
-      "kind": "webApp",
-      "id": "g14-34",
-      "name": "Web App",
-      "slug": "web-app",
-      "spec": {},
-      "sim": {}
-    },
-    {
       "kind": "agent",
-      "id": "g14-38",
-      "name": "Notifications",
-      "slug": "notifications",
-      "spec": {},
-      "sim": {}
+      "id": "g14-28",
+      "name": "Inventory",
+      "slug": "inventory",
+      "groupId": "g14-50",
+      "spec": {}
     },
     {
       "kind": "database",
       "id": "g14-41",
       "name": "Database",
       "slug": "database",
+      "groupId": "g14-50",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
-      "kind": "worker",
-      "id": "g14-54",
-      "name": "Worker",
-      "slug": "worker",
-      "spec": {
-        "replicas": 2,
-        "concurrency": 8,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
-      }
+      "kind": "gateway",
+      "id": "g14-43",
+      "name": "API Gateway",
+      "slug": "api-gateway",
+      "groupId": "g14-49",
+      "spec": {}
+    },
+    {
+      "kind": "toolServer",
+      "id": "g14-52",
+      "name": "Tool Server",
+      "slug": "tool-server",
+      "spec": {}
     }
   ],
   "edges": [
     {
       "kind": "uses",
-      "id": "g14-48",
+      "id": "g14-47",
       "source": {
-        "nodeId": "g14-23"
+        "nodeId": "g14-43"
       },
       "target": {
-        "nodeId": "g14-5"
+        "nodeId": "g14-28"
       },
       "spec": {}
     },
     {
       "kind": "uses",
-      "id": "g14-57",
+      "id": "g14-48",
       "source": {
-        "nodeId": "g14-41"
+        "nodeId": "g14-28"
       },
       "target": {
-        "nodeId": "g14-38"
+        "nodeId": "g14-43"
+      },
+      "spec": {}
+    },
+    {
+      "kind": "uses",
+      "id": "g14-51",
+      "source": {
+        "nodeId": "g14-28"
+      },
+      "target": {
+        "nodeId": "g14-41"
       },
       "spec": {}
     }
   ],
   "groups": [
     {
-      "id": "g14-21",
+      "id": "g14-49",
       "name": "Group"
+    },
+    {
+      "id": "g14-50",
+      "name": "Group 2"
     }
   ],
   "contracts": [],
@@ -170,45 +96,139 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
-            "nodeId": "g14-5",
-            "x": 1030,
-            "y": 229
-          },
-          {
-            "nodeId": "g14-23",
-            "x": 1507,
-            "y": 169
-          },
-          {
-            "nodeId": "g14-34",
-            "x": 1031,
-            "y": 276
-          },
-          {
-            "nodeId": "g14-38",
-            "x": 1395,
-            "y": 328
+            "nodeId": "g14-28",
+            "x": 762,
+            "y": 467
           },
           {
             "nodeId": "g14-41",
-            "x": 652,
-            "y": 530
-          },
+            "x": 322,
+            "y": 637
+          }
+        ],
+        "services": [
           {
-            "nodeId": "g14-54",
-            "x": 1019,
-            "y": 490
+            "serviceId": "g14-3",
+            "x": 1202,
+            "y": 688,
+            "width": 126,
+            "height": 152,
+            "layer": 1
           }
         ],
         "groups": [
           {
-            "groupId": "g14-21",
-            "x": 1006,
-            "y": 177,
+            "groupId": "g14-50",
+            "x": 298,
+            "y": 415,
+            "width": 728,
+            "height": 318
+          }
+        ],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g14-12",
+          "shape": "diamond",
+          "x": 448,
+          "y": 401,
+          "width": 160,
+          "height": 80,
+          "text": "Ledger",
+          "includeInPlan": true
+        },
+        {
+          "id": "g14-36",
+          "shape": "ellipse",
+          "x": 1254,
+          "y": 452,
+          "width": 160,
+          "height": 80,
+          "text": "注文サービス",
+          "includeInPlan": true
+        },
+        {
+          "id": "g14-39",
+          "shape": "diamond",
+          "x": 84,
+          "y": 429,
+          "width": 160,
+          "height": 80,
+          "text": "Notifications"
+        }
+      ]
+    },
+    {
+      "id": "g14-15",
+      "name": "注文サービス",
+      "layout": {
+        "nodes": [],
+        "stages": [
+          {
+            "stageId": "g14-22",
+            "x": 668,
+            "y": 580
+          }
+        ],
+        "groups": [],
+        "viewport": {
+          "x": 0,
+          "y": 0,
+          "zoom": 1
+        }
+      },
+      "annotations": [
+        {
+          "id": "g14-19",
+          "shape": "diamond",
+          "x": 255,
+          "y": 564,
+          "width": 160,
+          "height": 80,
+          "text": "<script>alert(1)</script>",
+          "includeInPlan": false
+        },
+        {
+          "id": "g14-34",
+          "shape": "diamond",
+          "x": 1506,
+          "y": 605,
+          "width": 160,
+          "height": 80,
+          "text": "<script>alert(1)</script>",
+          "includeInPlan": false
+        }
+      ]
+    },
+    {
+      "id": "g14-35",
+      "name": "<script>alert(1)</script>",
+      "layout": {
+        "nodes": [
+          {
+            "nodeId": "g14-43",
+            "x": 933,
+            "y": 361
+          },
+          {
+            "nodeId": "g14-52",
+            "x": 617,
+            "y": 528
+          }
+        ],
+        "groups": [
+          {
+            "groupId": "g14-49",
+            "x": 909,
+            "y": 309,
             "width": 288,
             "height": 148
           }
@@ -221,55 +241,18 @@
       },
       "annotations": [
         {
-          "id": "g14-4",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
+          "id": "g14-46",
+          "shape": "rectangle",
+          "x": 588,
+          "y": 46,
           "width": 160,
           "height": 80,
-          "text": "%%{init: {}}%%",
+          "text": "Reporting",
           "includeInPlan": true
-        },
-        {
-          "id": "g14-22",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
-          "width": 160,
-          "height": 80,
-          "text": "*bold* _em_ ~~gone~~"
         }
       ]
-    },
-    {
-      "id": "g14-44",
-      "name": "Δεδομένα",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -297,7 +280,8 @@
   "design": {
     "system": {
       "styleDecision": {
-        "status": "delegated"
+        "status": "confirmed",
+        "source": "user"
       },
       "summary": ""
     },
@@ -305,22 +289,11 @@
     "applications": [],
     "technologies": [
       {
-        "id": "g14-33",
-        "capability": "observability",
+        "id": "g14-32",
+        "capability": "language-framework",
         "scope": {
           "level": "component",
-          "targetId": "g14-23"
-        },
-        "decision": {
-          "status": "unresolved"
-        }
-      },
-      {
-        "id": "g14-59",
-        "capability": "hosting",
-        "scope": {
-          "level": "component",
-          "targetId": "g14-54"
+          "targetId": "g14-28"
         },
         "decision": {
           "status": "unresolved"
@@ -329,87 +302,42 @@
     ],
     "patterns": [
       {
-        "id": "g14-49",
+        "id": "g14-30",
         "pattern": "model-fallback",
         "scope": {
           "level": "component",
-          "targetId": "g14-23"
+          "targetId": "g14-28"
         },
-        "purpose": "Reporting",
+        "purpose": "Δεδομένα",
         "decision": {
-          "status": "delegated"
+          "status": "confirmed",
+          "source": "user"
+        },
+        "verification": []
+      },
+      {
+        "id": "g14-40",
+        "pattern": "least-privilege-tools",
+        "scope": {
+          "level": "component",
+          "targetId": "g14-28"
+        },
+        "purpose": "Notifications",
+        "decision": {
+          "status": "unresolved"
         },
         "verification": []
       }
     ],
     "qualityRequirements": [
       {
-        "id": "g14-8",
-        "attribute": "data-integrity",
-        "scope": {
-          "level": "system"
-        },
-        "requirement": "Reporting",
-        "target": {
-          "metric": "p95 latency",
-          "comparator": "at-most",
-          "value": 530,
-          "unit": "ms"
-        },
-        "mechanisms": [
-          "Payments API"
-        ],
-        "implementation": [],
-        "verification": [],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g14-47",
-        "attribute": "reliability",
-        "scope": {
-          "level": "system"
-        },
-        "requirement": "Δεδομένα",
-        "mechanisms": [],
-        "implementation": [],
-        "verification": [
-          "Emoji 🚀 queue"
-        ],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g14-51",
+        "id": "g14-45",
         "attribute": "observability",
         "scope": {
-          "level": "component",
-          "targetId": "g14-23"
+          "level": "system"
         },
-        "requirement": "%%{init: {}}%%",
+        "requirement": "![image](https://example.test/x.png)",
         "mechanisms": [],
-        "implementation": [],
-        "verification": [],
-        "decision": {
-          "status": "confirmed",
-          "source": "user"
-        }
-      },
-      {
-        "id": "g14-58",
-        "attribute": "data-integrity",
-        "scope": {
-          "level": "component",
-          "targetId": "g14-23"
-        },
-        "requirement": "Emoji 🚀 queue",
-        "mechanisms": [
-          "Reporting"
-        ],
         "implementation": [],
         "verification": [],
         "decision": {
@@ -421,17 +349,54 @@
     "constraints": [],
     "assumptions": [],
     "delivery": {
+      "target": "gcp",
       "targetDecision": {
-        "status": "unresolved"
+        "status": "confirmed",
+        "source": "user"
       },
       "environments": [],
-      "services": [],
+      "services": [
+        {
+          "id": "g14-3",
+          "mappingId": "gcp-cloud-load-balancing",
+          "decision": {
+            "status": "confirmed",
+            "source": "user"
+          },
+          "nodeIds": [
+            "g14-28"
+          ],
+          "notes": "Ledger",
+          "environments": []
+        }
+      ],
       "connections": [],
       "pipeline": {
         "platformDecision": {
           "status": "unresolved"
         },
-        "stages": []
+        "stages": [
+          {
+            "id": "g14-22",
+            "name": "Test",
+            "kind": "test",
+            "dependsOn": [],
+            "steps": [
+              {
+                "id": "g14-23",
+                "action": "checkout"
+              },
+              {
+                "id": "g14-24",
+                "action": "setup-dotnet"
+              },
+              {
+                "id": "g14-25",
+                "action": "dotnet-test"
+              }
+            ]
+          }
+        ]
       }
     }
   }

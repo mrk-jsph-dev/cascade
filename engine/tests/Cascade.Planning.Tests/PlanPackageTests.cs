@@ -161,13 +161,13 @@ public sealed partial class PlanPackageTests
     [Theory]
     [InlineData("simple-ready")]
     [InlineData("complex")]
-    public void The_readme_says_modeling_settings_are_not_plan_decisions(string name)
+    public void The_readme_says_settings_are_not_plan_decisions(string name)
     {
         string readme = PlanPackageBuilder.Build(Fixtures.Load(name)).Files.Single(f => f.Path == "README.md").Content;
         string data = readme[readme.IndexOf("## The machine-readable copy", StringComparison.Ordinal)..];
 
         Assert.Contains("If it and a document disagree, the data takes precedence.", data, StringComparison.Ordinal);
-        Assert.Contains("Its `implementation`, `simulation` and `sim` values, and numbers such as replicas, pool sizes and timeouts, are modeling settings. They are not decisions or quality targets of this plan.", data, StringComparison.Ordinal);
+        Assert.Contains("Its `implementation` values, and any `simulation`, `sim`, replica, pool size or timeout values it still holds from an older version, are settings. They are not decisions or quality targets of this plan.", data, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed partial class PlanPackageTests
         Assert.Contains("then stop and wait for the user's explicit approval", prompt, StringComparison.Ordinal);
         Assert.Contains("Never invent requirements", prompt, StringComparison.Ordinal);
         Assert.Contains("If the user is not available, put each question in your plan", prompt, StringComparison.Ordinal);
-        Assert.Contains("Ignore its `implementation`, `simulation` and `sim` values, even where they name a technology", prompt, StringComparison.Ordinal);
+        Assert.Contains("Ignore its `implementation` values, and any `simulation` and `sim` values, even where they name a technology", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Plan Mode", prompt, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -210,20 +210,20 @@ public sealed partial class PlanPackageTests
     // Pinned archive hashes. A deliberate change to the package content updates these together with
     // the browser==CLI comparison in plan-package.spec.ts.
     [Theory]
-    [InlineData("simple-ready", "5bc34228f56c1cfc48d08c628f73835eb05d4c5beca70f016137d88e301447f4")]
-    [InlineData("delegated-only", "89c3aaa239ca574967372f33721fee19f1c15501c4ef65b35c0437eca38062d1")]
-    [InlineData("draft-only", "6eec82fd5df78852e5016b2fdb024bf1a11dee93625ef50ef7fd31d3d0418542")]
-    [InlineData("complex", "2d6d19fc0ef416c9391e30acf27885193ae5611e502f7bf652edb7e4d4feee86")]
-    [InlineData("delivery", "4849723389fcf7575880825255b0b93f51855779e238c2fa93aca9d2e2803fb6")]
-    [InlineData("ai-assistant", "100e5dc5757d069a7a46ed68192b44f5eb26e64139711f040bf7f912331e684d")]
-    [InlineData("node-services", "77920ee915f3050d1870c6de9172170f53a0696eced0a0abe0bfda3a8488f9c6")]
-    [InlineData("python-services", "25f575c97a6f1f38f462823a7aa22cb6be45d651402deb93fdb2e49ba712171c")]
-    [InlineData("java-services", "d1b1e291d693ff857dfec4121e87fae48470f20813ffc43431b37f195049f217")]
-    [InlineData("shared-steps", "e52eb75b5f48768e41266a9eebe55767b46e92d65f479d629eff90d4db7dbdab")]
-    [InlineData("aws-services", "aad68f03cda924c8bbc0a56caf7cf18a23d57b90b35f2ff1babccf58a06e8252")]
-    [InlineData("gcp-services", "c483e4ae3d36ba418bdcfc91e07029c5105666d141ebb00c446aa3718c0434d7")]
-    [InlineData("cloud-azure", "d656c9323ce0427e47c93bed634ec3e723f3182709edbf7f3ef1d64887623165")]
-    [InlineData("cloud-only", "e51e9718735bbb022e138ba78de7e6b218e5ab6eb5a590295782f056e2aff741")]
+    [InlineData("simple-ready", "64ca3eae897401f9290ec5599f3aeed8453edd16ade0e6040e919964a792473e")]
+    [InlineData("delegated-only", "c1fd89039645d16a58b71d2493c731e0058112c1e0dfb57f1b12266990c11f3c")]
+    [InlineData("draft-only", "f041741739f176434f68e6281cc2153a4a950a9d9e3ad5300dbe2741c7d38d41")]
+    [InlineData("complex", "bee13efaba7e8f5e31824394ccedd9e7fcc3b0ca95ae7734c4b9aa6ba245930f")]
+    [InlineData("delivery", "fa9f75ead239f9cb17ec06890a081643a65c3ff03a015a4cf83b2af71869d1de")]
+    [InlineData("ai-assistant", "256b42b0b8ecf5f37c68ca5e70e0bdc3fdd0f439de8f8adddbbfde931abd517e")]
+    [InlineData("node-services", "1fccc254856fe93908706b7a8f5e96e5af4bb8db9525c79089f32bc48edd65a5")]
+    [InlineData("python-services", "8efb34211aae65d59375ca294a610d836b028cfa0b30bed980324ab5e2544a81")]
+    [InlineData("java-services", "3f8d2495869bbb671f4294ca36330b0438d163e01637440e159f301cc9a1f607")]
+    [InlineData("shared-steps", "c95065cc2e350fcec3eab63ac253d551b72bb1cb64c18081402293acf48fee2a")]
+    [InlineData("aws-services", "f8bb8fbe9cf8b8a1d4cbaf59f5bea22eb747a3a785ba56cc439f0648eca6bbf1")]
+    [InlineData("gcp-services", "ea6f1118f7d83ebbe9a65645da889c93614e5a40c4721786d2835c6772b70aa5")]
+    [InlineData("cloud-azure", "ba9df7a160eb4d1d3a3491d4f96ce9a7710f4ea67daf4bca36c82e665e618947")]
+    [InlineData("cloud-only", "f9c743948179a2eef48864866e9a2d4c59aa5ffe80e742dfa9ffe48a31b701fa")]
     public void The_archive_matches_its_golden_hash_in_any_culture(string name, string expected)
     {
         CultureInfo culture = CultureInfo.CurrentCulture;

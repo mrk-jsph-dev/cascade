@@ -164,7 +164,7 @@ internal sealed partial class PlanDocuments
         }
         else
         {
-            md.Line($"| Ref | Name | Service | Status |{(showRuns ? " Runs |" : string.Empty)}{(showBoundary ? " Boundary |" : string.Empty)}")
+            md.Line($"| Ref | Name | Service | Status |{(showRuns ? " Runs |" : string.Empty)}{(showBoundary ? " Group |" : string.Empty)}")
                 .Line($"|---|---|---|---|{(showRuns ? "---|" : string.Empty)}{(showBoundary ? "---|" : string.Empty)}");
             for (int i = 0; i < delivery.Services.Count; i++)
             {
@@ -304,7 +304,7 @@ internal sealed partial class PlanDocuments
         if (pipeline.Stages.Count == 0)
         {
             md.Paragraph("No stages recorded.");
-            if (_standalone)
+            if (_standalone && !_cloud)
             {
                 WriteSystemNotes(md);
             }
@@ -334,7 +334,7 @@ internal sealed partial class PlanDocuments
 
             if (document.Groups.FirstOrDefault(g => g.Id == stage.GroupId) is { } group)
             {
-                md.Bullet($"Boundary: {M.Text(group.Name)}");
+                md.Bullet($"Group: {M.Text(group.Name)}");
             }
 
             if (stage.Steps.Count == 0)
@@ -384,7 +384,10 @@ internal sealed partial class PlanDocuments
         if (_standalone)
         {
             WritePipelineDependencies(md);
-            WriteSystemNotes(md);
+            if (!_cloud)
+            {
+                WriteSystemNotes(md);
+            }
         }
 
         return md.ToString();

@@ -1,6 +1,6 @@
 // Design readiness: how far a design is from being a planning input, and which decisions are
 // still open. Derived from the document and the latest validation report; nothing is stored.
-import { ARCHITECTURE_STYLES, type CascadeDocument, type CloudService, type Decision, type Delivery } from '@cascade/model'
+import { ARCHITECTURE_STYLES, type CascadeDocument, type CloudService, type Decision, type Delivery, type Page } from '@cascade/model'
 import type { ValidationIssue } from '~/engine/protocol'
 import { blocksPlan } from '~/validation/issueRules'
 import { designAreas, type DesignArea } from './designArea'
@@ -18,10 +18,12 @@ export interface OpenItem {
   /** Stable key for lists. */
   key: string
   label: string
+  /** What is open, in a word or two, for a mark on the item it is about. */
+  topic?: string
   /** unresolved: nothing chosen. unconfirmed: a value exists that the user has not confirmed. */
   state: 'unresolved' | 'unconfirmed' | 'draft'
   /** What selecting the item should focus, when it is a canvas element. */
-  target?: { nodeId?: string, edgeId?: string, serviceId?: string }
+  target?: { nodeId?: string, edgeId?: string, serviceId?: string, stageId?: string, annotationId?: string }
 }
 
 export interface Readiness {
@@ -79,6 +81,12 @@ function serviceTitle(service: CloudService, names: ReadonlyMap<string, string>)
   return service.name ?? (service.nodeIds.map(id => names.get(id) ?? id).join(', ') || service.customService || service.mappingId || 'not chosen')
 }
 
+/** A page counts for the designs it shows, and one that shows none counts for each of them. */
+function countsFor({ layout: { nodes, services = [], stages = [] } }: Page, area: DesignArea): boolean {
+  const shown = { architecture: nodes.length, cloud: services.length, pipeline: stages.length }
+  return shown[area] > 0 || nodes.length + services.length + stages.length === 0
+}
+
 /**
  * How ready one design of `doc` is, or the whole project without `area`. Decisions and errors of the
  * other designs do not count.
@@ -108,7 +116,7 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
 
     for (const app of doc.design.applications) {
       const nodeId = app.nodeIds.length === 1 ? app.nodeIds[0] : undefined
-      visit(app.organizationDecision, { key: `app:${app.id}`, label: `Code organization of ${app.name}`, ...(nodeId ? { target: { nodeId } } : {}) })
+      visit(app.organizationDecision, { key: `app:${app.id}`, label: `Code organization of ${app.name}`, topic: 'Code organization', ...(nodeId ? { target: { nodeId } } : {}) })
     }
     const scoped = (scope: Parameters<typeof scopeTarget>[0]) => {
       const target = scopeTarget(scope)
@@ -116,15 +124,15 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
     }
     for (const item of doc.design.technologies) {
       const { where, ...target } = scoped(item.scope)
-      visit(item.decision, { key: `technology:${item.id}`, label: `${CAPABILITY_LABEL[item.capability]} · ${where}`, ...target })
+      visit(item.decision, { key: `technology:${item.id}`, label: `${CAPABILITY_LABEL[item.capability]} · ${where}`, topic: CAPABILITY_LABEL[item.capability], ...target })
     }
     for (const item of doc.design.patterns) {
       const { where, ...target } = scoped(item.scope)
-      visit(item.decision, { key: `pattern:${item.id}`, label: `${PATTERN_LABEL[item.pattern]} · ${where}`, ...target })
+      visit(item.decision, { key: `pattern:${item.id}`, label: `${PATTERN_LABEL[item.pattern]} · ${where}`, topic: PATTERN_LABEL[item.pattern], ...target })
     }
     for (const item of doc.design.qualityRequirements) {
       const { where, ...target } = scoped(item.scope)
-      visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement} · ${where}`, ...target })
+      visit(item.decision, { key: `quality:${item.id}`, label: `${QUALITY_ATTRIBUTE_LABEL[item.attribute]}: ${item.requirement.replace(/\.$/, '')} · ${where}`, topic: QUALITY_ATTRIBUTE_LABEL[item.attribute], ...target })
     }
   }
 
@@ -136,15 +144,26 @@ export function assessReadiness(doc: CascadeDocument, issues: readonly Validatio
     for (const service of delivery.services) {
       const [nodeId, ...others] = service.nodeIds
       const onlyNode = nodeId !== undefined && others.length === 0 ? nodeId : undefined
-      const target = onlyNode === undefined || area === 'cloud' ? { serviceId: service.id } : { nodeId: onlyNode }
+      const placed = doc.pages.some(p => p.layout.services?.some(s => s.serviceId === service.id))
+      const target = onlyNode === undefined || area === 'cloud' || placed ? { serviceId: service.id } : { nodeId: onlyNode }
       visit(service.decision, onlyNode === undefined
         ? { key: `hosting:${service.id}`, label: `Cloud service · ${serviceTitle(service, names)}`, target }
-        : { key: `hosting:${service.id}`, label: area === 'cloud' ? `Service · ${serviceTitle(service, names)}` : `Hosting · ${names.get(onlyNode) ?? onlyNode}`, target })
+        : { key: `hosting:${service.id}`, label: area === 'cloud' ? `Service · ${serviceTitle(service, names)}` : `Hosting · ${names.get(onlyNode) ?? onlyNode}`, topic: 'Hosting', target })
     }
   }
   // Likewise, a cloud on its own has no pipeline to decide on.
   if ((whole && (areas.includes('pipeline') || areas.includes('architecture'))) || area === 'pipeline') {
     visit(delivery.pipeline.platformDecision, { key: 'delivery:pipeline', label: 'Pipeline platform' })
+  }
+
+  // Boxes the user drew and chose to list without a type belong to no design. They count with the
+  // pages the plan is made from.
+  for (const page of doc.pages) {
+    if (area && !countsFor(page, area)) continue
+    for (const { id, shape, text, includeInPlan } of page.annotations) {
+      if (includeInPlan !== true || shape === 'note' || shape === 'text' || shape === 'arrow' || shape === 'draw') continue
+      open.push({ key: `shape:${page.id}:${id}`, label: `Box without a type: ${text.trim().split('\n')[0] || 'no text'}`, state: 'unresolved', target: { annotationId: id } })
+    }
   }
 
   const contradictions = issues.filter(issue => blocksPlan(issue) && (!area || issue.area === area)).length
