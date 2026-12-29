@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { deflateRawSync } from 'node:zlib'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { addButton, card, chooseTool, deselect, drag, fromMore, importDocument, openPage, openSidebar, place, serviceCard, settleToasts, stageCard, tools } from './helpers'
+import { addButton, card, catalogLoaded, chooseTool, deselect, drag, fromMore, importDocument, openPage, openSidebar, place, serviceCard, settleToasts, stageCard, tools } from './helpers'
 
 // One canvas for everything: people draw first and say what things are later, any part goes on any
 // page, and the plan covers what is there. Whole journeys, as a person would make them.
@@ -102,6 +102,7 @@ test('five boxes and four arrows become a plan: three get a type, one stays open
   for (const [name, type] of [['Web shop', 'web app'], ['Checkout', 'service'], ['Orders', 'postgres']] as const) {
     await plan(page).getByRole('group', { name }).getByRole('button', { name: 'Choose a type' }).click()
     await page.getByRole('combobox', { name: /Search/ }).fill(type)
+    await catalogLoaded(page)
     await page.getByRole('option').first().click()
     await expect(plan(page).getByRole('group', { name })).toHaveCount(0)
   }

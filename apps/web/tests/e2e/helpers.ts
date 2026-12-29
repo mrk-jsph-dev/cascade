@@ -129,6 +129,11 @@ export async function backToProjects(page: Page): Promise<void> {
 /** The toolbar's Add button, which opens the list of components, cloud services and pipeline stages. */
 export const addButton = (page: Page): Locator => tools(page).getByRole('button', { name: 'Add a component, service or stage', exact: true })
 
+/** Waits until nothing in `part` says that the catalog is on its way, because what it adds can move or join the rest. */
+export async function catalogLoaded(part: Page | Locator): Promise<void> {
+  await expect(part.getByText('Loading the technology catalog.')).toHaveCount(0, { timeout: 60_000 })
+}
+
 /**
  * Puts a part on the canvas from the Add list: `text` finds it and `name` is its entry, the first one
  * unless given. It goes to the centre of the view, or to the point of the window that is given.
@@ -136,6 +141,7 @@ export const addButton = (page: Page): Locator => tools(page).getByRole('button'
 export async function place(page: Page, text: string, { name, at }: { name?: string | RegExp, at?: { x: number, y: number } } = {}): Promise<void> {
   await addButton(page).click()
   await page.getByRole('combobox', { name: 'Search everything you can add' }).fill(text)
+  await catalogLoaded(page.getByTestId('add-list'))
   await page.getByRole('option', name === undefined ? {} : { name }).first().click()
   await expect(page.getByTestId('canvas-hint')).toContainText(/^\s*(Click|Tap) where the/)
   // The list gives the focus back to its button when it has faded out, so later focus changes wait for that.
@@ -235,7 +241,7 @@ export async function openProjectSection(page: Page, title: string, { loaded = t
   const details = await openSidebar(page, 'Details')
   await details.getByRole('tab', { name: 'More details' }).click()
   // What the catalog adds to the sections is there before anything in them is used, unless a test holds it back.
-  if (loaded) await expect(details.getByText('Loading the technology catalog.')).toHaveCount(0, { timeout: 60_000 })
+  if (loaded) await catalogLoaded(details)
   await unfold(page, title)
   return details
 }

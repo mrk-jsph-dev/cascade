@@ -16,7 +16,14 @@ const props = defineProps<{
   placeholder: string
   /** Why nothing can be chosen, if so. */
   disabledNote?: string
+  /** Why entries are still missing, if so. */
+  incomplete?: string
 }>()
+/**
+ * Read once: a list that opened incomplete keeps one height and the line that said so. It often lies
+ * above its button, where growing or losing a line would move every entry under the pointer.
+ */
+const steady = props.incomplete !== undefined
 const query = defineModel<string>('query', { required: true })
 const emit = defineEmits<{ choose: [option: CardChoice], close: [] }>()
 const id = useId()
@@ -100,7 +107,8 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
       ref="list"
       role="listbox"
       :aria-label="props.listLabel"
-      class="grid max-h-[min(24rem,50vh)] auto-rows-max grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
+      :class="steady ? 'h-[min(24rem,50vh)]' : 'max-h-[min(24rem,50vh)]'"
+      class="grid auto-rows-max grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
     >
       <template
         v-for="(option, index) in props.options"
@@ -146,5 +154,11 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
         </li>
       </template>
     </ul>
+    <p
+      v-if="steady || props.incomplete"
+      class="min-h-[1lh] px-1 text-xs text-text-muted"
+    >
+      {{ props.incomplete }}
+    </p>
   </div>
 </template>

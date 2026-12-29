@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './test'
-import { addButton, drag, openSidebar, place, showView, tools } from './helpers'
+import { addButton, catalogLoaded, drag, openSidebar, place, showView, tools } from './helpers'
 
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 const selected = (page: Page): Locator => page.locator('.vue-flow__node-arch.selected')
@@ -25,6 +25,7 @@ async function panePoint(page: Page, fx: number, fy: number): Promise<{ x: numbe
 async function pickUp(page: Page, name: string): Promise<void> {
   await addButton(page).click()
   await search(page).fill(name)
+  await catalogLoaded(page)
   await page.getByRole('option').first().click()
   await expect(hint(page)).toContainText(`Click where the ${name} goes`)
 }
@@ -81,6 +82,7 @@ test.describe('placing a part', () => {
     await showView(page, 'Outline')
     await addButton(page).click()
     await search(page).fill('Worker')
+    await catalogLoaded(page)
     await page.getByRole('option').first().click()
     await expect(page.getByRole('button', { name: 'Worker', exact: true })).toBeVisible()
   })

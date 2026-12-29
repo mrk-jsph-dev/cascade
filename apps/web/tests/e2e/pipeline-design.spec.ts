@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { addButton, card, chooseCloud, chooseTool, deselect, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, settleToasts, showParts, showView, stageCard, unfold } from './helpers'
+import { addButton, card, catalogLoaded, chooseCloud, chooseTool, deselect, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, settleToasts, showParts, showView, stageCard, unfold } from './helpers'
 
 // Pipeline stages on the canvas: their steps, order and triggers, on their own or beside an
 // architecture, against the static build with the real engine.
@@ -26,6 +26,7 @@ async function startPipeline(page: Page): Promise<Locator> {
 async function choose(page: Page, text: string, name?: RegExp): Promise<void> {
   await addButton(page).click()
   await page.getByTestId('add-list').getByRole('combobox').fill(text)
+  await catalogLoaded(page.getByTestId('add-list'))
   await page.getByTestId('add-list').getByRole('option', name ? { name } : {}).first().click()
   await expect(page.getByTestId('add-list')).toBeHidden()
 }
@@ -204,6 +205,7 @@ test.describe('starting with the pipeline', () => {
     const search = page.getByTestId('add-search').getByRole('combobox')
     await expect(search).toBeFocused()
     await search.fill('build stage')
+    await catalogLoaded(page.getByTestId('add-search'))
     await expect(page.getByRole('option', { name: /^Build stage/ }).first()).toBeVisible()
     await page.keyboard.press('Enter')
     await expect(card(page, 'Build')).toBeFocused()
@@ -300,8 +302,8 @@ test('another platform is recorded in own words, and no file is offered for it',
 })
 
 test.describe('before the catalog arrives', () => {
-  /** Opens a part of the project's details while requests to the engine wait for `letGo`. */
-  async function openEarly(page: Page, open: () => Promise<unknown>, section: string): Promise<Locator> {
+  /** Requests to the engine wait for `letGo`. */
+  async function holdBack(page: Page): Promise<void> {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.addInitScript(() => {
       const held: (() => void)[] = []
@@ -318,12 +320,17 @@ test.describe('before the catalog arrives', () => {
         held.forEach(send => send())
       })
     })
+  }
+  const letGo = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('let-go')))
+
+  /** Opens a part of the project's details while the catalog is held back. */
+  async function openEarly(page: Page, open: () => Promise<unknown>, section: string): Promise<Locator> {
+    await holdBack(page)
     await open()
     const details = await openProjectSection(page, section, { loaded: false })
     await expect(details.getByText('Loading the technology catalog.')).not.toHaveCount(0)
     return details
   }
-  const letGo = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('let-go')))
 
   test('a list that is open stays as it is when it does', async ({ page }) => {
     const details = await openEarly(page, async () => {
@@ -348,6 +355,23 @@ test.describe('before the catalog arrives', () => {
     await expect(page.getByRole('option', { name: 'GitLab CI/CD' })).toBeVisible()
   })
 
+  test('the entries of the Add list stay where they are when it does', async ({ page }) => {
+    await holdBack(page)
+    await page.goto('/app/sketch')
+    await addButton(page).click()
+    const list = page.getByTestId('add-list')
+    await list.getByRole('combobox').fill('service')
+    await expect(list.getByText('Loading the technology catalog.')).toBeVisible()
+    await expect.poll(() => list.evaluate(el => el.getAnimations().length)).toBe(0)
+    const service = list.getByRole('option', { name: /^Service / }).first()
+    const top = () => service.evaluate(option => Math.round(option.getBoundingClientRect().top))
+    const before = await top()
+    await letGo(page)
+    await expect(list.getByText('AWS services')).toBeAttached({ timeout: 60_000 })
+    await catalogLoaded(list)
+    expect(await top()).toBe(before)
+  })
+
   for (const platform of ['Leave to the coding agent', 'GitLab CI/CD']) {
     test(`nothing in the project panel moves when it does, with the platform "${platform}"`, async ({ page }) => {
       const doc = read('cloud-only')
@@ -360,7 +384,7 @@ test.describe('before the catalog arrives', () => {
       const before = await top()
       await expect(details.getByRole('combobox', { name: 'Platform' })).toHaveText(platform)
       await letGo(page)
-      await expect(details.getByText('Loading the technology catalog.')).toHaveCount(0, { timeout: 60_000 })
+      await catalogLoaded(details)
       await expect(details.getByRole('combobox', { name: 'Language of the code' })).toHaveText('.NET')
       await expect(details.getByRole('combobox', { name: 'Platform' })).toHaveText(platform)
       expect(await top()).toBe(before)
@@ -428,6 +452,7 @@ test.describe('by touch', () => {
     const list = page.getByTestId('add-list')
     await addButton(page).tap()
     await list.getByRole('combobox').fill('build stage')
+    await catalogLoaded(list)
     await list.getByRole('option', { name: /^Build stage/ }).tap()
     // The code for stages loads the first time one is chosen.
     await expect(page.getByTestId('canvas-hint')).toContainText(/^\s*Tap where the/)
