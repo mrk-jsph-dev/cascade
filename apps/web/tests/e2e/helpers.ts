@@ -230,10 +230,12 @@ export async function expectFocusKeepsCanvasInPlace(page: Page, from: Locator, t
 }
 
 /** Opens the project's Cloud, Pipeline or Environments section in Details, which show the project while nothing is selected. */
-export async function openProjectSection(page: Page, title: string): Promise<Locator> {
+export async function openProjectSection(page: Page, title: string, { loaded = true } = {}): Promise<Locator> {
   if (await page.locator('.vue-flow__node.selected, .vue-flow__edge.selected').count()) await deselect(page)
   const details = await openSidebar(page, 'Details')
   await details.getByRole('tab', { name: 'More details' }).click()
+  // What the catalog adds to the sections is there before anything in them is used, unless a test holds it back.
+  if (loaded) await expect(details.getByText('Loading the technology catalog.')).toHaveCount(0, { timeout: 60_000 })
   await unfold(page, title)
   return details
 }
@@ -249,8 +251,8 @@ export async function chooseCloud(page: Page, cloud: string): Promise<Locator> {
 }
 
 /** Puts the project's services, or its pipeline stages, that the page does not show on it. */
-export async function showParts(page: Page, kind: 'service' | 'stage'): Promise<void> {
-  const details = await openProjectSection(page, kind === 'service' ? 'Cloud' : 'Pipeline')
+export async function showParts(page: Page, kind: 'service' | 'stage', options: { loaded?: boolean } = {}): Promise<void> {
+  const details = await openProjectSection(page, kind === 'service' ? 'Cloud' : 'Pipeline', options)
   await details.getByTestId(`hidden-${kind}s`).getByRole('button').click()
   await expect(details.getByTestId(`hidden-${kind}s`)).toHaveCount(0)
 }

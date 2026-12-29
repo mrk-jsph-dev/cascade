@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { addButton, card, chooseCloud, chooseTool, deselect, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, settleToasts, showParts, showView, stageCard } from './helpers'
+import { addButton, card, chooseCloud, chooseTool, deselect, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, settleToasts, showParts, showView, stageCard, unfold } from './helpers'
 
 // Pipeline stages on the canvas: their steps, order and triggers, on their own or beside an
 // architecture, against the static build with the real engine.
@@ -299,41 +299,73 @@ test('another platform is recorded in own words, and no file is offered for it',
   await expect(plan.getByRole('checkbox', { name: 'Pipeline workflow' })).toBeDisabled()
 })
 
-test('a list that is open stays as it is when the catalog arrives', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  // Requests to the engine wait until the test lets them go.
-  await page.addInitScript(() => {
-    const held: (() => void)[] = []
-    let holding = true
-    window.Worker = class extends Worker {
-      override postMessage(message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
-        const send = () => super.postMessage(message, options as StructuredSerializeOptions)
-        if (holding) held.push(send)
-        else send()
+test.describe('before the catalog arrives', () => {
+  /** Opens a part of the project's details while requests to the engine wait for `letGo`. */
+  async function openEarly(page: Page, open: () => Promise<unknown>, section: string): Promise<Locator> {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript(() => {
+      const held: (() => void)[] = []
+      let holding = true
+      window.Worker = class extends Worker {
+        override postMessage(message: unknown, options?: StructuredSerializeOptions | Transferable[]) {
+          const send = () => super.postMessage(message, options as StructuredSerializeOptions)
+          if (holding) held.push(send)
+          else send()
+        }
       }
-    }
-    window.addEventListener('let-go', () => {
-      holding = false
-      held.forEach(send => send())
+      window.addEventListener('let-go', () => {
+        holding = false
+        held.forEach(send => send())
+      })
     })
-  })
-  const details = await startPipeline(page)
-  const platform = details.getByRole('combobox', { name: 'Platform' })
-  await platform.click()
-  const other = page.getByRole('option', { name: 'Other, in your own words', exact: true })
-  await expect(other).toBeVisible()
-  const before = await page.getByRole('option').allTextContents()
-  expect(before.join()).not.toContain('GitLab')
+    await open()
+    const details = await openProjectSection(page, section, { loaded: false })
+    await expect(details.getByText('Loading the technology catalog.')).not.toHaveCount(0)
+    return details
+  }
+  const letGo = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('let-go')))
 
-  await page.evaluate(() => window.dispatchEvent(new Event('let-go')))
-  // What else waits for the catalog shows that it is there.
-  await expect(page.getByTestId('suggest-pipeline')).toBeEnabled({ timeout: 60_000 })
-  expect(await page.getByRole('option').allTextContents()).toEqual(before)
-  await other.click()
-  await expect(details.getByRole('textbox', { name: 'Platform name' })).toBeVisible()
-  // Opened again, it has everything.
-  await platform.click()
-  await expect(page.getByRole('option', { name: 'GitLab CI/CD' })).toBeVisible()
+  test('a list that is open stays as it is when it does', async ({ page }) => {
+    const details = await openEarly(page, async () => {
+      await page.goto('/app/sketch')
+      await expect(page.getByTestId('canvas-empty')).toBeVisible()
+    }, 'Pipeline')
+    const platform = details.getByRole('combobox', { name: 'Platform' })
+    await platform.click()
+    const other = page.getByRole('option', { name: 'Other, in your own words', exact: true })
+    await expect(other).toBeVisible()
+    const before = await page.getByRole('option').allTextContents()
+    expect(before.join()).not.toContain('GitLab')
+
+    await letGo(page)
+    // What else waits for the catalog shows that it is there.
+    await expect(page.getByTestId('suggest-pipeline')).toBeEnabled({ timeout: 60_000 })
+    expect(await page.getByRole('option').allTextContents()).toEqual(before)
+    await other.click()
+    await expect(details.getByRole('textbox', { name: 'Platform name' })).toBeVisible()
+    // Opened again, it has everything.
+    await platform.click()
+    await expect(page.getByRole('option', { name: 'GitLab CI/CD' })).toBeVisible()
+  })
+
+  for (const platform of ['Leave to the coding agent', 'GitLab CI/CD']) {
+    test(`nothing in the project panel moves when it does, with the platform "${platform}"`, async ({ page }) => {
+      const doc = read('cloud-only')
+      if (platform === 'GitLab CI/CD') doc.design.delivery.pipeline = { ...doc.design.delivery.pipeline, customPlatform: platform, platformDecision: { status: 'confirmed', source: 'user' } }
+      const details = await openEarly(page, () => importDocument(page, doc), 'Pipeline')
+      await unfold(page, 'Environments')
+      const add = details.getByTestId('add-environment')
+      await add.scrollIntoViewIfNeeded()
+      const top = () => add.evaluate(button => Math.round(button.getBoundingClientRect().top))
+      const before = await top()
+      await expect(details.getByRole('combobox', { name: 'Platform' })).toHaveText(platform)
+      await letGo(page)
+      await expect(details.getByText('Loading the technology catalog.')).toHaveCount(0, { timeout: 60_000 })
+      await expect(details.getByRole('combobox', { name: 'Language of the code' })).toHaveText('.NET')
+      await expect(details.getByRole('combobox', { name: 'Platform' })).toHaveText(platform)
+      expect(await top()).toBe(before)
+    })
+  }
 })
 
 test('without the catalog, only a custom stage can be added, and the reason is given', async ({ page }) => {
