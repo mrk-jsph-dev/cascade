@@ -59,12 +59,6 @@ function chooseTarget(value: string): void {
       </Button>
       <HiddenCards kind="service" />
       <p
-        v-if="catalogReason"
-        class="text-xs text-text-muted"
-      >
-        {{ catalogReason }}
-      </p>
-      <p
         v-if="cloud && unhosted.length > 0"
         class="text-sm [overflow-wrap:anywhere] text-text"
       >
@@ -98,8 +92,10 @@ function chooseTarget(value: string): void {
           <Check aria-hidden="true" /> {{ proposed.length === 1 ? 'Confirm the suggestion' : `Confirm all ${proposed.length} suggestions` }}
         </Button>
       </div>
-      <p class="text-xs text-text-muted">
-        Cascade never signs in to a cloud or creates anything there.
+      <!-- Both in one place, as high as the higher one: a line that went away or wrapped would move what is below under the pointer. -->
+      <p class="grid text-xs text-text-muted *:[grid-area:1/1]">
+        <span :class="{ invisible: catalogReason }">Cascade never signs in to a cloud or creates anything there.</span>
+        <span v-if="catalogReason">{{ catalogReason }}</span>
       </p>
     </div>
   </InspectorSection>

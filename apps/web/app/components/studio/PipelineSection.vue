@@ -4,18 +4,22 @@ import { Check, Workflow } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { Button } from '~/components/ui/button'
 import { usePipelineDesign } from '~/composables/usePipelineDesign'
+import { cloudName } from '~/studio/cloudServices'
 import { PIPELINE_PLATFORM_LABEL, TRIGGER_KINDS, TRIGGER_LABEL } from '~/studio/deliveryLabels'
 import { displayName, gitRefList, schedule } from '~/studio/fieldRules'
 import { removeTrigger, setPlatform, setTrigger, stagesOnlyFor, type TriggerKind } from '~/studio/pipelineCommands'
 import { plural } from '~/utils/designCounts'
 
 /** The project's pipeline: the platform it runs on and what starts it. */
-const { studio, doc, catalog, pipeline, cloud, editReason, arrange } = usePipelineDesign()
+const { studio, doc, catalog, catalogFailed, pipeline, editReason, arrange } = usePipelineDesign()
+const cloud = computed(() => cloudName(doc.value))
 const disabled = computed(() => !!editReason.value)
 
 // ---- Platform
 const PROPOSED = 'proposed'
 const OTHER = 'other'
+/** A stored name of which the catalog has yet to say whether it is one of its platforms. */
+const STORED = 'stored'
 /** Every platform but the ones the document format knows is stored by its name. */
 const NAMED = 'named:'
 const named = computed(() => (catalog.value?.pipeline.platforms ?? []).filter(p => !Object.hasOwn(PIPELINE_PLATFORM_LABEL, p.id)))
@@ -26,7 +30,8 @@ const recorded = computed(() => {
   if (platformDecision.status === 'proposed') return PROPOSED
   const known = named.value.find(p => p.label === customPlatform)
   if (known) return `${NAMED}${known.id}`
-  return customPlatform !== undefined ? OTHER : platform ?? platformDecision.status
+  if (customPlatform !== undefined) return catalog.value || catalogFailed.value ? OTHER : STORED
+  return platform ?? platformDecision.status
 })
 const platform = computed(() => (naming.value ? OTHER : recorded.value))
 const proposal = computed(() => pipeline.value.customPlatform ?? (pipeline.value.platform && PIPELINE_PLATFORM_LABEL[pipeline.value.platform]))
@@ -34,6 +39,7 @@ const platformOptions = computed(() => [
   { value: 'github-actions', label: PIPELINE_PLATFORM_LABEL['github-actions'] },
   ...named.value.map(p => ({ value: `${NAMED}${p.id}`, label: p.label })),
   { value: OTHER, label: 'Other, in your own words' },
+  ...(recorded.value === STORED ? [{ value: STORED, label: pipeline.value.customPlatform! }] : []),
   ...(recorded.value === PROPOSED ? [{ value: PROPOSED, label: `Proposed: ${proposal.value ?? 'none'} (not confirmed)` }] : []),
   { value: 'unresolved', label: 'Not decided yet' },
   { value: 'delegated', label: 'Leave to the coding agent' },
@@ -210,7 +216,7 @@ const fileNote = computed(() => (pipeline.value.customPlatform === undefined ? u
         <template v-if="fileNote">
           {{ fileNote }}
         </template>
-        {{ cloud ? `Deploy steps are for ${cloud.label}.` : 'Deploy steps follow the main cloud, once there is one.' }}
+        {{ cloud ? `Deploy steps are for ${cloud}.` : 'Deploy steps follow the main cloud, once there is one.' }}
         Cascade never runs a pipeline or deploys anything.
       </p>
     </div>

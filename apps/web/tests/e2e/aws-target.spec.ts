@@ -52,7 +52,7 @@ test('the cloud can be chosen only once the catalog has loaded, and the reason i
     await route.continue()
   })
   await importDocument(page, read('delivery'))
-  await showParts(page, 'service')
+  await showParts(page, 'service', { loaded: false })
   const details = await openSidebar(page, 'Details')
   await expect(details.getByRole('combobox', { name: 'Main cloud' })).toBeDisabled()
   await expect(details.getByText('Loading the technology catalog.').first()).toBeVisible()
