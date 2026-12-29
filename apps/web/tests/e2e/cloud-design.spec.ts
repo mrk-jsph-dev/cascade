@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { addButton, card, chooseCloud, chooseTool, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, serviceCard, settled, settleToasts, showParts, showView } from './helpers'
+import { addButton, card, catalogLoaded, chooseCloud, chooseTool, drag, fitCanvas, fromMore, importDocument, openPage, openProjectSection, openSidebar, place, serviceCard, settled, settleToasts, showParts, showView } from './helpers'
 
 // Cloud services on the canvas: on their own or beside the components they run, against the static
 // build with the real engine.
@@ -91,6 +91,7 @@ test.describe('an empty canvas', () => {
     const search = page.getByTestId('add-search').getByRole('combobox')
     await expect(search).toBeFocused()
     await search.fill('Cloudflare DNS')
+    await catalogLoaded(page.getByTestId('add-search'))
     const own = page.getByRole('option', { name: /Cloud service “Cloudflare DNS”/ })
     await expect(own).toContainText('Cascade does not check it.')
     await own.click()
@@ -329,6 +330,7 @@ test('services are duplicated, grouped, framed and removed from one page only', 
   // The project still has it, so the Add list brings it back as it was.
   await addButton(page).click()
   await page.getByTestId('add-list').getByRole('combobox').fill('message broker')
+  await catalogLoaded(page.getByTestId('add-list'))
   await page.getByRole('option', { name: /^Message Broker.*Service Bus/ }).click()
   await expect(cards(page)).toHaveCount(all)
   const { doc } = await exported(page)
@@ -370,6 +372,7 @@ test('touch: a tap places a service and a finger connects two', async ({ browser
     await addButton(page).tap()
     const list = page.getByTestId('add-list')
     await list.getByRole('combobox').fill(text)
+    await catalogLoaded(list)
     // Rows keep their own height and never overlap.
     await expect(list.getByRole('option').first()).toBeVisible()
     await expect(list.getByRole('option').first()).toContainText('A', { timeout: 60_000 })

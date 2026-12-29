@@ -30,22 +30,15 @@ function choose(option: CardChoice): void {
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-2">
-    <p
-      v-if="catalogReason"
-      class="px-1 text-xs text-text-muted"
-    >
-      {{ catalogReason }}
-    </p>
-    <CardChoiceList
-      v-model:query="query"
-      :options="options"
-      search-label="Search steps"
-      list-label="Steps"
-      placeholder="Search steps…"
-      :disabled-note="studio.editable.value ? undefined : 'Nothing can be added while editing is unavailable.'"
-      @choose="choose"
-      @close="emit('close')"
-    />
-  </div>
+  <CardChoiceList
+    v-model:query="query"
+    :options="options"
+    search-label="Search steps"
+    list-label="Steps"
+    placeholder="Search steps…"
+    :disabled-note="studio.editable.value ? undefined : 'Nothing can be added while editing is unavailable.'"
+    :incomplete="catalogReason"
+    @choose="choose"
+    @close="emit('close')"
+  />
 </template>
