@@ -10,7 +10,7 @@ export type PlanReadinessLevel = 'contradiction' | 'conceptual-draft' | 'configu
 export interface PlanOpenItem {
   key: string
   state: 'unresolved' | 'unconfirmed' | 'draft'
-  target?: { nodeId?: string, edgeId?: string, serviceId?: string }
+  target?: { nodeId?: string, edgeId?: string, serviceId?: string, annotationId?: string }
 }
 
 export interface PlanReadinessAssessment {
@@ -80,6 +80,8 @@ export interface PlanChanges {
   layout: DesignComparison['layout']
   /** Designer notes that may be new: the earlier design holds none to compare them with. */
   notesNotCompared: number
+  /** Boxes without a type that could not be compared, for the same reason. */
+  boxesNotCompared: number
 }
 
 /** A deterministic ZIP archive from the engine and its SHA-256 (lowercase hex). */

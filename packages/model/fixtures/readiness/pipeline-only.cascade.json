@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "fixture-pipeline-only",
   "name": "Pipeline only",
   "description": "",
@@ -19,7 +19,6 @@
     {
       "id": "p-pipeline",
       "name": "Pipeline",
-      "kind": "pipeline",
       "layout": {
         "nodes": [],
         "stages": [
@@ -39,9 +38,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

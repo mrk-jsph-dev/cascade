@@ -4,7 +4,8 @@
 // of the facing sides, horizontal and vertical legs between), so a target that moves, grows or is
 // deleted carries its arrows along in the same undo step.
 import type { Annotation, ArrowEnd, CascadeDocument, Page } from '@cascade/model'
-import { clampCoordinate, NODE_HEIGHT, NODE_WIDTH } from './documentEdits'
+import { clampCoordinate } from './documentEdits'
+import { boxOfItem } from './placement'
 
 export type Point = { x: number, y: number }
 
@@ -36,11 +37,15 @@ export function sidePoint(box: TargetBox, side: Side): Point {
   }
 }
 
-/** The side of a box centred at `from` that faces `to`: left or right when `to` is more across than up or down. */
-function facing(from: Point, to: Point): Side {
+/**
+ * The side of a box centred at `from` that faces `to`. `size` is the width and height of the boxes
+ * together: two boxes face each other as seen along their diagonal, as with connections, so a line
+ * between wide cards one below the other does not run back over them.
+ */
+function facing(from: Point, to: Point, size: { width: number, height: number } = { width: 1, height: 1 }): Side {
   const dx = to.x - from.x
   const dy = to.y - from.y
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? 'right' : 'left'
+  if (Math.abs(dx) * size.height >= Math.abs(dy) * size.width) return dx >= 0 ? 'right' : 'left'
   return dy >= 0 ? 'bottom' : 'top'
 }
 
@@ -61,20 +66,59 @@ function simplify(points: readonly Point[]): Point[] {
 }
 
 /**
+ * Ends that miss each other by less than this are drawn as one straight line. A bend this close to
+ * the tip would be shorter than the arrowhead, which would then point along the bend.
+ */
+const NEARLY_STRAIGHT = 24
+
+/** The side an arrow leaves for a free end: the one the end lies furthest beyond, so the line never runs back over the box. */
+function sideToward(box: TargetBox, free: Point): Side {
+  const c = centre(box)
+  const beyondX = Math.abs(free.x - c.x) - box.width / 2
+  const beyondY = Math.abs(free.y - c.y) - box.height / 2
+  if (beyondX <= 0 && beyondY <= 0) return facing(c, free)
+  return beyondX >= beyondY ? (free.x >= c.x ? 'right' : 'left') : free.y >= c.y ? 'bottom' : 'top'
+}
+
+/** From a box to a free end: straight when that nearly is where the end lies, otherwise with one bend. */
+function toFreeEnd(box: TargetBox, free: Point): Point[] {
+  const side = sideToward(box, free)
+  const s = sidePoint(box, side)
+  const corner = across(side) ? { x: free.x, y: s.y } : { x: s.x, y: free.y }
+  return Math.abs(across(side) ? free.y - s.y : free.x - s.x) < NEARLY_STRAIGHT ? [s, corner] : [s, corner, free]
+}
+
+/**
+ * One straight line between two facing sides that nearly line up. It meets a round or pointed
+ * outline at its tip, and a straight side anywhere; two tips are joined directly.
+ */
+function straight(startBox: TargetBox, endBox: TargetBox, s: Point, t: Point, horizontal: boolean): Point[] {
+  const flat = [startBox, endBox].map(box => box.outline === 'rectangle')
+  if (!flat[0] && !flat[1]) return [s, t]
+  const key = horizontal ? 'y' : 'x'
+  const at = !flat[0] ? s[key] : !flat[1] ? t[key] : Math.round((s[key] + t[key]) / 2)
+  return [{ ...s, [key]: at }, { ...t, [key]: at }]
+}
+
+/**
  * The arrow's points once its attached ends are routed, drawn the way connections are: each
  * attached end sits at the middle of the side facing the other end, and the line runs in straight
- * horizontal and vertical legs between them (two bends at most, halfway across). An arrow attached
- * at neither end keeps the points it was drawn with.
+ * horizontal and vertical legs between them (two bends at most, halfway across), without a bend
+ * when the ends nearly line up. An arrow attached at neither end keeps the points it was drawn with.
  */
 export function routePoints(points: readonly Point[], startBox?: TargetBox, endBox?: TargetBox): Point[] {
   const clamp = (p: Point): Point => ({ x: clampCoordinate(p.x), y: clampCoordinate(p.y) })
   if (points.length < 2 || (!startBox && !endBox)) return points.map(clamp)
   let route: Point[]
   if (startBox && endBox) {
-    const side = facing(centre(startBox), centre(endBox))
+    const side = facing(centre(startBox), centre(endBox), { width: startBox.width + endBox.width, height: startBox.height + endBox.height })
+    const horizontal = across(side)
     const s = sidePoint(startBox, side)
     const t = sidePoint(endBox, OPPOSITE[side])
-    if (across(side)) {
+    if (Math.abs(horizontal ? s.y - t.y : s.x - t.x) < NEARLY_STRAIGHT) {
+      route = straight(startBox, endBox, s, t, horizontal)
+    }
+    else if (horizontal) {
       const mid = Math.round((s.x + t.x) / 2)
       route = [s, { x: mid, y: s.y }, { x: mid, y: t.y }, t]
     }
@@ -83,42 +127,21 @@ export function routePoints(points: readonly Point[], startBox?: TargetBox, endB
       route = [s, { x: s.x, y: mid }, { x: t.x, y: mid }, t]
     }
   }
-  else if (startBox) {
-    const free = points[points.length - 1]!
-    const side = facing(centre(startBox), free)
-    const s = sidePoint(startBox, side)
-    route = [s, across(side) ? { x: free.x, y: s.y } : { x: s.x, y: free.y }, free]
-  }
   else {
-    const free = points[0]!
-    const side = facing(centre(endBox!), free)
-    const t = sidePoint(endBox!, side)
-    route = [free, across(side) ? { x: free.x, y: t.y } : { x: t.x, y: free.y }, t]
+    route = startBox ? toFreeEnd(startBox, points[points.length - 1]!) : toFreeEnd(endBox!, points[0]!).reverse()
   }
   return simplify(route.map(clamp))
 }
 
-const OUTLINE: Record<Exclude<Annotation['shape'], 'arrow'>, TargetBox['outline']> = {
+const OUTLINE: Record<Exclude<Annotation['shape'], 'arrow' | 'draw'>, TargetBox['outline']> = {
   rectangle: 'rectangle', ellipse: 'ellipse', diamond: 'diamond', text: 'rectangle', note: 'rectangle',
 }
 
 /** The box of what `end` names on `page`, or undefined when it is not there (deleted, moved off the page). */
 export function targetBox(page: Page, end: ArrowEnd): TargetBox | undefined {
-  if (end.kind === 'component') {
-    const placed = page.layout.nodes.find(p => p.nodeId === end.id)
-    return placed && { x: placed.x, y: placed.y, width: NODE_WIDTH, height: NODE_HEIGHT, outline: 'rectangle' }
-  }
-  if (end.kind === 'service') {
-    const placed = page.layout.services?.find(p => p.serviceId === end.id)
-    return placed && { x: placed.x, y: placed.y, width: NODE_WIDTH, height: NODE_HEIGHT, outline: 'rectangle' }
-  }
-  if (end.kind === 'stage') {
-    const placed = page.layout.stages?.find(p => p.stageId === end.id)
-    return placed && { x: placed.x, y: placed.y, width: NODE_WIDTH, height: NODE_HEIGHT, outline: 'rectangle' }
-  }
-  const shape = page.annotations.find(a => a.id === end.id)
-  if (!shape || shape.shape === 'arrow' || shape.x === undefined || shape.y === undefined || shape.width === undefined || shape.height === undefined) return undefined
-  return { x: shape.x, y: shape.y, width: shape.width, height: shape.height, outline: OUTLINE[shape.shape] }
+  const box = boxOfItem(page, end)
+  const shape = end.kind === 'shape' ? page.annotations.find(a => a.id === end.id)?.shape : undefined
+  return box && { ...box, outline: shape && shape !== 'arrow' && shape !== 'draw' ? OUTLINE[shape] : 'rectangle' }
 }
 
 const samePoints = (a: readonly Point[], b: readonly Point[]): boolean =>
@@ -129,7 +152,7 @@ const samePoints = (a: readonly Point[], b: readonly Point[]): boolean =>
  * start, end, text, then the optional rest), so serialized documents stay canonical.
  */
 export function withArrowEnds(arrow: Annotation, points: readonly Point[], start: ArrowEnd | undefined, end: ArrowEnd | undefined): Annotation {
-  const { id, shape, text, color, style, includeInPlan, linkPageId } = arrow
+  const { id, shape, text, color, style, layer, groupId, includeInPlan, linkPageId } = arrow
   return {
     id, shape,
     points: points.map(p => ({ x: p.x, y: p.y })),
@@ -138,6 +161,8 @@ export function withArrowEnds(arrow: Annotation, points: readonly Point[], start
     text,
     ...(color === undefined ? {} : { color }),
     ...(style === undefined ? {} : { style }),
+    ...(layer === undefined ? {} : { layer }),
+    ...(groupId === undefined ? {} : { groupId }),
     ...(includeInPlan === undefined ? {} : { includeInPlan }),
     ...(linkPageId === undefined ? {} : { linkPageId }),
   }

@@ -29,9 +29,9 @@ designs=(
   "$repo/packages/model/fixtures/delivery/pipeline-azure.cascade.json"
   "$repo/packages/model/fixtures/delivery/pipeline-aws.cascade.json"
   "$repo/packages/model/fixtures/delivery/pipeline-gcp.cascade.json"
-  "$repo/packages/model/templates/web-app-azure.cascade.json"
-  "$repo/packages/model/templates/pull-request-checks.cascade.json"
-  "$repo/packages/model/templates/build-and-deploy-container.cascade.json"
+  "$repo/packages/model/fixtures/designs/web-app-azure.cascade.json"
+  "$repo/packages/model/fixtures/designs/pull-request-checks.cascade.json"
+  "$repo/packages/model/fixtures/designs/build-and-deploy-container.cascade.json"
   "$repo/packages/model/templates/tagged-release.cascade.json"
 )
 

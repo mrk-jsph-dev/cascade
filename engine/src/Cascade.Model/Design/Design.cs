@@ -1,7 +1,7 @@
 namespace Cascade.Model;
 
 /// <summary>Semantic technical intent of a document.</summary>
-/// <remarks>Nothing here affects simulation or scaffold generation.</remarks>
+/// <remarks>Cascade records these decisions and never changes them on its own.</remarks>
 public sealed record Design
 {
     /// <summary>System-level intent.</summary>

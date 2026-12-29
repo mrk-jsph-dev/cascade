@@ -31,7 +31,8 @@ useStructuredData(() => (siteUrl ? docsBreadcrumb(page.value, siteUrl) : undefin
   <div class="flex min-h-dvh flex-col bg-canvas">
     <SiteHeader />
     <div class="mx-auto grid w-full max-w-[1296px] gap-10 px-5 py-10 sm:px-8 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-12 lg:grid-cols-[16rem_minmax(0,1fr)]">
-      <DocsNav />
+      <!-- On a narrow screen the breadcrumb leads back to the list instead. -->
+      <DocsNav class="max-md:hidden" />
       <main
         id="main"
         class="grid min-w-0 content-start gap-8"

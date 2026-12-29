@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deleteElements } from '~/studio/commands'
+import { deleteItems } from '~/studio/cards'
 import {
   addDecision, decisionErrors, MAX_DECISIONS, recordNumber, relatedOptions, removeDecision, supersedeDecision, updateDecision, type DecisionInput,
 } from '~/studio/decisions'
@@ -44,7 +44,7 @@ describe('decision commands', () => {
 
   it('drops a link when the linked component is deleted', () => {
     const { store, decisions } = storeWith('d-1')
-    store.execute(deleteElements({ nodeIds: ['n-orders'], edgeIds: [] }))
+    store.execute(deleteItems({ nodeIds: ['n-orders'], edgeIds: [] }))
     expect(decisions()[0]!.relatedIds).toEqual([])
     expectLoadable(store.document.value)
   })

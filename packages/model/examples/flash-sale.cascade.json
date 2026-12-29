@@ -1,9 +1,9 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "example-flash-sale",
   "name": "Flash Sale",
-  "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue. The web storefront and CDN are described for the plan; in the simulation the buyers traffic source stands in for the storefront.",
+  "description": "A checkout path built for short, extreme bursts: rate limiting at the gateway, a tight timeout and circuit breaker on the inventory call, and fulfilment decoupled through a queue.",
   "style": "microservices",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -12,16 +12,6 @@
     "engine": "0.1.0"
   },
   "nodes": [
-    {
-      "kind": "trafficSource",
-      "id": "n-buyers",
-      "name": "Flash-sale buyers",
-      "slug": "flash-sale-buyers",
-      "spec": {
-        "operationId": "op-checkout"
-      },
-      "sim": {}
-    },
     {
       "kind": "gateway",
       "id": "n-gateway",
@@ -32,13 +22,6 @@
           "permitsPerSecond": 2000,
           "burst": 500
         }
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 800,
-          "p99Us": 4000
-        }
       }
     },
     {
@@ -47,9 +30,6 @@
       "name": "Checkout Service",
       "slug": "checkout-service",
       "spec": {
-        "replicas": 4,
-        "concurrency": 32,
-        "queueCapacity": 400,
         "operations": [
           {
             "id": "op-checkout",
@@ -80,33 +60,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 800,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 2,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -115,20 +69,7 @@
       "name": "Checkout DB",
       "slug": "checkout-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -137,9 +78,6 @@
       "name": "Inventory Service",
       "slug": "inventory-service",
       "spec": {
-        "replicas": 3,
-        "concurrency": 24,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-reserve",
@@ -167,33 +105,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 4000,
-          "p99Us": 30000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -202,16 +114,7 @@
       "name": "Stock Cache",
       "slug": "stock-cache",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 5000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.7
+        "family": "redis-compatible"
       }
     },
     {
@@ -220,20 +123,7 @@
       "name": "Inventory DB",
       "slug": "inventory-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 40
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -249,19 +139,10 @@
             "id": "ch-reserved",
             "name": "stock.reserved",
             "type": "queue",
-            "capacity": 50000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -270,8 +151,6 @@
       "name": "Fulfillment Worker",
       "slug": "fulfillment-worker",
       "spec": {
-        "replicas": 2,
-        "concurrency": 8,
         "operations": [
           {
             "id": "op-fulfil",
@@ -289,33 +168,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 15000,
-          "p99Us": 120000
-        },
-        "errorProbability": 0.01
+        ]
       }
     },
     {
@@ -324,20 +177,7 @@
       "name": "Fulfillment DB",
       "slug": "fulfillment-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -345,37 +185,17 @@
       "id": "n-web-storefront",
       "name": "Web storefront",
       "slug": "web-storefront",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "cdn",
       "id": "n-cdn",
       "name": "CDN",
       "slug": "cdn",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "edges": [
-    {
-      "kind": "http",
-      "id": "e-buyers-gateway",
-      "source": {
-        "nodeId": "n-buyers"
-      },
-      "target": {
-        "nodeId": "n-gateway"
-      },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
     {
       "kind": "http",
       "id": "e-gateway-checkout",
@@ -385,16 +205,7 @@
       "target": {
         "nodeId": "n-checkout"
       },
-      "spec": {
-        "timeoutMs": 1500
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -405,16 +216,7 @@
       "target": {
         "nodeId": "n-inventory"
       },
-      "spec": {
-        "timeoutMs": 500
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -425,8 +227,7 @@
       "target": {
         "nodeId": "n-checkout-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -438,8 +239,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-reserved"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "cache",
@@ -450,8 +250,7 @@
       "target": {
         "nodeId": "n-stock-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -462,8 +261,7 @@
       "target": {
         "nodeId": "n-inventory-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -477,8 +275,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "persistence",
@@ -489,8 +286,7 @@
       "target": {
         "nodeId": "n-fulfillment-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "uses",
@@ -644,14 +440,8 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
-          {
-            "nodeId": "n-buyers",
-            "x": 0,
-            "y": 200
-          },
           {
             "nodeId": "n-gateway",
             "x": 260,
@@ -718,59 +508,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "s-sale-opens",
-        "name": "Sale opens",
-        "seed": 2024,
-        "durationMs": 120000,
-        "traffic": [
-          {
-            "id": "t-burst",
-            "sourceNodeId": "n-buyers",
-            "pattern": {
-              "type": "burst",
-              "baseRps": 100,
-              "burstRps": 1800,
-              "periodMs": 30000,
-              "burstMs": 5000
-            }
-          }
-        ],
-        "faults": []
-      },
-      {
-        "id": "s-slow-inventory",
-        "name": "Inventory database slowdown",
-        "seed": 99,
-        "durationMs": 90000,
-        "traffic": [
-          {
-            "id": "t-step",
-            "sourceNodeId": "n-buyers",
-            "pattern": {
-              "type": "step",
-              "fromRps": 200,
-              "toRps": 900,
-              "atMs": 20000
-            }
-          }
-        ],
-        "faults": [
-          {
-            "type": "dbSlowdown",
-            "id": "f-db-slow",
-            "nodeId": "n-inventory-db",
-            "startMs": 30000,
-            "durationMs": 30000,
-            "factor": 8
-          }
-        ]
-      }
-    ],
-    "activeScenarioId": "s-sale-opens"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -804,12 +541,6 @@
       "summary": "A checkout path for short bursts: a rate-limited gateway, a synchronous stock reservation with a tight timeout and circuit breaker, and fulfilment decoupled through a queue."
     },
     "components": [
-      {
-        "nodeId": "n-buyers",
-        "responsibilities": [
-          "Stands in for the web storefront in the simulation by sending checkout requests."
-        ]
-      },
       {
         "nodeId": "n-gateway",
         "responsibilities": [
@@ -926,7 +657,7 @@
           "source": "user"
         },
         "verification": [
-          "In the Inventory database slowdown scenario the breaker opens and checkouts fail fast."
+          "While the inventory database is slow, the breaker opens and checkouts fail fast."
         ]
       },
       {
@@ -1010,7 +741,7 @@
           "Return a clear \"try again\" response when a request is refused."
         ],
         "verification": [
-          "Run the Sale opens scenario and compare refused requests with checkout latency."
+          "Load-test the opening of a sale and compare refused requests with checkout latency."
         ],
         "decision": {
           "status": "confirmed",

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { backToProjects, settled } from './helpers'
+import { backToProjects, fitCanvas, openDesign, settled } from './helpers'
 
 // Workspace flows against the static build. Every test starts with an empty browser profile
 // (Playwright gives each test a fresh context), so IndexedDB starts empty.
@@ -20,26 +20,12 @@ function forbidThirdPartyRequests(page: Page): string[] {
   return foreign
 }
 
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page).toHaveURL(/\/app\/p\/[0-9A-Z]{26}\/design$/)
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
-
 test('every template opens its registered pattern guide', async ({ page }) => {
   const guides = [
     { name: 'Support Assistant', path: '/docs/pattern-support-assistant' },
-    { name: 'Document Extraction', path: '/docs/pattern-document-extraction' },
     { name: 'E-commerce Platform', path: '/docs/pattern-ecommerce' },
-    { name: 'Flash Sale', path: '/docs/pattern-flash-sale' },
-    { name: 'Digital Wallet', path: '/docs/pattern-digital-wallet' },
-    { name: 'Notification Hub', path: '/docs/pattern-notifications' },
-    { name: 'Containerized web app on Azure', path: '/docs/pattern-web-app-azure' },
+    { name: 'Wallet and notifications', path: '/docs/pattern-wallet-notifications' },
     { name: 'Containerized web app on AWS', path: '/docs/pattern-web-app-aws' },
-    { name: 'Containerized web app on Google Cloud', path: '/docs/pattern-web-app-google-cloud' },
-    { name: 'Pull request checks', path: '/docs/pattern-pull-request-checks' },
-    { name: 'Build and deploy a container', path: '/docs/pattern-build-and-deploy-container' },
     { name: 'Tagged release', path: '/docs/pattern-tagged-release' },
   ]
 
@@ -54,37 +40,13 @@ test('every template opens its registered pattern guide', async ({ page }) => {
   }
 })
 
-test('the gallery filter narrows the templates, stays in the address and works by keyboard', async ({ page }) => {
-  await page.goto('/templates')
-  await settled(page)
-  const cards = page.getByRole('main').getByRole('article')
-  const filter = page.getByRole('navigation', { name: 'Filter by design' })
-  await expect(cards).toHaveCount(13)
-  await filter.getByRole('link', { name: 'Cloud' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/templates\?design=cloud$/)
-  await expect(cards).toHaveCount(3)
-  await expect(filter.getByRole('link', { name: 'Cloud' })).toHaveAttribute('aria-current', 'true')
-  await page.goto('/templates?design=pipeline')
-  await expect(cards).toHaveCount(3)
-  await filter.getByRole('link', { name: 'All' }).click()
-  await expect(cards).toHaveCount(13)
-  await page.goto('/templates?design=unknown')
-  await expect(cards).toHaveCount(13)
-})
-
-for (const [name, cards, review] of [
-  ['Containerized web app on Azure', 6, 'Cloud review'],
-  ['Containerized web app on AWS', 7, 'Cloud review'],
-  ['Containerized web app on Google Cloud', 7, 'Cloud review'],
-  ['Pull request checks', 3, 'Pipeline review'],
-  ['Build and deploy a container', 4, 'Pipeline review'],
-  ['Tagged release', 7, 'Pipeline review'],
+for (const [name, cards] of [
+  ['Containerized web app on AWS', 7],
+  ['Tagged release', 10],
 ] as const) {
-  test(`the template ${name} opens on its own page and review`, async ({ page }) => {
-    await openTemplate(page, name)
+  test(`the template ${name} opens with its cards`, async ({ page }) => {
+    await openDesign(page, name)
     await expect(page.locator('.vue-flow__node-arch')).toHaveCount(cards)
-    await expect(page.getByRole('button', { name: new RegExp(review) }).first()).toBeVisible()
   })
 }
 
@@ -100,15 +62,15 @@ test('a project opens while the browser still waits for an answer about persiste
       return new Promise(() => {})
     }
   })
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   await expect(page.locator('html')).toHaveAttribute('data-asked', 'true')
 })
 
 test('a template opened as a copy persists across reloads', async ({ page }) => {
   const foreign = forbidThirdPartyRequests(page)
-  await openTemplate(page, 'E-commerce Platform')
-  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(13)
-  await expect(page.locator('.vue-flow__edge')).toHaveCount(13)
+  await openDesign(page, 'E-commerce Platform')
+  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(12)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(12)
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'E-commerce Platform' })).toBeVisible()
@@ -122,57 +84,68 @@ test('a template opened as a copy persists across reloads', async ({ page }) => 
 test('New project opens a blank canvas at once, with nothing to fill in first', async ({ page }) => {
   await page.goto('/app/new')
   await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
+  await expect(page.getByTestId('canvas-empty')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('textbox')).toHaveCount(0)
 })
 
 test('a template link to New project opens a stored copy of the template', async ({ page }) => {
-  await page.goto('/app/new?template=wallet')
+  await page.goto('/app/new?template=wallet-notifications')
   await expect(page).toHaveURL(/\/app\/p\/[^/]+\/design$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Wallet and notifications' })).toBeVisible()
   await page.goto('/app')
   await expect(page.getByRole('list', { name: 'Projects' }).getByRole('listitem')).toHaveCount(1)
 })
 
-test('New project on Projects asks what to start with, by mouse and by keyboard', async ({ page }) => {
-  const button = page.getByRole('main').getByRole('button', { name: 'New project' })
-  for (const [choice, url] of [['Architecture', /\/design/], ['Cloud', /\/design/], ['Pipeline', /\/design/], ['From a template', /\/templates$/]] as const) {
-    await page.goto('/app')
-    await button.click()
-    await expect(page.getByRole('menuitem')).toHaveCount(4)
-    await page.getByRole('menuitem', { name: new RegExp(`^${choice}`) }).click()
-    await expect(page).toHaveURL(url)
-    if (choice === 'Architecture') await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
-    if (choice === 'Cloud') await expect(page.getByTestId('cloud-empty')).toBeVisible()
-    if (choice === 'Pipeline') await expect(page.getByTestId('pipeline-empty')).toBeVisible()
-  }
+test('a link to a template that is no longer offered leads to the gallery', async ({ page }) => {
+  await page.goto('/app/new?template=flash-sale')
+  await expect(page).toHaveURL(/\/templates$/)
+  await expect(page.getByRole('article')).toHaveCount(6)
+})
 
+test('two whole designs open as two joined cards, and each opens into its parts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/templates')
+  await expect(page.getByRole('article', { name: 'Wallet and notifications' }).getByRole('img')).toHaveAccessibleName('Diagram: 2 items, 1 line')
+  await openDesign(page, 'Wallet and notifications')
+  const closed = page.locator('.vue-flow__node-closedGroup')
+  await expect(closed).toHaveCount(2)
+  await expect(closed.filter({ hasText: 'Digital Wallet' })).toContainText('10 parts')
+  await expect(closed.filter({ hasText: 'Notification Hub' })).toContainText('9 parts')
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(1)
+  for (const [name, parts] of [['Notification Hub', 9], ['Digital Wallet', 19]] as const) {
+    // Opening one moves the view into it, so the other is brought back into view first.
+    await fitCanvas(page)
+    await closed.filter({ hasText: name }).getByRole('button', { name: `Open ${name}` }).click()
+    await expect(page.locator('.vue-flow__node-arch[data-id]')).toHaveCount(parts)
+  }
+  await expect(closed).toHaveCount(0)
+  await expect(page.locator('.vue-flow__edge')).toHaveCount(18)
+})
+
+test('New project on Projects and every old way to start open the same empty canvas', async ({ page }) => {
   await page.goto('/app')
-  await button.focus()
-  await page.keyboard.press('Enter')
-  const items = page.getByRole('menuitem')
-  await expect(items).toHaveCount(4)
-  await page.keyboard.press('Escape')
-  await expect(items).toHaveCount(0)
-  await expect(button).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(items.first()).toBeFocused()
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter')
-  await expect(page.getByTestId('cloud-empty')).toBeVisible()
+  await page.getByRole('main').getByRole('link', { name: 'New project' }).click()
+  await expect(page.getByTestId('canvas-empty')).toBeVisible()
+  for (const path of ['/app/sketch?start=cloud', '/app/sketch?start=pipeline', '/app/new?start=cloud']) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1, name: 'Untitled' })).toBeVisible()
+    await expect(page.getByTestId('canvas-empty')).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
 })
 
 test('Projects offers one New project button, and storage lives in Settings', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
-  await expect(page.getByRole('main').getByRole('button', { name: 'New project' })).toHaveCount(1)
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'New project' })).toHaveCount(1)
   await expect(page.getByRole('heading', { name: 'Browser storage' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Delete all projects…' })).toHaveCount(0)
 })
 
 test('invalid imports are rejected with a reason and store nothing', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 
   await importFile(page, 'broken.json', '{"format": "cascade.architecture", ')
   const alert = page.getByRole('alert').filter({ hasText: 'Could not import broken.json' })
@@ -197,7 +170,7 @@ test('invalid imports are rejected with a reason and store nothing', async ({ pa
 
   await page.getByRole('button', { name: 'Dismiss import report' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Could not import' })).toHaveCount(0)
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
 test('a valid import opens the project; importing it again creates an independent copy', async ({ page }) => {
@@ -218,7 +191,7 @@ test('a valid import opens the project; importing it again creates an independen
 })
 
 test('projects can be exported, duplicated and deleted', async ({ page }) => {
-  await openTemplate(page, 'Flash Sale')
+  await openDesign(page, 'Flash Sale')
   await page.goto('/app')
   const projects = page.getByRole('list', { name: 'Projects' }).getByRole('listitem')
   await expect(projects).toHaveCount(1)
@@ -253,7 +226,7 @@ test('an unknown project shows a not-found state', async ({ page }) => {
 })
 
 test('a project open in another tab is read-only here', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   const second = await page.context().newPage()
   await second.goto(page.url())
   await expect(second.getByRole('status').filter({ hasText: 'open in another tab' })).toBeVisible()
@@ -287,28 +260,19 @@ for (const path of ['/app', '/app/settings', '/templates']) {
 
 test('no WCAG 2.2 AA violations on an open project and the populated workspace', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 })
-  await openTemplate(page, 'E-commerce Platform')
+  await openDesign(page, 'E-commerce Platform')
   await expectNoAxeViolations(page)
   await page.goto('/app')
   await expect(page.getByRole('list', { name: 'Projects' })).toBeVisible()
   await expectNoAxeViolations(page)
 })
 
-test('every mode of a project is reachable: Simulate and Design link to each other, and an old Code scaffold link opens Design', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
-  const modes = page.getByRole('navigation', { name: 'Mode' })
-  await modes.getByRole('link', { name: 'Simulate' }).click()
-  await expect(page).toHaveURL(/\/simulate$/)
-  await modes.getByRole('link', { name: 'Design' }).click()
-  await expect(page).toHaveURL(/\/design$/)
-  // Design links only to the other mode; the retired Code scaffold mode is gone.
-  await expect(modes.getByRole('link')).toHaveText([/^\s*Simulate$/])
-  await page.getByTestId('project-menu').click()
-  await expect(page.getByRole('menuitem', { name: 'Code scaffold' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-
-  // Bookmarks to the retired page land on Design with a notice instead of a dead end.
-  await page.goto(page.url().replace(/\/design$/, '/generate'))
-  await expect(page).toHaveURL(/\/design$/)
-  await expect(page.getByText('Code scaffold export is no longer available.', { exact: false })).toBeVisible()
+test('old links to the retired simulation and code scaffold open the canvas and say so', async ({ page }) => {
+  await openDesign(page, 'Digital Wallet')
+  const address = page.url()
+  for (const [mode, notice] of [['generate', 'Code scaffold export is no longer available.'], ['simulate', 'Simulation is no longer available. Your design is unchanged.']] as const) {
+    await page.goto(address.replace(/\/design$/, `/${mode}`))
+    await expect(page).toHaveURL(address)
+    await expect(page.getByText(notice, { exact: false })).toBeVisible()
+  }
 })

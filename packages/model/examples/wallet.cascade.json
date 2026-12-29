@@ -1,9 +1,9 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "example-wallet",
   "name": "Digital Wallet",
-  "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously. The mobile app and identity provider are described for the plan; in the simulation the customers traffic source stands in for the app.",
+  "description": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -12,16 +12,6 @@
     "engine": "0.1.0"
   },
   "nodes": [
-    {
-      "kind": "trafficSource",
-      "id": "n-customers",
-      "name": "Wallet customers",
-      "slug": "wallet-customers",
-      "spec": {
-        "operationId": "op-transfer"
-      },
-      "sim": {}
-    },
     {
       "kind": "gateway",
       "id": "n-gateway",
@@ -32,13 +22,6 @@
           "permitsPerSecond": 300,
           "burst": 50
         }
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 800,
-          "p99Us": 4000
-        }
       }
     },
     {
@@ -47,9 +30,6 @@
       "name": "Wallet Service",
       "slug": "wallet-service",
       "spec": {
-        "replicas": 3,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-transfer",
@@ -97,33 +77,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 1000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -132,20 +86,7 @@
       "name": "Ledger DB",
       "slug": "ledger-db",
       "spec": {
-        "family": "sqlserver",
-        "poolSize": 30
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "sqlserver"
       }
     },
     {
@@ -154,9 +95,6 @@
       "name": "Fraud Screening",
       "slug": "fraud-screening",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-screen",
@@ -170,33 +108,7 @@
             },
             "steps": []
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 20000,
-          "p99Us": 150000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -212,19 +124,10 @@
             "id": "ch-transfers",
             "name": "transfers.completed",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -233,8 +136,6 @@
       "name": "Statement Worker",
       "slug": "statement-worker",
       "spec": {
-        "replicas": 2,
-        "concurrency": 8,
         "operations": [
           {
             "id": "op-record",
@@ -252,33 +153,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 15000,
-          "p99Us": 120000
-        },
-        "errorProbability": 0.01
+        ]
       }
     },
     {
@@ -287,20 +162,7 @@
       "name": "Statements DB",
       "slug": "statements-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -308,37 +170,17 @@
       "id": "n-mobile-app",
       "name": "Mobile app",
       "slug": "mobile-app",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "identityProvider",
       "id": "n-identity",
       "name": "Identity provider",
       "slug": "identity-provider",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "edges": [
-    {
-      "kind": "http",
-      "id": "e-customers-gateway",
-      "source": {
-        "nodeId": "n-customers"
-      },
-      "target": {
-        "nodeId": "n-gateway"
-      },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
     {
       "kind": "http",
       "id": "e-gateway-wallet",
@@ -348,16 +190,7 @@
       "target": {
         "nodeId": "n-wallet"
       },
-      "spec": {
-        "timeoutMs": 2000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -368,16 +201,7 @@
       "target": {
         "nodeId": "n-fraud"
       },
-      "spec": {
-        "timeoutMs": 400
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -388,8 +212,7 @@
       "target": {
         "nodeId": "n-ledger"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -401,8 +224,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-transfers"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -416,8 +238,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "persistence",
@@ -428,8 +249,7 @@
       "target": {
         "nodeId": "n-statements-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "uses",
@@ -627,14 +447,8 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
-          {
-            "nodeId": "n-customers",
-            "x": 0,
-            "y": 160
-          },
           {
             "nodeId": "n-gateway",
             "x": 260,
@@ -691,64 +505,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "s-steady",
-        "name": "Steady transfers",
-        "seed": 1,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "t-ramp",
-            "sourceNodeId": "n-customers",
-            "pattern": {
-              "type": "ramp",
-              "fromRps": 20,
-              "toRps": 200
-            }
-          }
-        ],
-        "faults": []
-      },
-      {
-        "id": "s-fraud-crash",
-        "name": "Fraud screening crash",
-        "seed": 314,
-        "durationMs": 90000,
-        "traffic": [
-          {
-            "id": "t-constant",
-            "sourceNodeId": "n-customers",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
-        "faults": [
-          {
-            "type": "crash",
-            "id": "f-crash",
-            "nodeId": "n-fraud",
-            "startMs": 20000,
-            "durationMs": 25000
-          },
-          {
-            "type": "latency",
-            "id": "f-ledger-latency",
-            "target": {
-              "edgeId": "e-wallet-ledger"
-            },
-            "startMs": 50000,
-            "durationMs": 20000,
-            "addedUs": 40000
-          }
-        ]
-      }
-    ],
-    "activeScenarioId": "s-steady"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -782,12 +538,6 @@
       "summary": "Money transfers with synchronous fraud screening, a ledger written in the same transaction as the outgoing event, and statements built asynchronously."
     },
     "components": [
-      {
-        "nodeId": "n-customers",
-        "responsibilities": [
-          "Stand in for the mobile app in the simulation by sending transfer and balance requests."
-        ]
-      },
       {
         "nodeId": "n-gateway",
         "responsibilities": [
@@ -909,7 +659,7 @@
           "source": "user"
         },
         "verification": [
-          "In the Fraud screening crash scenario the breaker opens and transfers fail fast."
+          "While Fraud Screening is down, the breaker opens and transfers fail fast."
         ]
       },
       {
@@ -985,7 +735,7 @@
           "Treat a screening timeout or error as a denied transfer."
         ],
         "verification": [
-          "Run the Fraud screening crash scenario and check that no transfer completes while screening is down."
+          "Stop Fraud Screening in a test and check that no transfer completes while it is down."
         ],
         "decision": {
           "status": "confirmed",

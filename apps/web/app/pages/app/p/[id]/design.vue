@@ -1,31 +1,31 @@
 <script setup lang="ts">
-import { CANVAS_WIDE_QUERY } from '~/utils/canvasLayout'
-import { useFullscreen, useLocalStorage, useMediaQuery } from '@vueuse/core'
-import { CircleHelp, Download, Eye, FileImage, Images, Layers, ListChecks, ListTree, Map as MapIcon, Maximize, PanelRight, Percent, Play, Redo2, Scan, Settings, Settings2, Undo2, ZoomIn, ZoomOut } from '@lucide/vue'
-import { exportFileName, serializeDocument } from '@cascade/model'
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { CANVAS_WIDE_QUERY, DOCK_WIDTH, DRAWER_WIDTH, SHEET_SHARE } from '~/utils/canvasLayout'
+import { useElementSize, useLocalStorage, useMediaQuery, useWindowSize } from '@vueuse/core'
+import { Boxes, CircleHelp, ClipboardCopy, Download, FileImage, FilePlus2, Images, ListChecks, ListTree, Map as MapIcon, PanelRight, Percent, Redo2, Scan, Settings, Settings2, Undo2, X, ZoomIn, ZoomOut } from '@lucide/vue'
+import { exportFileName, MAX_PAGES, serializeDocument, type ArrowEnd } from '@cascade/model'
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { toast } from 'vue-sonner'
 import CanvasPointerNote from '~/components/studio/CanvasPointerNote.vue'
 import { Button } from '~/components/ui/button'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuShortcut, DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
-import { useCardPages, type CardPageKind } from '~/composables/useCardPages'
-import { EMPTY_SELECTION, provideStudio, useStudio, type StartPage } from '~/composables/useStudio'
+import { expandGroup, useCanvasClipboard } from '~/composables/useCanvasClipboard'
+import { useCanvasCards } from '~/composables/useCanvasCards'
+import { EMPTY_SELECTION, provideStudio, useStudio, type StudioSelection } from '~/composables/useStudio'
 import { useLayoutTier } from '~/composables/useLayoutTier'
 import { openShortcutSheet } from '~/composables/useShortcuts'
 import { shortcut } from '~/shell/shortcutCatalog'
-import { componentAdapter } from '~/studio/canvasAdapter'
-import { deleteElements, groupNodes, nextFreePosition, updateDocumentInfo } from '~/studio/commands'
-import { addPage, type DrawTool } from '~/studio/pageCommands'
-import { findEdge, findNode, pagesShowing } from '~/studio/documentEdits'
-import { copyComponents, pasteComponents, type ComponentClipboard } from '~/studio/selectionCommands'
-import { deriveOverlay, overlayLabel, OVERLAYS, type OverlayChip, type OverlayId } from '~/studio/overlays'
-import { currentIssues, GROUP_NODE_PREFIX, type CanvasAnnotations } from '~/studio/projection'
-import { areaIssues, areaOfPage, countProblems, GENERATE_LABEL, REVIEW_TITLE } from '~/studio/areaReview'
-import { DESIGN_AREAS, type DesignArea } from '~/studio/designArea'
+import { valueKind } from '~/studio/canvasCards'
+import { cardId, cardsOf, canvasIdsOf, GROUP_NODE_PREFIX, selectionOf, WHOLE_PAGE } from '~/studio/cardIds'
+import { deleteItems, groupItems, nextFreePosition, placeOf, placesOn, showCard, stackItems, ungroup, type CardRef } from '~/studio/cards'
+import { updateDocumentInfo } from '~/studio/commands'
+import { addPage, isBox, type DrawTool } from '~/studio/pageCommands'
+import { findEdge, findNode } from '~/studio/documentEdits'
+import { currentIssues, type CanvasAnnotations } from '~/studio/projection'
+import { requirementChips, reviewChips } from '~/studio/overlays'
 import { assessReadiness } from '~/studio/readiness'
 import { prunedSelection } from '~/studio/selectionState'
 import type { SelectionAction } from '~/studio/actionBar'
@@ -38,16 +38,14 @@ const ConnectionPopover = lazyDialog('The connection editor', () => import('~/co
 const PlanExportDialog = lazyDialog('The plan dialog', () => import('~/components/studio/PlanExportDialog.vue'))
 const ShareDialog = lazyDialog('Share link', () => import('~/components/studio/ShareDialog.vue'))
 const VersionHistoryDialog = lazyDialog('Version history', () => import('~/components/studio/VersionHistoryDialog.vue'))
-const ConfirmDialog = lazyDialog('The delete confirmation', () => import('~/components/common/ConfirmDialog.vue'))
+const ConfirmDialog = lazyDialog('The question', () => import('~/components/common/ConfirmDialog.vue'))
 
 const route = useRoute()
 const router = useRouter()
 const projectId = String(route.params.id)
 const versions = useVersions()
 const sketch = route.query.sketch === '1' && /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(projectId)
-const START_PAGES: readonly unknown[] = ['cloud', 'pipeline'] satisfies StartPage[]
-const startPage = START_PAGES.includes(route.query.start) ? route.query.start as StartPage : 'architecture'
-const studio = useStudio(projectId, { sketch, startPage, compactEditing: true, hasOtherCopy: () => !unsavedSinceExport() })
+const studio = useStudio(projectId, { sketch, compactEditing: true, hasOtherCopy: () => !unsavedSinceExport() })
 provideStudio(studio)
 const { state, store, document: doc, selection, editable } = studio
 const tier = useLayoutTier()
@@ -90,19 +88,21 @@ watch(studio.draft, (current, previous) => {
 const ready = computed(() => studio.draft.value || state.value.status === 'ready')
 useSeoMeta({ title: () => `${doc.value?.name ?? 'Project'} · Cascade` })
 
-const modes = useProjectModes(projectId)
-const simulateMode = modes.find(mode => mode.id === 'simulate')
-/** Wide enough for the labeled Generate plan and Simulate buttons and the full tool island. */
+/** Wide enough for the labeled Generate plan button and the bottom groups' own labels. */
 const smUp = useMediaQuery('(min-width: 640px)')
-// Simulate keeps its label from 1024 px; narrower, it is an icon so the corners leave the style bar room.
-const lgUp = useMediaQuery('(min-width: 1024px)')
-/** From 768 px the page tabs fit beside the bottom groups; below, one page menu replaces them. */
-const mdUp = useMediaQuery('(min-width: 768px)')
-/** Tall and wide enough for the floating header and the vertical build rail (see canvasLayout). */
+/** Tall and wide enough for the floating header (see canvasLayout). */
 const canvasWide = useMediaQuery(CANVAS_WIDE_QUERY)
-const fullscreen = useFullscreen()
 /** Why project actions that need a stored project are unavailable before the first save. */
 const DRAFT_REASON = 'Available once the project is saved, after its first change.'
+const addPageReason = computed(() => (studio.draft.value ? DRAFT_REASON : disabledEdit.value)
+  ?? ((doc.value?.pages.length ?? 0) >= MAX_PAGES ? `A project can have at most ${MAX_PAGES} pages.` : undefined))
+/** An empty page after the others, shown at once. */
+function addOnePage(): void {
+  const { command, pageId } = addPage()
+  if (!studio.execute(command)) return
+  studio.showPage(pageId)
+  announce('Added a page.')
+}
 const saveState = computed(() => ready.value && (!studio.draft.value || studio.saveStatus.value.state !== 'saved')
   ? studio.saveStatus.value.state
   : undefined)
@@ -121,106 +121,56 @@ function stepZoom(delta: number): void {
   zoom.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((zoom.value + delta) * 100) / 100))
 }
 const panMode = ref(false)
-const connectMode = ref(false)
-/** The drawing tool chosen in the tool island; the canvas returns it to null after one drawing. */
+/** The drawing tool chosen in the toolbar; the canvas returns it to null after one drawing, unless it is kept. */
 const drawTool = ref<DrawTool | null>(null)
-const planningPage = computed(() => studio.page.value?.kind === 'planning')
-const PLANNING_REASON = 'A planning page holds shapes and notes only. Add components on an architecture page.'
-/**
- * A cloud page's cards are cloud services and a pipeline page's are stages. `cardPage` says how
- * such a page is shown, and `cardCode` is its code, which loads with the first page of its kind.
- */
+const keepTool = ref(false)
+/** Everything that can be on a page. The code for cloud services and pipeline stages loads when they are first needed. */
 const { catalog } = useCatalog()
-const { cardPage, cardCode, cardFailed, loadCardPage, pageName } = useCardPages(computed(() => studio.page.value?.kind), catalog)
-const canvasAdapter = computed(() => cardCode.value?.adapter ?? componentAdapter)
-const cardsLoading = computed(() => (cardPage.value && !cardCode.value ? `The ${cardPage.value.title} is loading.` : undefined))
+const board = useCanvasCards(computed(() => studio.page.value), catalog)
 
-/** Opens a design: its first page, or a new one with what the project already has of it. */
-function openPageOf(kind: DesignArea): void {
-  const existing = doc.value?.pages.find(p => p.kind === kind)
-  if (existing) {
-    studio.showPage(existing.id)
-    announce(`Showing page ${existing.name}.`)
-    return
-  }
-  const { command, pageId } = addPage(kind)
-  if (!studio.execute(command)) return
-  studio.showPage(pageId)
-  announce(`Added ${kind === 'architecture' ? 'an architecture page' : `a ${pageName(kind)}`}.`)
-}
-function openReason(kind: DesignArea): string | undefined {
-  if (!doc.value) return 'Available once the project is open.'
-  if (doc.value.pages.some(p => p.kind === kind) || editable.value) return undefined
-  return `This project has no ${kind === 'architecture' ? 'architecture page' : pageName(kind)} yet, and editing is unavailable here.`
-}
-const cloudReason = computed(() => openReason('cloud'))
-const pipelineReason = computed(() => openReason('pipeline'))
-const designs = computed(() => DESIGN_AREAS.map(kind => ({
-  area: kind,
-  added: !!doc.value?.pages.some(p => p.kind === kind),
-  shown: studio.page.value?.kind === kind,
-  reason: openReason(kind),
-})))
-
-// The canvas tools are exclusive: Select, Pan or Connect mode.
-watch(panMode, (on) => {
-  if (on) connectMode.value = false
-})
-watch(connectMode, (on) => {
-  if (on) panMode.value = false
-})
 /** The minimap covers part of the canvas, so it is off until asked for; the choice is remembered. */
 const minimap = useLocalStorage('cascade:studio:minimap', false)
+/** The recorded requirements as chips on the canvas. */
+const showRequirements = useLocalStorage('cascade:studio:requirements', false)
 const canvas = useTemplateRef<{
-  add: (kind: string) => boolean
-  arm: (kind: string) => void
+  arm: (value: string) => Promise<void>
   /** Exposed refs are unwrapped on the component instance. */
   armed: string | null
+  hint: string
+  /** Items are being dragged. */
+  carrying: boolean
   placeArmed: () => Promise<void>
+  placeExisting: (card: CardRef) => Promise<void>
   openSearch: () => void
-  startRename: (nodeId: string) => boolean
+  startRename: (card: CardRef) => boolean
   renameGroup: (groupId: string) => void
+  editText: (annotationId: string) => void
   cancelPending: () => boolean
+  pastePoint: () => { x: number, y: number } | undefined
+  join: (from: ArrowEnd, to: ArrowEnd) => boolean
+  drawInView: () => void
   fitView: () => void
+  foldSelection: (everything?: boolean) => Promise<void>
 }>('canvas')
 
-type Panel = 'components' | 'inspector' | 'quality' | 'validation'
+type Panel = 'inspector' | 'validation'
 const docked = computed(() => tier.value === 'wide')
-const libraryDockOpen = ref(false)
-const rightDock = ref<Exclude<Panel, 'components'>>()
+const rightDock = ref<Panel>()
 const drawer = ref<Panel>()
-const activeDock = ref<Panel>()
 const sidebarButton = useTemplateRef<{ focus: () => void }>('sidebarButton')
-/** The last component added while the library drawer is open; the drawer covers the canvas. */
-const lastAdded = ref<string>()
 const renameRevision = ref(0)
 const openers: Partial<Record<Panel, HTMLElement>> = {}
-/** The design the page shown belongs to: its review, its plan and its counts are the ones on offer. */
-const area = computed<DesignArea>(() => doc.value ? areaOfPage(doc.value, studio.page.value?.kind) : 'architecture')
-const issueCount = computed(() => doc.value
-  ? countProblems(areaIssues(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value), area.value))
-  : 0)
 
-const rightPanel = computed(() => docked.value
-  ? rightDock.value
-  : drawer.value === 'components' ? undefined : drawer.value)
-const componentsOpen = computed({
-  get: () => docked.value ? libraryDockOpen.value : drawer.value === 'components',
-  set: (open) => {
-    if (docked.value) libraryDockOpen.value = open
-    else if (open) drawer.value = 'components'
-    else if (drawer.value === 'components') drawer.value = undefined
-  },
-})
+const rightPanel = computed(() => docked.value ? rightDock.value : drawer.value)
 const rightOpen = computed({
   get: () => rightPanel.value !== undefined,
   set: (open) => {
     if (!open && rightPanel.value) void closePanel(rightPanel.value)
   },
 })
-const currentRight = ref<Exclude<Panel, 'components'>>('inspector')
+const currentRight = ref<Panel>('inspector')
 /**
- * The inspector, Quality and Design review start closed, so their components (and the inspector
+ * The inspector and the design review start closed, so their components (and the inspector
  * forms behind them) load on the first opening of that slot and then stay mounted, keeping
  * uncommitted input across toggles.
  */
@@ -234,36 +184,24 @@ watch(rightPanel, (panel) => {
     if (panel === 'inspector') inspectorMounted.value = true
   }
 })
-const panelId = (panel: Panel) => panel === 'components' ? 'design-library' : 'design-details'
+const PANEL_ID = 'design-details'
+const workspace = useTemplateRef<HTMLElement>('workspace')
+const { width: workspaceWidth } = useElementSize(workspace)
+/** The width of the canvas once the docked panel has finished opening or closing, so the view moves along with it. */
+const canvasWidth = computed(() => workspaceWidth.value - (docked.value && rightOpen.value ? DOCK_WIDTH : 0))
+const { height: windowHeight } = useWindowSize()
+/** What the open drawer hides of the canvas: the lower part on a phone, the right side on a tablet. */
+const covered = computed(() => (docked.value || !rightOpen.value ? undefined : smUp.value ? { right: DRAWER_WIDTH } : { bottom: Math.round(windowHeight.value * SHEET_SHARE) }))
+/** Whether the open Details panel beside the canvas holds the tools of the selection. */
+const toolsInDetails = computed(() => docked.value && rightDock.value === 'inspector' && inspectorMounted.value)
 watch(docked, () => {
   drawer.value = undefined
 })
 
-async function togglePanel(panel: Panel, event: MouseEvent): Promise<void> {
-  if (panel === 'components' ? componentsOpen.value : rightPanel.value === panel) {
-    await closePanel(panel)
-    return
-  }
-  if (event.currentTarget instanceof HTMLElement) openers[panel] = event.currentTarget
-  openPanel(panel)
-  if (docked.value) await focusPanel(panel)
-}
-
-/** Whether the library was the last drawer to open: two drawers can still be closing at the same time. */
-let libraryOpenedLast = false
-
 function openPanel(panel: Panel): void {
-  libraryOpenedLast = panel === 'components'
-  if (panel === 'components' && !componentsOpen.value) lastAdded.value = undefined
-  if (docked.value) {
-    activeDock.value = panel
-    if (panel === 'components') libraryDockOpen.value = true
-    else rightDock.value = panel
-  }
-  else {
-    drawer.value = panel
-  }
-  if (panel !== 'components') currentRight.value = panel
+  if (docked.value) rightDock.value = panel
+  else drawer.value = panel
+  currentRight.value = panel
 }
 
 /** Set when an action opens the inspector at a tab: its first field takes focus, not the panel. */
@@ -271,7 +209,7 @@ let focusTabField = false
 
 async function focusPanel(panel: Panel): Promise<void> {
   await nextTick()
-  const container = globalThis.document.getElementById(panelId(panel))
+  const container = globalThis.document.getElementById(PANEL_ID)
   if (panel === 'inspector' && focusTabField && container) {
     focusTabField = false
     const field = await firstTabField(container)
@@ -280,8 +218,7 @@ async function focusPanel(panel: Panel): Promise<void> {
       return
     }
   }
-  const target = panel === 'components' ? container?.querySelector('input') : container
-  target?.focus()
+  container?.focus()
 }
 
 /**
@@ -325,89 +262,45 @@ function whenPresent<T extends HTMLElement = HTMLElement>(container: HTMLElement
 }
 
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
-/** The component whose selection panel opened the sidebar, for returning focus once the panel is gone. */
-let openerNodeId: string | undefined
+/** The canvas item whose panel opened the sidebar, for returning focus once the panel is gone. */
+let openerItemId: string | undefined
 
 function restorePanelFocus(panel: Panel): void {
-  // A drawer that was left for the other one returns no focus: the other one's opener gets it.
-  if (!docked.value && libraryOpenedLast !== (panel === 'components')) return
   const opener = openers[panel]
-  const card = panel === 'inspector' && openerNodeId
-    ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(openerNodeId)}"]`)
+  const item = panel === 'inspector' && openerItemId
+    ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(openerItemId)}"]`)
     : null
-  if (panel === 'inspector') openerNodeId = undefined
+  if (panel === 'inspector') openerItemId = undefined
   // A drawer reports its close only after its exit animation, when the user may already be in
   // another panel's field. Focus does not return then: moving it would blur that field, whose
   // `change` commits its draft. Panel content is marked `data-preserve-drafts`.
   const active = globalThis.document.activeElement
-  const container = globalThis.document.getElementById(panelId(panel))
+  const container = globalThis.document.getElementById(PANEL_ID)
   if (active?.closest('[data-preserve-drafts]') && !container?.contains(active)) return
   if (opener?.isConnected) opener.focus()
-  else if (card) card.focus()
-  // The empty state's buttons unmount with the first component; the sidebar button always stays.
-  else if (panel !== 'components') sidebarButton.value?.focus()
-  else globalThis.document.getElementById('main')?.focus()
-}
-
-/**
- * Opens the library with its search focused, from More components or the `/` key. Focus returns to `opener` when the library closes.
- */
-async function openLibrary(opener: Element | null): Promise<void> {
-  if (componentsOpen.value) {
-    // Already open (docked or as a drawer): only the search takes focus.
-    await focusPanel('components')
-    return
-  }
-  openers.components = opener instanceof HTMLElement && opener !== globalThis.document.body ? opener : undefined
-  openPanel('components')
-  // A drawer focuses its search once it has opened (DesignPanel's activated event).
-  if (docked.value) await focusPanel('components')
-}
-
-/**
- * The library's first mount happens after its code loads, which can be after the page tried to
- * focus the search. Focus moves now only if the user has not moved it meanwhile: it is still on
- * the element that opened the library, on the page body, or inside the library itself.
- */
-function onLibraryReady(): void {
-  if (!componentsOpen.value) return
-  const active = globalThis.document.activeElement
-  const panel = globalThis.document.getElementById(panelId('components'))
-  const untouched = !active || active === globalThis.document.body || active === libraryOpener
-    || !!panel?.contains(active) || !!active.closest('[role="dialog"]')?.contains(panel)
-  if (untouched) void focusPanel('components')
+  else if (item) item.focus()
+  // The opener can be gone with the selection; the sidebar button always stays.
+  else sidebarButton.value?.focus()
 }
 
 async function closePanel(panel: Panel): Promise<void> {
-  if (panel === 'components') componentsOpen.value = false
-  else if (docked.value) rightDock.value = undefined
-  else if (drawer.value === panel) drawer.value = undefined
-
   if (docked.value) {
-    activeDock.value = panel === 'components' ? rightDock.value : (libraryDockOpen.value ? 'components' : undefined)
+    rightDock.value = undefined
     await nextTick()
     restorePanelFocus(panel)
   }
+  else if (drawer.value === panel) drawer.value = undefined
 }
-const panelLabel = computed<Record<Exclude<Panel, 'components'>, string>>(() => ({ inspector: 'Details', quality: 'Quality', validation: REVIEW_TITLE[area.value] }))
+const PANEL_LABEL: Record<Panel, string> = { inspector: 'Details', validation: 'Review' }
 
 /**
- * The one sidebar: details of the selection (or the project), the design review and the quality
- * overlays as tabs. It starts closed; the sidebar button reopens it at the tab last shown.
+ * The one sidebar: details of the selection (or the project) and the design review as tabs. It
+ * starts closed; the sidebar button reopens it at the tab last shown.
  */
 const sidebarTabs = computed(() => [
-  { id: 'inspector' as const, label: 'Details' },
-  ...(studio.draft.value ? [] : [{ id: 'validation' as const, label: issueCount.value ? `Review (${issueCount.value})` : 'Review' }]),
-  // Quality requirements belong to components.
-  ...(cardPage.value ? [] : [{ id: 'quality' as const, label: 'Quality' }]),
+  { id: 'inspector' as const, label: PANEL_LABEL.inspector },
+  ...(studio.draft.value ? [] : [{ id: 'validation' as const, label: PANEL_LABEL.validation }]),
 ])
-
-watch(cardPage, (shown) => {
-  if (!shown) return
-  overlay.value = undefined
-  if (rightPanel.value === 'quality') openPanel('inspector')
-  else if (currentRight.value === 'quality') currentRight.value = 'inspector'
-})
 
 async function toggleSidebar(event: MouseEvent): Promise<void> {
   if (rightPanel.value) {
@@ -435,36 +328,6 @@ function onSidebarTabKey(event: KeyboardEvent): void {
   void nextTick(() => globalThis.document.getElementById(`sidebar-tab-${tab.id}`)?.focus())
 }
 
-// Overlays and the design review annotate the canvas; neither changes the document, the
-// selection or the viewport, so dismissing one restores the baseline view exactly.
-const overlay = ref<OverlayId>()
-const overlayView = computed(() => (overlay.value && doc.value ? deriveOverlay(doc.value, overlay.value) : undefined))
-let qualityOpenedByOverlay = false
-const layersButton = useTemplateRef<{ $el: HTMLElement }>('layersButton')
-
-function chooseOverlay(value: string): void {
-  if (value === 'none') {
-    void hideOverlay()
-    return
-  }
-  overlay.value = value as OverlayId
-  if (rightPanel.value !== 'quality') {
-    qualityOpenedByOverlay = rightPanel.value === undefined
-    openPanel('quality')
-  }
-  announce(`${overlayLabel(overlay.value)} overlay shown.`)
-}
-
-async function hideOverlay(): Promise<void> {
-  if (!overlay.value) return
-  overlay.value = undefined
-  if (qualityOpenedByOverlay && rightPanel.value === 'quality') await closePanel('quality')
-  qualityOpenedByOverlay = false
-  announce('Overlay hidden.')
-  await nextTick()
-  layersButton.value?.$el?.focus()
-}
-
 // Plan package export. Focus returns to whichever control opened the dialog (header or review
 // panel). The opener comes from the click event: WebKit does not focus a button on click, so
 // document.activeElement would be the body there. The dialog is a lazy component mounted on first
@@ -472,30 +335,22 @@ async function hideOverlay(): Promise<void> {
 // so closing can animate.
 const planOpen = ref(false)
 const planMounted = ref(false)
-// The component library starts closed, so it too loads on first opening and then stays mounted.
-const libraryMounted = ref(false)
-/** Focus at the moment the library was first asked for; see onLibraryReady. */
-let libraryOpener: Element | null = null
-watch(componentsOpen, (open) => {
-  if (open && !libraryMounted.value) libraryOpener = globalThis.document.activeElement
-  if (open) libraryMounted.value = true
-})
 // The connect picker loads the same way, on first use, and then stays mounted.
 const connectMounted = ref(false)
 watch(() => studio.connectFrom.value ?? studio.reconnectEnd.value, (request) => {
   if (request) connectMounted.value = true
 })
-// So do the connection popover and the confirmation for deleting from every page.
+// So do the connection popover and the questions that need an answer first.
 const connectionEditorMounted = ref(false)
 watch(studio.connectionEditor, (request) => {
   if (!request) return
-  if (cardPage.value) {
-    // A connection between these cards has little to edit, and its details already show it.
+  if (!doc.value || !findEdge(doc.value, request.edgeId)) {
+    // Another kind of line has little to edit, and its details already show it.
     studio.connectionEditor.value = null
     openers.inspector = request.anchor
-    openerNodeId = undefined
+    openerItemId = undefined
     openPanel('inspector')
-    void focusInDetails(cardPage.value.connectionField)
+    void focusInDetails('[data-connection-label] input')
   }
   else connectionEditorMounted.value = true
 })
@@ -509,41 +364,17 @@ function cancelConnectionEditor(): void {
   studio.connectionEditor.value = null
   connectionEditorMounted.value = false
 }
-const deleteChoiceMounted = ref(false)
+
 let planOpener: HTMLElement | null = null
-/** What was asked for in the plan export, which has to finish closing first. */
-let afterPlan: (() => void) | undefined
-function openPlanExport(event: MouseEvent): void {
-  const target = event.currentTarget
+function openPlanExport(event?: MouseEvent): void {
+  const target = event?.currentTarget
   planOpener = target instanceof HTMLElement ? target : document.activeElement instanceof HTMLElement ? document.activeElement : null
-  afterPlan = undefined
   planMounted.value = true
   planOpen.value = true
 }
-function leavePlanFor(next: () => void): void {
-  afterPlan = next
-  planOpen.value = false
-}
 function restorePlanFocus(): void {
-  if (afterPlan) {
-    const next = afterPlan
-    afterPlan = undefined
-    next()
-    return
-  }
   planOpener?.focus()
   planOpener = null
-}
-
-/** Leaving the plan for a page moves the user to the canvas rather than back to the opener. */
-function focusCanvas(): void {
-  planOpener = null
-  void nextTick(() => globalThis.document.getElementById('main')?.focus())
-}
-/** The button that opened the page goes with the panel it was in, so its new content takes the focus. */
-function openFromDetails(kind: CardPageKind): void {
-  openPageOf(kind)
-  void focusPanel('inspector')
 }
 function restoreMenuFocus(): void {
   globalThis.document.querySelector<HTMLElement>('[data-testid="project-menu"]')?.focus()
@@ -569,143 +400,127 @@ function openHistory(): void {
 const historyReason = computed(() => studio.draft.value ? DRAFT_REASON : doc.value ? undefined : 'Available once the project is open.')
 
 const reviewOpen = computed(() => rightPanel.value === 'validation')
-const readiness = computed(() => doc.value
-  ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value), area.value)
+/** Worked out only while the review shows it: the canvas stays quiet until then. */
+const readiness = computed(() => reviewOpen.value && doc.value
+  ? assessReadiness(doc.value, currentIssues(studio.validation.report.value, studio.validation.validated.value, doc.value))
   : undefined)
-const openDecisions = computed(() => readiness.value?.open.length ?? 0)
 
+// The review marks open decisions on the canvas, and View options can show the requirements. Neither
+// changes the document, the selection nor the viewport.
 const annotations = computed<CanvasAnnotations | undefined>(() => {
-  if (overlayView.value) return { nodes: overlayView.value.nodeChips, edges: overlayView.value.edgeChips, boundaries: overlayView.value.boundaries }
-  if (!reviewOpen.value || !readiness.value) return undefined
-  const nodes = new Map<string, OverlayChip[]>()
-  const edges = new Map<string, OverlayChip[]>()
-  for (const item of readiness.value.open) {
-    // On a page with cards of its own, only their own decisions show on them.
-    if (cardPage.value) {
-      const cardId = cardPage.value.decisionCard(item.key)
-      if (cardId) nodes.set(cardId, [{ key: item.key, label: item.state === 'unconfirmed' ? 'Not confirmed' : 'Undecided', tone: 'open' }])
-      continue
-    }
-    const id = item.target?.nodeId ?? item.target?.edgeId
-    if (!id || item.state === 'draft') continue
-    const map = item.target?.nodeId ? nodes : edges
-    const short = item.label.split(' · ')[0]!
-    map.set(id, [...(map.get(id) ?? []), { key: item.key, label: `${short.length > 32 ? `${short.slice(0, 31)}…` : short} · undecided`, tone: 'open' }])
-  }
-  return { nodes, edges, boundaries: [] }
+  if (!doc.value) return undefined
+  if (!readiness.value) return showRequirements.value ? requirementChips(doc.value) : undefined
+  return reviewChips(readiness.value.open)
 })
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
 /**
- * A short line at the canvas's top centre (it wraps, centred, rather than being cut off), shown
- * only while it helps: with a tool active (Pan, a drawing tool), on a planning page, or with open
- * decisions while the review is open. Other advice is in the tooltips (each tool's key), the
- * welcome card on an empty canvas and the shortcut sheet.
+ * One line at the canvas's top centre (it wraps, centred, rather than being cut off), shown only
+ * while it helps: what the next press does, or the open decisions while the review is open.
  */
-const canvasHint = computed(() => {
-  if (!doc.value || !editable.value) return ''
-  // The welcome card's note shares this place on an empty canvas and steps aside in pan mode.
-  if (panMode.value) return 'Drag to move around the canvas. Press V to select again.'
-  if (drawTool.value === 'frame') return `Drag around ${canvasAdapter.value.noun}s to group them. Escape cancels.`
-  if (drawTool.value) return 'Drag on the canvas to draw. Escape cancels.'
-  if (planningPage.value) return 'Planning page: pick a shape or a note on the left, then draw.'
-  if (reviewOpen.value && openDecisions.value > 0) return `${plural(openDecisions.value, 'open decision')}: choose one in the sidebar.`
-  return ''
-})
+const canvasHint = computed(() => (doc.value && editable.value ? canvas.value?.hint ?? '' : ''))
 
-/** The build rail's state, shared by its two placements (left rail, or the phone's row). */
-const railProps = computed(() => ({
+/** The toolbar's state. */
+const toolProps = computed(() => ({
   panMode: panMode.value,
-  connectMode: connectMode.value,
   armed: canvas.value?.armed ?? null,
   editReason: disabledEdit.value,
   compact: !canvasWide.value,
   canvasReason: view.value === 'outline' ? 'Available on the canvas.' : undefined,
   drawTool: drawTool.value,
-  componentReason: planningPage.value ? PLANNING_REASON : cardsLoading.value,
-  cardPage: cardPage.value,
+  keepTool: keepTool.value,
 }))
 
-/** The tool island's canvas tools: exclusive, and choosing one cancels a placement in progress. */
-function chooseTool(tool: 'select' | 'pan' | 'connect'): void {
+/** Select or Hand: exclusive, and choosing one ends what was in progress. */
+function chooseTool(tool: 'select' | 'pan'): void {
   canvas.value?.cancelPending()
   drawTool.value = null
   panMode.value = tool === 'pan'
-  connectMode.value = tool === 'connect' ? !connectMode.value : false
+}
+
+/** A drawing tool from the toolbar or its key; choosing the chosen one again goes back to Select. */
+function chooseDrawTool(tool: DrawTool): void {
+  if (view.value !== 'studio') return
+  if (disabledEdit.value) {
+    announce(disabledEdit.value)
+    return
+  }
+  if (canvas.value?.armed) canvas.value.cancelPending()
+  panMode.value = false
+  drawTool.value = drawTool.value === tool ? null : tool
+}
+
+/** Shows what the design must do on its items, or hides it again. */
+function toggleRequirements(): void {
+  showRequirements.value = !showRequirements.value
+  announce(showRequirements.value ? 'Requirements shown on the canvas.' : 'Requirements hidden.')
+}
+
+function toggleKeepTool(): void {
+  keepTool.value = !keepTool.value
+  announce(keepTool.value ? 'The tool stays selected after each drawing.' : 'Back to Select after each drawing.')
+}
+
+/** Something from the toolbar's Add list: the next click on the canvas places it. */
+async function placeValue(value: string): Promise<void> {
+  if (!editable.value) return
+  const [only, ...others] = cardsOf(selection.value)
+  // A step goes into the stage that is selected.
+  const into = only && others.length === 0 && doc.value ? board.cards.value.addTo(value, only, doc.value) : undefined
+  if (into) {
+    if (studio.execute(into.command)) announce(into.message)
+    return
+  }
+  if (view.value === 'studio' && canvas.value) {
+    panMode.value = false
+    drawTool.value = null
+    await canvas.value.arm(value)
+    return
+  }
+  // In Outline view there is nothing to point at, so it goes right of what is there.
+  const page = studio.page.value
+  const kind = valueKind(value)
+  if (!page || (kind !== 'component' && !(await board.need(kind))) || !doc.value || !board.cards.value.accepts(value)) return
+  const { command, card, label } = board.cards.value.add(value, nextFreePosition(doc.value, undefined, undefined, page.id), page)
+  if (!studio.execute(command)) return
+  studio.select(selectionOf([cardId(card)]))
+  announce(`Added ${label}.`)
+}
+
+/** Shows a card the project already has on this page. */
+function placeExisting(card: CardRef): void {
+  if (view.value === 'studio' && canvas.value) {
+    void canvas.value.placeExisting(card)
+    return
+  }
+  const page = studio.pageId.value
+  if (!page || !doc.value || !studio.execute(showCard(card, nextFreePosition(doc.value, undefined, undefined, page), page))) return
+  studio.select(selectionOf([cardId(card)]))
 }
 
 /** All details: the sidebar's Details tab for the selection; focus returns to `event`'s button. */
 async function openDetails(event?: MouseEvent): Promise<void> {
   const button = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   openers.inspector = button
-  openerNodeId = button ? undefined : selectedNode.value?.id ?? selectedCard.value?.id
+  openerItemId = button ? undefined : canvasIdsOf(selection.value).nodes[0]
   openPanel('inspector')
   if (docked.value) await focusPanel('inspector')
 }
 
-/**
- * The selection panel covers the canvas's left edge, so it gives way while the pointer is busy
- * there: during Pan, Connect mode or a placement.
- */
-const selectionPanelShown = computed(() => !panMode.value && !connectMode.value && !canvas.value?.armed && !drawTool.value)
-/** On a phone, Style in the panel swaps it for the style bar until the selection changes. */
-const styleOnPhone = ref(false)
-watch(selection, () => {
-  styleOnPhone.value = false
+const selectionCount = computed(() => {
+  const { nodes, lines } = canvasIdsOf(selection.value)
+  return nodes.length + lines.length
 })
-/**
- * The panel's Style button disappears with the panel, so focus moves to the bar that replaces it.
- * The bar's code loads on demand, so the first time it may mount a little later: focus then waits
- * for it (the template ref is set once the loaded component has mounted).
- */
-const styleBar = useTemplateRef<unknown>('styleBar')
-let focusStyleBarOnMount = false
-function focusStyleBar(): boolean {
-  const button = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Style"] button')
-  button?.focus()
-  return !!button
-}
-async function showStyleOnPhone(): Promise<void> {
-  styleOnPhone.value = true
-  await nextTick()
-  focusStyleBarOnMount = !focusStyleBar()
-}
-watch(styleBar, async (bar) => {
-  if (!bar || !focusStyleBarOnMount) return
-  await nextTick()
-  focusStyleBarOnMount = !focusStyleBar()
-})
-const selectionPanelOpen = computed(() => view.value === 'studio' && (!!selectedNode.value || !!selectedCard.value) && editable.value && !componentsOpen.value
-  && selectionPanelShown.value && (canvasWide.value || !styleOnPhone.value))
+/** The selection panel covers the canvas's left edge, so it gives way while the pointer is busy there. */
+const selectionPanelOpen = computed(() => view.value === 'studio' && selectionCount.value > 0 && editable.value
+  && !panMode.value && !canvas.value?.armed && !drawTool.value)
 
-/** A drawing tool from the island or its key; choosing the chosen one again goes back to Select. */
-function chooseDrawTool(tool: DrawTool): void {
-  if (!editable.value || view.value !== 'studio') return
-  if (tool === 'frame' && planningPage.value) {
-    announce(PLANNING_REASON)
-    return
-  }
-  panMode.value = false
-  connectMode.value = false
-  drawTool.value = drawTool.value === tool ? null : tool
-  if (drawTool.value) announce(tool === 'frame' ? `Frame tool. Drag around ${canvasAdapter.value.noun}s to group them.` : 'Drag on the canvas to draw. Escape cancels.')
-}
-
-/** More components: the canvas search where there is a canvas to place on, else the library. */
-/** The full library, from the component picker's link; focus returns to `opener` when it closes. */
-function openMore(opener: Element | null): void {
-  void openLibrary(opener)
-}
-
-const inspectorTab = ref<string | undefined>()
-/** The component inspector's open tab; kept across selection changes (see NodeInspector). */
-const nodeTab = ref('general')
+/** The open tab of the component and connection inspectors; kept across selection changes. */
+const itemTab = ref('general')
 
 /**
- * The selection panel and the card's context menu. Technology and Requirements open the sidebar at
- * that tab with its first field focused; closing the sidebar returns focus to the panel's button,
- * or to the card if the panel has gone. Rename and Connect reuse the existing commands and their focus handling.
+ * The selection panel and an item's context menu. Technology and Requirements open the sidebar
+ * there with the first field focused; closing the sidebar returns focus to the panel's button, or
+ * to the item if the panel has gone.
  */
 async function onCanvasAction(action: SelectionAction, event?: MouseEvent): Promise<void> {
   const button = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
@@ -713,12 +528,25 @@ async function onCanvasAction(action: SelectionAction, event?: MouseEvent): Prom
     case 'rename':
       button?.focus({ preventScroll: true })
       return editSelectedName()
+    case 'convert':
+      return canvas.value?.openSearch()
+    case 'details':
+      return openDetails(event)
     case 'connect':
       return connectSelection(event)
+    case 'copy':
+      return clipboard.copy()
     case 'duplicate':
-      return duplicateSelection()
+      return clipboard.duplicate()
+    case 'front':
+    case 'back':
+      return stack(action)
+    case 'fold':
+      return canvas.value?.foldSelection()
+    case 'ungroup':
+      return ungroupSelection()
     case 'group': {
-      // Selecting the new group hides the bar and its menu trigger, so focus moves to the group's frame.
+      // Selecting the new group replaces the panel, so focus moves to the group's frame.
       const groupId = groupSelection()
       await nextTick()
       const frame = groupId ? globalThis.document.querySelector<HTMLElement>(`.vue-flow__node[data-id="${CSS.escape(`${GROUP_NODE_PREFIX}${groupId}`)}"]`) : null
@@ -729,16 +557,16 @@ async function onCanvasAction(action: SelectionAction, event?: MouseEvent): Prom
     case 'delete':
       deleteSelection()
       await nextTick()
-      globalThis.document.getElementById('main')?.focus()
+      if (!questionOpen.value) globalThis.document.getElementById('main')?.focus()
       return
     case 'technology':
     case 'requirements':
-      if (!selectedNode.value) return
-      nodeTab.value = action
+      itemTab.value = action === 'requirements' ? action : 'general'
       openers.inspector = button
-      openerNodeId = selectedNode.value.id
-      focusTabField = true
+      openerItemId = canvasIdsOf(selection.value).nodes[0]
       openPanel('inspector')
+      if (action === 'technology') return focusInDetails('[data-technology] button')
+      focusTabField = true
       // A drawer focuses its content once it has opened (DesignPanel's activated event).
       if (docked.value) await focusPanel('inspector')
   }
@@ -766,65 +594,6 @@ function redo(): void {
   if (studio.travel('redo') && label) announce(`Redid ${label}.`)
 }
 
-/** Shows a card the design already has on this page, from the library or the Add list. */
-function placeExisting(id: string): void {
-  const page = studio.page.value
-  if (!cardCode.value || !doc.value || !page) return
-  const { command, message } = cardCode.value.adapter.show(id, nextFreePosition(doc.value, undefined, undefined, page.id), page)
-  if (!studio.execute(command)) return
-  studio.focus(cardCode.value.target(id))
-  announce(`Added to this page. ${message}`)
-}
-
-/**
- * Adds a palette value to the one selected card, when that card takes such values. The card stays
- * selected, so several can be added in a row. False when the value makes a card of its own.
- */
-function addToSelected(value: string): 'added' | 'refused' | false {
-  const into = selectedCard.value && doc.value ? canvasAdapter.value.addTo?.(value, selectedCard.value.id, doc.value) : undefined
-  if (!into) return false
-  if (!studio.execute(into.command)) return 'refused'
-  announce(into.message)
-  return 'added'
-}
-
-function addFromPalette(kind: string): void {
-  let added = false
-  if (planningPage.value) {
-    toast(PLANNING_REASON)
-    announce(PLANNING_REASON)
-    return
-  }
-  if (cardsLoading.value) {
-    announce(cardsLoading.value)
-    return
-  }
-  const into = addToSelected(kind)
-  if (into) {
-    added = into === 'added'
-  }
-  else if (view.value === 'studio' && canvas.value) {
-    added = canvas.value.add(kind)
-  }
-  else if (doc.value && studio.page.value) {
-    // Without a visible canvas the card goes right of the existing ones.
-    const { command, id, label } = canvasAdapter.value.add(kind, nextFreePosition(doc.value, undefined, undefined, studio.pageId.value), studio.page.value)
-    added = studio.execute(command)
-    if (added) {
-      studio.select(canvasAdapter.value.selection([id], []))
-      announce(`Added ${label}.`)
-    }
-  }
-  // The drawer stays open for further adds until Done, Close or Escape; its footer names only
-  // components that were actually added.
-  if (added && !docked.value) lastAdded.value = canvasAdapter.value.addLabel(kind)
-}
-
-/**
- * Delete: connections and shapes go at once. Components belong to the whole project, so when a
- * selected component also shows on another page, a dialog asks whether to remove it from this
- * page only (it stays everywhere else) or delete it from the project.
- */
 /**
  * Image export: the page shown as SVG or PNG, or every page as SVGs in a ZIP. The engine draws each
  * page with the same renderer as the plan package's diagrams, so the images are deterministic; a
@@ -865,117 +634,135 @@ async function exportAllPageImages(): Promise<void> {
     toast.error(`The images could not be exported: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
-
-function deleteSelection(): void {
-  if (cardCode.value) {
-    deleteCards()
-    return
-  }
-  const { nodeIds, edgeIds, annotationIds = [] } = selection.value
-  if (nodeIds.length + edgeIds.length + annotationIds.length === 0 || !doc.value) return
-  const elsewhere = nodeIds.filter(id => pagesShowing(doc.value!, id).some(page => page.id !== studio.pageId.value))
-  if (elsewhere.length > 0) {
-    deleteChoiceMounted.value = true
-    deleteChoice.value = { nodeIds, edgeIds, annotationIds, elsewhere: elsewhere.length }
-    deleteChoiceOpen.value = true
-    return
-  }
-  commitDelete({ nodeIds, edgeIds, annotationIds })
-}
-
-/** Cards are deleted everywhere, so one that another page shows too asks first. */
-function deleteCards(confirmed = false): void {
-  const { adapter, remove } = cardCode.value!
-  const { cards, edges } = adapter.selected(selection.value)
+/** The page as a picture on the clipboard, to paste into a document or a chat. */
+async function copyPageImage(): Promise<void> {
+  const current = doc.value
   const page = studio.pageId.value
-  if (cards.length + edges.length + (selection.value.annotationIds?.length ?? 0) === 0 || !doc.value || !page) return
-  const elsewhere = cards.filter(id => doc.value!.pages.some(p => p.id !== page && adapter.placed(p).some(c => c.id === id))).length
-  if (elsewhere > 0 && !confirmed) {
-    deleteChoiceMounted.value = true
-    deleteChoice.value = { nodeIds: cards, edgeIds: [], annotationIds: [], elsewhere }
-    deleteChoiceOpen.value = true
-    return
+  if (!current || !page) return
+  try {
+    const image = engine.pageSvg(current, page).then(async svg => (await import('~/utils/svgImage')).svgToPng(svg))
+    // WebKit accepts the write only during the press itself, so the image is passed as a promise.
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })])
+    toast.success('Copied the page as an image.')
+    announce('Copied the page as an image.')
   }
-  if (studio.execute(remove(selection.value, page))) {
+  catch {
+    toast.error('The image could not be copied. Your browser may not allow it; export the page instead.')
+  }
+}
+
+/** One question at a time, asked before a change that undoes more than it seems to. */
+interface Question { title: string, description: string, action: string, destructive?: boolean, run: () => void }
+const question = shallowRef<Question>()
+// The dialog closes before it reports the answer, so the question is kept apart from the open state.
+const questionOpen = ref(false)
+function ask(next: Question): void {
+  question.value = next
+  questionOpen.value = true
+}
+
+/**
+ * Deletes from the canvas, the review and the plan. Components, services and stages belong to the
+ * whole project, so one that another page shows too asks first.
+ */
+function remove(selected: StudioSelection): void {
+  const current = doc.value
+  const page = studio.pageId.value
+  if (!current || !page || !editable.value) return
+  const target = expandGroup(current, studio.page.value, selected)
+  const { nodes, lines } = canvasIdsOf(target)
+  if (nodes.length + lines.length === 0) return
+  const run = () => {
+    if (!studio.execute(deleteItems(target, page))) return
     studio.select(EMPTY_SELECTION)
     announce('Deleted.')
   }
+  const cards = cardsOf(target)
+  const elsewhere = cards.filter(card => current.pages.some(p => p.id !== page && placeOf(p, card))).length
+  if (elsewhere === 0) return run()
+  ask({
+    title: 'Delete from the whole project?',
+    description: `${cards.length === 1 ? 'This also shows' : `${elsewhere} of these also show`} on another page. Deleting removes ${elsewhere === 1 ? 'it' : 'them'} from every page and from the plan. To hide ${elsewhere === 1 ? 'it' : 'them'} here only, cancel and use Remove from this page in Details.`,
+    action: 'Delete from project',
+    destructive: true,
+    run,
+  })
 }
+const deleteSelection = () => remove(selection.value)
 
-function commitDelete(selected: { nodeIds: readonly string[], edgeIds: readonly string[], annotationIds: readonly string[] }): void {
-  if (studio.execute(deleteElements(selected, studio.pageId.value))) {
-    studio.select(EMPTY_SELECTION)
-    announce('Deleted.')
-  }
-}
-
-const deleteChoice = ref<{ nodeIds: readonly string[], edgeIds: readonly string[], annotationIds: readonly string[], elsewhere: number }>()
-// The dialog closes before it emits confirm, so what to delete is kept apart from the open state.
-const deleteChoiceOpen = ref(false)
-const deleteChoiceText = computed(() => {
-  const choice = deleteChoice.value
-  if (!choice) return ''
-  const noun = canvasAdapter.value.noun
-  const which = choice.nodeIds.length === 1 ? `This ${noun} also shows` : `${choice.elsewhere} of these ${noun}s also show`
-  return `${which} on another page. Deleting removes it from the project, every page, the review and the plan. To hide it here only, cancel and use Remove from this page in the inspector.`
-})
-
-function confirmDeleteFromProject(): void {
-  if (cardCode.value) deleteCards(true)
-  else if (deleteChoice.value) commitDelete(deleteChoice.value)
-}
+/** The selected cards and drawings, on their own rather than as a group. */
+const selectedItems = (): ArrowEnd[] => [...cardsOf(selection.value), ...(selection.value.annotationIds ?? []).map(id => ({ kind: 'shape' as const, id }))]
 
 function groupSelection(): string | undefined {
-  const ids = canvasAdapter.value.selected(selection.value).cards
-  if (ids.length === 0) return undefined
-  const { command, groupId } = cardCode.value ? cardCode.value.group(ids) : groupNodes(ids)
+  const items = selectedItems()
+  const page = studio.pageId.value
+  if (items.length === 0 || !page || !editable.value) return undefined
+  const { command, groupId } = groupItems(items, page)
   if (!studio.execute(command)) return undefined
   studio.select({ nodeIds: [], edgeIds: [], groupId })
   return groupId
 }
 
+/** Everything on the page as one card, or open again, whatever is selected. */
+function foldPage(): void {
+  void canvas.value?.foldSelection(true)
+}
+
+function ungroupSelection(): void {
+  const { groupId } = selection.value
+  if (!groupId || !doc.value) return
+  const members = expandGroup(doc.value, studio.page.value, selection.value)
+  if (studio.execute(ungroup(groupId))) studio.select(members)
+}
+
+function stack(to: 'front' | 'back'): void {
+  const page = studio.pageId.value
+  const items = selectedItems()
+  if (page && items.length > 0 && editable.value) studio.execute(stackItems(items, to, page))
+}
+
 /**
- * Rename, from F2, a double-click, the selection panel or the context menu: on the card itself when the canvas shows it
- * large enough, otherwise in the inspector's Name field.
+ * Rename or edit the text, from F2, a double-click, the selection panel or the context menu: on
+ * the item itself when the canvas shows it large enough, otherwise in the Details' Name field.
  */
 async function editSelectedName(): Promise<void> {
-  const groupId = studio.selection.value.groupId
-  if (groupId && editable.value && view.value === 'studio' && canvas.value) {
-    canvas.value.renameGroup(groupId)
-    return
-  }
-  const card = selectedNode.value ?? selectedCard.value
-  if (!card || !editable.value) return
-  if (view.value === 'studio' && canvas.value?.startRename(card.id)) return
+  if (!editable.value) return
+  const { groupId, annotationIds = [] } = selection.value
+  const onCanvas = view.value === 'studio' ? canvas.value : null
+  if (groupId) return onCanvas?.renameGroup(groupId)
+  if (selectionCount.value !== 1) return
+  if (annotationIds[0]) return onCanvas?.editText(annotationIds[0])
+  const [card] = cardsOf(selection.value)
+  if (!card || onCanvas?.startRename(card)) return
   const trigger = globalThis.document.activeElement
-  if (rightPanel.value !== 'inspector' || !globalThis.document.getElementById(panelId('inspector'))?.contains(trigger)) {
+  if (rightPanel.value !== 'inspector' || !globalThis.document.getElementById(PANEL_ID)?.contains(trigger)) {
     openers.inspector = trigger instanceof HTMLElement && trigger !== globalThis.document.body ? trigger : undefined
   }
   renameRevision.value++
-  nodeTab.value = 'general'
+  itemTab.value = 'general'
   openPanel('inspector')
   await nextTick()
-  const container = globalThis.document.getElementById(panelId('inspector'))
+  const container = globalThis.document.getElementById(PANEL_ID)
   const input = container && await whenPresent<HTMLInputElement>(container, '[data-component-name] input, [data-service-name] input, [data-stage-name] input')
   input?.focus()
   input?.select()
 }
 
-const selectedNode = computed(() => (doc.value && selection.value.nodeIds.length === 1 && selection.value.edgeIds.length === 0 ? findNode(doc.value, selection.value.nodeIds[0]!) : undefined))
-/** The one selected card on a page whose cards are not components. */
-const selectedCard = computed(() => {
-  if (!cardCode.value || !doc.value) return undefined
-  const { cards, edges } = cardCode.value.adapter.selected(selection.value)
-  return cards.length === 1 && edges.length === 0 ? cardCode.value.find(doc.value, cards[0]!) : undefined
-})
-const selectedEdge = computed(() => (doc.value && selection.value.edgeIds.length === 1 && selection.value.nodeIds.length === 0 ? findEdge(doc.value, selection.value.edgeIds[0]!) : undefined))
-const multiple = computed(() => selection.value.groupId !== undefined || selection.value.nodeIds.length + selection.value.edgeIds.length > 1)
-/** One shape or note selected on its own. */
-const selectedAnnotation = computed(() => {
-  const { nodeIds, edgeIds, annotationIds = [] } = selection.value
-  const { cards, edges } = canvasAdapter.value.selected(selection.value)
-  if (nodeIds.length + edgeIds.length + cards.length + edges.length > 0 || annotationIds.length !== 1) return undefined
-  return studio.page.value?.annotations.find(a => a.id === annotationIds[0])
+/** What the Details panel shows: the one selected item, by its kind. */
+const single = computed(() => {
+  const current = doc.value
+  if (!current || selectionCount.value !== 1) return undefined
+  const { nodeIds, edgeIds, serviceIds, stageIds, connectionIds, waitIds, annotationIds } = selection.value
+  const { delivery } = current.design
+  return {
+    node: nodeIds[0] ? findNode(current, nodeIds[0]) : undefined,
+    edge: edgeIds[0] ? findEdge(current, edgeIds[0]) : undefined,
+    service: delivery.services.find(s => s.id === serviceIds?.[0]),
+    stage: delivery.pipeline.stages.find(s => s.id === stageIds?.[0]),
+    connection: delivery.connections.find(c => c.id === connectionIds?.[0]),
+    wait: waitIds?.[0],
+    annotation: studio.page.value?.annotations.find(a => a.id === annotationIds?.[0]),
+  }
 })
 
 // Selections that refer to deleted items (after undo, for example) are dropped.
@@ -991,104 +778,26 @@ async function configureConnection(anchor: HTMLElement): Promise<void> {
   if (docked.value) await focusPanel('inspector')
 }
 
-/** The Details panel with nothing selected: the settings of the whole design. */
-async function showOverview(): Promise<void> {
-  const page = doc.value?.pages.find(p => p.kind === area.value)
-  if (page && studio.page.value?.kind !== area.value) studio.showPage(page.id)
+const projectTab = ref<string | undefined>()
+/** The Details panel with nothing selected: the settings of the whole project, at one of its tabs. */
+async function showProject(tab?: string): Promise<void> {
   studio.select(EMPTY_SELECTION)
-  openers.inspector = openers.validation
+  projectTab.value = tab
+  if (rightPanel.value === 'validation') openers.inspector = openers.validation
   openPanel('inspector')
   await focusPanel('inspector')
 }
 
-/** Another design of the project, with its review: the panel stays open and takes the focus, because the link pressed is gone. */
-async function reviewDesign(other: DesignArea): Promise<void> {
-  openPageOf(other)
-  await focusPanel('validation')
-}
-
-async function showContracts(): Promise<void> {
-  studio.select(EMPTY_SELECTION)
-  inspectorTab.value = 'contracts'
-  openers.inspector = openers.validation
-  openPanel('inspector')
-  await focusPanel('inspector')
-}
-
-// The style bar's code loads with the first selection it could style (it shows nothing otherwise).
-const styleTarget = computed(() => selection.value.nodeIds.length > 0 || !!selection.value.groupId || (selection.value.annotationIds?.length ?? 0) > 0)
-
-const clipboard = ref<ComponentClipboard>()
-const selectedIds = computed(() => selection.value.groupId
-  ? doc.value?.nodes.filter(node => node.groupId === selection.value.groupId).map(node => node.id) ?? []
-  : selection.value.nodeIds)
-
-/** The cards to duplicate on a page whose cards are not components. */
-const selectedCardIds = computed(() => {
-  if (!cardCode.value || !doc.value) return []
-  const { groupId } = selection.value
-  const { adapter } = cardCode.value
-  return groupId ? adapter.members(doc.value, groupId) : adapter.selected(selection.value).cards
+const clipboard = useCanvasClipboard({
+  studio,
+  provenance: versions,
+  active: () => view.value === 'studio' && !planOpen.value,
+  at: () => canvas.value?.pastePoint(),
+  remove: deleteSelection,
+  announce,
 })
 
-function copySelection(): void {
-  if (!doc.value || selectedIds.value.length === 0) return
-  clipboard.value = copyComponents(doc.value, selectedIds.value, studio.pageId.value)
-  announce('Copied components.')
-}
-
-function pasteSelection(source = clipboard.value): void {
-  if (!source || !editable.value) return
-  if (planningPage.value || cardPage.value) {
-    announce(cardPage.value?.pasteReason ?? PLANNING_REASON)
-    return
-  }
-  const { command, nodeIds } = pasteComponents(source, undefined, studio.pageId.value)
-  if (studio.execute(command)) {
-    studio.select({ nodeIds, edgeIds: [] })
-    announce('Pasted components.')
-  }
-}
-
-function duplicateSelection(): void {
-  if (cardCode.value) {
-    const page = studio.pageId.value
-    if (!page || selectedCardIds.value.length === 0 || !editable.value) return
-    const { command, ids } = cardCode.value.duplicate(selectedCardIds.value, page)
-    if (studio.execute(command)) {
-      studio.select(cardCode.value.adapter.selection(ids, []))
-      announce(`Duplicated ${cardCode.value.adapter.noun}s.`)
-    }
-    return
-  }
-  if (doc.value && selectedIds.value.length > 0) pasteSelection(copyComponents(doc.value, selectedIds.value, studio.pageId.value))
-}
-
-/** Components are copied and placed by number only where the cards are components. */
-const holdsComponents = () => !cardPage.value
-useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName() })
-// The dispatcher prevents the browser default once a shortcut matches, so these bind only when
-// they have something to act on. Otherwise ⌘/Ctrl+C copies selected page text (messages, names,
-// help) and the browser keeps its own paste and duplicate behavior.
-const hasTextSelection = () => !!globalThis.getSelection?.()?.toString()
-useShortcut({ ...shortcut('studio.copy'), listed: holdsComponents, when: () => !hasTextSelection() && selectedIds.value.length > 0, handler: copySelection })
-useShortcut({ ...shortcut('studio.paste'), listed: holdsComponents, when: () => !!clipboard.value && editable.value, handler: () => pasteSelection() })
-useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && selectedIds.value.length + selectedCardIds.value.length > 0 && editable.value, handler: duplicateSelection })
-useShortcut({ ...shortcut('studio.undo'), handler: undo })
-useShortcut({ ...shortcut('studio.redo'), handler: redo })
-useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
-useShortcut({ ...shortcut('studio.delete'), handler: deleteSelection })
-useShortcut({ ...shortcut('studio.delete-alt'), handler: deleteSelection })
-useShortcut({ ...shortcut('studio.group'), handler: groupSelection })
-useShortcut({
-  ...shortcut('studio.connect'),
-  when: letterKeyAllowed,
-  handler: () => {
-    if (selectedNode.value || selectedCard.value) connectSelection()
-    else if (editable.value && view.value === 'studio') connectMode.value = true
-  },
-})
-
+useShortcutSheetNote(CanvasPointerNote)
 /**
  * Single-letter canvas keys. The registry already skips text fields; these also stay out of menus,
  * listboxes and comboboxes (type-ahead) and dialogs, and ignore a held key. Keys match the produced
@@ -1097,132 +806,105 @@ useShortcut({
 function letterKeyAllowed(event: KeyboardEvent): boolean {
   return !event.repeat && !(event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], [role="combobox"], [role="dialog"]'))
 }
+const hasTextSelection = () => !!globalThis.getSelection?.()?.toString()
+const hasSelection = () => selectionCount.value > 0 && editable.value
 
-/**
- * A kind key arms placement on the canvas (click to place, Enter for the centre of the view). In
- * Outline view there is nothing to point at, so the component is added as from the library. A
- * read-only tab places nothing and says why.
- */
-function placeKind(kind: string): void {
-  if (!editable.value) {
-    announce(disabledEdit.value ?? 'Editing is unavailable here.')
-    return
-  }
-  if (planningPage.value) {
-    announce(PLANNING_REASON)
-    return
-  }
-  // The component keys (1 to 7) name components, which a page with other cards does not hold.
-  if (cardPage.value && !cardCode.value?.adapter.accepts(kind)) {
-    announce(cardsLoading.value ?? cardPage.value.keyReason)
-    return
-  }
-  if (addToSelected(kind)) return
-  if (view.value !== 'studio') {
-    addFromPalette(kind)
-    return
-  }
-  panMode.value = false
-  connectMode.value = false
-  drawTool.value = null
-  canvas.value?.arm(kind)
-}
-
-useShortcutSheetNote(CanvasPointerNote)
+useShortcut({ ...shortcut('studio.rename'), handler: () => void editSelectedName() })
+// The clipboard keys belong to the browser, whose copy, cut and paste events carry the data; they
+// are here so that the shortcut sheet lists them.
+for (const id of ['studio.copy', 'studio.cut', 'studio.paste'] as const) useShortcut({ ...shortcut(id), when: () => false, handler: () => undefined })
+useShortcut({ ...shortcut('studio.duplicate'), when: () => !hasTextSelection() && hasSelection(), handler: () => void clipboard.duplicate() })
+useShortcut({ ...shortcut('studio.undo'), handler: undo })
+useShortcut({ ...shortcut('studio.redo'), handler: redo })
+useShortcut({ ...shortcut('studio.redo-alt'), handler: redo })
+useShortcut({ ...shortcut('studio.delete'), handler: deleteSelection })
+useShortcut({ ...shortcut('studio.delete-alt'), handler: deleteSelection })
+useShortcut({ ...shortcut('studio.group'), handler: groupSelection })
+useShortcut({ ...shortcut('studio.front'), when: hasSelection, handler: () => stack('front') })
+useShortcut({ ...shortcut('studio.back'), when: hasSelection, handler: () => stack('back') })
+useShortcut({ ...shortcut('studio.connect'), when: event => letterKeyAllowed(event) && hasSelection(), handler: () => connectSelection() })
 useShortcut({ ...shortcut('studio.toggle-outline'), when: letterKeyAllowed, handler: toggleView })
+useShortcut({ ...shortcut('studio.keep-tool'), when: event => letterKeyAllowed(event) && view.value === 'studio' && editable.value, handler: toggleKeepTool })
 
-// Traffic source has no key: it exists only to drive a simulation.
-useShortcut({ ...shortcut('studio.place-gateway-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('gateway') })
-useShortcut({ ...shortcut('studio.place-service-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('service') })
-useShortcut({ ...shortcut('studio.place-worker-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('worker') })
-useShortcut({ ...shortcut('studio.place-broker-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('broker') })
-useShortcut({ ...shortcut('studio.place-database-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('database') })
-useShortcut({ ...shortcut('studio.place-cache-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('cache') })
-useShortcut({ ...shortcut('studio.place-external-num'), listed: holdsComponents, when: letterKeyAllowed, handler: () => placeKind('external') })
+const onCanvasOnly = (event: KeyboardEvent) => letterKeyAllowed(event) && view.value === 'studio'
+useShortcut({ ...shortcut('studio.tool-select'), when: onCanvasOnly, handler: () => chooseTool('select') })
+useShortcut({ ...shortcut('studio.tool-pan'), when: onCanvasOnly, handler: () => chooseTool('pan') })
+const DRAW_KEYS: readonly DrawTool[] = ['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'draw', 'text', 'note', 'frame', 'eraser']
+for (const tool of DRAW_KEYS) useShortcut({ ...shortcut(`studio.tool-${tool}`), when: onCanvasOnly, handler: () => chooseDrawTool(tool) })
+useShortcut({ ...shortcut('studio.fold'), when: onCanvasOnly, handler: () => void canvas.value?.foldSelection() })
+useShortcut({ ...shortcut('studio.requirements'), when: onCanvasOnly, handler: toggleRequirements })
+useShortcut({ ...shortcut('studio.generate'), when: letterKeyAllowed, handler: () => openPlanExport() })
 useShortcut({
   ...shortcut('studio.place-here'),
-  when: () => !!canvas.value?.armed,
+  // With a shape's tool chosen, Enter on any other control is that control's.
+  when: ({ target }) => !!canvas.value?.armed || (['rectangle', 'diamond', 'ellipse', 'text', 'note'].includes(drawTool.value ?? '')
+    && !(target instanceof Element && target.closest('a, button:not([aria-pressed="true"]), input, textarea, [role="dialog"], [role="menu"]'))),
   handler: (event) => {
-    // A focused card would also take Enter and select itself, replacing the new component's selection.
+    // A focused card would also take Enter and select itself, replacing the new item's selection.
     event.stopPropagation()
-    void canvas.value?.placeArmed()
+    if (canvas.value?.armed) void canvas.value.placeArmed()
+    else canvas.value?.drawInView()
   },
 })
-useShortcut({
-  ...shortcut('studio.tool-select'),
-  when: letterKeyAllowed,
-  handler: () => {
-    panMode.value = false
-    connectMode.value = false
-    drawTool.value = null
-  },
-})
-useShortcut({ ...shortcut('studio.tool-frame'), when: letterKeyAllowed, handler: () => chooseDrawTool('frame') })
-useShortcut({ ...shortcut('studio.tool-rectangle'), when: letterKeyAllowed, handler: () => chooseDrawTool('rectangle') })
-useShortcut({ ...shortcut('studio.tool-ellipse'), when: letterKeyAllowed, handler: () => chooseDrawTool('ellipse') })
-useShortcut({ ...shortcut('studio.tool-diamond'), when: letterKeyAllowed, handler: () => chooseDrawTool('diamond') })
-useShortcut({ ...shortcut('studio.tool-arrow'), when: letterKeyAllowed, handler: () => chooseDrawTool('arrow') })
-useShortcut({ ...shortcut('studio.tool-text'), when: letterKeyAllowed, handler: () => chooseDrawTool('text') })
-useShortcut({ ...shortcut('studio.tool-note'), when: letterKeyAllowed, handler: () => chooseDrawTool('note') })
-useShortcut({ ...shortcut('studio.tool-pan'), when: event => letterKeyAllowed(event) && view.value === 'studio', handler: () => {
-  panMode.value = true
-} })
 useShortcut({
   ...shortcut('studio.select-all'),
-  when: event => !(event.target instanceof Element && event.target.closest('#design-library, #design-details, [role="dialog"]')),
+  when: event => !(event.target instanceof Element && event.target.closest(`#${PANEL_ID}, [role="dialog"]`)),
   handler: () => {
-    if (!doc.value) return
     const annotationIds = studio.page.value?.annotations.map(a => a.id) ?? []
-    studio.select({ ...canvasAdapter.value.selection(canvasAdapter.value.placed(studio.page.value).map(p => p.id), []), ...(annotationIds.length ? { annotationIds } : {}) })
+    studio.select({ ...selectionOf(placesOn(studio.page.value).map(cardId)), ...(annotationIds.length ? { annotationIds } : {}) })
   },
 })
 useShortcut({
   ...shortcut('studio.search-components'),
   // Menus, listboxes and comboboxes use printable keys for type-ahead; a held key does not repeat.
-  when: event => !event.repeat && !(event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')),
-  // On the canvas the search opens under the pointer (or in the middle of the view) and places
-  // there; in Outline view, or on a read-only tab, the library opens instead.
-  handler: () => {
-    if (view.value === 'studio' && editable.value && canvas.value) canvas.value.openSearch()
-    else void openLibrary(globalThis.document.activeElement)
-  },
+  when: event => !event.repeat && view.value === 'studio' && editable.value && !(event.target instanceof Element && event.target.closest('[role="menu"], [role="listbox"], [role="combobox"]')),
+  handler: () => canvas.value?.openSearch(),
 })
 
 /** Focuses a field of the Details panel, which may still be loading. */
 async function focusInDetails(selector: string): Promise<void> {
   await nextTick()
-  const container = globalThis.document.getElementById(panelId('inspector'))
+  const container = globalThis.document.getElementById(PANEL_ID)
   const field = container && await whenPresent(container, selector)
   field?.scrollIntoView({ block: 'center' })
   field?.focus()
 }
 
-/** Such a card is connected from its details: the field that lists the other cards takes focus. */
-async function connectCard(event?: MouseEvent): Promise<void> {
-  if (rightPanel.value !== 'inspector') {
-    openers.inspector = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
-    openerNodeId = selectedCard.value?.id
-    openPanel('inspector')
-  }
-  await focusInDetails('[data-connect-to] button')
-}
-
+/** The list of what the one selected card, box or group can be connected to. */
 function connectSelection(event?: MouseEvent): void {
-  if (selectedCard.value && editable.value) {
-    void connectCard(event)
-    return
-  }
-  if (!selectedNode.value || !editable.value) return
+  if (!editable.value || selectionCount.value !== 1) return
+  const { groupId, annotationIds } = selection.value
+  const [card] = cardsOf(selection.value)
+  const box = studio.page.value?.annotations.find(a => a.id === annotationIds?.[0] && isBox(a))
+  const from: ArrowEnd | undefined = groupId && groupId !== WHOLE_PAGE ? { kind: 'group', id: groupId } : card ?? (box && { kind: 'shape', id: box.id })
+  if (!from) return
   // Pointer activation does not always focus a button before the dialog records its opener.
   if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus({ preventScroll: true })
-  studio.connectFrom.value = selectedNode.value.id
+  studio.connectFrom.value = from
 }
 
-function focusedDockPanel(target: EventTarget | null): Panel | undefined {
-  if (!docked.value || !(target instanceof Element)) return undefined
-  if (target.closest('#design-library')) return 'components'
-  return target.closest('#design-details') ? rightPanel.value : undefined
+/** Draws an arrow chosen in the list, as one drawn by hand. The outline has no canvas to do it. */
+function joinItems(from: ArrowEnd, to: ArrowEnd): void {
+  if (canvas.value) {
+    canvas.value.join(from, to)
+    return
+  }
+  const page = studio.page.value
+  if (!doc.value || !page) return
+  const outcome = board.cards.value.connect(doc.value, page, from, to)
+  if (outcome.action === 'refuse') toast.error(outcome.reason)
+  if (outcome.action === 'select') studio.select(outcome.selection)
+  if (outcome.action !== 'connect') return
+  const run = () => {
+    if (!studio.execute(outcome.command)) return
+    studio.select(outcome.selection)
+    announce(outcome.message)
+  }
+  if (outcome.confirm) ask({ ...outcome.confirm, run })
+  else run()
 }
+
+const inDetails = (target: EventTarget | null) => docked.value && target instanceof Element && target.closest(`#${PANEL_ID}`) !== null
 
 useShortcut({
   ...shortcut('studio.deselect'),
@@ -1232,18 +914,22 @@ useShortcut({
     // Popovers, dialogs and inline confirmations (`data-own-escape`) handle their own Escape,
     // closing only themselves.
     if (drawer.value || (target instanceof Element && target.closest('[role="listbox"], [role="menu"], [role="dialog"], [aria-haspopup][aria-expanded="true"], [data-own-escape]'))) return false
-    return focusedDockPanel(target) !== undefined
+    return inDetails(target)
       || !(target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable))
   },
   handler: (event) => {
-    // A connection being drawn, or Connect mode, takes Escape before the selection does. The flow
-    // also handles Escape on a focused card by deselecting it, so the key stops here.
-    // In a docked panel's field, Escape keeps its panel meaning; no drag can be in progress there.
-    if (focusedDockPanel(event.target) === undefined && canvas.value?.cancelPending()) {
+    // What is in progress takes Escape before the selection does. The flow also handles Escape on
+    // a focused card by deselecting it, so the key stops here. In the docked panel's field, Escape
+    // keeps its panel meaning; no drag can be in progress there.
+    if (!inDetails(event.target) && canvas.value?.cancelPending()) {
       event.stopPropagation()
       return
     }
-    const panel = focusedDockPanel(event.target) ?? (docked.value ? activeDock.value : undefined)
+    if (panMode.value) {
+      panMode.value = false
+      return
+    }
+    const panel = docked.value ? rightDock.value : undefined
     if (panel) {
       // This capture-phase handler runs before the focused field sees Escape. Closing is deferred
       // until dispatch ends: hiding the panel sooner blurs the field, whose `change` would commit
@@ -1305,83 +991,103 @@ async function exportProject(): Promise<void> {
     >
       <!-- Both corner islands are one 40 px row (32 px controls in a 4 px frame), matching the style
            bar. The project name is capped so the island stays compact; the full name is its tooltip. -->
-      <div class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex min-w-0 items-center gap-0.5 canvas-wide:pr-2">
-        <NuxtLink
-          to="/"
-          aria-label="Cascade home"
-          class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none [&_svg]:size-6"
-        >
-          <CascadeLogo :with-wordmark="false" />
-        </NuxtLink>
-        <span
-          class="mx-1 h-5 w-px shrink-0 bg-line"
-          aria-hidden="true"
-        />
-        <ProjectMenu
-          class="min-w-0 shrink canvas-wide:max-w-60"
-          :name="doc?.name ?? 'Project'"
-          :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
-          :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
-          :history-reason="historyReason"
-          :designs="designs"
-          @rename="renameProject"
-          @projects="navigateTo('/app')"
-          @duplicate="duplicateProject"
-          @export="exportProject"
-          @share="openShare"
-          @history="openHistory"
-          @design="openPageOf"
-        >
-          <DropdownMenuItem as-child>
-            <NuxtLink to="/app/settings">
-              <Settings aria-hidden="true" /> Settings
-            </NuxtLink>
-          </DropdownMenuItem>
-          <DropdownMenuItem @select="openShortcutSheet('page', restoreMenuFocus)">
-            <CircleHelp aria-hidden="true" /> Keyboard shortcuts
-          </DropdownMenuItem>
-        </ProjectMenu>
-        <SaveStatus
-          v-if="saveState"
-          class="shrink-0 max-sm:sr-only"
-          :state="saveState"
-          :saved-at="savedAt"
-          compact
-        />
-        <Button
-          v-if="saveState === 'error'"
-          variant="outline"
-          size="sm"
-          @click="studio.flush"
-        >
-          Retry save
-        </Button>
+      <div class="flex min-w-0 flex-1 items-start gap-2 canvas-wide:gap-3">
+        <div class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex min-w-0 items-center gap-0.5 canvas-wide:pr-2">
+          <NuxtLink
+            to="/"
+            aria-label="Cascade home"
+            class="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-elevated focus-visible:ring-2 focus-visible:ring-mint/40 focus-visible:outline-none [&_svg]:size-6"
+          >
+            <CascadeLogo :with-wordmark="false" />
+          </NuxtLink>
+          <span
+            class="mx-1 h-5 w-px shrink-0 bg-line"
+            aria-hidden="true"
+          />
+          <ProjectMenu
+            class="min-w-0 shrink canvas-wide:max-w-80"
+            :name="doc?.name ?? 'Project'"
+            :rename-reason="studio.draft.value ? DRAFT_REASON : disabledEdit"
+            :copy-reason="studio.draft.value ? DRAFT_REASON : undefined"
+            :history-reason="historyReason"
+            @rename="renameProject"
+            @projects="navigateTo('/app')"
+            @duplicate="duplicateProject"
+            @export="exportProject"
+            @share="openShare"
+            @history="openHistory"
+          >
+            <template #edit>
+              <DropdownMenuItem
+                :disabled="!!addPageReason"
+                @select="addOnePage"
+              >
+                <FilePlus2 aria-hidden="true" /> <MenuItemText :reason="addPageReason">
+                  Add page
+                </MenuItemText>
+              </DropdownMenuItem>
+            </template>
+            <template #export>
+              <DropdownMenuItem @select="copyPageImage">
+                <ClipboardCopy aria-hidden="true" /> Copy this page as an image
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="exportPageImage('svg')">
+                <FileImage aria-hidden="true" /> Export this page as SVG
+              </DropdownMenuItem>
+              <DropdownMenuItem @select="exportPageImage('png')">
+                <FileImage aria-hidden="true" /> Export this page as PNG
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="(doc?.pages.length ?? 0) > 1"
+                @select="exportAllPageImages"
+              >
+                <Images aria-hidden="true" /> Export all pages (SVG, ZIP)
+              </DropdownMenuItem>
+            </template>
+            <DropdownMenuItem as-child>
+              <NuxtLink to="/app/settings">
+                <Settings aria-hidden="true" /> Settings
+              </NuxtLink>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              v-if="!smUp"
+              @select="openShortcutSheet('page', restoreMenuFocus)"
+            >
+              <CircleHelp aria-hidden="true" /> Keyboard shortcuts
+            </DropdownMenuItem>
+          </ProjectMenu>
+          <!-- One page needs no switcher; the project menu adds the second. -->
+          <template v-if="ready && (doc?.pages.length ?? 0) > 1">
+            <span
+              class="mx-1 h-5 w-px shrink-0 bg-line"
+              aria-hidden="true"
+            />
+            <LazyPageMenu
+              :icon-only="!smUp"
+              @announce="announce"
+            />
+          </template>
+          <SaveStatus
+            v-if="saveState"
+            class="shrink-0 max-sm:sr-only"
+            :state="saveState"
+            :saved-at="savedAt"
+            compact
+          />
+          <Button
+            v-if="saveState === 'error'"
+            variant="outline"
+            size="sm"
+            @click="studio.flush"
+          >
+            Retry save
+          </Button>
+        </div>
       </div>
       <div
         v-if="ready && doc"
         class="island canvas-wide:rounded-xl canvas-wide:float-surface canvas-wide:p-1 pointer-events-auto flex shrink-0 items-center gap-1"
       >
-        <nav
-          v-if="simulateMode && !studio.draft.value && area === 'architecture'"
-          aria-label="Mode"
-        >
-          <Button
-            v-if="lgUp"
-            variant="ghost"
-            size="sm"
-            as-child
-          >
-            <NuxtLink :to="simulateMode.to">
-              <Play aria-hidden="true" /> {{ simulateMode.label }}
-            </NuxtLink>
-          </Button>
-          <IconButton
-            v-else
-            :label="simulateMode.label"
-            :icon="Play"
-            :to="simulateMode.to"
-          />
-        </nav>
         <!--
           The main action is a soft mint tint without an outline: it stands out from the quiet ghost
           buttons beside it without a heavy block of dark color over the light canvas.
@@ -1394,7 +1100,7 @@ async function exportProject(): Promise<void> {
           data-testid="generate-plan"
           @click="openPlanExport($event)"
         >
-          <Download aria-hidden="true" /> {{ GENERATE_LABEL[area] }}
+          <Download aria-hidden="true" /> Generate plan
         </Button>
         <div
           v-else
@@ -1402,7 +1108,7 @@ async function exportProject(): Promise<void> {
           data-testid="generate-plan"
         >
           <IconButton
-            :label="GENERATE_LABEL[area]"
+            label="Generate plan"
             :icon="Download"
             variant="soft"
             @click="openPlanExport($event)"
@@ -1434,401 +1140,217 @@ async function exportProject(): Promise<void> {
 
       <main
         id="main"
+        ref="workspace"
         tabindex="-1"
-        class="relative flex min-h-0 flex-1 outline-none"
+        class="relative flex min-h-0 flex-1 overflow-x-clip outline-none"
       >
-        <DesignPanel
-          id="design-library"
-          v-model:open="componentsOpen"
-          :label="cardPage?.libraryLabel ?? 'Components'"
-          side="left"
-          :docked="docked"
-          @activated="focusPanel('components')"
-          @restore-focus="restorePanelFocus('components')"
-        >
-          <component
-            :is="cardPage.library"
-            v-if="libraryMounted && cardPage"
-            closable
-            :done="!docked"
-            :added="lastAdded"
-            @add="addFromPalette"
-            @add-existing="placeExisting"
-            @ready="onLibraryReady"
-            @close="closePanel('components')"
-          />
-          <LazyComponentPalette
-            v-else-if="libraryMounted"
-            closable
-            :done="!docked"
-            :added="lastAdded"
-            @add="addFromPalette"
-            @ready="onLibraryReady"
-            @close="closePanel('components')"
-          />
-        </DesignPanel>
-
         <div
           id="design-canvas"
           class="relative min-h-0 min-w-0 flex-1"
         >
+          <!-- What is there already shows at once; only what needs more code waits for it. -->
           <div
-            v-if="cardPage && !cardCode"
-            class="absolute inset-0 grid place-items-center p-6"
+            v-if="board.waiting.value"
+            class="pointer-events-none absolute inset-x-2 top-2 z-5 flex justify-center canvas-wide:top-[76px]"
           >
-            <StateMessage
-              :kind="cardFailed ? 'error' : 'loading'"
-              :title="cardFailed ? `The ${cardPage.title} could not be loaded` : `Loading the ${cardPage.title}…`"
-              :description="cardFailed ? 'Check your connection and try again.' : undefined"
+            <p
+              :role="board.failed.value.length > 0 ? 'alert' : 'status'"
+              class="pointer-events-auto flex items-center gap-2 rounded-xl float-surface px-3 py-2 text-sm text-text"
             >
-              <template
-                v-if="cardFailed"
-                #actions
+              {{ board.failed.value.length > 0 ? `The ${board.failed.value.join(' and ')} on this page could not be loaded.` : 'Loading the rest of this page…' }}
+              <Button
+                v-if="board.failed.value.length > 0"
+                variant="outline"
+                size="sm"
+                @click="board.retry"
               >
-                <Button
-                  variant="outline"
-                  @click="loadCardPage"
-                >
-                  Try again
-                </Button>
-              </template>
-            </StateMessage>
+                Try again
+              </Button>
+            </p>
           </div>
           <StudioCanvas
-            v-else-if="view === 'studio'"
+            v-if="view === 'studio'"
             ref="canvas"
             v-model:zoom="zoom"
-            v-model:connect-mode="connectMode"
             v-model:draw-tool="drawTool"
-            :adapter="canvasAdapter"
+            :settled-width="canvasWidth"
+            :covered="covered"
+            :board="board"
             :minimap="minimap"
             :pan-mode="panMode"
-            :show-issues="rightPanel === 'validation'"
+            :keep-tool="keepTool"
+            :show-issues="reviewOpen"
             :annotations="annotations"
             @announce="announce"
-            @rename="editSelectedName"
             @action="onCanvasAction"
-            @details="openDetails()"
-            @group="groupSelection"
+            @erase="remove"
+            @confirm="ask"
+          />
+          <LazyOutlineView
+            v-else
+            class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pb-[140px] canvas-wide:pl-4"
+            @connect="connectSelection"
+          />
+          <!-- One panel for what is selected: with Details open beside the canvas, its tools move there. -->
+          <Teleport
+            defer
+            to="#sidebar-tools"
+            :disabled="!toolsInDetails"
           >
-            <template
-              v-if="cardPage"
-              #search="{ at, pane, source, into, choose, chooseExisting, close }"
-            >
-              <component
-                :is="cardPage.search"
-                :at="at"
-                :pane="pane"
-                :source="source"
-                :into="into"
-                @choose="choose"
-                @choose-existing="chooseExisting"
-                @close="close"
-              />
-            </template>
-            <template #welcome>
-              <component
-                :is="cardPage?.welcome"
-                :compact="!canvasWide"
-              />
-            </template>
-          </StudioCanvas>
-          <component
-            :is="cardPage.header"
-            v-if="cardPage?.header && cardCode"
-            class="absolute top-2 left-2 z-5 canvas-wide:top-[21px] canvas-wide:left-1/2 canvas-wide:-translate-x-1/2"
-          />
-          <component
-            :is="cardPage.panel"
-            v-if="canvasWide && selectionPanelOpen && cardPage && selectedCard"
-            :card="selectedCard"
-            class="absolute top-[80px] left-[88px] z-5"
-            @action="onCanvasAction"
-            @details="openDetails($event)"
-          />
-          <LazySelectionPanel
-            v-if="canvasWide && selectionPanelOpen && selectedNode"
-            :node="selectedNode"
-            class="absolute top-[80px] left-[88px] z-5"
-            @action="onCanvasAction"
-            @details="openDetails($event)"
-          />
-          <template v-if="view === 'outline' && !cardsLoading">
-            <component
-              :is="cardPage.outline"
-              v-if="cardPage"
-              class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pl-[84px]"
-            />
-            <LazyOutlineView
-              v-else
-              class="canvas-phone:pb-[120px] canvas-wide:pt-[80px] canvas-wide:pl-[84px]"
-            />
-            <div
-              v-if="(selectedNode || selectedCard) && editable"
-              class="pointer-events-none absolute top-2 right-2 z-5 canvas-wide:top-[80px] canvas-wide:right-4"
-            >
-              <Button
-                variant="ghost"
-                size="sm"
-                class="pointer-events-auto float-surface text-text"
-                @click="connectSelection"
-              >
-                Connect…
-              </Button>
-            </div>
-          </template>
-
-          <!-- The build rail: at the canvas's left edge, centred in its height; on a phone a row
-               above the bottom bar, where the thumb is (in the column below). -->
-          <div
-            v-if="canvasWide"
-            class="canvas-chrome pointer-events-none absolute top-1/2 left-4 z-5 -translate-y-1/2"
-          >
-            <CanvasToolIsland
-              class="pointer-events-auto"
-              v-bind="railProps"
-              @tool="chooseTool"
-              @draw="chooseDrawTool"
-              @place="placeKind"
-              @place-existing="placeExisting"
-              @more="openMore"
-            />
-          </div>
-
-          <!-- Top centre: the hint for what to do next and the overlay chip; on a phone, the rail's
-               row and the overlay chip above the bottom bar. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 z-5 flex flex-col items-center gap-2 canvas-phone:bottom-[66px] canvas-wide:top-[76px]">
-            <!-- On a phone the panel stacks above the tool island and the style bar, whatever their heights. -->
             <LazySelectionPanel
-              v-if="!canvasWide && selectionPanelOpen && selectedNode"
-              :node="selectedNode"
-              class="pointer-events-auto -mb-2 self-start"
-              style-button
+              v-if="canvasWide && selectionPanelOpen"
+              :class="toolsInDetails ? '' : 'absolute top-[80px] right-4 z-7'"
+              :in-details="toolsInDetails"
               @action="onCanvasAction"
-              @details="openDetails($event)"
-              @style="showStyleOnPhone"
             />
-            <component
-              :is="cardPage.panel"
-              v-if="!canvasWide && selectionPanelOpen && cardPage && selectedCard"
-              :card="selectedCard"
-              class="pointer-events-auto -mb-2 self-start"
-              @action="onCanvasAction"
-              @details="openDetails($event)"
-            />
-            <CanvasToolIsland
-              v-if="!canvasWide"
-              class="pointer-events-auto"
-              v-bind="railProps"
-              @tool="chooseTool"
-              @draw="chooseDrawTool"
-              @place="placeKind"
-              @place-existing="placeExisting"
-              @more="openMore"
-            />
-            <!-- From 640 px the selection panel takes the top-left column (88 + 256 px); the bar's box
-                 starts with that width as margin, so the centred bar never lands on the panel. -->
-            <LazyStyleBar
-              v-if="view === 'studio' && styleTarget && (canvasWide || !selectionPanelOpen)"
-              ref="styleBar"
-              :class="canvasWide && selectionPanelOpen ? 'ml-[344px]' : undefined"
-            />
-            <p
-              v-if="view === 'studio' && canvasHint && !(canvas?.armed) && !connectMode"
-              class="max-w-xl px-2 text-center text-sm text-balance text-text-muted canvas-phone:hidden"
-              data-testid="canvas-hint"
-            >
-              {{ canvasHint }}
-            </p>
-            <div
-              v-if="overlay"
-              class="pointer-events-auto flex items-center gap-2 rounded-lg border border-mint/40 bg-mint-soft py-1 pr-1 pl-3 text-xs font-semibold text-mint shadow-sm"
-            >
-              <span>{{ overlayLabel(overlay) }} overlay</span>
-              <Button
-                variant="outline"
-                size="xs"
-                class="bg-panel"
-                @click="hideOverlay"
-              >
-                <Eye aria-hidden="true" /> Hide overlay
-              </Button>
-            </div>
-          </div>
+          </Teleport>
 
-          <!-- Bottom left: history and the view; bottom right: the review state and help. -->
-          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-5 flex items-end justify-between gap-1.5 canvas-wide:inset-x-4 canvas-wide:bottom-4 canvas-wide:gap-2">
-            <div class="flex items-center gap-2 canvas-wide:gap-3">
-              <div
-                role="group"
-                aria-label="Canvas zoom"
-                class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
+          <!-- One place at the bottom for everything about drawing: a line on what the next press does,
+               the tools, and beside them the view, history and help. Where the row is too narrow, and on a
+               phone, the tools have a row of their own above the rest. -->
+          <div class="canvas-chrome pointer-events-none absolute inset-x-2 bottom-2 z-6 canvas-wide:inset-x-4 canvas-wide:bottom-4 dock-area">
+            <div class="dock-stack">
+              <p
+                v-if="view === 'studio' && canvasHint && !board.waiting.value"
+                class="max-w-xl self-center px-2 text-center text-sm text-balance text-text-muted"
+                :class="canvas?.armed ? '' : 'canvas-phone:hidden'"
+                data-testid="canvas-hint"
               >
-                <!-- Phones zoom by pinching; their zoom steps sit in View options, so the bar fits
-                     320 px with the page switcher and an issue count beside it. -->
-                <ZoomControl
-                  v-if="view === 'studio' && smUp"
-                  v-model="zoom"
-                  bare
-                  :min="0.1"
-                  :max="2"
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger as-child>
-                    <IconButton
-                      label="View options"
-                      :icon="Settings2"
-                    />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    side="top"
-                    class="w-60"
-                  >
-                    <template v-if="view === 'studio' && !smUp">
-                      <DropdownMenuLabel class="font-mono text-xs font-normal text-text-muted tabular-nums">
-                        Zoom {{ Math.round(zoom * 100) }}%
-                      </DropdownMenuLabel>
-                      <DropdownMenuItem
-                        :disabled="zoom >= ZOOM_MAX"
-                        @select.prevent="stepZoom(ZOOM_STEP)"
-                      >
-                        <ZoomIn aria-hidden="true" /> Zoom in
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        :disabled="zoom <= ZOOM_MIN"
-                        @select.prevent="stepZoom(-ZOOM_STEP)"
-                      >
-                        <ZoomOut aria-hidden="true" /> Zoom out
-                      </DropdownMenuItem>
-                      <DropdownMenuItem @select="zoom = 1">
-                        <Percent aria-hidden="true" /> Zoom to 100%
-                      </DropdownMenuItem>
-                    </template>
-                    <DropdownMenuItem
-                      v-if="view === 'studio'"
-                      @select="canvas?.fitView()"
-                    >
-                      <Scan aria-hidden="true" /> Fit canvas
-                    </DropdownMenuItem>
-                    <DropdownMenuItem @select="toggleView">
-                      <ListTree aria-hidden="true" /> {{ view === 'outline' ? 'Show canvas' : 'Show outline' }}
-                      <DropdownMenuShortcut>O</DropdownMenuShortcut>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      v-if="view === 'studio'"
-                      @select="minimap = !minimap"
-                    >
-                      <MapIcon aria-hidden="true" /> {{ minimap ? 'Hide minimap' : 'Show minimap' }}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem @select="exportPageImage('svg')">
-                      <FileImage aria-hidden="true" /> Export this page as SVG
-                    </DropdownMenuItem>
-                    <DropdownMenuItem @select="exportPageImage('png')">
-                      <FileImage aria-hidden="true" /> Export this page as PNG
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      v-if="(doc?.pages.length ?? 0) > 1"
-                      @select="exportAllPageImages"
-                    >
-                      <Images aria-hidden="true" /> Export all pages (SVG, ZIP)
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      :disabled="!fullscreen.isSupported.value"
-                      @select="fullscreen.toggle"
-                    >
-                      <Maximize aria-hidden="true" />
-                      <MenuItemText :reason="fullscreen.isSupported.value ? undefined : 'This browser cannot show pages in full screen.'">
-                        {{ fullscreen.isFullscreen.value ? 'Exit full screen' : 'Enter full screen' }}
-                      </MenuItemText>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <div
-                role="group"
-                aria-label="History"
-                class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
-              >
-                <IconButton
-                  label="Undo"
-                  :icon="Undo2"
-                  shortcut="mod+z"
-                  :disabled-reason="disabledEdit ?? (history.undo ? undefined : 'Nothing to undo.')"
-                  @click="undo"
-                />
-                <IconButton
-                  label="Redo"
-                  :icon="Redo2"
-                  shortcut="shift+mod+z"
-                  :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
-                  @click="redo"
-                />
-              </div>
-            </div>
-            <div
-              v-if="!studio.draft.value"
-              class="island pointer-events-auto flex min-w-0 shrink items-center rounded-xl float-surface p-1"
-              data-testid="page-tabs"
-            >
-              <PageTabs
-                :compact="!mdUp"
-                :icon-only="!smUp"
-                controls="design-canvas"
-                @announce="announce"
+                {{ canvasHint }}
+              </p>
+              <LazySelectionPanel
+                v-if="!canvasWide && selectionPanelOpen"
+                class="transition-opacity duration-(--cascade-duration-fast)"
+                :class="canvas?.carrying ? 'opacity-0' : 'pointer-events-auto'"
+                @action="onCanvasAction"
               />
-            </div>
-            <div class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5">
-              <Button
-                v-if="!studio.draft.value"
-                ref="reviewButton"
-                variant="ghost"
-                size="sm"
-                class="gap-1.5"
-                aria-controls="design-details"
-                :aria-expanded="rightPanel === 'validation'"
-                data-testid="canvas-status"
-                @click="togglePanel('validation', $event)"
-              >
-                <!-- On a phone a bare dot says nothing, so the review icon carries it as a badge. -->
-                <span
-                  v-if="!smUp"
-                  class="relative"
-                  aria-hidden="true"
-                >
-                  <ListChecks class="size-5" />
-                  <span
-                    class="absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-panel"
-                    :class="issueCount ? 'bg-decision' : 'bg-mint'"
+              <div class="dock-row">
+                <div class="dock-slot">
+                  <CanvasToolIsland
+                    class="pointer-events-auto"
+                    v-bind="toolProps"
+                    @tool="chooseTool"
+                    @draw="chooseDrawTool"
+                    @keep="toggleKeepTool"
+                    @place="placeValue"
+                    @place-existing="placeExisting"
                   />
-                </span>
-                <span
-                  v-else
-                  class="size-2 rounded-full"
-                  :class="issueCount ? 'bg-decision' : 'bg-mint'"
-                  aria-hidden="true"
-                />
-                <span :class="smUp ? undefined : 'sr-only'">{{ REVIEW_TITLE[area] }}</span>
-                <template v-if="issueCount">
-                  <span
+                </div>
+                <div class="dock-start flex items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Canvas zoom"
+                    class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
+                  >
+                    <!-- Phones zoom by pinching; their zoom steps sit in View options, so the bar fits
+                     320 px. -->
+                    <ZoomControl
+                      v-if="view === 'studio' && smUp"
+                      v-model="zoom"
+                      bare
+                      :min="0.1"
+                      :max="2"
+                    />
+                    <DropdownMenu>
+                      <DropdownMenuTrigger as-child>
+                        <IconButton
+                          label="View options"
+                          :icon="Settings2"
+                        />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="start"
+                        side="top"
+                        class="w-60"
+                      >
+                        <template v-if="view === 'studio' && !smUp">
+                          <DropdownMenuLabel class="font-mono text-xs font-normal text-text-muted tabular-nums">
+                            Zoom {{ Math.round(zoom * 100) }}%
+                          </DropdownMenuLabel>
+                          <DropdownMenuItem
+                            :disabled="zoom >= ZOOM_MAX"
+                            @select.prevent="stepZoom(ZOOM_STEP)"
+                          >
+                            <ZoomIn aria-hidden="true" /> Zoom in
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            :disabled="zoom <= ZOOM_MIN"
+                            @select.prevent="stepZoom(-ZOOM_STEP)"
+                          >
+                            <ZoomOut aria-hidden="true" /> Zoom out
+                          </DropdownMenuItem>
+                          <DropdownMenuItem @select="zoom = 1">
+                            <Percent aria-hidden="true" /> Zoom to 100%
+                          </DropdownMenuItem>
+                        </template>
+                        <DropdownMenuItem
+                          v-if="view === 'studio'"
+                          @select="canvas?.fitView()"
+                        >
+                          <Scan aria-hidden="true" /> Fit canvas
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          v-if="view === 'studio' && doc && (placesOn(studio.page.value).length > 0 || studio.page.value?.annotations.length)"
+                          @select="foldPage"
+                        >
+                          <Boxes aria-hidden="true" /> {{ studio.page.value?.layout.collapsed ? 'Open the design' : 'Show all as one card' }}
+                          <DropdownMenuShortcut>Shift+G</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem @select="toggleView">
+                          <ListTree aria-hidden="true" /> {{ view === 'outline' ? 'Show canvas' : 'Show outline' }}
+                          <DropdownMenuShortcut>Shift+O</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          v-if="view === 'studio'"
+                          @select="minimap = !minimap"
+                        >
+                          <MapIcon aria-hidden="true" /> {{ minimap ? 'Hide minimap' : 'Show minimap' }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          v-if="view === 'studio'"
+                          @select="toggleRequirements"
+                        >
+                          <ListChecks aria-hidden="true" /> {{ showRequirements ? 'Hide requirements' : 'Show requirements' }}
+                          <DropdownMenuShortcut>R</DropdownMenuShortcut>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <div
+                    role="group"
+                    aria-label="History"
+                    class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
+                  >
+                    <IconButton
+                      label="Undo"
+                      :icon="Undo2"
+                      shortcut="mod+z"
+                      :disabled-reason="disabledEdit ?? (history.undo ? undefined : 'Nothing to undo.')"
+                      @click="undo"
+                    />
+                    <IconButton
+                      label="Redo"
+                      :icon="Redo2"
+                      shortcut="shift+mod+z"
+                      :disabled-reason="disabledEdit ?? (history.redo ? undefined : 'Nothing to redo.')"
+                      @click="redo"
+                    />
+                  </div>
+                </div>
+                <div class="dock-end flex min-w-0 items-end justify-end gap-2">
+                  <div
                     v-if="smUp"
-                    aria-hidden="true"
-                  >·</span>
-                  {{ smUp ? plural(issueCount, 'issue') : issueCount }}<span
-                    v-if="!smUp"
-                    class="sr-only"
-                  > {{ issueCount === 1 ? 'issue' : 'issues' }}</span>
-                </template>
-              </Button>
-              <IconButton
-                v-if="smUp"
-                label="Help and shortcuts"
-                :icon="CircleHelp"
-                shortcut="?"
-                @click="openShortcutSheet()"
-              />
+                    class="island rounded-xl float-surface p-1 pointer-events-auto flex items-center gap-0.5"
+                  >
+                    <IconButton
+                      label="Help and shortcuts"
+                      :icon="CircleHelp"
+                      shortcut="?"
+                      @click="openShortcutSheet()"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1836,33 +1358,40 @@ async function exportProject(): Promise<void> {
         <DesignPanel
           id="design-details"
           v-model:open="rightOpen"
-          :label="panelLabel[currentRight]"
-          side="right"
+          :label="PANEL_LABEL[currentRight]"
           :docked="docked"
           @activated="focusPanel(currentRight)"
           @restore-focus="restorePanelFocus(currentRight)"
         >
           <div class="flex h-full min-h-0 flex-col">
-            <div
-              role="tablist"
-              aria-label="Sidebar"
-              class="flex shrink-0 border-b border-line px-3"
-              @keydown="onSidebarTabKey"
-            >
-              <button
-                v-for="tab in sidebarTabs"
-                :id="`sidebar-tab-${tab.id}`"
-                :key="tab.id"
-                type="button"
-                role="tab"
-                :aria-selected="currentRight === tab.id"
-                :aria-controls="`sidebar-panel-${tab.id}`"
-                :tabindex="currentRight === tab.id ? 0 : -1"
-                class="-mb-px h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-text-muted transition-colors hover:text-text aria-selected:border-mint aria-selected:text-text"
-                @click="openPanel(tab.id)"
+            <div class="flex shrink-0 items-center gap-1 border-b border-line pr-2 pl-3">
+              <div
+                role="tablist"
+                aria-label="Sidebar"
+                class="flex flex-1"
+                @keydown="onSidebarTabKey"
               >
-                {{ tab.label }}
-              </button>
+                <button
+                  v-for="tab in sidebarTabs"
+                  :id="`sidebar-tab-${tab.id}`"
+                  :key="tab.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="currentRight === tab.id"
+                  :aria-controls="`sidebar-panel-${tab.id}`"
+                  :tabindex="currentRight === tab.id ? 0 : -1"
+                  class="-mb-px h-11 flex-1 border-b-2 border-transparent px-2 text-sm font-medium text-text-muted transition-colors hover:text-text aria-selected:border-mint aria-selected:text-text"
+                  @click="openPanel(tab.id)"
+                >
+                  {{ tab.label }}
+                </button>
+              </div>
+              <IconButton
+                label="Close panel"
+                :icon="X"
+                size="icon-sm"
+                @click="closePanel(currentRight)"
+              />
             </div>
             <div
               v-if="detailsMounted"
@@ -1876,74 +1405,13 @@ async function exportProject(): Promise<void> {
                 class="h-full min-h-0"
               >
                 <LazyDesignReviewPanel
-                  v-if="rightPanel === 'validation' && readiness"
+                  v-if="readiness"
                   :readiness="readiness"
-                  :area="area"
                   @close="closePanel('validation')"
-                  @show-contracts="showContracts"
                   @show-target="docked ? undefined : closePanel('validation')"
-                  @show-overview="showOverview"
-                  @open-design="reviewDesign"
+                  @show-project="showProject('more')"
                   @generate-plan="openPlanExport"
                 />
-              </div>
-              <div
-                v-show="currentRight === 'quality'"
-                id="sidebar-panel-quality"
-                role="tabpanel"
-                aria-labelledby="sidebar-tab-quality"
-                class="flex h-full min-h-0 flex-col"
-              >
-                <div class="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
-                  <span class="text-xs text-text-muted">Show on the canvas</span>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                      <Button
-                        ref="layersButton"
-                        variant="outline"
-                        size="sm"
-                      >
-                        <Layers aria-hidden="true" /> {{ overlay ? overlayLabel(overlay) : 'Layers' }}
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent
-                      align="end"
-                      class="w-56"
-                    >
-                      <DropdownMenuLabel>Quality overlay</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuRadioGroup
-                        :model-value="overlay ?? 'none'"
-                        @update:model-value="v => chooseOverlay(String(v))"
-                      >
-                        <DropdownMenuRadioItem value="none">
-                          None (architecture)
-                        </DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem
-                          v-for="item in OVERLAYS"
-                          :key="item.id"
-                          :value="item.id"
-                        >
-                          {{ overlayLabel(item.id) }}
-                        </DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <div class="min-h-0 flex-1">
-                  <LazyOverlayPanel
-                    v-if="rightPanel === 'quality' && overlayView"
-                    :view="overlayView"
-                    @close="closePanel('quality')"
-                    @hide="hideOverlay"
-                  />
-                  <LazyQualityPanel
-                    v-else-if="rightPanel === 'quality'"
-                    :node="selectedNode"
-                    :edge="selectedEdge"
-                    @close="closePanel('quality')"
-                  />
-                </div>
               </div>
               <div
                 v-show="currentRight === 'inspector'"
@@ -1954,50 +1422,80 @@ async function exportProject(): Promise<void> {
               >
                 <template v-if="inspectorMounted">
                   <LazyNodeInspector
-                    v-if="selectedNode"
+                    v-if="single?.node"
                     :key="renameRevision"
-                    v-model:tab="nodeTab"
-                    :node="selectedNode"
+                    v-model:tab="itemTab"
+                    :node="single.node"
                     @close="closePanel('inspector')"
+                    @delete="deleteSelection"
                   />
                   <LazyAnnotationInspector
-                    v-else-if="selectedAnnotation"
-                    :key="selectedAnnotation.id"
-                    :annotation="selectedAnnotation"
+                    v-else-if="single?.annotation"
+                    :key="single.annotation.id"
+                    :annotation="single.annotation"
                     @close="closePanel('inspector')"
-                  />
-                  <component
-                    :is="cardPage.details"
-                    v-else-if="cardPage"
-                    @close="closePanel('inspector')"
-                    @open-page="openFromDetails"
-                    @overview="studio.select(EMPTY_SELECTION)"
-                    @delete-selection="deleteSelection"
+                    @delete="deleteSelection"
                   />
                   <LazyEdgeInspector
-                    v-else-if="selectedEdge"
-                    :edge="selectedEdge"
+                    v-else-if="single?.edge"
+                    v-model:tab="itemTab"
+                    :edge="single.edge"
                     @close="closePanel('inspector')"
                   />
-                  <LazySelectionInspector
-                    v-else-if="multiple"
-                    :selection="selection"
+                  <LazyCloudServiceInspector
+                    v-else-if="single?.service"
+                    :key="`${single.service.id}:${renameRevision}`"
+                    :service="single.service"
                     @close="closePanel('inspector')"
+                    @delete="deleteSelection"
+                    @overview="showProject('more')"
+                  />
+                  <LazyCloudConnectionInspector
+                    v-else-if="single?.connection"
+                    :key="single.connection.id"
+                    :connection="single.connection"
+                    @close="closePanel('inspector')"
+                    @delete="deleteSelection"
+                  />
+                  <LazyPipelineStageInspector
+                    v-else-if="single?.stage"
+                    :key="`${single.stage.id}:${renameRevision}`"
+                    :stage="single.stage"
+                    @close="closePanel('inspector')"
+                    @delete="deleteSelection"
+                    @overview="showProject('more')"
+                  />
+                  <LazyPipelineWaitInspector
+                    v-else-if="single?.wait"
+                    :id="single.wait"
+                    :key="single.wait"
+                    @close="closePanel('inspector')"
+                    @delete="deleteSelection"
+                  />
+                  <LazySelectionInspector
+                    v-else-if="selectionCount > 0"
+                    @close="closePanel('inspector')"
+                    @delete="deleteSelection"
                   />
                   <LazyDocumentInspector
                     v-else
-                    :key="inspectorTab ?? 'overview'"
-                    :tab="inspectorTab"
-                    @close="closePanel('inspector')"
+                    :key="projectTab ?? 'overview'"
+                    :tab="projectTab"
                   />
                 </template>
               </div>
             </div>
+            <div
+              id="sidebar-tools"
+              class="shrink-0"
+            />
           </div>
         </DesignPanel>
       </main>
       <ConnectDialog
         v-if="connectMounted"
+        :board="board"
+        @join="joinItems"
         @load-cancelled="cancelConnect"
       />
       <ConnectionPopover
@@ -2073,7 +1571,6 @@ async function exportProject(): Promise<void> {
     <VersionHistoryDialog
       v-if="doc && historyMounted"
       v-model:open="historyOpen"
-      :area="area"
       @restored="nextTick(() => canvas?.fitView())"
       @restore-focus="restoreMenuFocus"
     />
@@ -2088,27 +1585,74 @@ async function exportProject(): Promise<void> {
       v-if="studio.exportDocument.value && planMounted"
       v-model:open="planOpen"
       :doc="studio.exportDocument.value"
-      :area="area"
+      :board="board"
       :settle="studio.flush"
       :locked-elsewhere="studio.lockedElsewhere.value"
-      :cloud-reason="cloudReason"
-      :pipeline-reason="pipelineReason"
-      @open-page="kind => leavePlanFor(() => { openPageOf(kind); focusCanvas() })"
       @restore-focus="restorePlanFocus"
     />
     <ConfirmDialog
-      v-if="deleteChoiceMounted"
-      v-model:open="deleteChoiceOpen"
-      title="Delete from the whole project?"
-      :description="deleteChoiceText"
-      confirm-label="Delete from project"
-      destructive
-      @confirm="confirmDeleteFromProject"
+      v-if="question"
+      v-model:open="questionOpen"
+      :title="question.title"
+      :description="question.description"
+      :confirm-label="question.action"
+      :destructive="question.destructive"
+      @confirm="question.run()"
     />
   </div>
 </template>
 
 <style scoped>
+/*
+ * The bottom of the canvas. The toolbar has a row of its own, or shares one with the groups in the
+ * corners where the canvas is wide enough for all three (TOOLS_IN_ROW_WIDTH, less the margins).
+ * It comes first in the document, so the keyboard reaches the tools first.
+ */
+.dock-area {
+  container-type: inline-size;
+}
+
+.dock-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.dock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.dock-slot {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
+}
+
+@container (min-width: 868px) {
+  .dock-row {
+    flex-wrap: nowrap;
+  }
+
+  /* Equal sides keep the toolbar in the middle, until the left group needs more than its share. */
+  .dock-start,
+  .dock-end {
+    flex: 1 1 0;
+  }
+
+  .dock-slot {
+    flex-basis: auto;
+    order: 1;
+  }
+
+  .dock-end {
+    order: 2;
+  }
+}
+
 /*
  * A pressed tool, or the button of an open panel, in the floating groups reads as chosen through
  * a soft tinted fill and a darker icon, with no outline, so the groups stay calm.

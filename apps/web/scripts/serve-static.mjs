@@ -2,7 +2,7 @@
 // Static Web Apps does for the features Cascade uses:
 //   - routes are matched in order and the first match wins; patterns are exact paths,
 //     "/prefix/*" (prefix match) and "/*.ext" (suffix match)
-//   - a matched route may rewrite the request to another file and/or add response headers
+//   - a matched route may redirect, or rewrite the request to another file and/or add response headers
 //   - globalHeaders apply to every response; mimeTypes extend the built-in extension map
 //   - a missing file is answered with responseOverrides["404"]
 // With CASCADE_DEV_PAGES=1, /dev/* also rewrites to the SPA shell so benchmark pages load.
@@ -77,6 +77,10 @@ async function handle(req, res) {
   }
 
   const route = config.routes.find(r => routeMatches(r.route, pathname))
+  if (route?.redirect) {
+    res.writeHead(route.statusCode ?? 302, { ...config.globalHeaders, Location: route.redirect })
+    return res.end()
+  }
   let status = 200
   let file = await resolveFile(route?.rewrite ?? pathname)
   if (!file) {

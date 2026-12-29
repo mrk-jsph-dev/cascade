@@ -3,7 +3,7 @@
     <p>
       A version tag such as <code>v1.4.0</code> starts a release. One image goes to staging, is
       checked, and goes to production once a person approves. The pipeline is written for a Node.js
-      web app on Azure Container Apps. The project also has a small cloud page, because a deployment
+      web app on Azure Container Apps. The cloud services it uses are on the same canvas, because a deployment
       needs to know which service it changes.
     </p>
 

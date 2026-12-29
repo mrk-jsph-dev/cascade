@@ -3,9 +3,13 @@
 // deployment targets); nothing is suggested that the catalog does not list. The options of a
 // service, worker or gateway follow its language.
 import type { CapabilityGroup, CascadeDocument, Node, TechnologySelection } from '@cascade/model'
+import { shallowRef } from 'vue'
 import type { CatalogBundle, CatalogOption, SupportStatus } from '~/engine/catalog'
 import { CODE_KINDS, hostingFits, languageOf } from './componentLanguage'
 import { CAPABILITY_LABEL } from './designLabels'
+
+/** Whether Basics lists every technology choice. Once asked for, it does for every component of this visit. */
+export const everyChoiceListed = shallowRef(false)
 
 export interface TechnologyOption {
   id: string

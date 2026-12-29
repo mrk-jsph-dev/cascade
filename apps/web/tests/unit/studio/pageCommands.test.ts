@@ -1,20 +1,22 @@
 import { MAX_PAGES, type CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
-import { addNode, deleteElements, dragNodes, frameGroup, type Command } from '~/studio/commands'
+import { deleteItems, dragCards, frameItems, hideCards, showCard } from '~/studio/cards'
+import { addNode, type Command } from '~/studio/commands'
 import { layoutOf, NODE_HEIGHT, NODE_WIDTH, pagesShowing } from '~/studio/documentEdits'
-import {
-  addAnnotation, addPage, deleteAnnotations, deletePage, duplicatePage, hideFromPage, moveAnnotations, movePage, renamePage,
-  resizeAnnotation, setAnnotationColor, setGroupLink, setNoteInPlan, setNoteLink, showOnPage,
-} from '~/studio/pageCommands'
-import { blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
+import { addAnnotation, addPage, moveAnnotations, renamePage } from '~/studio/pageCommands'
+import { deletePage, duplicatePage, movePage } from '~/studio/pageListCommands'
+import { blank, createStore, example, expectLoadable, components, readModelFile, sequentialIds } from './helpers'
+import { resizeAnnotation, setGroupLink, setNoteInPlan, setNoteLink } from '~/studio/drawingCommands'
+import { setAnnotationColor } from '~/studio/lookCommands'
 
+const readFixture = (name: string) => JSON.parse(readModelFile(`fixtures/readiness/${name}.cascade.json`)) as CascadeDocument
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
 
-/** The e-commerce example with a second architecture page showing the orders service. */
+/** The e-commerce example with a second page showing the orders service. */
 function twoPages(): CascadeDocument {
   const doc = example('ecommerce')
-  const { command } = addPage('architecture', () => 'p-detail', 'Orders detail')
-  return run(doc, command, showOnPage('p-detail', 'n-orders', { x: 0, y: 0 }))
+  const { command } = addPage(() => 'p-detail', 'Orders detail')
+  return run(doc, command, showCard({ kind: 'component', id: 'n-orders' }, { x: 0, y: 0 }, 'p-detail'))
 }
 
 describe('pages', () => {
@@ -37,9 +39,9 @@ describe('pages', () => {
   it('refuse to delete the last page or to pass the page limit', () => {
     expect(() => deletePage('overview').apply(blank())).toThrow(/at least one page/)
     let doc = blank()
-    for (let i = 1; i < MAX_PAGES; i++) doc = addPage('architecture', () => `p-${i}`).command.apply(doc)
+    for (let i = 1; i < MAX_PAGES; i++) doc = addPage(() => `p-${i}`).command.apply(doc)
     expect(doc.pages).toHaveLength(MAX_PAGES)
-    expect(() => addPage('planning', () => 'p-extra').command.apply(doc)).toThrow(/at most 20 pages/)
+    expect(() => addPage(() => 'p-extra').command.apply(doc)).toThrow(/at most 20 pages/)
     expect(() => duplicatePage('overview', () => 'p-extra').command.apply(doc)).toThrow(/at most 20 pages/)
   })
 
@@ -57,11 +59,11 @@ describe('pages', () => {
 
   it('remove from page only hides a component; deleting it removes it from every page', () => {
     const doc = twoPages()
-    const hidden = hideFromPage('p-detail', ['n-orders']).apply(doc)
+    const hidden = hideCards(components(['n-orders']), 'p-detail').apply(doc)
     expect(hidden.nodes).toEqual(doc.nodes)
     expect(pagesShowing(hidden, 'n-orders').map(p => p.id)).toEqual(['overview'])
     expectLoadable(hidden)
-    const deleted = deleteElements({ nodeIds: ['n-orders'], edgeIds: [] }).apply(doc)
+    const deleted = deleteItems({ nodeIds: ['n-orders'], edgeIds: [] }).apply(doc)
     expect(pagesShowing(deleted, 'n-orders')).toEqual([])
     expect(deleted.pages.every(p => p.layout.nodes.every(n => n.nodeId !== 'n-orders'))).toBe(true)
     expectLoadable(deleted)
@@ -69,18 +71,23 @@ describe('pages', () => {
 
   it('show an existing component on another page once, at the given place', () => {
     const doc = twoPages()
-    const next = showOnPage('p-detail', 'n-orders-db', { x: 300, y: 0 }).apply(doc)
+    const next = showCard({ kind: 'component', id: 'n-orders-db' }, { x: 300, y: 0 }, 'p-detail').apply(doc)
     expect(layoutOf(next, 'p-detail').nodes).toContainEqual({ nodeId: 'n-orders-db', x: 300, y: 0 })
-    expect(() => showOnPage('p-detail', 'n-orders-db', { x: 0, y: 0 }).apply(next)).toThrow(/already shows/)
+    expect(() => showCard({ kind: 'component', id: 'n-orders-db' }, { x: 0, y: 0 }, 'p-detail').apply(next)).toThrow(/already shows/)
     expectLoadable(next)
   })
 
-  it('keep components off a planning page', () => {
-    const { command } = addPage('planning', () => 'p-plan')
-    const doc = command.apply(blank())
-    expect(() => addNode('service', { x: 0, y: 0 }, sequentialIds(), 'p-plan').command.apply(doc)).toThrow(/planning page/)
-    const note = addAnnotation('p-plan', { shape: 'note', x: 0, y: 0, width: 100, height: 80, text: 'Ideas' }, () => 'a-1')
-    expectLoadable(note.command.apply(doc))
+  it('hold cards of every kind side by side, with drawings', () => {
+    const doc = run(readFixture('cloud-only'), addPage(() => 'p-mixed').command)
+    const service = doc.design.delivery.services[0]!
+    const { command, nodeId } = addNode('service', { x: 0, y: 0 }, sequentialIds(), 'p-mixed')
+    const next = run(doc, command, showCard({ kind: 'service', id: service.id }, { x: 300, y: 0 }, 'p-mixed'),
+      addAnnotation('p-mixed', { shape: 'note', x: 0, y: 200, width: 100, height: 80, text: 'Ideas' }, () => 'a-1').command)
+    const page = next.pages.find(p => p.id === 'p-mixed')!
+    expect(page.layout.nodes.map(n => n.nodeId)).toEqual([nodeId])
+    expect(page.layout.services!.map(s => s.serviceId)).toEqual([service.id])
+    expect(page.annotations).toHaveLength(1)
+    expectLoadable(next)
   })
 })
 
@@ -96,11 +103,11 @@ describe('annotations', () => {
     expect(next.pages[0]!.annotations[1]!.points).toEqual([{ x: 10, y: 0 }, { x: 110, y: 40 }])
     expect(next.pages[0]!.annotations[0]).toMatchObject({ x: 0, y: 0, width: 200, height: 100 })
     expectLoadable(next)
-    expect(deleteAnnotations('overview', ['a-box', 'a-arrow']).apply(next).pages[0]!.annotations).toEqual([])
+    expect(deleteItems({ annotationIds: ['a-box', 'a-arrow'] }, 'overview').apply(next).pages[0]!.annotations).toEqual([])
   })
 
   it('let only a note join the plan or link to another page, never its own', () => {
-    const doc = run(blank(), addPage('architecture', () => 'p-2').command)
+    const doc = run(blank(), addPage(() => 'p-2').command)
     const note = addAnnotation('overview', { shape: 'note', x: 0, y: 0, width: 100, height: 80 }, () => 'a-note')
     const box = addAnnotation('overview', { shape: 'rectangle', x: 0, y: 0, width: 100, height: 80 }, () => 'a-box')
     const next = run(doc, note.command, box.command, setNoteInPlan('overview', 'a-note', true), setNoteLink('overview', 'a-note', 'p-2'))
@@ -115,24 +122,24 @@ describe('groups on the canvas', () => {
   it('the frame tool groups the components fully inside the rectangle, in one step', () => {
     const doc = example('ecommerce')
     // Around Order Service and Orders DB (520,240) and (520,420); the cache at (520,60) is outside.
-    const { command, groupId } = frameGroup({ x: 500, y: 200, width: NODE_WIDTH + 40, height: 420 + NODE_HEIGHT - 200 + 20 }, undefined, () => 'g-frame')
+    const { command, groupId } = frameItems({ x: 500, y: 200, width: NODE_WIDTH + 40, height: 420 + NODE_HEIGHT - 200 + 20 }, undefined, () => 'g-frame')
     const next = command.apply(doc)
     expect(next.nodes.filter(n => n.groupId === groupId).map(n => n.id).sort()).toEqual(['n-orders', 'n-orders-db'])
     expectLoadable(next)
-    expect(() => frameGroup({ x: -5000, y: -5000, width: 10, height: 10 }).command.apply(doc)).toThrow(/around the components/)
+    expect(() => frameItems({ x: -5000, y: -5000, width: 10, height: 10 }).command.apply(doc)).toThrow(/around the items/)
   })
 
   it('dragging a component into a group frame joins it, and out of its frame leaves it', () => {
     const doc = example('ecommerce')
     // The payments frame spans x 1040–1600, y -40–220.
-    const joined = dragNodes([{ nodeId: 'n-inventory', x: 1100, y: 40 }]).apply(doc)
+    const joined = dragCards([{ kind: 'component', id: 'n-inventory', x: 1100, y: 40 }]).apply(doc)
     expect(joined.nodes.find(n => n.id === 'n-inventory')!.groupId).toBe('g-payments')
     expectLoadable(joined)
-    const left = dragNodes([{ nodeId: 'n-provider', x: 1340, y: 700 }]).apply(doc)
+    const left = dragCards([{ kind: 'component', id: 'n-provider', x: 1340, y: 700 }]).apply(doc)
     expect(left.nodes.find(n => n.id === 'n-provider')!.groupId).toBeUndefined()
     expectLoadable(left)
     // Moving inside its own frame keeps the membership.
-    const inside = dragNodes([{ nodeId: 'n-provider', x: 1300, y: 10 }]).apply(doc)
+    const inside = dragCards([{ kind: 'component', id: 'n-provider', x: 1300, y: 10 }]).apply(doc)
     expect(inside.nodes.find(n => n.id === 'n-provider')!.groupId).toBe('g-payments')
   })
 })
@@ -140,19 +147,11 @@ describe('groups on the canvas', () => {
 describe('undo across pages', () => {
   it('records the page of each edit so undo and redo can show it', () => {
     const store = createStore(twoPages())
-    expect(store.execute(hideFromPage('p-detail', ['n-orders']), { pageId: 'p-detail' }).ok).toBe(true)
+    expect(store.execute(hideCards(components(['n-orders']), 'p-detail'), { pageId: 'p-detail' }).ok).toBe(true)
     expect(store.execute(setGroupLink('g-payments', 'p-detail'), { pageId: 'overview' }).ok).toBe(true)
     expect(store.undo()).toEqual({ pageId: 'overview' })
     expect(store.undo()).toEqual({ pageId: 'p-detail' })
     expect(store.undo()).toBe(false)
     expect(store.redo()).toEqual({ pageId: 'p-detail' })
-  })
-
-  it('refuses a component edit on a planning page without changing the document', () => {
-    const doc = addPage('planning', () => 'p-plan').command.apply(blank())
-    const store = createStore(doc)
-    const result = store.execute(addNode('service', { x: 0, y: 0 }, sequentialIds(), 'p-plan').command)
-    expect(result.ok).toBe(false)
-    expect(store.document.value).toBe(doc)
   })
 })

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "release-distributed",
   "name": "Marketplace Services",
   "description": "A gateway in front of independently deployed catalog, order and payment services, each with its own database, sharing events through a broker.",
@@ -13,28 +13,11 @@
   },
   "nodes": [
     {
-      "kind": "trafficSource",
-      "id": "n-users",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {
-        "operationId": "op-1"
-      },
-      "sim": {}
-    },
-    {
       "kind": "gateway",
       "id": "n-gateway",
       "name": "API Gateway",
       "slug": "api-gateway",
-      "spec": {},
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 500,
-          "p99Us": 3000
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "service",
@@ -42,36 +25,7 @@
       "name": "Service",
       "slug": "service",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
-        "operations": [],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        "operations": []
       }
     },
     {
@@ -80,9 +34,6 @@
       "name": "Service 2",
       "slug": "service-2",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-1",
@@ -95,44 +46,18 @@
             "steps": [
               {
                 "type": "query",
-                "edgeId": "e-6",
+                "edgeId": "e-5",
                 "mode": "write"
               },
               {
                 "type": "publish",
-                "edgeId": "e-8",
+                "edgeId": "e-7",
                 "contractId": "op-3",
                 "delivery": "transactional-outbox"
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -141,57 +66,28 @@
       "name": "Service 3",
       "slug": "service-3",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-4",
             "name": "HandleEvents",
             "trigger": {
               "type": "message",
-              "edgeId": "e-9",
+              "edgeId": "e-8",
               "contractId": "op-3"
             },
             "steps": [
               {
                 "type": "query",
-                "edgeId": "e-7",
+                "edgeId": "e-6",
                 "mode": "write"
               },
               {
                 "type": "call",
-                "edgeId": "e-10"
+                "edgeId": "e-9"
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -200,20 +96,7 @@
       "name": "Database",
       "slug": "database",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -222,20 +105,7 @@
       "name": "Database 2",
       "slug": "database-2",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -244,20 +114,7 @@
       "name": "Database 3",
       "slug": "database-3",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -273,19 +130,10 @@
             "id": "n-events",
             "name": "events",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -295,14 +143,6 @@
       "slug": "external-api",
       "spec": {
         "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
       }
     }
   ],
@@ -311,19 +151,12 @@
       "kind": "http",
       "id": "e-1",
       "source": {
-        "nodeId": "n-users"
-      },
-      "target": {
         "nodeId": "n-gateway"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "target": {
+        "nodeId": "n-catalog"
+      },
+      "spec": {}
     },
     {
       "kind": "http",
@@ -332,18 +165,9 @@
         "nodeId": "n-gateway"
       },
       "target": {
-        "nodeId": "n-catalog"
+        "nodeId": "n-orders"
       },
-      "spec": {
-        "timeoutMs": 3000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -352,78 +176,46 @@
         "nodeId": "n-gateway"
       },
       "target": {
-        "nodeId": "n-orders"
-      },
-      "spec": {
-        "timeoutMs": 3000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
-    {
-      "kind": "http",
-      "id": "e-4",
-      "source": {
-        "nodeId": "n-gateway"
-      },
-      "target": {
         "nodeId": "n-payments"
       },
-      "spec": {
-        "timeoutMs": 3000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
-      "id": "e-5",
+      "id": "e-4",
       "source": {
         "nodeId": "n-catalog"
       },
       "target": {
         "nodeId": "n-catalog-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
-      "id": "e-6",
+      "id": "e-5",
       "source": {
         "nodeId": "n-orders"
       },
       "target": {
         "nodeId": "n-orders-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
-      "id": "e-7",
+      "id": "e-6",
       "source": {
         "nodeId": "n-payments"
       },
       "target": {
         "nodeId": "n-payments-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
-      "id": "e-8",
+      "id": "e-7",
       "source": {
         "nodeId": "n-orders"
       },
@@ -431,12 +223,11 @@
         "nodeId": "n-events",
         "channelId": "n-events"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
-      "id": "e-9",
+      "id": "e-8",
       "source": {
         "nodeId": "n-events",
         "channelId": "n-events"
@@ -446,26 +237,18 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "http",
-      "id": "e-10",
+      "id": "e-9",
       "source": {
         "nodeId": "n-payments"
       },
       "target": {
         "nodeId": "n-psp"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     }
   ],
   "groups": [],
@@ -482,14 +265,8 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
-          {
-            "nodeId": "n-users",
-            "x": 0,
-            "y": 150
-          },
           {
             "nodeId": "n-gateway",
             "x": 300,
@@ -546,28 +323,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "n-users",
-            "sourceNodeId": "n-users",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

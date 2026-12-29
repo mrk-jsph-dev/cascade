@@ -7,7 +7,8 @@ pull requests with passing checks. Report vulnerabilities privately; see [SECURI
 
 - Public and free: no authentication, hosted backend, cloud database, paid AI or server-side computation.
 - All data stays in the browser unless the user exports it.
-- Every metric comes from simulation events and is labelled as simulated. Simulations are not benchmarks.
+- Drawing comes first: no required fields, warnings or questions while someone draws.
+- Cascade never invents facts or target numbers. Catalog data names its source.
 - Only capabilities that ship and are tested are described as supported. Everything else is shown as
   unavailable, with the reason.
 
@@ -32,12 +33,11 @@ node apps/web/scripts/notices.mjs     # needs the .NET wasm-tools workload for t
   `schemaVersion`, a migration in `packages/model/src/migrations.ts` and a fixture of the previous
   version in `packages/model/fixtures/`.
 - Schema version 5 was first deployed with Cascade 1.0.0 and is frozen. Version 6 was
-  added in 1.1.0 and version 7 in 1.3.0.
+  added in 1.1.0, version 7 in 1.3.0 and version 8 in 2.0.0.
 
 ## Adding a component kind
 
-A described kind (in the plan, not simulated) touches these places. The parity tests fail when one
-is missed.
+A new kind touches these places. The parity tests fail when one is missed.
 
 1. `packages/model/schema/cascade.schema.json`: the node definition, its entry in `Node`, and a
    capability or pattern value if it needs one. Then `pnpm --filter @cascade/model generate`.
@@ -56,6 +56,3 @@ is missed.
    `CASCADE_UPDATE_RELEASE=1 pnpm --filter @cascade/web test generatedDesigns`, and pick the seeds in
    `apps/web/tests/e2e/generated-plans.spec.ts` again.
 8. The kind lists in the docs pages and the README.
-
-A simulated kind also needs simulation behavior, validation rules and typed connection rules, and
-changes the simulation fingerprints.

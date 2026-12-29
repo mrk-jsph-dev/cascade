@@ -1,14 +1,11 @@
 // Creating, copying, serializing and summarizing documents.
-import type { ArchitectureStyle, CascadeDocument, Decision, Delivery, Design, NodeKind, Page, PageKind } from './generated/types'
+import type { ArchitectureStyle, CascadeDocument, Decision, Delivery, Design, NodeKind, Page } from './generated/types'
 import { createId } from './ids'
 import { CURRENT_SCHEMA_VERSION, DOCUMENT_FORMAT } from './limits'
 import { OVERVIEW_PAGE_ID } from './migrations'
 
 /** Version of the dependency catalog a new document starts from. */
 export const DEFAULT_CATALOG_VERSION = '1.0.0'
-
-/** Seed of the scenario in a new document; any fixed value makes first runs reproducible. */
-export const DEFAULT_SEED = 42
 
 export interface Provenance {
   /** Cascade app version, recorded in `createdWith`. */
@@ -19,6 +16,8 @@ export interface Provenance {
 
 export interface NewDocumentOptions {
   name: string
+  /** The name of its one page; "Overview" unless given. */
+  pageName?: string
   description?: string
   /** Null leaves the style unresolved; a value is recorded as the user's choice unless `styleDecision` says otherwise. */
   style: ArchitectureStyle | null
@@ -69,8 +68,8 @@ function styleDecisionFor(style: ArchitectureStyle | null): Decision {
 }
 
 /** An empty page: no components placed, no annotations, the default viewport. */
-export function createPage(id: string, name: string, kind: PageKind): Page {
-  return { id, name, kind, layout: { nodes: [], ...(kind === 'cloud' ? { services: [] } : {}), ...(kind === 'pipeline' ? { stages: [] } : {}), groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
+export function createPage(id: string, name: string): Page {
+  return { id, name, layout: { nodes: [], groups: [], viewport: { x: 0, y: 0, zoom: 1 } }, annotations: [] }
 }
 
 export function timestamp(date: Date): string {
@@ -79,7 +78,6 @@ export function timestamp(date: Date): string {
 
 export function createBlankDocument(options: NewDocumentOptions): CascadeDocument {
   const now = timestamp(options.now ?? new Date())
-  const scenarioId = 'baseline'
   return {
     format: DOCUMENT_FORMAT,
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -94,11 +92,7 @@ export function createBlankDocument(options: NewDocumentOptions): CascadeDocumen
     edges: [],
     groups: [],
     contracts: [],
-    pages: [createPage(OVERVIEW_PAGE_ID, 'Overview', 'architecture')],
-    simulation: {
-      scenarios: [{ id: scenarioId, name: 'Baseline', seed: DEFAULT_SEED, durationMs: 60_000, traffic: [], faults: [] }],
-      activeScenarioId: scenarioId,
-    },
+    pages: [createPage(OVERVIEW_PAGE_ID, options.pageName ?? 'Overview')],
     implementation: {
       catalogVersion: DEFAULT_CATALOG_VERSION,
       global: {
@@ -161,11 +155,10 @@ export interface DocumentSummary {
   edges: number
   /** Count per node kind; kinds with no nodes are absent. */
   byKind: Partial<Record<NodeKind, number>>
-  scenarios: number
 }
 
 export function summarizeDocument(doc: CascadeDocument): DocumentSummary {
   const byKind: Partial<Record<NodeKind, number>> = {}
   for (const node of doc.nodes) byKind[node.kind] = (byKind[node.kind] ?? 0) + 1
-  return { nodes: doc.nodes.length, edges: doc.edges.length, byKind, scenarios: doc.simulation.scenarios.length }
+  return { nodes: doc.nodes.length, edges: doc.edges.length, byKind }
 }

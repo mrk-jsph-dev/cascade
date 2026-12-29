@@ -29,10 +29,8 @@ const reconnect = (from: string, to: string) => studio.execute(reconnectServices
   <SidePanel
     title="Connection"
     :icon="Cable"
-    closable
-    @close="emit('close')"
   >
-    <div class="grid gap-4">
+    <div class="grid gap-5 pt-1">
       <InspectorSection title="Connection">
         <SelectField
           label="From"
@@ -79,7 +77,7 @@ const reconnect = (from: string, to: string) => studio.execute(reconnectServices
           :reason="editReason"
         >
           <Button
-            variant="destructive"
+            variant="danger"
             size="sm"
             :disabled="!!editReason"
             :aria-describedby="describedBy"

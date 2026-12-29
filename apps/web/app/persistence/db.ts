@@ -1,10 +1,9 @@
 // IndexedDB schema (Dexie). Each project has one current document and a bounded history of
-// revisions; run records and their data chunks are kept per project so deleting a project
+// revisions; run records of earlier versions and their data chunks belong to a project so deleting a project
 // removes everything it owns in one transaction.
 import type { DesignArea } from '~/studio/designArea'
 import Dexie, { type EntityTable } from 'dexie'
 import type { ArchitectureStyle } from '@cascade/model'
-import type { SimulationSummary } from '~/engine/protocol'
 
 export const DATABASE_NAME = 'cascade'
 
@@ -69,9 +68,8 @@ export interface RevisionRecord {
 }
 
 /**
- * A finished simulation run. The document it ran is stored with it, so replaying the run
- * re-executes exactly the same input; its per-second metrics are stored as chunks. The event log
- * is not stored: a replay regenerates it.
+ * A simulation run saved by an earlier version: the document it ran and its per-second metrics.
+ * Nothing reads or writes runs now. They count toward a project's storage and are deleted with it.
  */
 export interface RunRecord {
   id: string
@@ -86,8 +84,8 @@ export interface RunRecord {
   engineVersion: string
   /** Serialized document the run simulated. */
   document: string
-  /** SimulationSummary as returned by the engine. */
-  summary: SimulationSummary
+  /** What an earlier version recorded about the run. Nothing reads it. */
+  summary: unknown
 }
 
 export interface RunChunkRecord {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from './test'
+import { openDesign } from './helpers'
 
 // The backup reminder on Projects and Settings against the static build. Each test starts with an
 // empty browser profile. A project is made "due" by writing its reminder counters directly, since
@@ -10,15 +11,9 @@ const REMINDER_TITLE = 'Back up your projects'
 // the browser grants persistence.
 const DUE_SAVES = 250
 
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
-
 /** Creates a project from a template, then leaves it so its edit lock and autosave are released. */
 async function createProject(page: Page, name: string): Promise<void> {
-  await openTemplate(page, name)
+  await openDesign(page, name)
   await page.goto('/app')
   await expect(page.getByRole('list', { name: 'Projects' })).toBeVisible()
 }

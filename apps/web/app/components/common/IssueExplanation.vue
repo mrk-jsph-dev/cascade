@@ -3,18 +3,16 @@ import { ChevronRight } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 import { useRuleIndex } from '~/composables/useRuleIndex'
 import type { IssueSeverity, RuleScope } from '~/engine/protocol'
-import type { DesignArea } from '~/studio/designArea'
-import { blocksPlan, blocksSimulation } from '~/validation/issueRules'
+import { blocksPlan } from '~/validation/issueRules'
 
 /**
  * "Why it matters" disclosure for one validation issue: the rule's rationale from the engine's
- * catalog, and which steps the issue blocks. Collapsed by default so issue lists stay scannable.
+ * catalog, and whether the issue blocks the plan. Collapsed by default so issue lists stay scannable.
  */
 const props = defineProps<{
   code: string
   severity: IssueSeverity
   scope: RuleScope
-  area?: DesignArea
 }>()
 
 const { index } = useRuleIndex()
@@ -24,7 +22,6 @@ const panelId = useId()
 const rule = computed(() => index.value?.get(props.code))
 const sources = computed(() => (rule.value?.sources ?? []).map(url => ({ url, host: new URL(url).hostname })))
 const plan = computed(() => blocksPlan(props))
-const simulation = computed(() => blocksSimulation(props))
 </script>
 
 <template>
@@ -73,19 +70,6 @@ const simulation = computed(() => blocksSimulation(props))
             :class="plan ? 'text-failure' : 'text-text'"
           >
             {{ plan ? 'Yes' : 'No' }}
-          </dd>
-        </div>
-        <!-- A cloud or a pipeline is not simulated, so only an error that does block a run says so. -->
-        <div
-          v-if="simulation || props.area === undefined || props.area === 'architecture'"
-          class="flex gap-1"
-        >
-          <dt>Blocks simulation runs:</dt>
-          <dd
-            class="font-medium"
-            :class="simulation ? 'text-failure' : 'text-text'"
-          >
-            {{ simulation ? 'Yes' : 'No' }}
           </dd>
         </div>
       </dl>

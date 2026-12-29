@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "template-support-assistant",
   "name": "Support Assistant",
   "description": "An AI agent that answers customers from your help articles and opens a support ticket once they confirm. Its choices are proposals to review.",
@@ -17,16 +17,14 @@
       "id": "n-web",
       "name": "Help Center",
       "slug": "help-center",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "agent",
       "id": "n-agent",
       "name": "Support Agent",
       "slug": "support-agent",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "custom",
@@ -36,48 +34,42 @@
       "spec": {
         "label": "Data store",
         "icon": "database"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "modelProvider",
       "id": "n-model",
       "name": "Model Provider",
       "slug": "model-provider",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "vectorIndex",
       "id": "n-index",
       "name": "Article Index",
       "slug": "article-index",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "toolServer",
       "id": "n-tools",
       "name": "Ticket Tools",
       "slug": "ticket-tools",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "function",
       "id": "n-indexer",
       "name": "Article Indexer",
       "slug": "article-indexer",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "objectStorage",
       "id": "n-articles",
       "name": "Help Articles",
       "slug": "help-articles",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "custom",
@@ -87,8 +79,7 @@
       "spec": {
         "label": "Existing system",
         "icon": "box"
-      },
-      "sim": {}
+      }
     }
   ],
   "edges": [
@@ -216,7 +207,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "annotations": [],
       "layout": {
         "groups": [],
@@ -275,9 +265,6 @@
       }
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -386,7 +373,7 @@
           "level": "component",
           "targetId": "n-agent"
         },
-        "requirement": "How answers are checked before a release is not decided yet.",
+        "requirement": "How answers are checked before a release",
         "mechanisms": [],
         "implementation": [],
         "verification": [],
@@ -401,7 +388,7 @@
           "level": "component",
           "targetId": "n-web"
         },
-        "requirement": "How customers are identified before a ticket is opened for them is not decided yet.",
+        "requirement": "How customers are identified before a ticket is opened for them",
         "mechanisms": [],
         "implementation": [],
         "verification": [],

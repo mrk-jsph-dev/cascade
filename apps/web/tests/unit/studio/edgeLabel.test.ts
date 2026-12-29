@@ -1,11 +1,17 @@
 import { getSmoothStepPath, Position } from '@xyflow/vue'
 import { describe, expect, it } from 'vitest'
-import { labelAnchor, labelCandidates, labelSize, labelTransform, pathVertices, placeLabels } from '~/utils/edgeLabel'
+import { labelAnchor, labelCandidates, labelSize, pathVertices, placeLabels } from '~/utils/edgeLabel'
 
 const smoothStep = (sourceX: number, sourceY: number, sourcePosition: Position, targetX: number, targetY: number, targetPosition: Position) =>
   pathVertices(getSmoothStepPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, borderRadius: 10 })[0])
 
 describe('connection label placement', () => {
+  it('treats runs that differ by a measuring error as equally long', () => {
+    // Down, back and down again between two cards 20 px apart: both ways down are as long.
+    const route = (off: number) => [{ x: 1060, y: 96 }, { x: 1060, y: 126 + off }, { x: 1040, y: 126 + off }, { x: 1040, y: 156 }]
+    for (const off of [-0.2, 0, 0.2]) expect(labelAnchor(route(off)).x).toBe(1040)
+  })
+
   it('centres the label on the middle of a straight horizontal connection', () => {
     expect(labelAnchor(smoothStep(0, 50, Position.Right, 200, 50, Position.Left))).toEqual({ x: 100, y: 50 })
   })
@@ -31,10 +37,6 @@ describe('connection label placement', () => {
     const down = labelAnchor([{ x: 0, y: 100 }, { x: 60, y: 100 }, { x: 60, y: 200 }, { x: 160, y: 200 }])
     expect(up).toEqual({ x: 110, y: 0 })
     expect(down).toEqual({ x: 110, y: 200 })
-  })
-
-  it('centres the label over its point on the line', () => {
-    expect(labelTransform({ x: 10, y: 20 })).toBe('translate(10px, 20px) translate(-50%, -50%)')
   })
 })
 

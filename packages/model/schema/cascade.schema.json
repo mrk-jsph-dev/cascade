@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cascade.local/schema/cascade.architecture.v6.json",
+  "$id": "https://cascade.local/schema/cascade.architecture.v8.json",
   "title": "CascadeDocument",
-  "description": "A Cascade architecture document, schema version 6. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
+  "description": "A Cascade architecture document, schema version 8. Visual placement (pages, each with its own layout and annotations), values of a former simulation (simulation, each sim object and optional spec settings), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "pages", "simulation", "implementation", "design"],
+  "required": ["format", "schemaVersion", "id", "name", "description", "style", "createdAt", "updatedAt", "createdWith", "nodes", "edges", "groups", "contracts", "pages", "implementation", "design"],
   "properties": {
     "format": { "const": "cascade.architecture" },
-    "schemaVersion": { "const": 7 },
+    "schemaVersion": { "const": 8 },
     "id": { "$ref": "#/$defs/Id" },
     "name": { "$ref": "#/$defs/DisplayName" },
     "description": { "$ref": "#/$defs/Description" },
@@ -95,7 +95,7 @@
 
     "Distribution": {
       "title": "Distribution",
-      "description": "Latency distribution sampled by the simulation.",
+      "description": "Latency distribution of the former simulation.",
       "type": "object",
       "discriminator": { "propertyName": "type" },
       "oneOf": [
@@ -330,10 +330,10 @@
     },
     "TrafficSourceNode": {
       "title": "TrafficSourceNode",
-      "description": "Generates simulated load; never generated as code.",
+      "description": "Where requests come from. Kept from documents made when Cascade had a simulation; the editor no longer adds one.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "trafficSource" },
         "id": { "$ref": "#/$defs/Id" },
@@ -365,7 +365,7 @@
       "title": "GatewayNode",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "gateway" },
         "id": { "$ref": "#/$defs/Id" },
@@ -410,7 +410,7 @@
       "title": "ServiceNode",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "service" },
         "id": { "$ref": "#/$defs/Id" },
@@ -425,9 +425,10 @@
     },
     "ServiceSpec": {
       "title": "ServiceSpec",
+      "description": "Only operations is used. The other values are kept from documents made when Cascade had a simulation.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["replicas", "concurrency", "queueCapacity", "operations", "resilience"],
+      "required": ["operations"],
       "properties": {
         "replicas": { "type": "integer", "minimum": 1, "maximum": 50 },
         "concurrency": { "description": "Requests processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 },
@@ -451,7 +452,7 @@
       "description": "Background processor driven by messages; it has no inbound http operations.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "worker" },
         "id": { "$ref": "#/$defs/Id" },
@@ -466,9 +467,10 @@
     },
     "WorkerSpec": {
       "title": "WorkerSpec",
+      "description": "Only operations is used. The other values are kept from documents made when Cascade had a simulation.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["replicas", "concurrency", "operations", "resilience"],
+      "required": ["operations"],
       "properties": {
         "replicas": { "type": "integer", "minimum": 1, "maximum": 50 },
         "concurrency": { "description": "Messages processed at once per replica.", "type": "integer", "minimum": 1, "maximum": 1024 },
@@ -481,7 +483,7 @@
       "description": "Provider-neutral message broker; the product is chosen by the deployment target.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "broker" },
         "id": { "$ref": "#/$defs/Id" },
@@ -509,7 +511,7 @@
       "title": "Channel",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "type", "capacity", "overflow", "maxDeliveries", "deadLetter"],
+      "required": ["id", "name", "type", "maxDeliveries", "deadLetter"],
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
         "name": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]*([.-][a-z0-9]+)*$" },
@@ -533,7 +535,7 @@
       "title": "DatabaseNode",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "database" },
         "id": { "$ref": "#/$defs/Id" },
@@ -550,7 +552,7 @@
       "title": "DatabaseSpec",
       "type": "object",
       "additionalProperties": false,
-      "required": ["family", "poolSize"],
+      "required": ["family"],
       "properties": {
         "family": { "type": "string", "enum": ["postgresql", "sqlserver"] },
         "poolSize": { "description": "Connections available to each owning replica.", "type": "integer", "minimum": 1, "maximum": 1000 }
@@ -570,7 +572,7 @@
       "title": "CacheNode",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "cache" },
         "id": { "$ref": "#/$defs/Id" },
@@ -587,7 +589,7 @@
       "title": "CacheSpec",
       "type": "object",
       "additionalProperties": false,
-      "required": ["family", "ttlMs"],
+      "required": ["family"],
       "properties": {
         "family": { "const": "redis-compatible" },
         "ttlMs": { "type": "integer", "minimum": 1, "maximum": 604800000 }
@@ -608,7 +610,7 @@
       "description": "Third-party HTTP API outside the generated system.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "external" },
         "id": { "$ref": "#/$defs/Id" },
@@ -643,10 +645,10 @@
 
     "WebAppNode": {
       "title": "WebAppNode",
-      "description": "Browser front end. Described in the plan; not simulated.",
+      "description": "Browser front end.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "webApp" },
         "id": { "$ref": "#/$defs/Id" },
@@ -661,10 +663,10 @@
     },
     "MobileAppNode": {
       "title": "MobileAppNode",
-      "description": "Mobile client app. Described in the plan; not simulated.",
+      "description": "Mobile client app.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "mobileApp" },
         "id": { "$ref": "#/$defs/Id" },
@@ -679,10 +681,10 @@
     },
     "FunctionNode": {
       "title": "FunctionNode",
-      "description": "Function run on demand by an event or request. Described in the plan; not simulated.",
+      "description": "Function run on demand by an event or request.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "function" },
         "id": { "$ref": "#/$defs/Id" },
@@ -697,10 +699,10 @@
     },
     "IdentityProviderNode": {
       "title": "IdentityProviderNode",
-      "description": "Service that signs users in and issues tokens. Described in the plan; not simulated.",
+      "description": "Service that signs users in and issues tokens.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "identityProvider" },
         "id": { "$ref": "#/$defs/Id" },
@@ -715,10 +717,10 @@
     },
     "ObjectStorageNode": {
       "title": "ObjectStorageNode",
-      "description": "Store for files and other unstructured objects. Described in the plan; not simulated.",
+      "description": "Store for files and other unstructured objects.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "objectStorage" },
         "id": { "$ref": "#/$defs/Id" },
@@ -733,10 +735,10 @@
     },
     "CdnNode": {
       "title": "CdnNode",
-      "description": "Content delivery network that serves cached content from locations near users. Described in the plan; not simulated.",
+      "description": "Content delivery network that serves cached content from locations near users.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "cdn" },
         "id": { "$ref": "#/$defs/Id" },
@@ -751,10 +753,10 @@
     },
     "ModelProviderNode": {
       "title": "ModelProviderNode",
-      "description": "Service that runs AI models and answers requests to them. Described in the plan; not simulated.",
+      "description": "Service that runs AI models and answers requests to them.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "modelProvider" },
         "id": { "$ref": "#/$defs/Id" },
@@ -769,10 +771,10 @@
     },
     "ModelGatewayNode": {
       "title": "ModelGatewayNode",
-      "description": "Entry point that routes and controls requests to AI models. Described in the plan; not simulated.",
+      "description": "Entry point that routes and controls requests to AI models.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "modelGateway" },
         "id": { "$ref": "#/$defs/Id" },
@@ -787,10 +789,10 @@
     },
     "VectorIndexNode": {
       "title": "VectorIndexNode",
-      "description": "Index that finds stored content by the similarity of its embeddings. Described in the plan; not simulated.",
+      "description": "Index that finds stored content by the similarity of its embeddings.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "vectorIndex" },
         "id": { "$ref": "#/$defs/Id" },
@@ -805,10 +807,10 @@
     },
     "AgentNode": {
       "title": "AgentNode",
-      "description": "Program that uses an AI model to decide which steps and tools to use. Described in the plan; not simulated.",
+      "description": "Program that uses an AI model to decide which steps and tools to use.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "agent" },
         "id": { "$ref": "#/$defs/Id" },
@@ -823,10 +825,10 @@
     },
     "ToolServerNode": {
       "title": "ToolServerNode",
-      "description": "Server that offers tools and data to AI agents, for example over the Model Context Protocol. Described in the plan; not simulated.",
+      "description": "Server that offers tools and data to AI agents, for example over the Model Context Protocol.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "toolServer" },
         "id": { "$ref": "#/$defs/Id" },
@@ -841,10 +843,10 @@
     },
     "CustomNode": {
       "title": "CustomNode",
-      "description": "Component the designer names and describes. Exported as custom; not simulated.",
+      "description": "Component the designer names and describes. Exported as custom.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "name", "slug", "spec", "sim"],
+      "required": ["kind", "id", "name", "slug", "spec"],
       "properties": {
         "kind": { "const": "custom" },
         "id": { "$ref": "#/$defs/Id" },
@@ -875,7 +877,7 @@
     },
     "ColorToken": {
       "title": "ColorToken",
-      "description": "One of Cascade's named colors. Absent on a component means its kind's default color. Color is never the only signal: the kind icon and label stay.",
+      "description": "One of Cascade's named colors. Absent on a component, service or stage means its kind's default color. Color is never the only signal: the kind icon and label stay.",
       "type": "string",
       "enum": ["slate", "green", "blue", "amber", "red", "violet", "orange", "lime", "teal", "cyan", "indigo", "pink"]
     },
@@ -939,7 +941,7 @@
       "title": "HttpEdge",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "source", "target", "spec", "sim"],
+      "required": ["kind", "id", "source", "target", "spec"],
       "properties": {
         "kind": { "const": "http" },
         "id": { "$ref": "#/$defs/Id" },
@@ -961,7 +963,7 @@
       "title": "PublishEdge",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "source", "target", "spec", "sim"],
+      "required": ["kind", "id", "source", "target", "spec"],
       "properties": {
         "kind": { "const": "publish" },
         "id": { "$ref": "#/$defs/Id" },
@@ -975,7 +977,7 @@
       "title": "ConsumeEdge",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "source", "target", "spec", "sim"],
+      "required": ["kind", "id", "source", "target", "spec"],
       "properties": {
         "kind": { "const": "consume" },
         "id": { "$ref": "#/$defs/Id" },
@@ -1002,7 +1004,7 @@
       "title": "PersistenceEdge",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "source", "target", "spec", "sim"],
+      "required": ["kind", "id", "source", "target", "spec"],
       "properties": {
         "kind": { "const": "persistence" },
         "id": { "$ref": "#/$defs/Id" },
@@ -1016,7 +1018,7 @@
       "title": "CacheEdge",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "id", "source", "target", "spec", "sim"],
+      "required": ["kind", "id", "source", "target", "spec"],
       "properties": {
         "kind": { "const": "cache" },
         "id": { "$ref": "#/$defs/Id" },
@@ -1028,7 +1030,7 @@
     },
     "DraftEdge": {
       "title": "DraftEdge",
-      "description": "A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.",
+      "description": "A connection whose meaning has not been chosen. It is never reported as a verified relationship.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id", "source", "target", "spec"],
@@ -1052,7 +1054,7 @@
 
     "UsesEdge": {
       "title": "UsesEdge",
-      "description": "A described relationship with a component Cascade does not simulate (a web app, CDN, custom component and so on). It is listed in the plan but never simulated.",
+      "description": "A described relationship with another component, in the designer's words. It is listed in the plan.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id", "source", "target", "spec"],
@@ -1118,27 +1120,25 @@
 
     "Page": {
       "title": "Page",
-      "description": "One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a pipeline page places pipeline stages; a planning page holds only annotations. Pages are in display order.",
+      "description": "One canvas. Pages share the document's single semantic model: each places a chosen subset of its components, cloud services and pipeline stages (those in its layout), together with annotations. Pages are in display order.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "kind", "layout", "annotations"],
+      "required": ["id", "name", "layout", "annotations"],
       "properties": {
         "id": { "$ref": "#/$defs/Id" },
         "name": { "$ref": "#/$defs/DisplayName" },
-        "kind": { "$ref": "#/$defs/PageKind" },
         "layout": { "$ref": "#/$defs/Layout" },
         "annotations": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/Annotation" } }
       }
     },
-    "PageKind": {
-      "title": "PageKind",
-      "type": "string",
-      "enum": ["architecture", "planning", "cloud", "pipeline"]
-    },
+    "ItemWidth": { "title": "ItemWidth", "description": "Card width in canvas units; without one the card has the standard width.", "type": "integer", "minimum": 120, "maximum": 2000 },
+    "ItemHeight": { "title": "ItemHeight", "description": "Card height in canvas units; without one the card has the standard height.", "type": "integer", "minimum": 48, "maximum": 2000 },
+    "Layer": { "title": "Layer", "description": "Drawing order on the page: higher is nearer the front. Without one it is 0.", "type": "integer", "minimum": -1000, "maximum": 1000 },
+
     "AnnotationShape": {
       "title": "AnnotationShape",
       "type": "string",
-      "enum": ["rectangle", "ellipse", "diamond", "text", "note", "arrow"]
+      "enum": ["rectangle", "ellipse", "diamond", "text", "note", "arrow", "draw"]
     },
     "Point": {
       "title": "Point",
@@ -1152,7 +1152,7 @@
     },
     "Annotation": {
       "title": "Annotation",
-      "description": "A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.",
+      "description": "A shape, text, sticky note, arrow or pen stroke: never part of the semantic model. Boxes (every shape but arrow and draw) use x, y, width and height; an arrow or a pen stroke uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. On a rectangle, ellipse or diamond, includeInPlan records what the designer answered about a box with no type: true lists it in the plan as not decided, false leaves it out, and without a value it is still to be asked. linkPageId, on a note, links to another page. groupId names the group it is part of.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "shape", "text"],
@@ -1163,30 +1163,32 @@
         "y": { "$ref": "#/$defs/Coordinate" },
         "width": { "type": "integer", "minimum": 8, "maximum": 10000 },
         "height": { "type": "integer", "minimum": 8, "maximum": 10000 },
-        "points": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/Point" } },
+        "points": { "description": "The points of an arrow (at most 32, checked with the document's references) or of a pen stroke.", "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/Point" } },
         "start": { "$ref": "#/$defs/ArrowEnd" },
         "end": { "$ref": "#/$defs/ArrowEnd" },
         "text": { "$ref": "#/$defs/AnnotationText" },
         "color": { "$ref": "#/$defs/ColorToken" },
         "style": { "$ref": "#/$defs/ShapeStyle" },
+        "layer": { "$ref": "#/$defs/Layer" },
+        "groupId": { "$ref": "#/$defs/Id" },
         "includeInPlan": { "type": "boolean" },
         "linkPageId": { "$ref": "#/$defs/Id" }
       }
     },
     "ArrowEnd": {
       "title": "ArrowEnd",
-      "description": "What one end of an arrow is attached to: a component, cloud service or pipeline stage shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.",
+      "description": "What one end of an arrow is attached to: a component, cloud service, pipeline stage or group shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id"],
       "properties": {
-        "kind": { "type": "string", "enum": ["component", "shape", "service", "stage"] },
+        "kind": { "type": "string", "enum": ["component", "shape", "service", "stage", "group"] },
         "id": { "$ref": "#/$defs/Id" }
       }
     },
     "LabelStyle": {
       "title": "LabelStyle",
-      "description": "How a component's name is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.",
+      "description": "How the name of a component, service or stage is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1236,25 +1238,26 @@
 
     "Layout": {
       "title": "Layout",
-      "description": "Visual placement on one page only; never affects simulation or planning content. Every node, service and stage listed is shown on the page.",
+      "description": "Visual placement on one page only; never affects planning content. Every node, service and stage listed is shown on the page.",
       "type": "object",
       "additionalProperties": false,
       "required": ["nodes", "groups", "viewport"],
       "properties": {
         "nodes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/NodePosition" } },
         "services": {
-          "description": "Cloud pages only: the services shown on the page.",
+          "description": "The cloud services shown on the page.",
           "type": "array",
           "maxItems": 100,
           "items": { "$ref": "#/$defs/ServicePosition" }
         },
         "stages": {
-          "description": "Pipeline pages only: the stages shown on the page.",
+          "description": "The pipeline stages shown on the page.",
           "type": "array",
           "maxItems": 30,
           "items": { "$ref": "#/$defs/StagePosition" }
         },
         "groups": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GroupBounds" } },
+        "collapsed": { "description": "The page shows everything on it as one card. The places of the items stay as they are.", "type": "boolean", "const": true },
         "viewport": { "$ref": "#/$defs/Viewport" }
       }
     },
@@ -1267,7 +1270,10 @@
       "properties": {
         "nodeId": { "$ref": "#/$defs/Id" },
         "x": { "$ref": "#/$defs/Coordinate" },
-        "y": { "$ref": "#/$defs/Coordinate" }
+        "y": { "$ref": "#/$defs/Coordinate" },
+        "width": { "$ref": "#/$defs/ItemWidth" },
+        "height": { "$ref": "#/$defs/ItemHeight" },
+        "layer": { "$ref": "#/$defs/Layer" }
       }
     },
     "ServicePosition": {
@@ -1278,7 +1284,10 @@
       "properties": {
         "serviceId": { "$ref": "#/$defs/Id" },
         "x": { "$ref": "#/$defs/Coordinate" },
-        "y": { "$ref": "#/$defs/Coordinate" }
+        "y": { "$ref": "#/$defs/Coordinate" },
+        "width": { "$ref": "#/$defs/ItemWidth" },
+        "height": { "$ref": "#/$defs/ItemHeight" },
+        "layer": { "$ref": "#/$defs/Layer" }
       }
     },
     "StagePosition": {
@@ -1289,7 +1298,10 @@
       "properties": {
         "stageId": { "$ref": "#/$defs/Id" },
         "x": { "$ref": "#/$defs/Coordinate" },
-        "y": { "$ref": "#/$defs/Coordinate" }
+        "y": { "$ref": "#/$defs/Coordinate" },
+        "width": { "$ref": "#/$defs/ItemWidth" },
+        "height": { "$ref": "#/$defs/ItemHeight" },
+        "layer": { "$ref": "#/$defs/Layer" }
       }
     },
     "GroupBounds": {
@@ -1302,7 +1314,8 @@
         "x": { "$ref": "#/$defs/Coordinate" },
         "y": { "$ref": "#/$defs/Coordinate" },
         "width": { "type": "integer", "minimum": 1, "maximum": 100000 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 100000 }
+        "height": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "collapsed": { "description": "The page shows the group as one card. The places of its members stay as they are.", "type": "boolean", "const": true }
       }
     },
     "Viewport": {
@@ -1319,6 +1332,7 @@
 
     "Simulation": {
       "title": "Simulation",
+      "description": "Scenarios kept from documents made when Cascade had a simulation; nothing reads them.",
       "type": "object",
       "additionalProperties": false,
       "required": ["scenarios"],
@@ -1673,7 +1687,7 @@
     },
     "Design": {
       "title": "Design",
-      "description": "Semantic technical intent. Nothing here affects simulation or scaffold generation.",
+      "description": "Semantic technical intent. ",
       "type": "object",
       "additionalProperties": false,
       "required": ["system", "components", "applications", "technologies", "patterns", "qualityRequirements", "decisions", "constraints", "assumptions", "delivery"],
@@ -1874,7 +1888,7 @@
     },
     "Delivery": {
       "title": "Delivery",
-      "description": "Cloud and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation, and Cascade never deploys or runs it.",
+      "description": "Cloud and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Cascade never deploys or runs it.",
       "type": "object",
       "additionalProperties": false,
       "required": ["targetDecision", "environments", "services", "connections", "pipeline"],
@@ -1924,6 +1938,8 @@
         },
         "notes": { "$ref": "#/$defs/Description" },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "environments": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/ServiceEnvironment" } }
       }
     },
@@ -2020,6 +2036,8 @@
         "runsOn": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/PipelineTriggerKind" } },
         "runWhen": { "type": "string", "enum": ["failure", "always"] },
         "groupId": { "$ref": "#/$defs/Id" },
+        "color": { "$ref": "#/$defs/ColorToken" },
+        "style": { "$ref": "#/$defs/LabelStyle" },
         "steps": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/PipelineStep" } }
       }
     },

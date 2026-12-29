@@ -376,12 +376,11 @@
       "CAS-E001",
       "CAS-E002",
       "CAS-E002",
-      "CAS-E002",
-      "CAS-E011"
+      "CAS-E002"
     ],
     "level": "contradiction",
     "delegated": 0,
-    "contradictions": 6,
+    "contradictions": 5,
     "open": [
       {
         "key": "style",
@@ -392,7 +391,7 @@
       "architecture": {
         "level": "contradiction",
         "delegated": 0,
-        "contradictions": 6,
+        "contradictions": 5,
         "open": [
           {
             "key": "style",

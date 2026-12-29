@@ -12,13 +12,13 @@
       <li>
         Keyboard shortcuts available on a page are listed in a sheet you open with <kbd>?</kbd>, and
         all of them in <NuxtLink to="/app/settings#shortcuts">Settings</NuxtLink>. Examples: <kbd>c</kbd>
-        connects the selected component, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes, and in the
-        Simulation Lab <kbd>k</kbd> plays or pauses.
+        connects the selected item, <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> undoes, and
+        <kbd>Ctrl</kbd>/<kbd>⌘</kbd> with an arrow key adds a connected box on that side.
       </li>
-      <li>Components, cloud services and stages can be added from the palette by activating them, not only by dragging.</li>
+      <li>Components, cloud services and stages can be added from the search (<kbd>/</kbd>) without a pointer, and boxes beside a selected item with the arrow keys.</li>
       <li>
-        Connections can be created without dragging: components through the Connect dialog, which says which
-        connection kinds are allowed, and services and stages in their Details.
+        Arrows can be drawn without dragging: the Connect list (<kbd>c</kbd>) names every item on the page and says
+        what an arrow to it would mean.
       </li>
       <li>Status is always shown as text as well as colour.</li>
       <li>
@@ -41,16 +41,12 @@
         each one's settings.
       </li>
       <li>
-        <strong>Simulation charts are drawn graphics.</strong> Their current values also appear as
-        numbers on the metric cards, and every event is listed as text in the event log.
+        <strong>Drawing needs a pointer.</strong> Freehand lines, and shapes at a chosen place and size, cannot be made
+        with the keyboard alone. They are decoration unless a box goes into the plan, and a component does the same job there.
       </li>
       <li>
         Arranging cards on the canvas is designed for a pointer. Positions do not change how the
         design behaves; they only affect where cards appear, including in the plan's diagram.
-      </li>
-      <li>
-        Below 1024 px wide, the Design page stays editable, but editing simulation scenarios needs a
-        wider window. Simulations can still be run and watched.
       </li>
     </ul>
 

@@ -1,11 +1,11 @@
 namespace Cascade.Model;
 
-/// <summary>Generates simulated load; never generated as code.</summary>
+/// <summary>A source of load from the former simulation, kept from older documents.</summary>
 public sealed record TrafficSourceNode : Node
 {
-    /// <summary>Generated and simulated settings.</summary>
+    /// <summary>Settings.</summary>
     public required TrafficSourceSpec Spec { get; init; }
 
-    /// <summary>Simulation-only parameters.</summary>
-    public required EmptySim Sim { get; init; }
+    /// <summary>Parameters of the former simulation, kept from older documents.</summary>
+    public EmptySim? Sim { get; init; }
 }

@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Index that finds stored content by the similarity of its embeddings. Described in the plan; not simulated.</summary>
+/// <summary>Index that finds stored content by the similarity of its embeddings.</summary>
 public sealed record VectorIndexNode : DescriptiveNode
 {
     /// <summary>Settings; none.</summary>

@@ -2,7 +2,7 @@
 // Development-only page (excluded from production builds) showing every design-system component
 // and state in one place. The accessibility suite scans this page, so each component appears with
 // its real semantics, not as a static picture.
-import { Activity, Gauge, Play, Plus, Trash2, Undo2 } from '@lucide/vue'
+import { Activity, Play, Plus, Trash2, Undo2 } from '@lucide/vue'
 import { ref } from 'vue'
 import { toast } from 'vue-sonner'
 import { Badge } from '~/components/ui/badge'
@@ -107,7 +107,7 @@ useShortcut({
           <Trash2 aria-hidden="true" /> Delete
         </Button>
         <Button size="lg">
-          <Play aria-hidden="true" /> Run simulation
+          <Play aria-hidden="true" /> Generate plan
         </Button>
         <IconButton
           label="Add component"
@@ -249,39 +249,6 @@ useShortcut({
       </div>
     </section>
 
-    <section aria-labelledby="metrics">
-      <h2
-        id="metrics"
-        class="mb-4 text-lg font-semibold"
-      >
-        Metric cards
-      </h2>
-      <div class="grid gap-4 md:grid-cols-3">
-        <MetricCard
-          title="Throughput"
-          :icon="Activity"
-          value="100.0"
-          unit="req/s"
-          :delta-percent="0"
-        />
-        <MetricCard
-          title="Latency p95"
-          :icon="Gauge"
-          value="420"
-          unit="ms"
-          :delta-percent="-67.2"
-          :higher-is-better="false"
-        />
-        <MetricCard
-          title="Error rate"
-          value="6.50"
-          unit="%"
-          :delta-percent="12.4"
-          :higher-is-better="false"
-        />
-      </div>
-    </section>
-
     <section aria-labelledby="states">
       <h2
         id="states"
@@ -349,7 +316,7 @@ useShortcut({
               Configuration
             </TabsTrigger>
             <TabsTrigger value="resilience">
-              Resilience
+              Requirements
             </TabsTrigger>
             <TabsTrigger
               value="advanced"
@@ -368,7 +335,7 @@ useShortcut({
             value="resilience"
             class="pt-3 text-xs text-text-muted"
           >
-            Resilience content.
+            Requirements content.
           </TabsContent>
         </Tabs>
         <CollapsibleSection title="Compute">

@@ -1,11 +1,12 @@
 namespace Cascade.Model;
 
 /// <summary>
-/// A visual-only shape, text, sticky note or freeform arrow. Annotations are never part of the
-/// semantic model: they are drawn in the page's diagram, and only a note marked
-/// <see cref="IncludeInPlan"/> reaches the plan, as an unverified designer note quoted as data.
+/// A shape, text, sticky note, arrow or pen stroke. Annotations are never part of the semantic
+/// model: they are drawn in the page's diagram, and reach the plan only when marked
+/// <see cref="IncludeInPlan"/>: a note as an unverified designer note, a box as a part whose type is
+/// not decided. Both are quoted as data.
 /// </summary>
-/// <remarks>Every shape but an arrow uses <see cref="X"/>, <see cref="Y"/>, <see cref="Width"/> and <see cref="Height"/>; an arrow uses <see cref="Points"/>.</remarks>
+/// <remarks>Every shape but an arrow and a pen stroke uses <see cref="X"/>, <see cref="Y"/>, <see cref="Width"/> and <see cref="Height"/>; those two use <see cref="Points"/>.</remarks>
 public sealed record Annotation
 {
     /// <summary>Annotation id, unique on its page.</summary>
@@ -26,7 +27,7 @@ public sealed record Annotation
     /// <summary>Box height.</summary>
     public int? Height { get; init; }
 
-    /// <summary>An arrow's points, from its tail to its head.</summary>
+    /// <summary>The points of an arrow, from its tail to its head, or of a pen stroke, in drawing order.</summary>
     public IReadOnlyList<CanvasPoint>? Points { get; init; }
 
     /// <summary>On an arrow: what its tail is attached to, or null when it is free.</summary>
@@ -44,7 +45,17 @@ public sealed record Annotation
     /// <summary>How the shape and its text are drawn, or null for the default.</summary>
     public ShapeStyle? Style { get; init; }
 
-    /// <summary>On a note: export it under the plan's unverified designer notes.</summary>
+    /// <summary>Drawing order: higher is nearer the front; null is behind the cards for a box and over them for a line.</summary>
+    public int? Layer { get; init; }
+
+    /// <summary>The group it is part of, or null for none.</summary>
+    public string? GroupId { get; init; }
+
+    /// <summary>
+    /// On a note: export it under the plan's unverified designer notes. On a rectangle, ellipse or
+    /// diamond: list it in the plan as not decided (true) or leave it out (false); null when the
+    /// designer has not been asked.
+    /// </summary>
     public bool? IncludeInPlan { get; init; }
 
     /// <summary>On a note: the page it links to.</summary>

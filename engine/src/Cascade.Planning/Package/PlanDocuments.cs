@@ -58,7 +58,7 @@ internal sealed partial class PlanDocuments(
     private readonly bool _standalone = !AreasOf(document, area).Contains(DesignArea.Architecture);
     private readonly bool _cloud = CloudDesign.InUse(document) || Alone(document, area, DesignArea.Cloud);
     private readonly bool _pipelinePages = PipelineDesignUse.InUse(document) || Alone(document, area, DesignArea.Pipeline);
-    private readonly List<(string Path, Page Page)> _diagrams = Diagrams(document);
+    private readonly List<Diagram> _diagrams = Diagrams(document, AreasOf(document, area).Contains(DesignArea.Architecture));
     private readonly ReadinessAssessment _assessment = readiness.Design;
 
     private static IReadOnlyList<DesignArea> AreasOf(CascadeDocument document, DesignArea? area) => area is { } one ? [one] : DesignAreas.Of(document);
@@ -145,7 +145,7 @@ internal sealed partial class PlanDocuments(
         files.AddRange(bodies.Select(b => new PlanFile { Path = b.Path, Content = b.Render() }));
         files.AddRange(records.Select(r => new PlanFile { Path = r.Path, Content = WriteDecisionRecord(r.Decision) }));
         files.Add(new PlanFile { Path = ArchitectureJson, Content = CanonicalJson() });
-        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, ShowsUnplaced(d.Path)) }));
+        files.AddRange(_diagrams.Select(d => new PlanFile { Path = d.Path, Content = ArchitectureSvg.Render(document, d.Page, d.Unplaced) }));
         if (_diagrams.Count > 0)
         {
             files.Add(new PlanFile { Path = ArchitectureText, Content = WriteArchitectureText() });
@@ -157,52 +157,57 @@ internal sealed partial class PlanDocuments(
         return files;
     }
 
-    /// <summary>
-    /// One diagram per architecture page that shows something: the first is architecture.svg (which
-    /// also draws components placed on no page), later ones architecture-2.svg and so on, by page
-    /// order. Cloud pages follow as cloud.svg, cloud-2.svg and so on, then pipeline pages as pipeline.svg in the same way. Planning pages are visual-only and stay out of the package.
-    /// </summary>
-    private static List<(string Path, Page Page)> Diagrams(CascadeDocument document)
+    /// <summary>A page drawn for the plan: its file, what the page holds, and which parts placed on no page it also shows.</summary>
+    private sealed record Diagram(string Path, Page Page, PageParts Holds, PageParts Unplaced)
     {
-        var diagrams = new List<(string Path, Page Page)>();
-        var placed = new HashSet<string>(document.Pages.SelectMany(p => p.Layout.Nodes.Select(n => n.NodeId)), StringComparer.Ordinal);
-        bool unplaced = document.Nodes.Any(n => !placed.Contains(n.Id));
-        foreach (Page page in document.Pages.Where(p => p.Kind == PageKind.Architecture))
+        /// <summary>The most telling word for what the page shows; empty when it mixes parts.</summary>
+        public string Kind => Holds switch
         {
-            bool first = diagrams.Count == 0;
-            if (page.Layout.Nodes.Count == 0 && page.Annotations.Count == 0 && !(first && unplaced))
-            {
-                continue;
-            }
+            PageParts.Components => "Architecture diagram",
+            PageParts.Services => "Cloud diagram",
+            PageParts.Stages => "Pipeline diagram",
+            _ => "Diagram",
+        };
+    }
 
-            diagrams.Add((first ? ArchitectureDiagram : Invariant($"architecture-{diagrams.Count + 1}.svg"), page));
-        }
+    /// <summary>
+    /// One diagram per page that belongs in the plan. A page with components is architecture.svg, then
+    /// architecture-2.svg and so on, by page order; pages with cloud services but no components follow
+    /// as cloud.svg, and pages with only stages as pipeline.svg, numbered in the same way. The first
+    /// page that holds a kind of part also draws the parts of that kind placed on no page. A page with
+    /// only drawings is left out, unless a box on it is to be listed as not decided: then it is one of
+    /// the architecture diagrams, or drawing.svg in a plan without an architecture.
+    /// </summary>
+    private static List<Diagram> Diagrams(CascadeDocument document, bool architecture)
+    {
+        var diagrams = new List<Diagram>();
+        PageParts unplaced = PageContent.Unplaced(document);
 
-        AddKind(PageKind.Cloud, "cloud", document.Design.Delivery.Services.Select(s => s.Id), p => [.. (p.Layout.Services ?? []).Select(s => s.ServiceId)]);
-        AddKind(PageKind.Pipeline, "pipeline", document.Design.Delivery.Pipeline.Stages.Select(s => s.Id), p => [.. (p.Layout.Stages ?? []).Select(s => s.StageId)]);
+        // An architecture that is on no page at all is drawn on the first page that holds no parts.
+        Page? stand = architecture && unplaced.HasFlag(PageParts.Components) && !document.Pages.Any(p => PageContent.Of(p).HasFlag(PageParts.Components))
+            ? document.Pages.FirstOrDefault(p => PageContent.Of(p) == PageParts.None)
+            : null;
+        Add("architecture", p => PageContent.Of(p).HasFlag(PageParts.Components) || (architecture && IsUndecidedDrawing(p)) || p == stand);
+        Add("cloud", p => PageContent.Of(p) is PageParts.Services or (PageParts.Services | PageParts.Stages));
+        Add("pipeline", p => PageContent.Of(p) == PageParts.Stages);
+        Add("drawing", p => !architecture && IsUndecidedDrawing(p));
         return diagrams;
 
-        // The first page of a kind is kept even when it is empty, if something is placed on no page.
-        void AddKind(PageKind kind, string name, IEnumerable<string> parts, Func<Page, string[]> shown)
+        static bool IsUndecidedDrawing(Page page) => PageContent.Of(page) == PageParts.None && page.Annotations.Any(PageContent.IsUndecided);
+
+        void Add(string name, Func<Page, bool> belongs)
         {
             int count = 0;
-            var anywhere = new HashSet<string>(document.Pages.SelectMany(shown), StringComparer.Ordinal);
-            bool missing = parts.Any(id => !anywhere.Contains(id));
-            foreach (Page page in document.Pages.Where(p => p.Kind == kind))
+            foreach (Page page in document.Pages.Where(belongs))
             {
-                if (shown(page).Length == 0 && page.Annotations.Count == 0 && !(count == 0 && missing))
-                {
-                    continue;
-                }
-
                 count++;
-                diagrams.Add((count == 1 ? name + ".svg" : Invariant($"{name}-{count}.svg"), page));
+                PageParts holds = PageContent.Of(page);
+                PageParts also = (holds == PageParts.None && architecture ? PageParts.Components : holds) & unplaced;
+                unplaced &= ~also;
+                diagrams.Add(new Diagram(count == 1 ? name + ".svg" : Invariant($"{name}-{count}.svg"), PageContent.ForPlan(page), holds, also));
             }
         }
     }
-
-    // The first diagram of its kind also draws what is placed on no page.
-    private static bool ShowsUnplaced(string path) => path is ArchitectureDiagram or CloudDiagram or PipelineDiagram;
 
     /// <summary>
     /// Areas of the design that are empty. Readiness counts only decisions the design records, so an
@@ -288,7 +293,7 @@ internal sealed partial class PlanDocuments(
 
         if (_diagrams.Count > 0)
         {
-            md.Paragraph($"![{_diagrams[0].Page.Kind switch { PageKind.Cloud => "Cloud", PageKind.Pipeline => "Pipeline", _ => "Architecture" }} diagram of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
+            md.Paragraph($"![{_diagrams[0].Kind} of the page {M.Quoted(_diagrams[0].Page.Name)}]({_diagrams[0].Path})");
         }
 
         WriteAtAGlance(md);
@@ -336,7 +341,7 @@ internal sealed partial class PlanDocuments(
             .Heading(2, "The machine-readable copy")
             .Bullet($"[{ArchitectureJson}]({ArchitectureJson}) holds the same design as data. If it and a document disagree, the data takes precedence.")
             .Bullet($"References follow its order: C1 is the first entry of `nodes`, L1 the first of `edges`, and T, P, R and D count the entries of `technologies`, `patterns`, `qualityRequirements` and `decisions` under `design`.{(_cloud ? " S counts the entries of `services` under `design.delivery`." : string.Empty)}")
-            .Bullet("Its `implementation`, `simulation` and `sim` values, and numbers such as replicas, pool sizes and timeouts, are modeling settings. They are not decisions or quality targets of this plan.");
+            .Bullet("Its `implementation` values, and any `simulation`, `sim`, replica, pool size or timeout values it still holds from an older version, are settings. They are not decisions or quality targets of this plan.");
         return md.ToString();
     }
 
@@ -421,7 +426,7 @@ internal sealed partial class PlanDocuments(
             .Line()
             .Heading(2, "Steps")
             .Line("1. Inspect the repository you are working in: its structure, languages, frameworks, build, test and deployment setup. Report what exists and what is missing.")
-            .Line($"2. Read [{Readme}]({Readme}), then the documents it lists. [{ArchitectureJson}]({ArchitectureJson}) is the same design as data. Ignore its `implementation`, `simulation` and `sim` values, even where they name a technology: they are modeling settings, not decisions.")
+            .Line($"2. Read [{Readme}]({Readme}), then the documents it lists. [{ArchitectureJson}]({ArchitectureJson}) is the same design as data. Ignore its `implementation` values, and any `simulation` and `sim` values, even where they name a technology: they are settings, not decisions.")
             .Line("3. Read the business requirements the user supplies separately. This package does not contain them. If none were supplied, ask for them.")
             .Line("4. Compare the business requirements, this design and the repository. List every conflict and ask the user how to resolve each one. The business requirements decide what to build, so where they contradict this design, recommend a change to the design.")
             .Line("5. Check that the chosen technologies, versions and patterns work together and with the repository, using current official sources. Report anything you could not verify.")
@@ -484,6 +489,8 @@ internal sealed partial class PlanDocuments(
             md.Line();
         }
 
+        WriteGroups(md);
+        WriteOtherArrows(md);
         WriteInterfaces(md);
         WriteAiComponents(md);
 
@@ -544,6 +551,93 @@ internal sealed partial class PlanDocuments(
             md.Line();
         }
     }
+
+    // What the designer framed together, and the arrows drawn to a group as a whole. The canvas gives
+    // such an arrow no meaning, so the text asks for it.
+    private void WriteGroups(M md)
+    {
+        (Group Group, string[] Parts, string[] Arrows)[] groups = [.. document.Groups.Select(g => (g, PartsOf(g), ArrowsOf(g))).Where(g => g.Item2.Length > 0 || g.Item3.Length > 0)];
+        if (groups.Length == 0)
+        {
+            return;
+        }
+
+        bool arrows = groups.Any(g => g.Arrows.Length > 0);
+        md.Heading(2, "Groups")
+            .Paragraph("Parts the designer framed together. A group is not a component of its own."
+                + (arrows ? " An arrow drawn to a whole group does not say which parts it joins or how: ask before planning around it." : string.Empty))
+            .Line($"| Group | Parts |{(arrows ? " Arrows |" : string.Empty)}").Line($"|---|---|{(arrows ? "---|" : string.Empty)}");
+        foreach ((Group group, string[] parts, string[] joined) in groups)
+        {
+            md.Line($"| {M.Text(group.Name)} | {(parts.Length == 0 ? "None in this plan" : string.Join(", ", parts))} |{(arrows ? $" {(joined.Length == 0 ? "None" : string.Join("; ", joined))} |" : string.Empty)}");
+        }
+
+        md.Line();
+
+        string[] PartsOf(Group group) =>
+        [
+            .. document.Nodes.Where(n => n.GroupId == group.Id).Select(n => NodeName(n.Id)),
+            .. DeliveryDesign.Services.Where(s => s.GroupId == group.Id).Select(s => ServiceName(s.Id)),
+            .. DeliveryDesign.Pipeline.Stages.Where(s => s.GroupId == group.Id).Select(s => StageName(s.Id)),
+            .. document.Pages.SelectMany(p => p.Annotations).Where(a => a.GroupId == group.Id && PageContent.IsUndecided(a))
+                .Select(a => PageContent.Words(a) is { Length: > 0 } words ? $"{M.Quoted(words)} (not decided what it is)" : "a box without a name"),
+        ];
+
+        string[] ArrowsOf(Group group) =>
+        [
+            .. document.Pages.Select(PageContent.ForPlan).SelectMany(page => page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow).SelectMany(a => new[]
+            {
+                IsGroup(a.Start, group) && EndName(page, a.End) is { } to ? $"to {to}{ArrowText(a)}" : null,
+                IsGroup(a.End, group) && EndName(page, a.Start) is { } from ? $"from {from}{ArrowText(a)}" : null,
+            })).OfType<string>().Distinct(),
+        ];
+
+        static bool IsGroup(ArrowEnd? end, Group group) => end is { Kind: ArrowTargetKind.Group } && end.Id == group.Id;
+    }
+
+    // Arrows between two parts that are drawings and not connections, such as one from a stage to a
+    // component. Without this only the image would show them. Arrows to a box are in the
+    // open question about it, and arrows to a group are with the group.
+    private void WriteOtherArrows(M md)
+    {
+        string[] rows =
+        [
+            .. document.Pages.Select(PageContent.ForPlan)
+                .SelectMany(page => page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow && IsPart(a.Start) && IsPart(a.End))
+                    .Select(a => PartName(page, a.Start) is { } from && PartName(page, a.End) is { } to
+                        ? $"| {from} | {to} | {(PageContent.Words(a) is { Length: > 0 } words ? M.Quoted(words) : "Not recorded")} |"
+                        : null))
+                .OfType<string>().Distinct(),
+        ];
+        if (rows.Length == 0)
+        {
+            return;
+        }
+
+        md.Heading(2, "Other arrows")
+            .Paragraph("Arrows the designer drew between parts as drawings. They are not connections of the design, so ask what each one means before planning around it.")
+            .Line("| From | To | Text on it |").Line("|---|---|---|");
+        foreach (string row in rows)
+        {
+            md.Line(row);
+        }
+
+        md.Line();
+
+        static bool IsPart(ArrowEnd? end) => end is { Kind: ArrowTargetKind.Component or ArrowTargetKind.Service or ArrowTargetKind.Stage };
+
+        // A component and the service that runs it often share a name, so the reference is given too.
+        string? PartName(Page page, ArrowEnd? end) => EndName(page, end) is null
+            ? null
+            : end!.Kind switch
+            {
+                ArrowTargetKind.Component => NodeName(end.Id),
+                ArrowTargetKind.Service => ServiceName(end.Id),
+                _ => StageName(end.Id),
+            };
+    }
+
+    private static string ArrowText(Annotation arrow) => PageContent.Words(arrow) is { Length: > 0 } words ? $" ({M.Quoted(words)})" : string.Empty;
 
     private void WriteComponents(M md)
     {
@@ -909,10 +1003,32 @@ internal sealed partial class PlanDocuments(
                     : CloudDesign.ServiceLabel(service.CustomService, service.MappingId) is { } chosen
                         ? $"Is {M.Text(chosen)} the right service for {ServiceName(id)}?"
                         : $"Which cloud service is {ServiceName(id)}?";
+            case "shape":
+                int slash = id.IndexOf(':', StringComparison.Ordinal);
+                return ShapeQuestion(document.Pages.First(p => p.Id == id[..slash]), id[(slash + 1)..]);
             default:
                 throw new ArgumentOutOfRangeException(nameof(key));
         }
     }
+
+    // Annotations are only in the images, so the question also says what the box is connected to.
+    private string ShapeQuestion(Page page, string id)
+    {
+        Annotation box = page.Annotations.First(a => a.Id == id);
+        string text = PageContent.Words(box);
+        string question = text.Length == 0
+            ? $"What is the box without a name on the page {M.Quoted(page.Name)}?"
+            : $"What is {M.Quoted(text)} on the page {M.Quoted(page.Name)}?";
+        string[] to = [.. page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow && a.Start is { Kind: ArrowTargetKind.Shape } start && start.Id == id).Select(a => EndName(page, a.End) is { } end ? end + ArrowText(a) : null).OfType<string>().Distinct()];
+        string[] from = [.. page.Annotations.Where(a => a.Shape == AnnotationShape.Arrow && a.End is { Kind: ArrowTargetKind.Shape } end && end.Id == id).Select(a => EndName(page, a.Start) is { } start ? start + ArrowText(a) : null).OfType<string>().Distinct()];
+        return question
+            + (to.Length > 0 ? $" It has an arrow to {string.Join(", ", to)}." : string.Empty)
+            + (from.Length > 0 ? $" It has an arrow from {string.Join(", ", from)}." : string.Empty);
+    }
+
+    private string? EndName(Page page, ArrowEnd? end) => PageContent.NameOf(document, page, end) is { } name
+        ? end!.Kind == ArrowTargetKind.Shape ? M.Quoted(name) : M.Text(name)
+        : null;
 
     // What each file is for, as the README lists it.
     private string Describe(string path) => path switch
@@ -1046,7 +1162,7 @@ internal sealed partial class PlanDocuments(
             .Select(a => (page, a)))];
 
     // The document as stored, with each page's saved viewport (a view preference) reset so panning
-    // the canvas does not change the package, and annotations removed: they are visual only, and
+    // the canvas does not change the package, every group open, and annotations removed: they are visual only, and
     // their free text must not enter the canonical design (included notes are quoted in the
     // technical design instead).
     private string CanonicalJson() => CascadeDocumentSerializer.Serialize(Canonical(document));
@@ -1054,7 +1170,7 @@ internal sealed partial class PlanDocuments(
     internal static CascadeDocument Canonical(CascadeDocument document) =>
         document with
         {
-            Pages = [.. document.Pages.Select(page => page with
+            Pages = [.. document.Pages.Select(ClosedGroups.Open).Select(page => page with
             {
                 Layout = page.Layout with { Viewport = new Viewport { X = 0, Y = 0, Zoom = 1 } },
                 Annotations = [],

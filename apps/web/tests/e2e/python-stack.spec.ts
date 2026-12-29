@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { card, importDocument, openCloud, openSidebar, settleToasts } from './helpers'
+import { everyTechnology, importDocument, openSidebar, serviceCard, settleToasts, showParts } from './helpers'
 
 // Choosing Python for services, workers and gateways: only Python options are offered, switching from
 // another language clears what does not fit. generated-plans.spec.ts compares the exported plan with
@@ -17,8 +17,8 @@ async function openTechnology(page: Page, name: string, surface: 'complementary'
   await openSidebar(page, 'Details')
   const panel = page.getByRole(surface, { name: 'Details' })
   await expect(panel.getByRole('heading', { level: 2, name })).toBeVisible()
-  await panel.getByRole('tab', { name: 'Technology' }).click()
   await expect(panel.locator('[data-capability="language-framework"]')).toBeVisible({ timeout: 60_000 })
+  await everyTechnology(panel)
   return panel
 }
 
@@ -87,9 +87,9 @@ test('a Python gateway runs as a plain container and is offered aiohttp only', a
   await expect(page.locator('[data-option="aiohttp"]')).toContainText('not a ready-made proxy: your team writes the code that forwards requests')
   await page.keyboard.press('Escape')
 
-  await openCloud(page)
-  await expect(card(page, 'API Gateway')).toContainText('Container Apps')
-  await expect(card(page, 'API Gateway')).not.toContainText('YARP')
+  await showParts(page, 'service')
+  await expect(serviceCard(page, 'API Gateway')).toContainText('Container Apps')
+  await expect(serviceCard(page, 'API Gateway')).not.toContainText('YARP')
 })
 
 test('the Django ORM is disabled beside SQL Server, with the reason', async ({ page }) => {
@@ -113,8 +113,8 @@ for (const width of [1440, 850, 320] as const) {
     const panel = await openTechnology(page, 'Notification API', SURFACE[width])
     await row(panel, 'language-framework').press('Enter')
     const python = page.locator('[data-option="python-3.15"]')
-    // Below the .NET and Node.js entries, but in sight before the list is scrolled.
-    await expect(python).toBeInViewport({ ratio: 0.5 })
+    // Below the .NET and Node.js entries, but in sight before the list is scrolled, except in a phone's sheet.
+    if (width > 640) await expect(python).toBeInViewport({ ratio: 0.5 })
     await shot(page, info.outputPath(`languages-${width}.png`))
     await python.press('Enter')
     await expect(row(panel, 'language-framework')).toContainText('Python 3.15')

@@ -3,9 +3,10 @@
 import type { CascadeDocument, Decision } from '@cascade/model'
 import type { CatalogBundle } from '~/engine/catalog'
 import type { ValidationIssue } from '~/engine/protocol'
+import type { CardRef } from './cards'
 import { cloudName, findService, serviceName } from './cloudServices'
 import { PIPELINE_PLATFORM_LABEL } from './deliveryLabels'
-import type { DesignArea } from './designArea'
+import { AREA_LABEL, type DesignArea } from './designArea'
 
 /** `open` needs a look, `none` has nothing to check yet. */
 export type CheckState = 'ok' | 'open' | 'none'
@@ -98,38 +99,34 @@ export function reviewChecks(doc: CascadeDocument, issues: readonly ValidationIs
   return { architecture: architectureChecks, cloud: cloudChecks, pipeline: pipelineChecks }[area](doc, issues)
 }
 
-/** What readiness does and does not cover, per design. */
-export const READINESS_NOTE: Record<DesignArea, string> = {
-  architecture: 'This is about the design. Nothing was tested in a running system.',
-  cloud: 'This is about the services and environments as drawn. Nothing was checked in your cloud account.',
-  pipeline: 'This is about the stages and steps as drawn. Nothing was run, and the optional workflow file is for GitHub Actions only.',
-}
+/** What readiness does not cover. */
+export const READINESS_NOTE = 'This is about the design as drawn. Nothing was run, tested or checked in a cloud account.'
 
 export interface IssuePlace {
   key: string
   title: string
-  /** The components whose pages say where the issue shows. */
-  ends: readonly string[]
+  /** The cards whose pages say where the issue shows. */
+  ends: readonly CardRef[]
 }
 
 /** What an issue is filed under: a component, connection, service or stage, or the design as a whole. */
 export function issuePlace(doc: CascadeDocument, { target, area }: ValidationIssue, catalog: CatalogBundle | null): IssuePlace {
   const node = target.nodeId ? doc.nodes.find(n => n.id === target.nodeId) : undefined
-  if (node) return { key: node.id, title: node.name, ends: [node.id] }
+  if (node) return { key: `component:${node.id}`, title: node.name, ends: [{ kind: 'component', id: node.id }] }
   const nameOf = (id: string) => doc.nodes.find(n => n.id === id)?.name ?? id
   const edge = target.edgeId ? doc.edges.find(e => e.id === target.edgeId) : undefined
-  if (edge) return { key: edge.id, title: `${nameOf(edge.source.nodeId)} → ${nameOf(edge.target.nodeId)}`, ends: [edge.source.nodeId, edge.target.nodeId] }
+  if (edge) return { key: edge.id, title: `${nameOf(edge.source.nodeId)} → ${nameOf(edge.target.nodeId)}`, ends: [edge.source.nodeId, edge.target.nodeId].map(id => ({ kind: 'component', id })) }
   const { delivery } = doc.design
   const titleOf = (id: string) => {
     const service = findService(doc, id)
     return service ? serviceName(doc, service, catalog) : id
   }
-  if (target.serviceId && findService(doc, target.serviceId)) return { key: target.serviceId, title: titleOf(target.serviceId), ends: [] }
+  if (target.serviceId && findService(doc, target.serviceId)) return { key: `service:${target.serviceId}`, title: titleOf(target.serviceId), ends: [{ kind: 'service', id: target.serviceId }] }
   const connection = target.cloudConnectionId ? delivery.connections.find(c => c.id === target.cloudConnectionId) : undefined
-  if (connection) return { key: connection.id, title: `${titleOf(connection.from)} → ${titleOf(connection.to)}`, ends: [] }
+  if (connection) return { key: connection.id, title: `${titleOf(connection.from)} → ${titleOf(connection.to)}`, ends: [connection.from, connection.to].map(id => ({ kind: 'service', id })) }
   const stage = target.stageId ? delivery.pipeline.stages.find(s => s.id === target.stageId) : undefined
-  if (stage) return { key: stage.id, title: stage.name, ends: [] }
+  if (stage) return { key: stage.id, title: stage.name, ends: [{ kind: 'stage', id: stage.id }] }
   return target.path.startsWith('/design/delivery/environments')
     ? { key: 'environments', title: 'Environments', ends: [] }
-    : { key: 'design', title: area === 'architecture' ? 'Architecture' : area === 'cloud' ? 'Cloud design' : 'Pipeline', ends: [] }
+    : { key: area, title: AREA_LABEL[area], ends: [] }
 }

@@ -1,7 +1,7 @@
 namespace Cascade.Model;
 
 /// <summary>A connection whose meaning has not been chosen.</summary>
-/// <remarks>It has no simulation parameters, is neither simulated nor generated, and is never reported as a verified relationship.</remarks>
+/// <remarks>It is never reported as a verified relationship.</remarks>
 public sealed record DraftEdge : Edge
 {
     /// <summary>Where the connection starts.</summary>

@@ -19,7 +19,7 @@ function loadable(path: string): boolean {
     return false
   }
 }
-const DOCUMENTS = ['', 'readiness', 'release', 'generated', 'delivery'].flatMap(folder => readdirSync(join(fixtures, folder))
+const DOCUMENTS = ['', 'readiness', 'release', 'generated', 'delivery', 'designs'].flatMap(folder => readdirSync(join(fixtures, folder))
   .filter(file => /^[^.]+\.cascade\.json$/.test(file))
   .map(file => join('fixtures', folder, file))).filter(loadable)
 

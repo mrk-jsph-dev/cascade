@@ -85,8 +85,8 @@ public sealed class ChangePlanTests
             string? text = null;
             foreach ((string key, string pointer) in DesignComparisonTests.Leaves(original, "document", string.Empty).ToList())
             {
-                // A page's name and kind only decide which diagram is drawn and what it is called.
-                if (key is "pages.name" or "pages.kind" || seen.Contains(key))
+                // A page's name only decides which diagram is drawn and what it is called.
+                if (key is "pages.name" || seen.Contains(key))
                 {
                     continue;
                 }
@@ -186,6 +186,35 @@ public sealed class ChangePlanTests
     }
 
     [Fact]
+    public void A_box_listed_without_a_type_is_a_change_to_plan()
+    {
+        CascadeDocument earlier = WithBox(Load(Before), "Fraud check", include: null);
+        string added = File(Change(earlier, WithBox(Load(Before), "Fraud check", include: true)), "CHANGES.md");
+        Assert.Contains("### Boxes without a type", added, StringComparison.Ordinal);
+        Assert.Contains("- **Added:** Box on page", added, StringComparison.Ordinal);
+        Assert.Contains("  - Text: added “Fraud check”", added, StringComparison.Ordinal);
+
+        CascadeDocument listed = WithBox(Load(Before), "Fraud check", include: true);
+        Assert.Contains("  - Text: “Fraud check” → “Risk score”", File(Change(listed, WithBox(Load(Before), "Risk score", include: true)), "CHANGES.md"), StringComparison.Ordinal);
+        Assert.Contains("- **Removed:** Box on page", File(Change(listed, WithBox(Load(Before), "Fraud check", include: false)), "CHANGES.md"), StringComparison.Ordinal);
+        Assert.False(Change(listed, listed).Readiness.Exportable);
+
+        // The question names what an arrow of the box leads to, so a new arrow is a change too.
+        Annotation arrow = new() { Id = "arrow-1", Shape = AnnotationShape.Arrow, Points = [new() { X = 0, Y = 0 }, new() { X = 90, Y = 0 }], Text = string.Empty, Start = new ArrowEnd { Kind = ArrowTargetKind.Shape, Id = "box-1" }, End = new ArrowEnd { Kind = ArrowTargetKind.Component, Id = listed.Nodes[0].Id } };
+        CascadeDocument joined = listed with { Pages = [listed.Pages[0] with { Annotations = [.. listed.Pages[0].Annotations, arrow] }, .. listed.Pages.Skip(1)] };
+        Assert.Contains($"  - Arrows to: added “{listed.Nodes[0].Name}”", File(Change(listed, joined), "CHANGES.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_box_that_cannot_be_compared_is_not_called_new()
+    {
+        PlanPackage package = Change(Load(Before), WithBox(Load(Before), "Fraud check", include: true));
+        Assert.True(package.Readiness.Exportable);
+        Assert.Equal(1, package.Changes!.BoxesNotCompared);
+        Assert.Contains("1 box in this plan may be new", File(package, "CHANGES.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Notes_that_cannot_be_compared_are_not_called_new()
     {
         CascadeDocument current = WithNote(Load(After), "Ask legal about retention.");
@@ -246,8 +275,8 @@ public sealed class ChangePlanTests
             foreach (string id in (string[])["en-US", "tr-TR", "de-DE", "ar-SA"])
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(id);
-                Assert.Equal("2167a7a875a58e67fc6982233c0c05f880493a3f2fe6653d43315d958edbac9b", Hash(Change(Load(Before), Load(After))));
-                Assert.Equal("13ed3644408d333ce4ef2a68b10950028fad6b0b1d9c465c23cdc090fb0dc769", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
+                Assert.Equal("ba72d97b3e74ca9953064f3345ff048422e2df6b0dde1f0a99f944f857d6e1b8", Hash(Change(Load(Before), Load(After))));
+                Assert.Equal("7c012f7634143d2846b4d32a1db3cff42e37f66e7485506be1da38342b846e78", Hash(PlanPackageBuilder.BuildChange(Fixtures.Load("complex"), Fixtures.Load("delivery"), new PlanOptions { IncludeInfrastructure = true, IncludePipeline = true })));
             }
         }
         finally
@@ -263,6 +292,12 @@ public sealed class ChangePlanTests
     private static string File(PlanPackage package, string path) => package.Files.Single(f => f.Path == path).Content;
 
     private static string Hash(PlanPackage package) => Convert.ToHexStringLower(SHA256.HashData(PlanPackageBuilder.CreateArchive(package)));
+
+    private static CascadeDocument WithBox(CascadeDocument document, string text, bool? include)
+    {
+        var box = new Annotation { Id = "box-1", Shape = AnnotationShape.Rectangle, X = 0, Y = 900, Width = 160, Height = 80, Text = text, IncludeInPlan = include };
+        return document with { Pages = [document.Pages[0] with { Annotations = [box] }, .. document.Pages.Skip(1)] };
+    }
 
     private static CascadeDocument WithNote(CascadeDocument document, string text, bool include = true)
     {

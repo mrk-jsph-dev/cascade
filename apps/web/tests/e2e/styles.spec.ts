@@ -1,22 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fitCanvas, openLibrary, showView } from './helpers'
+import { startDesign, viewFitted } from './helpers'
 
 const styleBar = (page: Page): Locator => page.getByRole('toolbar', { name: 'Style' })
 const group = (page: Page): Locator => page.locator('.vue-flow__node-archGroup')
 const card = (page: Page): Locator => page.locator('.vue-flow__node-arch').first()
-
-async function design(page: Page, kinds: string[]): Promise<void> {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/app/sketch')
-  await showView(page, 'Outline')
-  const palette = page.getByRole('complementary', { name: 'Components' })
-  await openLibrary(page)
-  for (const kind of kinds) await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
-  await palette.getByRole('button', { name: 'Close panel', exact: true }).click()
-  await showView(page, 'Canvas')
-  await fitCanvas(page)
-}
 
 /** Opens one of the style bar's panels, chooses `item` (in the radio group `group`) and closes the panel again. */
 async function choose(page: Page, trigger: RegExp, item: string, group?: string): Promise<void> {
@@ -33,7 +21,7 @@ test('a shape is styled from the style bar, each change undoes, and the style is
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.locator('.vue-flow__pane')).toBeVisible()
-  await page.keyboard.press('r')
+  await page.keyboard.press('b')
   await page.mouse.move(500, 300)
   await page.mouse.down()
   await page.mouse.move(700, 420, { steps: 6 })
@@ -110,7 +98,7 @@ test('an arrow gets heads at both ends, a dotted line and a label', async ({ pag
 })
 
 test('a group is renamed on the canvas, styled, and dragged with its members', async ({ page }) => {
-  await design(page, ['Service'])
+  await startDesign(page, ['Service'])
   await page.getByTestId('selection-panel').getByRole('button', { name: 'Group' }).click()
   await expect(group(page)).toHaveCount(1)
 
@@ -168,13 +156,14 @@ test('a whole design selected with Select all moves as one, its group frame stil
   await page.getByRole('article', { name: 'E-commerce Platform' }).getByRole('button', { name: 'Open as copy' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'E-commerce Platform' })).toBeVisible()
   const cards = page.locator('.vue-flow__node-arch')
-  await expect(cards).toHaveCount(13)
+  await expect(cards).toHaveCount(12)
   await expect(group(page)).toHaveCount(1)
+  await viewFitted(page)
   const boxes = async () => Promise.all((await cards.all()).map(async c => (await c.boundingBox())!))
 
   await page.locator('#main').focus()
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a')
-  await expect(page.locator('.vue-flow__node-arch.selected')).toHaveCount(13)
+  await expect(page.locator('.vue-flow__node-arch.selected')).toHaveCount(12)
   const before = await boxes()
   const frameBefore = (await group(page).boundingBox())!
 
@@ -186,24 +175,28 @@ test('a whole design selected with Select all moves as one, its group frame stil
 
   // Every card moved by the same offset, and the frame moved with its members instead of staying.
   await expect.poll(async () => Math.round((await cards.first().boundingBox())!.x - grab.x)).toBeGreaterThan(80)
+  // The cards carried along catch up a little after the one that was held.
+  await expect.poll(() => page.locator('.vue-flow__node').evaluateAll(async (nodes) => {
+    for (let i = 0; i < 2; i++) await new Promise(resolve => requestAnimationFrame(resolve))
+    return nodes.filter(n => (n as HTMLElement).style.translate).length
+  })).toBe(0)
   const after = await boxes()
   const dx = after[0]!.x - before[0]!.x
   const dy = after[0]!.y - before[0]!.y
-  // Within one 10 px grid step: each card snaps to the grid on its own.
   after.forEach((box, i) => {
-    expect(Math.abs(box.x - before[i]!.x - dx)).toBeLessThan(10)
-    expect(Math.abs(box.y - before[i]!.y - dy)).toBeLessThan(10)
+    expect(Math.abs(box.x - before[i]!.x - dx)).toBeLessThan(2)
+    expect(Math.abs(box.y - before[i]!.y - dy)).toBeLessThan(2)
   })
   const frameAfter = (await group(page).boundingBox())!
-  expect(Math.abs(frameAfter.x - frameBefore.x - dx)).toBeLessThan(20)
-  expect(Math.abs(frameAfter.y - frameBefore.y - dy)).toBeLessThan(20)
+  expect(Math.abs(frameAfter.x - frameBefore.x - dx)).toBeLessThan(2)
+  expect(Math.abs(frameAfter.y - frameBefore.y - dy)).toBeLessThan(2)
 })
 
 test('the style panels have no WCAG 2.2 AA violations and work from the keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.locator('.vue-flow__pane')).toBeVisible()
-  await page.keyboard.press('r')
+  await page.keyboard.press('b')
   await page.mouse.move(500, 300)
   await page.mouse.down()
   await page.mouse.move(700, 420, { steps: 6 })
@@ -239,7 +232,7 @@ test('a text box shows the color chosen for it, even with a text color left from
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.locator('.vue-flow__pane')).toBeVisible()
-  for (const [key, x] of [['t', 300], ['r', 700]] as const) {
+  for (const [key, x] of [['t', 300], ['b', 700]] as const) {
     await page.keyboard.press(key)
     await page.mouse.move(x, 300)
     await page.mouse.down()

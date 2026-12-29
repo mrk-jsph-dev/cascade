@@ -15,6 +15,8 @@ const failed = ref(false)
 onMounted(async () => {
   const template = typeof route.query.template === 'string' ? findTemplate(route.query.template) : undefined
   if (!template) {
+    // A link to a template that is no longer offered leads to the ones that are.
+    if (route.query.template) return void await navigateTo('/templates', { replace: true })
     await navigateTo(`/app/p/${createId()}/design?sketch=1`, { replace: true })
     return
   }

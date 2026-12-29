@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "fixture-cloud-only",
   "name": "Cloud only",
   "description": "",
@@ -19,7 +19,6 @@
     {
       "id": "p-cloud",
       "name": "Cloud",
-      "kind": "cloud",
       "layout": {
         "nodes": [],
         "services": [
@@ -44,9 +43,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": []
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

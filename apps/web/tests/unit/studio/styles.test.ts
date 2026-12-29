@@ -1,9 +1,12 @@
 import type { CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
-import { addNode, groupNodes, renameGroup, setGroupStyle, setNodeColor, setNodeLabelStyle } from '~/studio/commands'
-import { addAnnotation, setAnnotationColor, setAnnotationStyle } from '~/studio/pageCommands'
+import { groupItems } from '~/studio/cards'
+import { addNode, renameGroup } from '~/studio/commands'
+import { addAnnotation } from '~/studio/pageCommands'
 import { clampFontSize, fontStyle, mergeShapeStyle } from '~/studio/styles'
-import { blank, createStore, expectLoadable } from './helpers'
+import { blank, createStore, expectLoadable, components } from './helpers'
+import { mixedStore } from './mixed'
+import { setGroupStyle, setAnnotationColor, setAnnotationStyle, setCardColor, setCardLabelStyle } from '~/studio/lookCommands'
 
 function styled(): ReturnType<typeof createStore> {
   const store = createStore(blank())
@@ -48,8 +51,8 @@ describe('styles', () => {
     store.execute(setAnnotationStyle('overview', ['box'], { bold: true }))
     store.execute(setAnnotationColor('overview', 'box', 'teal'))
     expect(Object.keys(annotation(store.document.value, 'box'))).toEqual(['id', 'shape', 'x', 'y', 'width', 'height', 'text', 'color', 'style'])
-    store.execute(setNodeLabelStyle(['n-a', 'n-b'], { italic: true, fontFamily: 'serif', fontSize: 22 }))
-    store.execute(setNodeColor('n-a', 'violet'))
+    store.execute(setCardLabelStyle(components(['n-a', 'n-b']), { italic: true, fontFamily: 'serif', fontSize: 22 }))
+    store.execute(setCardColor(components(['n-a']), 'violet'))
     const node = store.document.value.nodes.find(n => n.id === 'n-a')!
     expect(node.style).toEqual({ fontSize: 22, fontFamily: 'serif', italic: true })
     expect(Object.keys(node.style!)).toEqual(['fontSize', 'fontFamily', 'italic'])
@@ -57,9 +60,32 @@ describe('styles', () => {
     expectLoadable(store.document.value)
   })
 
+  it('fit services and stages like components, in one step, and go back to the default', () => {
+    const { store, ids } = mixedStore()
+    const cards = [
+      { kind: 'component' as const, id: ids.service },
+      { kind: 'service' as const, id: ids.cloud },
+      { kind: 'stage' as const, id: ids.deploy },
+    ]
+    const design = JSON.stringify(store.document.value.design)
+    const drawn = () => {
+      const doc = store.document.value
+      return [doc.nodes[0]!, doc.design.delivery.services[0]!, doc.design.delivery.pipeline.stages[0]!].map(({ color, style }) => ({ color, style }))
+    }
+    const before = drawn()
+    store.execute(setCardColor(cards, 'pink'))
+    store.execute(setCardLabelStyle(cards, { italic: true }))
+    expect(drawn()).toEqual(Array.from({ length: 3 }, () => ({ color: 'pink', style: { italic: true } })))
+    expectLoadable(store.document.value)
+    store.execute(setCardLabelStyle(cards, { italic: null }))
+    store.execute(setCardColor(cards, undefined))
+    expect(drawn()).toEqual(before)
+    expect(JSON.stringify(store.document.value.design)).toBe(design)
+  })
+
   it('style a group without arrowheads and keep the style through a rename', () => {
     const store = styled()
-    const { command, groupId } = groupNodes(['n-a', 'n-b'], () => 'g-1')
+    const { command, groupId } = groupItems(components(['n-a', 'n-b']), undefined, () => 'g-1')
     store.execute(command)
     store.execute(setGroupStyle(groupId, { fill: 'green', stroke: 'dotted', arrowheads: 'both' }))
     store.execute(renameGroup(groupId, 'Core'))

@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Simulation parameters of an external API.</summary>
+/// <summary>Former simulation parameters, kept from older documents, of an external API.</summary>
 public sealed record ExternalSim
 {
     /// <summary>Response latency.</summary>

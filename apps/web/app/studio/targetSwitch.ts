@@ -4,6 +4,7 @@
 // provider catalog.
 import type { CascadeDocument, CloudService, Delivery, PipelineStage, PipelineStep } from '@cascade/model'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
+import { canonicalService } from './cards'
 import { serviceCloud, serviceName } from './cloudServices'
 import { stepLabel } from './deliveryLabels'
 import { defaultIngress, hostingOptions, matchFor, takesIngress, type HostingOption } from './hosting'
@@ -44,24 +45,6 @@ export function withSuggestion(service: CloudService, option: HostingOption, doc
     ...(option.container && ingress ? { ingress } : {}),
     ...(option.container ? { environments: service.environments } : {}),
   })
-}
-
-/** The service with its properties in the schema's order, so serialized documents stay canonical. */
-export function canonicalService(service: CloudService): CloudService {
-  const { id, name, mappingId, customService, decision, nodeIds, scaling, ingress, notes, groupId, environments } = service
-  return {
-    id,
-    ...(name === undefined ? {} : { name }),
-    ...(mappingId === undefined ? {} : { mappingId }),
-    ...(customService === undefined ? {} : { customService }),
-    decision,
-    nodeIds,
-    ...(scaling === undefined ? {} : { scaling }),
-    ...(ingress === undefined ? {} : { ingress }),
-    ...(notes === undefined ? {} : { notes }),
-    ...(groupId === undefined ? {} : { groupId }),
-    environments,
-  }
 }
 
 const signInStep = (target: DeploymentTargetEntry) => target.deploySteps?.find(s => s.endsWith('-login')) as Action | undefined

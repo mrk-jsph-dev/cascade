@@ -1,18 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, test, type Page } from './test'
-import { fromMore } from './helpers'
+import { fromMore, openDesign } from './helpers'
 
 // Backup restore paths outside Settings, and the local-data lifecycle across client-side
 // navigation. Each test starts with an empty browser profile.
 const require = createRequire(import.meta.url)
 const WALLET = readFileSync(require.resolve('@cascade/model/examples/wallet.cascade.json'), 'utf8')
-
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
 
 async function importFile(page: Page, name: string, contents: string | Buffer): Promise<void> {
   await page.locator('input[type="file"]').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(contents) })
@@ -74,7 +68,7 @@ const backupOf = (...documents: unknown[]) => JSON.stringify({ format: 'cascade.
 
 test('a backup imported in the workspace restores its projects and stays on the listing', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
   await importFile(page, 'backup.json', backupOf(JSON.parse(WALLET)))
   await expect(page.getByText('Restored 1 project from the backup.')).toBeVisible()
   await expect(page).toHaveURL(/\/app$/)
@@ -95,12 +89,12 @@ test('a backup with no projects restores nothing and says so', async ({ page }) 
   await page.goto('/app')
   await importFile(page, 'empty-backup.json', backupOf())
   await expect(page.getByText('The backup holds no projects.')).toBeVisible()
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
 test('a backup dropped on the workspace is restored', async ({ page }) => {
   await page.goto('/app')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
   const dataTransfer = await page.evaluateHandle((text) => {
     const transfer = new DataTransfer()
     transfer.items.add(new File([text], 'dropped-backup.json', { type: 'application/json' }))
@@ -115,7 +109,7 @@ test('a backup from a newer format version is refused with an upgrade message an
   await page.goto('/app')
   await importFile(page, 'future.json', JSON.stringify({ format: 'cascade.backup', formatVersion: 99, documents: [JSON.parse(WALLET)] }))
   await expect(page.getByRole('alert').filter({ hasText: 'future.json' })).toContainText('newer version of Cascade')
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
 test('an entry over the single-document size limit fails on its own and the rest restore', async ({ page }) => {
@@ -129,7 +123,7 @@ test('an entry over the single-document size limit fails on its own and the rest
 })
 
 test('Clear all data is available after a client-side navigation from an open project', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
+  await openDesign(page, 'Digital Wallet')
   await fromMore(page, 'Settings')
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   // The project's edit lock is released shortly after the navigation; this tab's own lock must
@@ -171,11 +165,11 @@ test('a deeply nested single document is refused with the document limit and wor
     await expect(alert).toContainText('The file nests data more than 32 levels deep, which no Cascade document does.')
     await expect(alert).not.toContainText('34 levels')
   }
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
 test('a backup of only damaged projects downloads nothing and says why', async ({ page }) => {
-  await openTemplate(page, 'Flash Sale')
+  await openDesign(page, 'Flash Sale')
   await page.goto('/app/settings')
   await expect(usageTable(page).getByRole('rowheader', { name: 'Flash Sale' })).toBeVisible()
   await replaceStoredText(page, 'Flash Sale', () => '{ not json')
@@ -189,8 +183,8 @@ test('a backup of only damaged projects downloads nothing and says why', async (
 
 // What a tab that stayed open during an update finds once another tab has saved with the new version.
 test('a project saved by a newer version is not called damaged, and no older design replaces it', async ({ page }) => {
-  await openTemplate(page, 'Digital Wallet')
-  await openTemplate(page, 'Flash Sale')
+  await openDesign(page, 'Digital Wallet')
+  await openDesign(page, 'Flash Sale')
   const address = page.url()
   await page.goto('/app/settings')
   await expect(usageTable(page).getByRole('rowheader', { name: 'Flash Sale' })).toBeVisible()
@@ -204,14 +198,11 @@ test('a project saved by a newer version is not called damaged, and no older des
   expect(backup).not.toContain('Flash Sale')
   await expect(page.getByText('Left out 1 project saved by a newer version of Cascade: Flash Sale. Reload the page to get the latest version, then back up again.')).toBeVisible()
 
-  for (const mode of ['design', 'simulate']) {
-    await page.goto(address.replace(/design$/, mode))
-    const message = page.getByRole('alert').filter({ hasText: 'This project needs a newer version of Cascade' })
-    await expect(message).toContainText('it is not damaged')
-    await expect(message.getByRole('button', { name: /restore/i })).toHaveCount(0)
-    await expect(message.getByRole('button', { name: 'Reload page' })).toBeVisible()
-  }
   await page.goto(address)
+  const message = page.getByRole('alert').filter({ hasText: 'This project needs a newer version of Cascade' })
+  await expect(message).toContainText('it is not damaged')
+  await expect(message.getByRole('button', { name: /restore/i })).toHaveCount(0)
+  await expect(message.getByRole('button', { name: 'Reload page' })).toBeVisible()
   const exported = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export project' }).click()
   expect(readFileSync(await (await exported).path(), 'utf8')).toBe(text)
@@ -224,15 +215,18 @@ test('a project saved by a newer version is not called damaged, and no older des
 
 test('a refused clear keeps the motion preference', async ({ page }) => {
   await page.goto('/app/settings')
-  await page.getByRole('radio', { name: 'Reduce motion' }).check()
-  await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced')
+  // A click before the page has started its scripts is undone by them, so it is repeated.
+  await expect(async () => {
+    await page.getByRole('radio', { name: 'Reduce motion' }).check()
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced', { timeout: 1000 })
+  }).toPass()
   await page.getByRole('button', { name: 'Clear all data…' }).click()
   const dialog = page.getByRole('alertdialog')
   await dialog.getByRole('textbox').fill('clear all data')
 
   // A project opens in another tab after the dialog was opened here.
   const other = await page.context().newPage()
-  await openTemplate(other, 'Digital Wallet')
+  await openDesign(other, 'Digital Wallet')
 
   await dialog.getByRole('button', { name: 'Clear all data' }).click()
   await expect(page.getByText('A project is open in another tab. Close it, then try again.')).toBeVisible()

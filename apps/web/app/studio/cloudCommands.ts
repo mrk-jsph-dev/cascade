@@ -1,18 +1,14 @@
-// Commands for the cloud design: the services on cloud pages, their connections, the cloud itself and
-// the environments. Services are shared by every cloud page, as components are by architecture pages.
-// The code loads with the first cloud page.
+// Commands for the cloud: its services, their connections, the cloud itself and the
+// environments. How services are moved, grouped and deleted is the same for every card (cards.ts).
 import { createId, MAX_CLOUD_CONNECTIONS, MAX_SERVICES } from '@cascade/model'
 import type { CascadeDocument, CloudConnection, CloudService, Decision, Delivery, HostingScaling, ServiceEnvironment } from '@cascade/model'
 import type { CatalogBundle, DeploymentTargetEntry } from '~/engine/catalog'
-import { crowds } from './cloudLayout'
-import { findService, hostOf, isContainerService } from './cloudServices'
-import { cardCommands } from './cardCommands'
-import { CommandError, nextFreePosition, type Command, type IdSource } from './commands'
-import { layoutOf, pruneDangling, replacePage, uniqueName } from './documentEdits'
+import { canonicalService, nextFreePosition, placeCards, placeOf } from './cards'
+import { findService, hostOf, isContainerService, serviceCloud } from './cloudServices'
+import { CommandError, type Command, type IdSource } from './commands'
+import { pageOf } from './documentEdits'
 import { hostableNodes, matchFor, takesIngress, defaultIngress } from './hosting'
-import { canonicalService, withSuggestion } from './targetSwitch'
-
-export interface ServicePlace { serviceId: string, x: number, y: number }
+import { switchCloud, withSuggestion } from './targetSwitch'
 
 /** What a service is: one from the catalog, one in the user's own words, or still open. */
 export type ServiceChoice
@@ -25,20 +21,6 @@ const CONFIRMED: Decision = { status: 'confirmed', source: 'user' }
 function withDelivery(doc: CascadeDocument, change: Partial<Delivery>): CascadeDocument {
   return { ...doc, design: { ...doc.design, delivery: { ...doc.design.delivery, ...change } } }
 }
-
-const cards = cardCommands<CloudService>({
-  pageKind: 'cloud',
-  noun: 'service',
-  wrongPage: 'Cloud services go on a cloud page.',
-  items: doc => doc.design.delivery.services,
-  withItems: (doc, services) => withDelivery(doc, { services }),
-  canonical: canonicalService,
-  places: page => page.layout.services?.map(({ serviceId, x, y }) => ({ id: serviceId, x, y })) ?? [],
-  withPlaces: (page, places) => ({ ...page, layout: { ...page.layout, services: places.map(({ id, x, y }) => ({ serviceId: id, x, y })) } }),
-})
-
-const asCards = (places: readonly ServicePlace[]) => places.map(({ serviceId, x, y }) => ({ id: serviceId, x, y }))
-const place = (doc: CascadeDocument, pageId: string, places: readonly ServicePlace[]) => cards.place(doc, pageId, asCards(places))
 
 function expectService(doc: CascadeDocument, id: string): CloudService {
   const service = findService(doc, id)
@@ -68,9 +50,11 @@ function withChoice(service: CloudService, choice: ServiceChoice, container: boo
   }
 }
 
-// ---- Placing and moving
-
-export function addService(choice: ServiceChoice, at: { x: number, y: number }, pageId: string, newId: IdSource = createId): { command: Command, serviceId: string } {
+/**
+ * Adds a service to a page. The first one from a cloud's list settles which cloud the project uses,
+ * unless the user left that open on purpose.
+ */
+export function addService(choice: ServiceChoice, at: { x: number, y: number }, pageId: string, catalog: CatalogBundle | null, newId: IdSource = createId): { command: Command, serviceId: string } {
   const serviceId = newId()
   return {
     serviceId,
@@ -78,73 +62,12 @@ export function addService(choice: ServiceChoice, at: { x: number, y: number }, 
       label: 'Add service',
       apply(doc) {
         const { services } = doc.design.delivery
-        if (services.length >= MAX_SERVICES) throw new CommandError(`A cloud design can have at most ${MAX_SERVICES} services.`)
+        if (services.length >= MAX_SERVICES) throw new CommandError(`A project can have at most ${MAX_SERVICES} services.`)
         const service = canonicalService(withChoice({ id: serviceId, decision: CONFIRMED, nodeIds: [], environments: [] }, choice, false))
-        return place(withDelivery(doc, { services: [...services, service] }), pageId, [{ serviceId, ...at }])
-      },
-    },
-  }
-}
-
-export const showService = cards.show
-export const hideServices = cards.hide
-export const moveServices = (places: readonly ServicePlace[], pageId: string): Command => cards.move(asCards(places), pageId)
-export const dragServices = (places: readonly ServicePlace[], pageId: string): Command => cards.drag(asCards(places), pageId)
-export const groupServices = cards.group
-export const frameServices = cards.frame
-export const ungroupServices = cards.ungroup
-export const serviceCards = cards
-export const moveServiceGroup = cards.moveGroup
-
-/** Deletes services (from every page), connections and this page's shapes, as one step. */
-export function deleteFromCloud(selection: { serviceIds: readonly string[], connectionIds: readonly string[], annotationIds: readonly string[] }, pageId: string): Command {
-  const count = selection.serviceIds.length + selection.connectionIds.length + selection.annotationIds.length
-  const single = selection.serviceIds.length === 1 ? 'Delete service' : selection.connectionIds.length === 1 ? 'Delete connection' : 'Delete shape'
-  return {
-    label: count === 1 ? single : `Delete ${count} items`,
-    apply(doc) {
-      const services = new Set(selection.serviceIds)
-      const connections = new Set(selection.connectionIds)
-      const annotations = new Set(selection.annotationIds)
-      const { delivery } = doc.design
-      const next = withDelivery(doc, {
-        services: delivery.services.filter(s => !services.has(s.id)),
-        connections: delivery.connections.filter(c => !connections.has(c.id) && !services.has(c.from) && !services.has(c.to)),
-      })
-      return pruneDangling(annotations.size === 0 ? next : replacePage(next, pageId, page => ({ ...page, annotations: page.annotations.filter(a => !annotations.has(a.id)) })))
-    },
-  }
-}
-
-/**
- * Copies services beside the originals, with the connections between them. A component runs on one
- * service only, so the copies run nothing, and one named after its components takes no name.
- */
-export function duplicateServices(serviceIds: readonly string[], pageId: string, newId: IdSource = createId): { command: Command, serviceIds: string[] } {
-  const copies = new Map(serviceIds.map(id => [id, newId()]))
-  const connectionIds = new Map<string, string>()
-  return {
-    serviceIds: [...copies.values()],
-    command: {
-      label: serviceIds.length === 1 ? 'Duplicate service' : `Duplicate ${serviceIds.length} services`,
-      apply(doc) {
-        const { delivery } = doc.design
-        if (delivery.services.length + copies.size > MAX_SERVICES) throw new CommandError(`A cloud design can have at most ${MAX_SERVICES} services.`)
-        const names = new Set(delivery.services.flatMap(s => s.name ?? []))
-        const services = delivery.services.filter(s => copies.has(s.id)).map((service) => {
-          const { groupId: _group, name, ...rest } = service
-          const copyName = name === undefined ? undefined : uniqueName(`${name.slice(0, 72)} copy`, names)
-          if (copyName) names.add(copyName)
-          return canonicalService({ ...rest, id: copies.get(service.id)!, ...(copyName ? { name: copyName } : {}), nodeIds: [] })
-        })
-        const connections = delivery.connections.filter(c => copies.has(c.from) && copies.has(c.to)).map((c) => {
-          if (!connectionIds.has(c.id)) connectionIds.set(c.id, newId())
-          return { ...c, id: connectionIds.get(c.id)!, from: copies.get(c.from)!, to: copies.get(c.to)! }
-        })
-        if (delivery.connections.length + connections.length > MAX_CLOUD_CONNECTIONS) throw new CommandError(`A cloud design can have at most ${MAX_CLOUD_CONNECTIONS} connections.`)
-        const placed = (cards.expectPage(doc, pageId).layout.services ?? []).filter(p => copies.has(p.serviceId))
-        const added = withDelivery(doc, { services: [...delivery.services, ...services], connections: [...delivery.connections, ...connections] })
-        return place(added, pageId, placed.map(p => ({ serviceId: copies.get(p.serviceId)!, x: p.x + 40, y: p.y + 40 })))
+        const added = placeCards(withDelivery(doc, { services: [...services, service] }), pageId, [{ kind: 'service', id: serviceId, ...at }])
+        const { target, targetDecision } = doc.design.delivery
+        const cloud = target === undefined && targetDecision.status === 'unresolved' && 'mappingId' in choice ? serviceCloud(catalog, choice.mappingId) : undefined
+        return cloud ? switchCloud(added, cloud, catalog!).doc : added
       },
     },
   }
@@ -216,6 +139,14 @@ export function setServiceComponents(serviceId: string, nodeIds: readonly string
   }
 }
 
+/** Puts a component on a service. One that ran elsewhere moves there. */
+export function runOnService(serviceId: string, nodeId: string, catalog: CatalogBundle | null): Command {
+  return {
+    label: 'Run on service',
+    apply: doc => setServiceComponents(serviceId, [...expectService(doc, serviceId).nodeIds, nodeId], catalog).apply(doc),
+  }
+}
+
 export function setServiceScaling(serviceId: string, scaling: HostingScaling | undefined): Command {
   return { label: 'Change copies', apply: doc => replaceService(doc, serviceId, ({ scaling: _old, ...rest }) => (scaling ? { ...rest, scaling } : rest)) }
 }
@@ -268,7 +199,7 @@ export function connectServices(from: string, to: string, newId: IdSource = crea
         const { connections } = doc.design.delivery
         if (from === to) throw new CommandError('A service cannot connect to itself.')
         if (existingConnection(doc, from, to)) throw new CommandError('These two services are already connected that way.')
-        if (connections.length >= MAX_CLOUD_CONNECTIONS) throw new CommandError(`A cloud design can have at most ${MAX_CLOUD_CONNECTIONS} connections.`)
+        if (connections.length >= MAX_CLOUD_CONNECTIONS) throw new CommandError(`A project can have at most ${MAX_CLOUD_CONNECTIONS} connections between services.`)
         return withDelivery(doc, { connections: [...connections, { id: connectionId, from, to }] })
       },
     },
@@ -327,9 +258,30 @@ export interface Suggestions {
   unmatched: string[]
 }
 
+/** Puts a service on a page, near a component it runs where the page shows one. */
+function placeNearComponent(doc: CascadeDocument, service: CloudService, pageId: string): CascadeDocument {
+  const page = pageOf(doc, pageId)
+  const near = service.nodeIds.map(id => placeOf(page, { kind: 'component', id })).find(place => place !== undefined)
+  return placeCards(doc, pageId, [{ kind: 'service', id: service.id, ...nextFreePosition(doc, near && { x: near.x, y: near.y }, undefined, pageId) }])
+}
+
+/** The project's services that a page does not show, in the project's order. */
+export function hiddenServices(doc: CascadeDocument, pageId: string): CloudService[] {
+  const shown = new Set(doc.pages.find(p => p.id === pageId)?.layout.services?.map(p => p.serviceId))
+  return doc.design.delivery.services.filter(s => !shown.has(s.id))
+}
+
+/** Puts every service the page leaves out on it. */
+export function showHiddenServices(pageId: string): Command {
+  return {
+    label: 'Show services on page',
+    apply: doc => hiddenServices(doc, pageId).reduce((next, service) => placeNearComponent(next, service, pageId), doc),
+  }
+}
+
 /**
  * Adds the matching service of the chosen cloud, proposed and not confirmed, for every component
- * that has none. Each goes near where its component is on the architecture page.
+ * that has none. Each goes near its component where the page shows it.
  */
 export function suggestServices(doc: CascadeDocument, target: DeploymentTargetEntry, catalog: CatalogBundle, pageId: string, newId: IdSource = createId): Suggestions {
   const taken = new Set(doc.design.delivery.services.map(s => s.id))
@@ -340,7 +292,7 @@ export function suggestServices(doc: CascadeDocument, target: DeploymentTargetEn
       unmatched.push(node.name)
       return []
     }
-    // Hosting recorded before the cloud page existed uses the component's id too, which lets two
+    // Hosting recorded without a card uses the component's id too, which lets two
     // versions of a design be compared service by service.
     const id = taken.has(node.id) ? newId() : node.id
     taken.add(id)
@@ -352,15 +304,9 @@ export function suggestServices(doc: CascadeDocument, target: DeploymentTargetEn
     command: {
       label: 'Suggest services',
       apply(current) {
-        if (current.design.delivery.services.length + added.length > MAX_SERVICES) throw new CommandError(`A cloud design can have at most ${MAX_SERVICES} services.`)
+        if (current.design.delivery.services.length + added.length > MAX_SERVICES) throw new CommandError(`A project can have at most ${MAX_SERVICES} services.`)
         let next = withDelivery(current, { services: [...current.design.delivery.services, ...added.map(a => a.service)] })
-        const components = new Map(current.pages.find(p => p.kind === 'architecture')?.layout.nodes.map(p => [p.nodeId, p]))
-        for (const { service, nodeId } of added) {
-          // The component's own place when nothing is there, so the page reads like the architecture.
-          const { x, y } = components.get(nodeId) ?? { x: 0, y: 0 }
-          const free = !layoutOf(next, pageId).services?.some(p => crowds(p, { x, y }))
-          next = place(next, pageId, [{ serviceId: service.id, ...(free ? { x, y } : nextFreePosition(next, { x, y }, undefined, pageId)) }])
-        }
+        for (const { service } of added) next = placeNearComponent(next, service, pageId)
         return next
       },
     },

@@ -150,7 +150,7 @@ export interface DependencyCatalog {
 
 export type CloudServiceCategory = 'compute' | 'data' | 'messaging' | 'network' | 'security' | 'ai' | 'monitoring'
 
-/** One service of a cloud, as the Cloud page's palette offers it. */
+/** One service of a cloud, as the Add list offers it. */
 export interface CloudServiceEntry {
   id: string
   label: string

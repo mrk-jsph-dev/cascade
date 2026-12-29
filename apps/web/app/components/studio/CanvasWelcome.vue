@@ -1,19 +1,16 @@
 <script setup lang="ts">
-import { CircleHelp, LayoutTemplate, Upload } from '@lucide/vue'
+import { LayoutTemplate, Upload } from '@lucide/vue'
 import { useTemplateRef } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '~/components/ui/button'
-import { shortcutSheetOpen } from '~/composables/useShortcuts'
+import { formatKeys } from '~/composables/useShortcuts'
 
 /**
- * The empty canvas's welcome: one sentence on how to start, and the three other ways in (a
- * template, a file, the help). The canvas around it stays live, so the first component placed
- * from the tool island, a number key or a double-click replaces this card. Short notes point at
- * the controls the sentence names; they are hidden from assistive technology because the sentence
- * already says the same, and on a phone they are left out.
+ * What an empty canvas says: how to start, and three other ways in (a template, a file, the help).
+ * It has no frame, and the canvas under it stays live, so drawing can start anywhere, also on top
+ * of these words. The first item replaces them.
  */
-/** `note` shows the pointer to the toolbar; it gives way to the editor's hint in the same place. */
-const props = withDefaults(defineProps<{ compact: boolean, note?: boolean }>(), { note: true })
+const props = defineProps<{ compact: boolean }>()
 
 const workspace = useWorkspace()
 const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
@@ -38,39 +35,31 @@ async function onFileChange(event: Event): Promise<void> {
     class="pointer-events-none absolute inset-0 grid place-items-center p-4"
     data-testid="canvas-empty"
   >
-    <p
-      v-if="!props.compact && props.note"
-      class="welcome-note absolute top-[134px] left-1/2 -translate-x-1/2 xl:top-[74px]"
-      aria-hidden="true"
-    >
-      ↑ Components and tools · keys 1 to 7
-    </p>
-    <p
-      v-if="!props.compact"
-      class="welcome-note absolute right-5 bottom-[100px]"
-      aria-hidden="true"
-    >
-      Shortcuts and help ↓
-    </p>
     <section
       aria-labelledby="canvas-welcome-title"
-      class="pointer-events-auto grid w-[min(440px,100%)] justify-items-center gap-3 rounded-2xl float-surface px-8 py-8 text-center"
+      class="grid w-[min(460px,100%)] justify-items-center gap-3 text-center"
     >
       <h2
         id="canvas-welcome-title"
         class="text-2xl font-semibold text-text"
       >
-        Start your architecture
+        Draw your system
       </h2>
-      <p class="text-base text-text-muted">
-        {{ props.compact
-          ? 'Tap a tool below, then tap where the component goes.'
-          : 'Pick a component in the toolbar, or press 1 to 7, then click where it goes.' }}
+      <p class="text-base text-balance text-text-muted">
+        <template v-if="props.compact">
+          Tap Draw for a box or an arrow, or Add for a database, a service and more.
+        </template>
+        <template v-else>
+          Pick a tool and drag. Press <kbd class="rounded border border-line bg-panel px-1.5 font-mono text-sm text-text">{{ formatKeys('/').join('') }}</kbd> to add a database, a cloud service, a deploy stage and more.
+        </template>
       </p>
-      <div class="flex flex-wrap justify-center gap-2 pt-2">
+      <p class="text-sm text-text-muted">
+        Boxes can stay plain. Say what they are when you are ready.
+      </p>
+      <div class="flex flex-wrap justify-center gap-1 pt-2">
         <Button
-          variant="outline"
-          size="lg"
+          variant="ghost"
+          class="pointer-events-auto"
           as-child
         >
           <NuxtLink to="/templates">
@@ -80,8 +69,8 @@ async function onFileChange(event: Event): Promise<void> {
         <DisabledReason :reason="workspace.busy.value ? 'Importing…' : undefined">
           <template #default="{ describedBy }">
             <Button
-              variant="outline"
-              size="lg"
+              variant="ghost"
+              class="pointer-events-auto"
               :disabled="workspace.busy.value"
               :aria-describedby="describedBy"
               @click="fileInput?.click()"
@@ -99,22 +88,7 @@ async function onFileChange(event: Event): Promise<void> {
           aria-hidden="true"
           @change="onFileChange"
         >
-        <Button
-          variant="ghost"
-          size="lg"
-          @click="shortcutSheetOpen = true"
-        >
-          <CircleHelp aria-hidden="true" /> Help
-        </Button>
       </div>
     </section>
   </div>
 </template>
-
-<style scoped>
-.welcome-note {
-  font-size: 0.8125rem;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-</style>

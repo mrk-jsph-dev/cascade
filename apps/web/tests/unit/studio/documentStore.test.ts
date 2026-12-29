@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addNode, moveNodes, updateNode } from '~/studio/commands'
+import { moveCards } from '~/studio/cards'
+import { addNode, updateNode } from '~/studio/commands'
 import { sameContent } from '~/studio/documentStore'
 import { COALESCE_WINDOW_MS, MAX_HISTORY } from '~/studio/history'
 import { blank, createStore, example } from './helpers'
@@ -66,7 +67,7 @@ describe('DocumentStore', () => {
     store.undo()
     store.execute(addNode('cache', { x: 0, y: 0 }, () => 'n').command)
     expect(store.historyState.value.redo).toBeUndefined()
-    for (let k = 1; k <= MAX_HISTORY + 5; k++) store.execute(moveNodes([{ nodeId: 'n', x: k, y: 0 }]))
+    for (let k = 1; k <= MAX_HISTORY + 5; k++) store.execute(moveCards([{ kind: 'component', id: 'n', x: k, y: 0 }]))
     let undos = 0
     while (store.undo()) undos++
     expect(undos).toBe(MAX_HISTORY)

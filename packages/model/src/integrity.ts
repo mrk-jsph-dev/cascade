@@ -44,33 +44,6 @@ function stepEdgeKind(step: OperationStep): Edge['kind'] {
   }
 }
 
-/**
- * Operations a request from `sourceId` can reach over http edges. Gateways forward to every
- * http target (their routes are derived from those edges), so the search passes through them and
- * stops at the first service or worker on each path.
- */
-export function reachableOperations(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): { nodeId: string, operationId: string }[] {
-  const result: { nodeId: string, operationId: string }[] = []
-  const visited = new Set<string>([sourceId])
-  const queue = [sourceId]
-  while (queue.length > 0) {
-    const from = queue.shift()!
-    for (const edge of edges) {
-      if (edge.kind !== 'http' || edge.source.nodeId !== from || visited.has(edge.target.nodeId)) continue
-      visited.add(edge.target.nodeId)
-      const target = nodes.get(edge.target.nodeId)
-      if (target?.kind === 'gateway') queue.push(target.id)
-      else if (target) for (const operation of operationsOf(target)) result.push({ nodeId: target.id, operationId: operation.id })
-    }
-  }
-  return result
-}
-
-/** Reachable operation IDs used by integrity checks and existing document commands. */
-export function reachableOperationIds(sourceId: string, edges: readonly Edge[], nodes: ReadonlyMap<string, Node>): Set<string> {
-  return new Set(reachableOperations(sourceId, edges, nodes).map(operation => operation.operationId))
-}
-
 /** Decision statuses that carry a value (a style, organization or technology choice). */
 export function decisionHasValue(decision: Decision): boolean {
   return decision.status === 'confirmed' || decision.status === 'proposed'
@@ -276,15 +249,18 @@ function checkTriggers(issues: IssueList, triggers: readonly PipelineTrigger[], 
 /** Step actions that every language but .NET shares; the step's tool says which commands they run. */
 const TOOL_ACTIONS: ReadonlySet<PipelineStep['action']> = new Set(['setup-runtime', 'build', 'test', 'audit'])
 
-const ARROW_TARGET_NAME = { component: 'Component', service: 'Cloud service', stage: 'Stage' } as const
+const ARROW_TARGET_NAME = { component: 'Component', service: 'Cloud service', stage: 'Stage', group: 'Group' } as const
 
 const BOX_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'text', 'note'])
+const IN_PLAN_SHAPES = new Set(['rectangle', 'ellipse', 'diamond', 'note'])
+/** The schema allows more points for a pen stroke than an arrow can use. */
+const MAX_ARROW_POINTS = 32
 
 /**
- * Pages: unique ids; each places a component or frames a group at most once, and only ones that
- * exist; a planning page places nothing. Annotations have unique ids on their page and the
- * geometry their shape needs (a box, or points for an arrow); only notes are exported or link to
- * another page.
+ * Pages: unique ids; each places a component, service or stage or frames a group at most once, and
+ * only ones that exist. Annotations have unique ids on their page and the geometry their shape needs
+ * (a box, or points for an arrow or a pen stroke). Only notes link to another page, and only notes and
+ * box shapes that can stand for a part carry a choice about the plan.
  */
 function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<string, Node>, groupIds: ReadonlySet<string>): void {
   if (doc.pages.length === 0) issues.add('/pages', 'A document needs at least one page.')
@@ -293,13 +269,6 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
   const stageIds = new Set(doc.design.delivery.pipeline.stages.map(s => s.id))
   doc.pages.forEach((page, p) => {
     const base = `/pages/${p}`
-    if (page.kind === 'planning' && (page.layout.nodes.length > 0 || page.layout.groups.length > 0)) {
-      issues.add(`${base}/layout`, 'A planning page holds only shapes and notes, not components.')
-    }
-    if (page.kind === 'cloud' && page.layout.nodes.length > 0) issues.add(`${base}/layout/nodes`, 'A cloud page holds cloud services, not components.')
-    if ((page.kind === 'cloud') !== (page.layout.services !== undefined)) {
-      issues.add(`${base}/layout/services`, page.kind === 'cloud' ? 'A cloud page needs a list of services.' : 'Only a cloud page places cloud services.')
-    }
     const placedServices = new Set<string>()
     page.layout.services?.forEach((position, i) => {
       const path = `${base}/layout/services/${i}/serviceId`
@@ -307,10 +276,6 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
       else if (placedServices.has(position.serviceId)) issues.add(path, `Cloud service "${position.serviceId}" is positioned twice.`)
       placedServices.add(position.serviceId)
     })
-    if (page.kind === 'pipeline' && page.layout.nodes.length > 0) issues.add(`${base}/layout/nodes`, 'A pipeline page holds stages, not components.')
-    if ((page.kind === 'pipeline') !== (page.layout.stages !== undefined)) {
-      issues.add(`${base}/layout/stages`, page.kind === 'pipeline' ? 'A pipeline page needs a list of stages.' : 'Only a pipeline page places stages.')
-    }
     const placedStages = new Set<string>()
     page.layout.stages?.forEach((position, i) => {
       const path = `${base}/layout/stages/${i}/stageId`
@@ -339,11 +304,13 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
       const partialBox = annotation.x !== undefined || annotation.y !== undefined || annotation.width !== undefined || annotation.height !== undefined
       if (BOX_SHAPES.has(annotation.shape)) {
         if (!box) issues.add(path, `A ${annotation.shape} needs x, y, width and height.`)
-        if (annotation.points !== undefined) issues.add(`${path}/points`, `Only an arrow has points.`)
+        if (annotation.points !== undefined) issues.add(`${path}/points`, 'Only an arrow or a pen stroke has points.')
       }
       else {
-        if (annotation.points === undefined || annotation.points.length < 2) issues.add(path, 'An arrow needs at least two points.')
-        if (partialBox) issues.add(path, 'An arrow has points instead of a box.')
+        const what = annotation.shape === 'draw' ? 'A pen stroke' : 'An arrow'
+        if (annotation.points === undefined || annotation.points.length < 2) issues.add(path, `${what} needs at least two points.`)
+        else if (annotation.shape === 'arrow' && annotation.points.length > MAX_ARROW_POINTS) issues.add(`${path}/points`, `An arrow has at most ${MAX_ARROW_POINTS} points.`)
+        if (partialBox) issues.add(path, `${what} has points instead of a box.`)
       }
       if (annotation.shape !== 'arrow' && annotation.style?.arrowheads !== undefined) issues.add(`${path}/style/arrowheads`, 'Only an arrow has arrowheads.')
       if (annotation.shape !== 'arrow') {
@@ -360,15 +327,18 @@ function checkPages(issues: IssueList, doc: CascadeDocument, nodes: ReadonlyMap<
               ? placedServices.has(end.id)
               : end.kind === 'stage'
                 ? placedStages.has(end.id)
-                : page.annotations.some(other => other.id === end.id && other.shape !== 'arrow')
+                : end.kind === 'group'
+                  ? page.layout.groups.some(g => g.groupId === end.id)
+                  : page.annotations.some(other => other.id === end.id && BOX_SHAPES.has(other.shape))
           if (!onPage) issues.add(`${path}/${side}`, end.kind === 'shape' ? `Shape "${end.id}" is not a box shape on this page.` : `${ARROW_TARGET_NAME[end.kind]} "${end.id}" is not on this page.`)
         }
         if (annotation.start && annotation.end && annotation.start.kind === annotation.end.kind && annotation.start.id === annotation.end.id) {
           issues.add(`${path}/end`, 'An arrow cannot start and end on the same shape.')
         }
       }
+      if (annotation.groupId !== undefined && !groupIds.has(annotation.groupId)) issues.add(`${path}/groupId`, `Group "${annotation.groupId}" does not exist.`)
+      if (annotation.includeInPlan !== undefined && !IN_PLAN_SHAPES.has(annotation.shape)) issues.add(`${path}/includeInPlan`, 'Only a note, rectangle, ellipse or diamond can be included in the plan.')
       if (annotation.shape !== 'note') {
-        if (annotation.includeInPlan !== undefined) issues.add(`${path}/includeInPlan`, 'Only a note can be included in the plan.')
         if (annotation.linkPageId !== undefined) issues.add(`${path}/linkPageId`, 'Only a note can link to a page.')
       }
       else if (annotation.linkPageId !== undefined && (!pageIds.has(annotation.linkPageId) || annotation.linkPageId === page.id)) {
@@ -394,7 +364,6 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
   })
   const groupIds = checkUnique(issues, doc.groups, '/groups', 'group')
   const contractIds = checkUnique(issues, doc.contracts, '/contracts', 'contract')
-  const scenarioIds = checkUnique(issues, doc.simulation.scenarios, '/simulation/scenarios', 'scenario')
 
   const slugs = new Set<string>()
   doc.nodes.forEach((node, n) => {
@@ -429,12 +398,6 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
   })
 
   doc.nodes.forEach((node, n) => {
-    if (node.kind === 'trafficSource' && node.spec.operationId !== undefined) {
-      const operationId = node.spec.operationId
-      if (!reachableOperationIds(node.id, doc.edges, nodes).has(operationId)) {
-        issues.add(`/nodes/${n}/spec/operationId`, `Operation "${operationId}" is not on a node this traffic source connects to.`)
-      }
-    }
     operationsOf(node).forEach((operation, o) => {
       const path = `/nodes/${n}/spec/operations/${o}`
       const trigger = operation.trigger
@@ -496,35 +459,6 @@ export function checkIntegrity(doc: CascadeDocument): IntegrityIssue[] {
     }
   })
   checkPages(issues, doc, nodes, groupIds)
-
-  const active = doc.simulation.activeScenarioId
-  if (active !== undefined && !scenarioIds.has(active)) {
-    issues.add('/simulation/activeScenarioId', `Scenario "${active}" does not exist.`)
-  }
-  doc.simulation.scenarios.forEach((scenario, s) => {
-    const path = `/simulation/scenarios/${s}`
-    checkUnique(issues, scenario.traffic, `${path}/traffic`, 'traffic profile')
-    checkUnique(issues, scenario.faults, `${path}/faults`, 'fault')
-    scenario.traffic.forEach((traffic, t) => {
-      if (nodes.get(traffic.sourceNodeId)?.kind !== 'trafficSource') {
-        issues.add(`${path}/traffic/${t}/sourceNodeId`, `Node "${traffic.sourceNodeId}" is not a traffic source.`)
-      }
-    })
-    scenario.faults.forEach((fault, f) => {
-      const faultPath = `${path}/faults/${f}`
-      const nodeRef = 'nodeId' in fault ? fault.nodeId : 'target' in fault ? fault.target.nodeId : undefined
-      const edgeRef = 'edgeId' in fault ? fault.edgeId : 'target' in fault ? fault.target.edgeId : undefined
-      if (nodeRef !== undefined && !nodes.has(nodeRef)) issues.add(faultPath, `Node "${nodeRef}" does not exist.`)
-      if (edgeRef !== undefined && !edges.has(edgeRef)) issues.add(faultPath, `Edge "${edgeRef}" does not exist.`)
-      else if (edgeRef !== undefined && edges.get(edgeRef)?.kind === 'draft') issues.add(faultPath, `Edge "${edgeRef}" is a draft connection, which is not simulated.`)
-      if (fault.type === 'brokerDelay' && nodes.get(fault.nodeId)?.kind !== 'broker') {
-        issues.add(`${faultPath}/nodeId`, `Node "${fault.nodeId}" is not a broker.`)
-      }
-      if (fault.type === 'dbSlowdown' && nodes.get(fault.nodeId)?.kind !== 'database') {
-        issues.add(`${faultPath}/nodeId`, `Node "${fault.nodeId}" is not a database.`)
-      }
-    })
-  })
 
   const overridden = new Set<string>()
   doc.implementation.overrides.forEach((override, i) => {

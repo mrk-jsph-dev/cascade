@@ -1,12 +1,12 @@
 import type { CascadeDocument } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
-import {
-  addChannel, addContract, addMessageHandler, addNode, addOperation, connect, contractUsages, deleteChannel, deleteContract,
-  deleteElements, deleteOperation, groupNodes, moveNodes, nextFreePosition, reconnect, renameNode, setTrafficTarget, ungroup, type Command,
-} from '~/studio/commands'
-import { arrangeComponents, copyComponents, pasteComponents } from '~/studio/selectionCommands'
-import { NODE_HEIGHT, NODE_WIDTH, slugify, toIdentifier, uniqueName, uniqueSlug } from '~/studio/documentEdits'
-import { blank, createStore, example, expectLoadable, sequentialIds } from './helpers'
+import { deleteItems, dragCards, fitGroup, frameItems, groupItems, moveCards, moveGroup, moveTogether, nextFreePosition, resizeGroup, ungroup } from '~/studio/cards'
+import { addMessageHandler, addNode, connect, reconnect, renameNode, type Command } from '~/studio/commands'
+import { arrangeItems } from '~/studio/arrange'
+import { NODE_HEIGHT, NODE_WIDTH, roomOf, slugify, toIdentifier, uniqueName, uniqueSlug } from '~/studio/documentEdits'
+import { addAnnotation, moveAnnotations } from '~/studio/pageCommands'
+import { blank, createStore, example, expectLoadable, sequentialIds, components } from './helpers'
+import { addChannel, addContract, addOperation, contractUsages, deleteChannel, deleteContract, deleteOperation } from '~/studio/behaviorCommands'
 
 const run = (doc: CascadeDocument, ...commands: Command[]) => commands.reduce((d, c) => c.apply(d), doc)
 
@@ -37,12 +37,6 @@ describe('addNode', () => {
     expectLoadable(doc)
   })
 
-  it('gives a new traffic source steady traffic in the active scenario', () => {
-    const doc = run(blank(), addNode('trafficSource', { x: 0, y: 0 }, sequentialIds()).command)
-    expect(doc.simulation.scenarios[0]!.traffic).toEqual([{ id: 'id-3', sourceNodeId: 'id-1', pattern: { type: 'constant', rps: 100 } }])
-    expectLoadable(doc)
-  })
-
   it('creates every kind in a loadable form', () => {
     const ids = sequentialIds()
     const kinds = ['trafficSource', 'gateway', 'service', 'worker', 'broker', 'database', 'cache', 'external'] as const
@@ -53,13 +47,13 @@ describe('addNode', () => {
 })
 
 describe('connect', () => {
-  it('derives the edge kind and gives gateway routes a timeout', () => {
+  it('derives the edge kind and adds no numbers nobody chose', () => {
     const ids = sequentialIds()
     const gateway = addNode('gateway', { x: 0, y: 0 }, ids)
     const service = addNode('service', { x: 300, y: 0 }, ids)
     const route = connect(gateway.nodeId, service.nodeId, { newId: ids })
     const doc = run(blank(), gateway.command, service.command, route.command)
-    expect(doc.edges[0]).toMatchObject({ kind: 'http', id: route.edgeId, spec: { timeoutMs: 3000 } })
+    expect(doc.edges[0]).toMatchObject({ kind: 'http', id: route.edgeId, spec: {} })
     expectLoadable(doc)
   })
 
@@ -87,9 +81,6 @@ describe('reconnect', () => {
     const store = createStore(initial)
     const unusedService = addNode('service', { x: 500, y: 500 }, sequentialIds())
     expect(store.execute(unusedService.command)).toEqual({ ok: true })
-    // The existing traffic source names an operation on Orders. Reconnecting would strand it.
-    expect(store.execute(reconnect(original.id, original.source.nodeId, unusedService.nodeId)).ok).toBe(false)
-    expect(store.document.value.edges.find(edge => edge.id === original.id)).toEqual(original)
 
     const ids = sequentialIds('extra')
     const gateway = addNode('gateway', { x: 300, y: 100 }, ids)
@@ -98,71 +89,28 @@ describe('reconnect', () => {
     expect(store.execute(call.command).ok).toBe(true)
     const before = store.document.value
     expect(store.execute(reconnect(call.edgeId, gateway.nodeId, original.target.nodeId)).ok).toBe(true)
-    expect(store.document.value.edges.at(-1)).toMatchObject({ id: call.edgeId, target: original.target, spec: { timeoutMs: 3000 } })
+    expect(store.document.value.edges.at(-1)).toMatchObject({ id: call.edgeId, target: original.target, spec: {} })
     expect(store.undo()).toBeTruthy()
     expect(store.document.value).toBe(before)
   })
 })
 
-describe('component clipboard', () => {
-  it('preserves internal edges and operations while allocating new ids', () => {
+describe('arranging', () => {
+  it('distributes the selected cards without moving the outer ones', () => {
     const doc = example('ecommerce')
-    const clipboard = copyComponents(doc, doc.nodes.map(node => node.id))
-    const paste = pasteComponents(clipboard, sequentialIds('copy'))
-    const after = paste.command.apply(doc)
-    const newIds = new Set(paste.nodeIds)
-    const copies = after.edges.filter(edge => newIds.has(edge.source.nodeId))
-    expect(copies).toHaveLength(doc.edges.length)
-    expect(copies.every(edge => newIds.has(edge.target.nodeId))).toBe(true)
-    expect(new Set(after.edges.map(edge => edge.id)).size).toBe(after.edges.length)
-    expectLoadable(after)
-  })
-
-  it('remaps the reachable operation when two components share an operation ID', () => {
-    const doc = example('ecommerce')
-    const traffic = doc.nodes.find(node => node.id === 'n-shoppers')!
-    const orders = doc.nodes.find(node => node.id === 'n-orders')!
-    if (traffic.kind !== 'trafficSource' || orders.kind !== 'service') throw new Error('Unexpected example nodes')
-    const unrelated = {
-      ...orders, id: 'n-unrelated', name: 'Unrelated', slug: 'unrelated',
-      spec: { ...orders.spec, operations: orders.spec.operations.map(operation => ({ ...operation, steps: [] })) },
-    }
-    const existing = { ...doc, nodes: [unrelated, ...doc.nodes] }
-    expectLoadable(existing)
-    const clipboard = copyComponents(existing, existing.nodes.map(node => node.id))
-    const paste = pasteComponents(clipboard, sequentialIds('copy'))
-    const after = paste.command.apply(existing)
-    expectLoadable(after)
-    const copiedTraffic = after.nodes.find(node => node.id === paste.nodeIds[1])!
-    const destination = after.nodes.find(node => node.name === 'Order Service copy')!
-    expect(copiedTraffic.kind === 'trafficSource' && copiedTraffic.spec.operationId).toBe(destination.kind === 'service' && destination.spec.operations[0]!.id)
-  })
-
-  it('omits outbound references that leave the selected subgraph', () => {
-    const doc = example('ecommerce')
-    const clipboard = copyComponents(doc, ['n-orders'])
-    expect(clipboard.edges).toHaveLength(0)
-    const after = pasteComponents(clipboard, sequentialIds('copy')).command.apply(doc)
-    const node = after.nodes.at(-1)!
-    expect(node.kind === 'service' && node.spec.operations.every(operation => operation.steps.length === 0)).toBe(true)
-    expectLoadable(after)
-  })
-
-  it('distributes selected components without moving the endpoints', () => {
-    const doc = example('ecommerce')
-    const selected = doc.pages[0]!.layout.nodes.slice(0, 3).map(position => position.nodeId)
-    const after = arrangeComponents(doc, selected, 'distribute-y').apply(doc)
-    const coordinates = doc.pages[0]!.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
-    const actual = after.pages[0]!.layout.nodes.slice(0, 3).map(position => position.y).sort((a, b) => a - b)
-    expect(actual).toEqual([coordinates[0], Math.round((coordinates[0]! + coordinates[2]!) / 2), coordinates[2]])
-    expect(after.pages[0]!.layout.nodes.slice(3)).toEqual(doc.pages[0]!.layout.nodes.slice(3))
+    const places = (d: CascadeDocument) => d.pages[0]!.layout.nodes
+    const selected = components(places(doc).slice(0, 3).map(position => position.nodeId))
+    const after = arrangeItems(selected, 'distribute-y', 'overview').apply(doc)
+    const coordinates = places(doc).slice(0, 3).map(position => position.y).sort((a, b) => a - b)
+    expect(places(after).slice(0, 3).map(position => position.y).sort((a, b) => a - b)).toEqual([coordinates[0], Math.round((coordinates[0]! + coordinates[2]!) / 2), coordinates[2]])
+    expect(places(after).slice(3)).toEqual(places(doc).slice(3))
   })
 })
 
-describe('deleteElements', () => {
+describe('deleteItems', () => {
   it('removes a node with everything that referred to it and stays loadable', () => {
     const doc = example('ecommerce')
-    const next = deleteElements({ nodeIds: ['n-broker'], edgeIds: [] }).apply(doc)
+    const next = deleteItems({ nodeIds: ['n-broker'], edgeIds: [] }).apply(doc)
     expect(next.edges.some(e => e.source.nodeId === 'n-broker' || e.target.nodeId === 'n-broker')).toBe(false)
     // The payment handler was triggered by a consume edge from the broker, so it goes too.
     const payments = next.nodes.find(n => n.id === 'n-payments')!
@@ -173,15 +121,8 @@ describe('deleteElements', () => {
     expectLoadable(next)
   })
 
-  it('clears a traffic target that is no longer reachable', () => {
-    const next = deleteElements({ nodeIds: [], edgeIds: ['e-gateway-orders'] }).apply(example('ecommerce'))
-    expect(next.nodes.find(n => n.id === 'n-shoppers')!.spec).toEqual({})
-    expectLoadable(next)
-  })
-
-  it('removes faults aimed at deleted components and empty groups', () => {
-    const next = deleteElements({ nodeIds: ['n-provider', 'n-payments', 'n-payments-db'], edgeIds: [] }).apply(example('ecommerce'))
-    expect(next.simulation.scenarios[1]!.faults).toEqual([])
+  it('removes a group with its last member', () => {
+    const next = deleteItems({ nodeIds: ['n-provider', 'n-payments', 'n-payments-db'], edgeIds: [] }).apply(example('ecommerce'))
     expect(next.groups).toEqual([])
     expect(next.pages[0]!.layout.groups).toEqual([])
     expectLoadable(next)
@@ -190,8 +131,8 @@ describe('deleteElements', () => {
   it('every single deletion from every example stays loadable', () => {
     for (const name of ['ecommerce', 'flash-sale', 'wallet', 'notifications']) {
       const doc = example(name)
-      for (const node of doc.nodes) expectLoadable(deleteElements({ nodeIds: [node.id], edgeIds: [] }).apply(doc))
-      for (const edge of doc.edges) expectLoadable(deleteElements({ nodeIds: [], edgeIds: [edge.id] }).apply(doc))
+      for (const node of doc.nodes) expectLoadable(deleteItems({ nodeIds: [node.id], edgeIds: [] }).apply(doc))
+      for (const edge of doc.edges) expectLoadable(deleteItems({ nodeIds: [], edgeIds: [edge.id] }).apply(doc))
     }
   })
 })
@@ -199,13 +140,77 @@ describe('deleteElements', () => {
 describe('groups', () => {
   it('frame their members and follow them when they move', () => {
     const doc = example('ecommerce')
-    const { command, groupId } = groupNodes(['n-orders', 'n-orders-db'], () => 'g-new')
+    const { command, groupId } = groupItems(components(['n-orders', 'n-orders-db']), undefined, () => 'g-new')
     const grouped = command.apply(doc)
     const bounds = grouped.pages[0]!.layout.groups.find(g => g.groupId === groupId)!
     expect(bounds).toEqual({ groupId, x: 520 - 24, y: 240 - 24 - 28, width: NODE_WIDTH + 48, height: 180 + NODE_HEIGHT + 24 + 24 + 28 })
-    const moved = moveNodes([{ nodeId: 'n-orders-db', x: 600, y: 500 }]).apply(grouped)
+    const moved = moveCards([{ kind: 'component', id: 'n-orders-db', x: 600, y: 500 }]).apply(grouped)
     expect(moved.pages[0]!.layout.groups.find(g => g.groupId === groupId)!.height).toBe(260 + NODE_HEIGHT + 76)
     expectLoadable(moved)
+  })
+
+  it('keep their room when a member moves or leaves, and never widen for one that leaves', () => {
+    const doc = example('ecommerce')
+    const { command, groupId } = groupItems(components(['n-orders', 'n-orders-db', 'n-orders-cache']), undefined, () => 'g-new')
+    const grouped = command.apply(doc)
+    const page = grouped.pages[0]!.id
+    const frame = (d: CascadeDocument) => d.pages[0]!.layout.groups.find(g => g.groupId === groupId)!
+    const orders = grouped.pages[0]!.layout.nodes.find(n => n.nodeId === 'n-orders')!
+    const out = dragCards([{ kind: 'component', id: 'n-orders', x: orders.x - 3000, y: orders.y - 2000 }], page).apply(grouped)
+    expect(out.nodes.find(n => n.id === 'n-orders')!.groupId).toBeUndefined()
+    expect(frame(out)).toEqual(frame(grouped))
+    // Back where it was, it is a member again and the frame has not changed.
+    const back = dragCards([{ kind: 'component', id: 'n-orders', x: orders.x, y: orders.y }], page).apply(out)
+    expect(back.nodes.find(n => n.id === 'n-orders')!.groupId).toBe(groupId)
+    expect(frame(back)).toEqual(frame(grouped))
+    expectLoadable(back)
+  })
+
+  it('take in a drawing that is dragged into them without widening for where it was', () => {
+    const doc = fitGroup('g-payments').apply(example('ecommerce'))
+    const page = doc.pages[0]!.id
+    const before = doc.pages[0]!.layout.groups[0]!
+    const drawn = run(doc, addAnnotation(page, { shape: 'note', x: before.x - 2000, y: before.y - 2000, width: 60, height: 40 }, () => 'a-note').command)
+    const move = { id: 'a-note', dx: 2000 + before.width / 2 - 30, dy: 2000 + before.height / 2 - 20 }
+    const next = moveTogether([dragCards([], page, [move]), moveAnnotations(page, [move])]).apply(drawn)
+    expect(next.pages[0]!.annotations[0]!.groupId).toBe(before.groupId)
+    expect(next.pages[0]!.layout.groups[0]).toEqual(before)
+  })
+
+  it('are resized by the user, never below what their members need, and move with that size', () => {
+    const doc = fitGroup('g-payments').apply(example('ecommerce'))
+    const page = doc.pages[0]!.id
+    const groupId = 'g-payments'
+    const frame = (d: CascadeDocument) => d.pages[0]!.layout.groups.find(g => g.groupId === groupId)!
+    const least = roomOf(doc, doc.pages[0]!, groupId)!
+    const wide = { x: least.x - 10, y: least.y, width: least.width + 310, height: least.height + 100 }
+    const larger = resizeGroup(groupId, wide, page).apply(doc)
+    expect(frame(larger)).toEqual({ groupId, ...wide })
+    expect(frame(moveGroup(groupId, 50, -20, page).apply(larger))).toEqual({ groupId, ...wide, x: wide.x + 50, y: wide.y - 20 })
+    const smaller = resizeGroup(groupId, { x: least.x + 40, y: least.y + 40, width: 10, height: 10 }, page).apply(larger)
+    expect(frame(smaller)).toEqual({ groupId, ...least })
+    expect(frame(fitGroup(groupId).apply(larger))).toEqual({ groupId, ...least })
+    expect(resizeGroup(groupId, wide, page).apply(larger)).toBe(larger)
+    expectLoadable(larger)
+  })
+
+  it('take in what a larger frame reaches, unless it is in another group', () => {
+    const doc = groupItems(components(['n-orders-db']), undefined, () => 'g-other').command.apply(example('ecommerce'))
+    const page = doc.pages[0]!
+    const everything = { x: -2000, y: -2000, width: 8000, height: 8000 }
+    const next = resizeGroup('g-payments', everything, page.id).apply(doc)
+    expect(next.nodes.filter(n => n.groupId === 'g-payments')).toHaveLength(11)
+    expect(next.nodes.find(n => n.id === 'n-orders-db')!.groupId).toBe('g-other')
+    expect(next.pages[0]!.layout.groups.find(g => g.groupId === 'g-payments')).toMatchObject(everything)
+    expectLoadable(next)
+  })
+
+  it('keep the size they were drawn with', () => {
+    const doc = example('ecommerce')
+    const at = doc.pages[0]!.layout.nodes.find(n => n.nodeId === 'n-orders')!
+    const drawn = { x: at.x - 100, y: at.y - 100, width: 460, height: 230 }
+    const { command, groupId } = frameItems(drawn, undefined, () => 'g-drawn')
+    expect(command.apply(doc).pages[0]!.layout.groups.find(g => g.groupId === groupId)).toEqual({ groupId, ...drawn })
   })
 
   it('ungrouping removes the group and its bounds', () => {
@@ -216,7 +221,7 @@ describe('groups', () => {
   })
 
   it('regrouping every member of a group removes the emptied group', () => {
-    const next = groupNodes(['n-payments', 'n-payments-db', 'n-provider'], () => 'g-2').command.apply(example('ecommerce'))
+    const next = groupItems(components(['n-payments', 'n-payments-db', 'n-provider']), undefined, () => 'g-2').command.apply(example('ecommerce'))
     expect(next.groups.map(g => g.id)).toEqual(['g-2'])
     expectLoadable(next)
   })
@@ -270,9 +275,10 @@ describe('operations, contracts and channels', () => {
     expect(addContract('message', () => 'c-new').command.apply(doc).contracts.at(-1)).toEqual({ id: 'c-new', name: 'Message', kind: 'message', version: 1, fields: [] })
   })
 
-  it('deleting an operation removes calls to it and traffic aimed at it', () => {
+  it('deleting an operation leaves a loadable design', () => {
     const next = deleteOperation('n-orders', 'op-place-order').apply(example('ecommerce'))
-    expect(next.nodes.find(n => n.id === 'n-shoppers')!.spec).toEqual({})
+    const orders = next.nodes.find(n => n.id === 'n-orders')!
+    expect(orders.kind === 'service' && orders.spec.operations.some(o => o.id === 'op-place-order')).toBe(false)
     expectLoadable(next)
   })
 
@@ -283,12 +289,6 @@ describe('operations, contracts and channels', () => {
     expectLoadable(next)
     expect(() => deleteChannel('n-broker', 'ch-order-placed').apply(next)).toThrow('at least one channel')
     expect(addChannel('n-broker', () => 'ch-3').apply(doc).nodes.find(n => n.id === 'n-broker')!.spec).toMatchObject({ channels: [{}, {}, { id: 'ch-3', name: 'channel' }] })
-  })
-
-  it('sets and clears a traffic target', () => {
-    const doc = example('ecommerce')
-    expect(setTrafficTarget('n-shoppers', undefined).apply(doc).nodes[0]!.spec).toEqual({})
-    expect(setTrafficTarget('n-shoppers', 'op-get-order').apply(doc).nodes[0]!.spec).toEqual({ operationId: 'op-get-order' })
   })
 
   // The placement cases below are laid out on the example's simulated components: its described

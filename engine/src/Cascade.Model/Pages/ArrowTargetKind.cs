@@ -20,4 +20,8 @@ public enum ArrowTargetKind
     /// <summary>A pipeline stage shown on the arrow's page.</summary>
     [JsonStringEnumMemberName("stage")]
     Stage,
+
+    /// <summary>A group shown on the arrow's page: its card while it is closed, its frame otherwise.</summary>
+    [JsonStringEnumMemberName("group")]
+    Group,
 }

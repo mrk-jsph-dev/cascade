@@ -1,29 +1,24 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from './test'
-import { backToProjects, choosePicker, fitCanvas, fromMore, openLibrary, openSidebar, showView } from './helpers'
+import { addButton, backToProjects, drag, fitCanvas, fromMore, openSidebar, place, showView } from './helpers'
 
-test('opening and leaving a fresh sketch creates no saved project', async ({ page }) => {
+test('opening and leaving a new canvas creates no saved project', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('main').getByRole('link', { name: 'Design an architecture' }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Open the canvas' }).first().click()
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('complementary')).toHaveCount(0)
   await expect(page.getByRole('main')).toHaveCount(1)
   await backToProjects(page)
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 })
 
-test('desktop library and inspector toggle independently without losing canvas state', async ({ page }) => {
+test('the sidebar opens and closes without losing canvas state or a half-typed name', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  const library = page.getByRole('complementary', { name: 'Components' })
   const inspector = page.getByRole('complementary', { name: 'Details' })
-  const add = choosePicker(page)
-
-  await expect(library).toBeHidden()
   await expect(inspector).toBeHidden()
-  await openLibrary(page)
-  await library.getByRole('button', { name: /^Add Service / }).click()
+  await place(page, 'Service')
   const node = page.locator('.vue-flow__node-arch')
   await expect(node).toHaveCount(1)
   await expect(inspector).toBeHidden()
@@ -32,14 +27,9 @@ test('desktop library and inspector toggle independently without losing canvas s
   const details = page.getByRole('button', { name: 'Sidebar', exact: true })
   await details.click()
   await expect(inspector).toBeVisible()
-  await expect(library).toBeVisible()
   const name = inspector.getByRole('textbox', { name: 'Name', exact: true })
   await name.fill('')
 
-  await library.getByRole('button', { name: 'Close panel' }).click()
-  await expect(library).toBeHidden()
-  await expect(inspector).toBeVisible()
-  await expect(add).toBeFocused()
   await inspector.getByRole('button', { name: 'Close panel' }).click()
   await expect(inspector).toBeHidden()
   await expect(details).toBeFocused()
@@ -56,70 +46,46 @@ test('desktop library and inspector toggle independently without losing canvas s
   expect(await viewport.evaluate(el => (el as HTMLElement).style.transform)).toBe(transform)
 })
 
-test('floating sketch tools remain available at tablet and phone widths', async ({ page }) => {
+test('the canvas tools remain available at tablet and phone widths', async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 800 })
   await page.goto('/app/sketch')
-  const add = choosePicker(page)
-  const library = page.getByRole('dialog', { name: 'Components' })
-
-  await openLibrary(page)
-  await library.getByRole('button', { name: /^Add Service / }).click()
-  // The drawer stays open for further adds until Done.
-  await library.getByRole('button', { name: 'Done', exact: true }).click()
+  await place(page, 'Service')
   // Connect is in the selected component's panel.
   const connect = page.getByTestId('selection-panel').getByRole('button', { name: 'Connect', exact: true })
-  await expect(add).toBeFocused()
-  // The focused Add tool shows its tooltip, which can cover the panel's Connect button. Moving the
-  // pointer onto a covered trigger closes it (reka-ui TooltipContentHoverable), as for a user;
-  // Playwright's hover and click both check the hit target before moving, so the pointer moves first.
-  const target = (await connect.boundingBox())!
-  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2)
   await connect.click()
   await expect(page.getByRole('dialog', { name: 'Connect Service to…' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(connect).toBeFocused()
 
   await page.setViewportSize({ width: 320, height: 800 })
-  await expect(add).toBeVisible()
+  await expect(addButton(page)).toBeVisible()
   await expect(connect).toBeVisible()
   // The header swaps to its compact form from a media query, a frame after the resize.
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
-  await openLibrary(page)
-  await expect(library.getByRole('searchbox')).toBeFocused()
+  await addButton(page).click()
+  await expect(page.getByRole('combobox', { name: 'Search everything you can add' })).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(add).toBeFocused()
+  await expect(addButton(page)).toBeFocused()
 })
 
-test('a narrow sketch can be saved, connected and reopened while persistence approval is pending', async ({ page }) => {
+test('a narrow canvas can be saved, connected and reopened while persistence approval is pending', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator.storage, 'persist', {
     value: () => new Promise<boolean>(() => {}),
   }))
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
-  await showView(page, 'Outline')
-  const add = choosePicker(page)
-  const palette = page.getByRole('complementary', { name: 'Components' })
-
-  await openLibrary(page)
-  await expect(page.getByRole('dialog', { name: 'Components' })).toBeVisible()
-  await expect(palette.getByRole('searchbox')).toBeFocused()
-  await palette.getByRole('button', { name: /^Add Service / }).click()
-  // The drawer stays open for repeated adds and names what was added.
-  await expect(palette.getByTestId('library-added')).toHaveText('Added Service.')
-  await palette.getByRole('button', { name: /^Add Database / }).click()
-  await expect(palette.getByTestId('library-added')).toHaveText('Added Database.')
-  await palette.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(palette).toBeHidden()
-  await expect(add).toBeFocused()
+  await place(page, 'Service')
+  await place(page, 'Database')
   await expect(page).toHaveURL(/\/design$/)
+  await showView(page, 'Outline')
 
   await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Service', exact: true }).click()
   await page.getByRole('button', { name: 'Connect…', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Connect Service to…' })
   await dialog.getByRole('button', { name: 'Database', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Connections from Service' })).toContainText('SQL → Database')
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeAttached()
 
   await page.reload()
   await expect(page.locator('.vue-flow__node-arch')).toHaveCount(2)
@@ -129,13 +95,10 @@ test('a narrow sketch can be saved, connected and reopened while persistence app
 test('reconnects a selected edge using the endpoint picker and undoes the change', async ({ page }) => {
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
+  await place(page, 'Service')
+  await place(page, 'Database')
+  await place(page, 'Database')
   await showView(page, 'Outline')
-  await openLibrary(page)
-  const palette = page.getByRole('complementary', { name: 'Components' })
-  await palette.getByRole('button', { name: /^Add Service / }).click()
-  await palette.getByRole('button', { name: /^Add Database / }).click()
-  await palette.getByRole('button', { name: /^Add Database / }).click()
-  await palette.getByRole('button', { name: 'Close panel' }).click()
   const components = page.getByRole('list', { name: 'Components' })
   await components.getByRole('button', { name: 'Service', exact: true }).click()
   await page.getByRole('button', { name: 'Connect…', exact: true }).click()
@@ -172,8 +135,9 @@ test('a failed first write allows export and explicit retry without duplicate pr
     }
   })
   await page.goto('/app/sketch')
-  await openLibrary(page)
-  await page.getByRole('button', { name: /^Add Service / }).click()
+  await place(page, 'Service')
+  // The failure needs the room beside the project's name, so the toolbar moves below it.
+  await page.setViewportSize({ width: 1280, height: 800 })
   const retry = page.getByRole('button', { name: 'Retry save' })
   await expect(retry).toBeVisible()
   const backup = await exportArchitecture(page)
@@ -190,27 +154,26 @@ test('a failed first write allows export and explicit retry without duplicate pr
 test('multiple placements during the initial save reopen as one project', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await openLibrary(page)
-  // The library loads on first opening; wait for its entries before clicking them synchronously.
-  await expect(page.getByRole('complementary', { name: 'Components' }).locator('[data-kind="database"]')).toBeVisible()
-  await page.getByRole('complementary', { name: 'Components' }).evaluate((palette) => {
-    palette.querySelector<HTMLButtonElement>('[data-kind="service"]')!.click()
-    palette.querySelector<HTMLButtonElement>('[data-kind="database"]')!.click()
-  })
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+  await expect(page.getByTestId('canvas-empty')).toBeVisible()
+  // The second box follows at once, while the first one is still being saved.
+  await page.keyboard.press('b')
+  await drag(page, { x: 500, y: 300 }, { x: 640, y: 380 })
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('b')
+  await drag(page, { x: 800, y: 300 }, { x: 940, y: 380 })
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeAttached()
   await backToProjects(page)
   await expect(page.getByRole('list', { name: 'Projects' }).getByRole('listitem')).toHaveCount(1)
   await page.getByRole('link', { name: 'Untitled', exact: true }).click()
-  await expect(page.locator('.vue-flow__node-arch')).toHaveCount(2)
+  await expect(page.locator('.vue-flow__node-annotation')).toHaveCount(2)
 })
 
 test('keyboard rename edits the name on the card while the inspector shows another tab, and keyboard movement persists and undoes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
-  await openLibrary(page)
-  await page.getByRole('button', { name: /^Add Service / }).click()
+  await place(page, 'Service')
   await openSidebar(page, 'Details')
-  await page.getByRole('tab', { name: 'Operations' }).click()
+  await page.getByRole('tab', { name: 'More details' }).click()
   const node = page.locator('.vue-flow__node-arch')
   await node.focus()
   await page.keyboard.press('F2')
@@ -219,7 +182,7 @@ test('keyboard rename edits the name on the card while the inspector shows anoth
   // Escape reverts and returns focus to the card; the inspector keeps its tab.
   await page.keyboard.press('Escape')
   await expect(node).toBeFocused()
-  await expect(page.getByRole('tab', { name: 'Operations' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'More details' })).toHaveAttribute('aria-selected', 'true')
 
   const initial = (await exportArchitecture(page)).pages[0]!.layout.nodes[0]!
   await node.focus()
@@ -228,7 +191,7 @@ test('keyboard rename edits the name on the card while the inspector shows anoth
   await page.getByRole('button', { name: 'Undo' }).click()
   expect((await exportArchitecture(page)).pages[0]!.layout.nodes[0]!.x).toBe(initial.x)
   await page.getByRole('button', { name: 'Redo' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeAttached()
   await page.reload()
   expect((await exportArchitecture(page)).pages[0]!.layout.nodes[0]!.x).toBe(initial.x + 10)
 })
@@ -237,13 +200,8 @@ test('endpoint drops preserve the edge id, support one-step undo, and refuse an 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
+  for (const kind of ['Service', 'Database', 'Service', 'Database']) await place(page, kind)
   await showView(page, 'Outline')
-  await openLibrary(page)
-  const palette = page.getByRole('complementary', { name: 'Components' })
-  for (const kind of ['Service', 'Database', 'Service', 'Database']) {
-    await palette.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
-  }
-  await palette.getByRole('button', { name: 'Close panel' }).click()
   await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Service', exact: true }).click()
   await page.getByRole('button', { name: 'Connect…', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Database', exact: true }).click()
@@ -286,61 +244,60 @@ test('endpoint drops preserve the edge id, support one-step undo, and refuse an 
   }
 })
 
-test('a refused pair can be connected as a draft, which stays unsimulated until its kind is chosen', async ({ page }) => {
+test('a pair with no connection kind joins as a draft, which keeps what it means', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   const inspector = page.getByRole('complementary', { name: 'Details' })
   await openSidebar(page, 'Details')
+  await inspector.getByRole('tab', { name: 'More details' }).click()
   await expect(inspector.getByTestId('style-provenance')).toHaveText('Not chosen yet')
-  await expect(inspector.getByTestId('design-readiness')).toContainText('Conceptual draft')
 
+  await place(page, 'Database')
+  await place(page, 'Cache')
   await showView(page, 'Outline')
-  await openLibrary(page)
-  const palette = page.getByRole('complementary', { name: 'Components' })
-  await palette.getByRole('button', { name: /^Add Database / }).click()
-  await palette.getByRole('button', { name: /^Add Service / }).click()
-  await palette.getByRole('button', { name: 'Close panel' }).click()
 
   await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Database', exact: true }).click()
   await page.getByRole('button', { name: 'Connect…', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Connect Database to…' })
-  await expect(dialog.getByRole('button', { name: 'Service', exact: true })).toBeDisabled()
-  await expect(dialog).toContainText('A database has no outgoing connections.')
-  await dialog.getByRole('button', { name: 'Connect to Service as a draft' }).click()
-  await expect(page.getByRole('list', { name: 'Connections from Database' })).toHaveText('Draft → Service')
+  await dialog.getByRole('button', { name: 'Cache', exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Connections from Database' })).toHaveText('Draft → Cache')
 
   // The inspector stayed open and now shows the new draft.
-  await expect(inspector.getByRole('tab', { name: 'Simulation' })).toHaveCount(0)
   await inspector.getByRole('textbox', { name: 'What it means' }).fill('Nightly order export')
   await inspector.getByRole('textbox', { name: 'What it means' }).press('Enter')
   const refine = inspector.getByTestId('refine-draft')
   await expect(refine).toBeDisabled()
   await expect(inspector).toContainText('A database has no outgoing connections.')
-  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: /^\s*Saved/ })).toBeAttached()
 
   await page.reload()
   await showView(page, 'Canvas')
-  await expect(page.locator('.vue-flow__edge')).toHaveAttribute('aria-label', 'Draft connection from Database to Service: Nightly order export, meaning not chosen')
+  await expect(page.locator('.vue-flow__edge')).toHaveAttribute('aria-label', 'Draft connection from Database to Cache: Nightly order export, meaning not chosen')
 })
 
-test('refining a draft keeps its identity and undoes in one step', async ({ page }) => {
+test('giving a draft its kind keeps its identity and undoes in one step', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
+  await place(page, 'Database')
+  await place(page, 'Cache')
   await showView(page, 'Outline')
-  await openLibrary(page)
-  const palette = page.getByRole('complementary', { name: 'Components' })
-  await palette.getByRole('button', { name: /^Add Service / }).click()
-  await palette.getByRole('button', { name: /^Add Database / }).click()
-  await palette.getByRole('button', { name: 'Close panel' }).click()
-  await page.getByRole('list', { name: 'Components' }).getByRole('button', { name: 'Service', exact: true }).click()
+  const components = page.getByRole('list', { name: 'Components' })
+  await components.getByRole('button', { name: 'Database', exact: true }).click()
   await page.getByRole('button', { name: 'Connect…', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Connect to Database as a draft' }).click()
-  const connections = page.getByRole('list', { name: 'Connections from Service' })
-  await expect(connections).toHaveText('Draft → Database')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cache', exact: true }).click()
+  const connections = page.getByRole('list', { name: 'Connections from Database' })
+  await expect(connections).toHaveText('Draft → Cache')
 
-  await openSidebar(page, 'Details')
-  const inspector = page.getByRole('complementary', { name: 'Details' })
-  await inspector.getByRole('button', { name: 'Make it SQL' }).click()
-  await expect(connections).toHaveText('SQL → Database')
+  // A service can use a cache, so with another type the draft has a kind to take.
+  await components.getByRole('button', { name: 'Database', exact: true }).click()
+  const inspector = await openSidebar(page, 'Details')
+  await inspector.getByRole('combobox', { name: 'Type', exact: true }).click()
+  await page.getByRole('option', { name: 'Service', exact: true }).click()
+  await inspector.getByRole('button', { name: 'Change to Service' }).click()
+  await connections.getByRole('button').click()
+  await inspector.getByRole('button', { name: /^Make it / }).click()
+  await expect(connections).not.toContainText('Draft')
+  await expect(connections).toContainText('→ Cache')
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(connections).toHaveText('Draft → Database')
+  await expect(connections).toHaveText('Draft → Cache')
 })

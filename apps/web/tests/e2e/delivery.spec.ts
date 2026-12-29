@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { card, fromMore, importDocument, openPipeline, openSidebar, planWholeProject } from './helpers'
+import { fromMore, importDocument, openProjectSection, planReady } from './helpers'
 
 // The optional references in the plan export, and the ways from it to the pages they come from, against the
 // static build with the real engine. The archive with references must equal `cascade plan
@@ -19,7 +19,7 @@ const fixture = () => JSON.parse(readFileSync(join(REPO, 'packages/model/fixture
   design: { delivery: { environments: Array<{ name: string }>, pipeline: { stages: Array<{ name: string }> } } }
 }
 
-const plan = (page: Page) => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+const plan = (page: Page) => page.getByRole('dialog', { name: /^Generate plan$/ })
 
 async function settle(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(async () => {
@@ -64,30 +64,20 @@ async function expectNoOverflow(page: Page, root: Locator): Promise<void> {
 }
 
 for (const width of [1440, 320]) {
-  test(`the plan export says what covers AWS and opens the pipeline and the cloud design at ${width} px`, async ({ page }) => {
+  test(`the plan export says what covers AWS at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await importDocument(page, JSON.parse(readFileSync(join(REPO, 'packages/model/fixtures/readiness/aws-services.cascade.json'), 'utf8')))
-    const opener = page.getByRole('button', { name: /^Generate \w+ plan$/ })
+    const opener = page.getByRole('button', { name: /^Generate plan$/ })
     await opener.click()
-    await planWholeProject(page)
+    await planReady(page)
     await expect(plan(page).getByTestId('plan-artifact-infrastructure')).toContainText('The infrastructure template covers Azure only. deployment.md describes your AWS design.', { timeout: 60_000 })
     await expect(plan(page).getByRole('list', { name: 'Files in the ZIP' })).toContainText('deployment.md')
-    const button = plan(page).getByRole('button', { name: 'Open pipeline' })
-    await button.scrollIntoViewIfNeeded()
     await expectAccessible(page)
     await expectNoOverflow(page, plan(page))
     await page.screenshot({ path: `test-results/plan-artifacts-${width}.png` })
-    await button.focus()
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
     await expect(plan(page)).toBeHidden()
-    await expect(card(page, 'Build')).toContainText('steps')
-    await expect(page.locator('#main')).toBeFocused()
-
-    await opener.click()
-    await planWholeProject(page)
-    await plan(page).getByRole('button', { name: 'Open Cloud design' }).click()
-    await expect(plan(page)).toBeHidden()
-    await expect(card(page, 'Notification API')).toContainText('Amazon ECS on Fargate')
+    await expect(opener).toBeFocused()
   })
 }
 
@@ -103,7 +93,7 @@ test('the export includes the opted-in references, byte-identical to the CLI', a
   await (await exported).saveAs(documentPath)
 
   await page.getByTestId('generate-plan').click()
-  await planWholeProject(page)
+  await planReady(page)
   const files = plan(page).getByRole('list', { name: 'Files in the ZIP' })
   await expect(files).toContainText('deployment.md')
   await expect(files).not.toContainText('reference/infra/main.bicep')
@@ -128,7 +118,7 @@ test('the export includes the opted-in references, byte-identical to the CLI', a
 })
 
 for (const width of [1440, 850, 320]) {
-  test(`at ${width} px long names wrap or truncate on the pipeline page and in the export dialog`, async ({ page }) => {
+  test(`at ${width} px long names wrap or truncate in the pipeline's details and in the export dialog`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     const doc = fixture()
     const long = (base: string) => `${base} ${'with a deliberately long descriptive name'.repeat(2)}`.slice(0, 80)
@@ -138,16 +128,15 @@ for (const width of [1440, 850, 320]) {
     for (const [i, stage] of doc.design.delivery.pipeline.stages.entries()) stage.name = long(`${stage.name} ${i}`)
     await importDocument(page, doc)
 
-    await openPipeline(page)
+    const details = await openProjectSection(page, 'Pipeline')
     await settle(page)
-    const details = await openSidebar(page, 'Details')
     await expect(details.getByText('What starts it')).toBeVisible()
     await settle(page)
     await expectNoOverflow(page, details)
     await page.keyboard.press('Escape')
 
     await page.getByTestId('generate-plan').click()
-    await planWholeProject(page)
+    await planReady(page)
     await plan(page).getByRole('checkbox', { name: 'Infrastructure template' }).check()
     await expect(plan(page).getByRole('list', { name: 'Files in the ZIP' })).toContainText('reference/infra/main.bicep')
     await settle(page)

@@ -43,6 +43,11 @@ internal sealed partial class PlanDocuments
             md.Paragraph($"**Designer notes:** the earlier design holds no notes, or they were left out of the copy that was compared. {Count(changes.NotesNotCompared, "note in this plan", "notes in this plan")} may be new; see [{NotesDocument}]({NotesDocument}).");
         }
 
+        if (changes.BoxesNotCompared > 0)
+        {
+            md.Paragraph($"**Boxes without a type:** the earlier design holds no drawings, or they were left out of the copy that was compared. {Count(changes.BoxesNotCompared, "box in this plan", "boxes in this plan")} may be new; see [{OpenDecisions}]({OpenDecisions}).");
+        }
+
         List<(string Was, string Now, string Name)> renumbered = Renumbered(earlier);
         if (renumbered.Count > 0)
         {
@@ -195,7 +200,7 @@ internal sealed partial class PlanDocuments
             .Bullet("Never plan to delete or overwrite stored data unless the user has agreed to it.")
             .Line()
             .Heading(2, "Steps")
-            .Line($"1. Read [{Changes}]({Changes}). Then read [{Readme}]({Readme}) and the parts of the other documents that the changes refer to. They describe the whole updated design; use them as context, not as a list of work. [{DataFile}]({DataFile}) is the same design as data. {(_standalone ? "Ignore its `implementation` values." : "Ignore its `implementation`, `simulation` and `sim` values.")}")
+            .Line($"1. Read [{Changes}]({Changes}). Then read [{Readme}]({Readme}) and the parts of the other documents that the changes refer to. They describe the whole updated design; use them as context, not as a list of work. [{DataFile}]({DataFile}) is the same design as data. {(_standalone ? "Ignore its `implementation` values." : "Ignore its `implementation` values, and any `simulation` and `sim` values.")}")
             .Line("2. Inspect the repository you are working in. For every change, find the code, configuration, tests and data it touches, and report what already exists. If a change is already in place, say so.")
             .Line("3. Check whether the repository matches the earlier design. If the system was not built yet, or differs from it in a way that affects the changes, stop and ask the user how to proceed.")
             .Line("4. Read the business requirements the user supplies separately, if any. This package does not contain them. List every conflict between them, the changes and the repository, and ask the user how to resolve each one.")

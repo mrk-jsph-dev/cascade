@@ -2,41 +2,42 @@
 import { useId, useTemplateRef, onMounted } from 'vue'
 import { useCommittedText } from '~/composables/useCommittedText'
 import { useStudioDocument } from '~/composables/useStudio'
+import type { CardRef } from '~/studio/cards'
 import { componentNameRule, displayName } from '~/studio/fieldRules'
 
 /**
- * Edits a component's or a cloud service's name on its card. It follows the inspector field's rules: Enter saves (one
- * undo step), Escape reverts and closes, and a blur saves a valid name. A blur with an invalid name
- * keeps the field open with its reason, so nothing is dropped without being said.
+ * Edits a card's name in place. Enter, Escape and a click elsewhere all keep what was typed, as one
+ * undo step. An invalid name keeps the field open with its reason, so nothing is dropped without
+ * being said; Escape then goes back to the name the card has.
  */
 const props = defineProps<{
-  nodeId: string
+  card: CardRef
   name: string
-  /** A cloud service: its name need not be unique, and an empty one goes back to its default. */
-  optional?: boolean
   /** Over the card's name, in pane pixels. */
   box: { x: number, y: number, width: number, height: number }
 }>()
-const emit = defineEmits<{ rename: [name: string], close: [saved: boolean] }>()
+const emit = defineEmits<{ rename: [name: string], close: [] }>()
 const doc = useStudioDocument()
 const input = useTemplateRef<HTMLInputElement>('input')
 const errorId = useId()
 
-const componentName = componentNameRule(() => doc.value.nodes.filter(node => node.id !== props.nodeId).map(node => node.name))
+const componentName = componentNameRule(() => doc.value.nodes.filter(node => node.id !== props.card.id).map(node => node.name))
+/** A cloud service's name need not be unique, and an empty one goes back to its default. */
+const rule = (text: string) => (props.card.kind === 'component' ? componentName(text) : text === '' && props.card.kind === 'service' ? null : displayName(text))
 const { draft, error, commit, revert } = useCommittedText(() => props.name, {
-  validate: text => (props.optional ? (text === '' ? null : displayName(text)) : componentName(text)),
+  validate: rule,
   onCommit: text => emit('rename', text),
 })
 
 function save(): void {
-  if (commit()) emit('close', true)
+  if (commit()) emit('close')
 }
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === 'Enter') save()
   else if (event.key === 'Escape') {
-    revert()
-    emit('close', false)
+    if (error.value || !commit()) revert()
+    emit('close')
   }
   else return
   event.preventDefault()

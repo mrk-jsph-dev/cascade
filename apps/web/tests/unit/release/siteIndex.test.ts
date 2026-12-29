@@ -19,7 +19,7 @@ const page = (path: string) => {
 
 beforeEach(() => {
   out = mkdtempSync(join(tmpdir(), 'cascade-site-'))
-  for (const path of ['', 'docs', 'docs/glossary', 'templates', 'app', 'app/settings', 'dev/shell']) page(path)
+  for (const path of ['', 'docs', 'docs/glossary', 'templates', 'app', 'app/settings', 'dev/kitchen-sink']) page(path)
   writeFileSync(join(out, '200.html'), '')
 })
 afterEach(() => rmSync(out, { recursive: true, force: true }))

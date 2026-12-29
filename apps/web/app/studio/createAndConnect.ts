@@ -1,13 +1,11 @@
-// Create and connect: a connection drawn from a component and released on empty canvas opens the
-// component search there, and the chosen kind is placed at that point and connected to the source
-// in one step. The connection follows the same rules as a drop on an existing component: the drawn
-// direction when the matrix allows it, the other direction when only that is allowed, otherwise a
-// draft.
-import { createId, MAX_EDGES, MAX_NODES, type CascadeDocument, type NodeKind } from '@cascade/model'
-import { addNode, CommandError, connect, connectAsDraft, type Command, type IdSource } from './commands'
+// What choosing a component would connect, for an arrow drawn from a component and released on empty
+// canvas: the search opens there, and the choice is placed at that point and connected in one step.
+// The connection follows the same rules as a drop on an existing component: the drawn direction
+// when it is allowed, the other direction when only that is allowed, otherwise a draft.
+import { MAX_EDGES, MAX_NODES, type CascadeDocument, type NodeKind } from '@cascade/model'
+import { addNode } from './commands'
 import { resolveNewConnection } from './connectionIntent'
 import { EDGE_KIND_LABEL } from './connectionRules'
-import { DEFAULT_NODE_NAME } from './nodeDefaults'
 
 /** What choosing a kind would do, shown on its search result before the choice. */
 export type CreateOutcome
@@ -40,30 +38,4 @@ export function createOutcome(doc: CascadeDocument, sourceId: string, kind: Node
   }
   if (outcome.action === 'draft') return { action: 'draft', label: 'Draft: meaning not chosen' }
   return { action: 'refuse', label: outcome.action === 'refuse' ? outcome.reason : 'These components cannot be connected.' }
-}
-
-/**
- * Adds a `kind` component at `position` and connects it to `sourceId`, as one command and so one
- * undo step. Every id is allocated here, before `apply`, so redo recreates the same component and
- * connection.
- */
-export function addAndConnect(kind: NodeKind, position: { x: number, y: number }, sourceId: string, newId: IdSource = createId, pageId?: string): { command: Command, nodeId: string } {
-  const { command: add, nodeId } = addNode(kind, position, newId, pageId)
-  const edgeId = newId()
-  const sameEdgeId = () => edgeId
-  return {
-    nodeId,
-    command: {
-      label: `Add and connect ${DEFAULT_NODE_NAME[kind]}`,
-      apply(doc) {
-        const full = limitReason(doc)
-        if (full) throw new CommandError(full)
-        const next = add.apply(doc)
-        const outcome = resolveNewConnection(next, sourceId, nodeId)
-        if (outcome.action === 'connect') return connect(outcome.sourceId, outcome.targetId, { newId: sameEdgeId }).command.apply(next)
-        if (outcome.action === 'draft') return connectAsDraft(outcome.sourceId, outcome.targetId, { newId: sameEdgeId }).command.apply(next)
-        throw new CommandError(outcome.action === 'refuse' ? outcome.reason : 'These components cannot be connected.')
-      },
-    },
-  }
 }

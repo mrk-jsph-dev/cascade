@@ -1,9 +1,9 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "example-notifications",
   "name": "Notification Hub",
-  "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing. The identity provider is described for the plan and is not simulated.",
+  "description": "Accepts notification requests over HTTP, queues them, and delivers through email and SMS providers with retries, timeouts and a dead-letter queue for messages that keep failing.",
   "style": "event-driven",
   "createdAt": "2026-12-15T09:00:00.000Z",
   "updatedAt": "2026-12-15T09:00:00.000Z",
@@ -13,14 +13,14 @@
   },
   "nodes": [
     {
-      "kind": "trafficSource",
+      "kind": "custom",
       "id": "n-apps",
       "name": "Client applications",
       "slug": "client-applications",
       "spec": {
-        "operationId": "op-notify"
-      },
-      "sim": {}
+        "label": "Client application",
+        "icon": "globe"
+      }
     },
     {
       "kind": "gateway",
@@ -32,13 +32,6 @@
           "permitsPerSecond": 1000,
           "burst": 200
         }
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 800,
-          "p99Us": 4000
-        }
       }
     },
     {
@@ -47,9 +40,6 @@
       "name": "Notification API",
       "slug": "notification-api",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-notify",
@@ -92,33 +82,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -127,20 +91,7 @@
       "name": "Notifications DB",
       "slug": "notifications-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -156,19 +107,10 @@
             "id": "ch-requested",
             "name": "notifications.requested",
             "type": "queue",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 8,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -177,8 +119,6 @@
       "name": "Delivery Worker",
       "slug": "delivery-worker",
       "spec": {
-        "replicas": 3,
-        "concurrency": 16,
         "operations": [
           {
             "id": "op-deliver",
@@ -204,33 +144,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 5000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 4,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 15000,
-          "p99Us": 120000
-        },
-        "errorProbability": 0.01
+        ]
       }
     },
     {
@@ -239,20 +153,7 @@
       "name": "Delivery DB",
       "slug": "delivery-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -262,14 +163,6 @@
       "slug": "email-provider",
       "spec": {
         "baseUrlEnvVar": "EMAIL_PROVIDER_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 80000,
-          "p99Us": 600000
-        },
-        "errorProbability": 0.02
       }
     },
     {
@@ -279,14 +172,6 @@
       "slug": "sms-provider",
       "spec": {
         "baseUrlEnvVar": "SMS_PROVIDER_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 150000,
-          "p99Us": 1200000
-        },
-        "errorProbability": 0.03
       }
     },
     {
@@ -294,13 +179,12 @@
       "id": "n-identity",
       "name": "Identity provider",
       "slug": "identity-provider",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "edges": [
     {
-      "kind": "http",
+      "kind": "uses",
       "id": "e-apps-gateway",
       "source": {
         "nodeId": "n-apps"
@@ -308,13 +192,8 @@
       "target": {
         "nodeId": "n-gateway"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
+      "spec": {
+        "description": "Send notification requests through the gateway."
       }
     },
     {
@@ -326,16 +205,7 @@
       "target": {
         "nodeId": "n-api"
       },
-      "spec": {
-        "timeoutMs": 2000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -346,8 +216,7 @@
       "target": {
         "nodeId": "n-api-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -359,8 +228,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-requested"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -374,8 +242,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "persistence",
@@ -386,8 +253,7 @@
       "target": {
         "nodeId": "n-delivery-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "http",
@@ -398,16 +264,7 @@
       "target": {
         "nodeId": "n-email"
       },
-      "spec": {
-        "timeoutMs": 4000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 2000,
-          "maxUs": 10000
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -418,16 +275,7 @@
       "target": {
         "nodeId": "n-sms"
       },
-      "spec": {
-        "timeoutMs": 4000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 2000,
-          "maxUs": 10000
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "uses",
@@ -554,7 +402,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -618,64 +465,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "s-steady",
-        "name": "Steady traffic",
-        "seed": 5,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "t-poisson",
-            "sourceNodeId": "n-apps",
-            "pattern": {
-              "type": "poisson",
-              "meanRps": 300
-            }
-          }
-        ],
-        "faults": []
-      },
-      {
-        "id": "s-provider-trouble",
-        "name": "SMS provider trouble",
-        "seed": 77,
-        "durationMs": 120000,
-        "traffic": [
-          {
-            "id": "t-constant",
-            "sourceNodeId": "n-apps",
-            "pattern": {
-              "type": "constant",
-              "rps": 250
-            }
-          }
-        ],
-        "faults": [
-          {
-            "type": "errorRate",
-            "id": "f-sms-errors",
-            "target": {
-              "edgeId": "e-delivery-sms"
-            },
-            "startMs": 20000,
-            "durationMs": 40000,
-            "probability": 0.5
-          },
-          {
-            "type": "brokerDelay",
-            "id": "f-broker-delay",
-            "nodeId": "n-broker",
-            "startMs": 70000,
-            "durationMs": 20000,
-            "addedUs": 250000
-          }
-        ]
-      }
-    ],
-    "activeScenarioId": "s-steady"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -712,7 +501,7 @@
       {
         "nodeId": "n-apps",
         "responsibilities": [
-          "Stand in for the calling applications in the simulation by sending notification requests."
+          "Send notification requests through the gateway."
         ]
       },
       {
@@ -836,7 +625,7 @@
           "source": "user"
         },
         "verification": [
-          "In the SMS provider trouble scenario the breaker opens for the failing provider."
+          "While the SMS provider fails, the breaker opens for that provider."
         ]
       },
       {
@@ -889,7 +678,7 @@
           "Respond to the caller once the request is stored and queued, not after delivery."
         ],
         "verification": [
-          "Run the SMS provider trouble scenario and check that requests are still accepted."
+          "Make the SMS provider fail in a test and check that requests are still accepted."
         ],
         "decision": {
           "status": "confirmed",

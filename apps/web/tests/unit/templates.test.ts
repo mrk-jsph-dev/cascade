@@ -1,35 +1,45 @@
 import { describe, expect, it } from 'vitest'
 import { DOCS_PAGES } from '~/docs/pages'
-import { designAreas } from '~/studio/designArea'
+import { refitGroups } from '~/studio/documentEdits'
 import { findTemplate, TEMPLATES } from '~/utils/templates'
 
-const NOT_SIMULATED = ['starter', 'support-assistant', 'document-extraction']
 const documents = new Map(await Promise.all(TEMPLATES.map(async t => [t.id, await t.load()] as const)))
-const amount = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
 
 describe('template gallery', () => {
-  it('lists the architectures, then the clouds, then the pipelines', () => {
-    expect(TEMPLATES.map(t => [t.area, t.id])).toEqual([
-      ...['starter', 'support-assistant', 'document-extraction', 'ecommerce', 'flash-sale', 'wallet', 'notifications'].map(id => ['architecture', id]),
-      ...['web-app-azure', 'web-app-aws', 'web-app-google-cloud'].map(id => ['cloud', id]),
-      ...['pull-request-checks', 'build-and-deploy-container', 'tagged-release'].map(id => ['pipeline', id]),
-    ])
+  it('lists each template once, under the name of its document', () => {
+    expect(new Set(TEMPLATES.map(t => t.id)).size).toBe(TEMPLATES.length)
+    for (const { id, name, description } of TEMPLATES) {
+      expect(documents.get(id)!.name, id).toBe(name)
+      // One short sentence or two, so a card can be read at a glance.
+      expect(description.length, id).toBeLessThanOrEqual(90)
+    }
     expect(findTemplate('starter')?.name).toBe('Starter: web app, API and database')
     expect(findTemplate('nothing')).toBeUndefined()
   })
 
-  it.each(TEMPLATES)('$id: the card says what its document holds', ({ id, area, name, description, counts }) => {
-    const doc = documents.get(id)!
-    expect({ name, description }).toEqual({ name: doc.name, description: doc.description })
-    expect(designAreas(doc)).toContain(area)
-    // It opens on its first page.
-    expect(doc.pages[0]!.kind).toBe(area)
-    const services = amount(doc.design.delivery.services.length, 'cloud service')
-    expect(counts).toBe({
-      architecture: [amount(doc.nodes.length, 'component'), amount(doc.edges.length, 'connection'), amount(doc.simulation.scenarios.length, 'scenario')].join(' · '),
-      cloud: services,
-      pipeline: [amount(doc.design.delivery.pipeline.stages.length, 'pipeline stage'), ...(doc.design.delivery.services.length > 0 ? [services] : [])].join(' · '),
-    }[area])
+  it('names services the web app on AWS has', () => {
+    const services = JSON.stringify(documents.get('web-app-aws')!.design.delivery.services)
+    for (const word of ['ecs', 's-balancer', 'postgresql', 'cloudwatch']) expect(services, word).toContain(word)
+  })
+
+  it('joins two whole designs, each closed into one card, with one connection', () => {
+    const doc = documents.get('wallet-notifications')!
+    const group = new Map(doc.nodes.map(n => [n.id, n.groupId]))
+    expect(doc.pages[0]!.layout.groups.map(g => g.collapsed)).toEqual([true, true])
+    expect([...group.values()].every(Boolean)).toBe(true)
+    expect(doc.edges.filter(e => group.get(e.source.nodeId) !== group.get(e.target.nodeId))).toHaveLength(1)
+  })
+
+  it('frames every group with room for its members, so that no first edit changes a frame', () => {
+    for (const [id, doc] of documents) expect(refitGroups(doc).pages[0]!.layout.groups, id).toEqual(doc.pages[0]!.layout.groups)
+  })
+
+  it('opens each template on one page that shows its services and stages', () => {
+    for (const [id, doc] of documents) {
+      expect(doc.pages, id).toHaveLength(1)
+      const { services = [], stages = [] } = doc.pages[0]!.layout
+      expect([services.length, stages.length], id).toEqual([doc.design.delivery.services.length, doc.design.delivery.pipeline.stages.length])
+    }
   })
 
   it('links every template but the starter to a registered pattern guide', () => {
@@ -37,13 +47,6 @@ describe('template gallery', () => {
     for (const template of TEMPLATES) {
       if (template.id === 'starter') expect(template.guidePath).toBeUndefined()
       else expect(guides.has(template.guidePath!), template.id).toBe(true)
-    }
-  })
-
-  it('tags every example as demonstrating messaging and simulation', () => {
-    for (const { id, tags } of TEMPLATES.filter(t => t.area === 'architecture' && !NOT_SIMULATED.includes(t.id))) {
-      expect(tags.slice(0, 2), id).toEqual(['Messaging', 'Simulation'])
-      expect(documents.get(id)!.simulation.scenarios.length, id).toBeGreaterThan(0)
     }
   })
 })

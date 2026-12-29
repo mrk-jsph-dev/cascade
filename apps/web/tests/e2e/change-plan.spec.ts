@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, planWholeProject } from './helpers'
+import { fromMore, importDocument, planReady } from './helpers'
 
 // The change plan from the Generate plan dialog, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -16,7 +16,7 @@ const BEFORE = JSON.parse(readFileSync(BEFORE_PATH, 'utf8'))
 const AFTER = JSON.parse(readFileSync(AFTER_PATH, 'utf8'))
 const FILE_NAME = 'e-commerce-platform-change-plan.zip'
 
-const dialog = (page: Page): Locator => page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+const dialog = (page: Page): Locator => page.getByRole('dialog', { name: /^Generate plan$/ })
 const generate = (page: Page): Locator => dialog(page).getByRole('button', { name: 'Generate ZIP' })
 const fileName = (page: Page): Locator => dialog(page).getByTestId('plan-file-name')
 const changes = (page: Page): Locator => dialog(page).getByTestId('plan-changes')
@@ -24,7 +24,7 @@ const sha256 = (path: string): string => createHash('sha256').update(readFileSyn
 
 async function openDialog(page: Page): Promise<void> {
   await page.getByTestId('generate-plan').click()
-  await planWholeProject(page)
+  await planReady(page)
 }
 
 async function download(page: Page, name: string): Promise<string> {
@@ -64,7 +64,7 @@ test('a generated plan is remembered, and the next one can cover only what chang
   test.setTimeout(120_000)
   await importDocument(page, BEFORE)
   await openDialog(page)
-  await expect(dialog(page).getByRole('radio', { name: 'Everything', exact: true })).toBeChecked()
+  await expect(dialog(page).getByRole('radio', { name: 'The whole design', exact: true })).toBeChecked()
   await download(page, 'full.zip')
   await expect(dialog(page).getByTestId('plan-remembered')).toHaveText(/This design is remembered in this browser/)
 
@@ -204,8 +204,8 @@ test('works by keyboard, is accessible and fits every width', async ({ page }) =
   const opener = page.getByTestId('generate-plan')
   await opener.focus()
   await page.keyboard.press('Enter')
-  await planWholeProject(page)
-  await dialog(page).getByRole('radio', { name: 'Everything', exact: true }).focus()
+  await planReady(page)
+  await dialog(page).getByRole('radio', { name: 'The whole design', exact: true }).focus()
   await page.keyboard.press('ArrowDown')
   await expect(dialog(page).getByRole('radio', { name: 'Only what changed' })).toBeChecked()
   await chooseFile(page, JSON.stringify(BEFORE))

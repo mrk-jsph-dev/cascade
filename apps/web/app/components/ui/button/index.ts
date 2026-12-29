@@ -13,6 +13,7 @@ export const buttonVariants = cva(
       variant: {
         'default': 'bg-mint text-mint-ink hover:bg-mint/90',
         'destructive': 'bg-failure text-canvas hover:bg-failure/90',
+        'danger': 'border border-control-border bg-transparent text-failure hover:border-failure hover:bg-failure/10',
         'outline': 'border border-control-border bg-transparent text-text hover:bg-elevated',
         'accent-outline': 'border border-mint/70 bg-transparent text-mint hover:bg-mint-soft',
         'soft': 'bg-mint-soft text-mint hover:bg-mint/15',

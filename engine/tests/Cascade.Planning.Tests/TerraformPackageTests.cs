@@ -52,15 +52,15 @@ public sealed class TerraformPackageTests
 
     // Pinned like the other references; plan-package.spec.ts compares the browser archive with the CLI's.
     [Theory]
-    [InlineData("terraform-aws", "be0d37c312d15d6891c1bc9d9af0a72c75b05b7b68ebe0eb20b5dcbada785730")]
-    [InlineData("terraform-gcp", "9fc0e8edf085c7b320c1c7a6d4c8d93a1bf2a1e48ca22fdc0d3dd501a746c5fa")]
-    [InlineData("terraform-azure", "8db96a827db1f1631c419358d4e762d1e0813ff9e353f7bf0083a4b240de7a87")]
-    [InlineData("terraform-names-aws", "38e6ae28899f90103782812d394583a7b4327f200bd4f4fa0727fe5e65535d45")]
-    [InlineData("terraform-names-gcp", "50df15da0f4c9fd1627cb42a72da721816ffb679f6748abaeea3f5f0bba9e14b")]
-    [InlineData("terraform-names-azure", "0740307649c57f65eb3c2f129a25be9146700ba0aa6ebefedec9dce336b1935e")]
-    [InlineData("aws-services", "ce07cfdc8e92c4e8447717c00ec93a20f02e2241ab9c15a02d75eac402de37f1")]
-    [InlineData("gcp-services", "fddff3f02705e2ab4e5f694213e1e2a02d15ccbe72c272a486c1aec0fc60329b")]
-    [InlineData("cloud-azure", "b9e9fbc596127e42f22d0fee55585911d9a7b4873a73d8f637b394a937e72d5b")]
+    [InlineData("terraform-aws", "36d9f115144574eeeca55401238d36af3e5468d52a45f413a6ce218912aaa1a0")]
+    [InlineData("terraform-gcp", "bb950ed0f576c90584068beb5f3451dfdf8d405cd7de43a799d8ad70ece3db52")]
+    [InlineData("terraform-azure", "80c21486cc2c04bfa2d7e609cbc9b3f6286950dd3dfa6a09067c9cffd24ffd0c")]
+    [InlineData("terraform-names-aws", "997aa4c368001f90a39b83812fbbc8b13de0c0819c11896ba5d64af2aa2ad453")]
+    [InlineData("terraform-names-gcp", "176d7f434f243c881afb4636958f2be18149883043e5276bab869216c7e8628f")]
+    [InlineData("terraform-names-azure", "26d5e5e1c60502122813eb286a67e724e946843590429d85e9b05cb97b4d11e5")]
+    [InlineData("aws-services", "a01f5a24e81463ab446a2fa7167b9818579bcf3c07e3e95a5232ef39b20eff5e")]
+    [InlineData("gcp-services", "f66279e47fadef54e749dc7228ed0fcaf32416712576cb3ed1bb73cac6b36928")]
+    [InlineData("cloud-azure", "6d3f8e58b6ea4e767339f3c8935dfe0959275ccdce8131f44ca14c0938921492")]
     public void The_archive_with_terraform_files_matches_its_golden_hash(string name, string expected)
     {
         byte[] archive = PlanPackageBuilder.CreateArchive(PlanPackageBuilder.Build(Fixtures.Load(name), All));
@@ -127,7 +127,7 @@ public sealed class TerraformPackageTests
     }
 
     [Theory]
-    [InlineData("target", "Confirm the deployment target in Cloud design.")]
+    [InlineData("target", "Confirm the main cloud in the project's details.")]
     [InlineData("hosting", "Confirm hosting for Notification API.")]
     [InlineData("ingress", "Choose ingress for Notification API.")]
     [InlineData("misfit", "Choose hosting that fits Notifications DB.")]

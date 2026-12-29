@@ -1,7 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { describe, expect, it } from 'vitest'
 import DisabledReason from '~/components/common/DisabledReason.vue'
-import MetricCard from '~/components/common/MetricCard.vue'
 import StatusBadge from '~/components/common/StatusBadge.vue'
 import ZoomControl from '~/components/shell/ZoomControl.vue'
 import { TooltipProvider } from '~/components/ui/tooltip'
@@ -11,21 +10,6 @@ describe('StatusBadge', () => {
     const wrapper = await mountSuspended(StatusBadge, { props: { status: 'failed' } })
     expect(wrapper.text()).toBe('Failed')
     expect(wrapper.get('[aria-hidden="true"]').classes()).toContain('bg-failure')
-  })
-})
-
-describe('MetricCard', () => {
-  it('colors a decrease as good when lower is better and labels it for screen readers', async () => {
-    const wrapper = await mountSuspended(MetricCard, { props: { title: 'Latency', value: '420', deltaPercent: -67.2, higherIsBetter: false } })
-    const chip = wrapper.get('.text-mint')
-    expect(chip.text()).toContain('−67.2%')
-    expect(wrapper.get('.sr-only').text()).toBe('down 67.2 percent')
-    expect(wrapper.text()).toContain('Simulated')
-  })
-
-  it('colors an increase as bad when lower is better', async () => {
-    const wrapper = await mountSuspended(MetricCard, { props: { title: 'Errors', value: '6.5', deltaPercent: 12.4, higherIsBetter: false } })
-    expect(wrapper.find('.text-failure').exists()).toBe(true)
   })
 })
 

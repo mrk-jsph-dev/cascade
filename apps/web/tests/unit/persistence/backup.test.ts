@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createBlankDocument, MAX_BACKUP_DOCUMENTS, readBackup, serializeBackup, serializeDocument, type CascadeDocument } from '@cascade/model'
 import { openDatabase, type CascadeDatabase } from '~/persistence/db'
 import { ProjectRepository } from '~/persistence/projectRepository'
-import { RunRepository } from '~/persistence/runRepository'
 
 const require = createRequire(import.meta.url)
 const readShared = (path: string) => readFileSync(require.resolve(`@cascade/model/${path}`), 'utf8')
@@ -192,12 +191,11 @@ describe('ProjectRepository.usage', () => {
     const doc = blank('Measured')
     const project = await repo.create(doc)
     await repo.checkpoint(project.id, 'Checkpoint')
-    const runs = new RunRepository(db)
-    const run = {
-      id: 'r1', projectId: project.id, createdAt: doc.createdAt, pinned: false, scenarioId: 'baseline', scenarioName: 'Baseline',
-      seed: 42, engineVersion: '0.1.0', document: serializeDocument(doc), summary: {} as never,
-    }
-    await runs.save(run, new ArrayBuffer(100), new ArrayBuffer(28))
+    // Runs saved by an earlier version are never read, but they still take up space.
+    await db.runs.add({
+      id: 'r1', projectId: project.id, createdAt: doc.createdAt, pinned: false, sizeBytes: project.sizeBytes + 128, scenarioId: 'baseline', scenarioName: 'Baseline',
+      seed: 42, engineVersion: '0.1.0', document: serializeDocument(doc), summary: {},
+    })
     const other = await repo.create(blank('Empty'))
 
     const usage = await repo.usage()

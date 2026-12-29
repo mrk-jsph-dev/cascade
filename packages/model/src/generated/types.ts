@@ -67,7 +67,7 @@ export type Node =
  */
 export type Slug = string
 /**
- * One of Cascade's named colors. Absent on a component means its kind's default color. Color is never the only signal: the kind icon and label stay.
+ * One of Cascade's named colors. Absent on a component, service or stage means its kind's default color. Color is never the only signal: the kind icon and label stay.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ColorToken".
@@ -89,7 +89,7 @@ export type FontSize = number
  */
 export type FontFamily = 'sans' | 'serif' | 'mono'
 /**
- * Latency distribution sampled by the simulation.
+ * Latency distribution of the former simulation.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Distribution".
@@ -150,19 +150,35 @@ export type Statement = string
 export type Id1 = string
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
- * via the `definition` "PageKind".
- */
-export type PageKind = 'architecture' | 'planning' | 'cloud' | 'pipeline'
-/**
- * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Coordinate".
  */
 export type Coordinate = number
 /**
+ * Card width in canvas units; without one the card has the standard width.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ItemWidth".
+ */
+export type ItemWidth = number
+/**
+ * Card height in canvas units; without one the card has the standard height.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "ItemHeight".
+ */
+export type ItemHeight = number
+/**
+ * Drawing order on the page: higher is nearer the front. Without one it is 0.
+ *
+ * This interface was referenced by `CascadeDocument`'s JSON-Schema
+ * via the `definition` "Layer".
+ */
+export type Layer = number
+/**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "AnnotationShape".
  */
-export type AnnotationShape = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'note' | 'arrow'
+export type AnnotationShape = 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'note' | 'arrow' | 'draw'
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "AnnotationText".
@@ -307,11 +323,11 @@ export type NodeKind =
 export type EdgeKind = 'http' | 'publish' | 'consume' | 'persistence' | 'cache'
 
 /**
- * A Cascade architecture document, schema version 6. Visual placement (pages, each with its own layout and annotations), simulation assumptions (simulation and each sim object), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
+ * A Cascade architecture document, schema version 8. Visual placement (pages, each with its own layout and annotations), values of a former simulation (simulation, each sim object and optional spec settings), transitional scaffold input (implementation) and semantic technical intent (design) are kept apart. Durations are integer milliseconds (suffix Ms) or integer microseconds (suffix Us); probabilities are numbers in [0, 1].
  */
 export interface CascadeDocument {
   format: 'cascade.architecture'
-  schemaVersion: 7
+  schemaVersion: 8
   id: Id
   name: DisplayName
   description: Description
@@ -342,7 +358,7 @@ export interface CascadeDocument {
    * @maxItems 20
    */
   pages: Page[]
-  simulation: Simulation
+  simulation?: Simulation
   implementation: Implementation
   design: Design
 }
@@ -355,7 +371,7 @@ export interface CreatedWith {
   engine: VersionString
 }
 /**
- * Generates simulated load; never generated as code.
+ * Where requests come from. Kept from documents made when Cascade had a simulation; the editor no longer adds one.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "TrafficSourceNode".
@@ -369,10 +385,10 @@ export interface TrafficSourceNode {
   color?: ColorToken
   style?: LabelStyle
   spec: TrafficSourceSpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * How a component's name is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.
+ * How the name of a component, service or stage is drawn. Visual only; absent properties keep the default look. The kind icon and label always stay.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "LabelStyle".
@@ -410,7 +426,7 @@ export interface GatewayNode {
   color?: ColorToken
   style?: LabelStyle
   spec: GatewaySpec
-  sim: LatencySim
+  sim?: LatencySim
 }
 /**
  * Routes are derived from the gateway's outgoing http edges.
@@ -477,27 +493,29 @@ export interface ServiceNode {
   color?: ColorToken
   style?: LabelStyle
   spec: ServiceSpec
-  sim: ProcessingSim
+  sim?: ProcessingSim
 }
 /**
+ * Only operations is used. The other values are kept from documents made when Cascade had a simulation.
+ *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ServiceSpec".
  */
 export interface ServiceSpec {
-  replicas: number
+  replicas?: number
   /**
    * Requests processed at once per replica.
    */
-  concurrency: number
+  concurrency?: number
   /**
    * Requests waiting per replica before new ones are rejected.
    */
-  queueCapacity: number
+  queueCapacity?: number
   /**
    * @maxItems 32
    */
   operations: Operation[]
-  resilience: Resilience
+  resilience?: Resilience
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -640,23 +658,25 @@ export interface WorkerNode {
   color?: ColorToken
   style?: LabelStyle
   spec: WorkerSpec
-  sim: ProcessingSim
+  sim?: ProcessingSim
 }
 /**
+ * Only operations is used. The other values are kept from documents made when Cascade had a simulation.
+ *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "WorkerSpec".
  */
 export interface WorkerSpec {
-  replicas: number
+  replicas?: number
   /**
    * Messages processed at once per replica.
    */
-  concurrency: number
+  concurrency?: number
   /**
    * @maxItems 32
    */
   operations: Operation[]
-  resilience: Resilience
+  resilience?: Resilience
 }
 /**
  * Provider-neutral message broker; the product is chosen by the deployment target.
@@ -673,7 +693,7 @@ export interface BrokerNode {
   color?: ColorToken
   style?: LabelStyle
   spec: BrokerSpec
-  sim: BrokerSim
+  sim?: BrokerSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -699,8 +719,8 @@ export interface Channel {
    * A queue delivers each message to one consumer; a topic to every subscription.
    */
   type: 'queue' | 'topic'
-  capacity: number
-  overflow: 'reject' | 'drop-oldest'
+  capacity?: number
+  overflow?: 'reject' | 'drop-oldest'
   maxDeliveries: number
   deadLetter: boolean
 }
@@ -724,7 +744,7 @@ export interface DatabaseNode {
   color?: ColorToken
   style?: LabelStyle
   spec: DatabaseSpec
-  sim: DatabaseSim
+  sim?: DatabaseSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -735,7 +755,7 @@ export interface DatabaseSpec {
   /**
    * Connections available to each owning replica.
    */
-  poolSize: number
+  poolSize?: number
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -758,7 +778,7 @@ export interface CacheNode {
   color?: ColorToken
   style?: LabelStyle
   spec: CacheSpec
-  sim: CacheSim
+  sim?: CacheSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -766,7 +786,7 @@ export interface CacheNode {
  */
 export interface CacheSpec {
   family: 'redis-compatible'
-  ttlMs: number
+  ttlMs?: number
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -791,7 +811,7 @@ export interface ExternalNode {
   color?: ColorToken
   style?: LabelStyle
   spec: ExternalSpec
-  sim: ExternalSim
+  sim?: ExternalSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -812,7 +832,7 @@ export interface ExternalSim {
   errorProbability: Probability
 }
 /**
- * Browser front end. Described in the plan; not simulated.
+ * Browser front end.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "WebAppNode".
@@ -826,7 +846,7 @@ export interface WebAppNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -834,7 +854,7 @@ export interface WebAppNode {
  */
 export interface EmptySpec {}
 /**
- * Mobile client app. Described in the plan; not simulated.
+ * Mobile client app.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "MobileAppNode".
@@ -848,10 +868,10 @@ export interface MobileAppNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Function run on demand by an event or request. Described in the plan; not simulated.
+ * Function run on demand by an event or request.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "FunctionNode".
@@ -865,10 +885,10 @@ export interface FunctionNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Service that signs users in and issues tokens. Described in the plan; not simulated.
+ * Service that signs users in and issues tokens.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "IdentityProviderNode".
@@ -882,10 +902,10 @@ export interface IdentityProviderNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Store for files and other unstructured objects. Described in the plan; not simulated.
+ * Store for files and other unstructured objects.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ObjectStorageNode".
@@ -899,10 +919,10 @@ export interface ObjectStorageNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Content delivery network that serves cached content from locations near users. Described in the plan; not simulated.
+ * Content delivery network that serves cached content from locations near users.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "CdnNode".
@@ -916,10 +936,10 @@ export interface CdnNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Service that runs AI models and answers requests to them. Described in the plan; not simulated.
+ * Service that runs AI models and answers requests to them.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ModelProviderNode".
@@ -933,10 +953,10 @@ export interface ModelProviderNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Entry point that routes and controls requests to AI models. Described in the plan; not simulated.
+ * Entry point that routes and controls requests to AI models.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ModelGatewayNode".
@@ -950,10 +970,10 @@ export interface ModelGatewayNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Index that finds stored content by the similarity of its embeddings. Described in the plan; not simulated.
+ * Index that finds stored content by the similarity of its embeddings.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "VectorIndexNode".
@@ -967,10 +987,10 @@ export interface VectorIndexNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Program that uses an AI model to decide which steps and tools to use. Described in the plan; not simulated.
+ * Program that uses an AI model to decide which steps and tools to use.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "AgentNode".
@@ -984,10 +1004,10 @@ export interface AgentNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Server that offers tools and data to AI agents, for example over the Model Context Protocol. Described in the plan; not simulated.
+ * Server that offers tools and data to AI agents, for example over the Model Context Protocol.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ToolServerNode".
@@ -1001,10 +1021,10 @@ export interface ToolServerNode {
   color?: ColorToken
   style?: LabelStyle
   spec: EmptySpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
- * Component the designer names and describes. Exported as custom; not simulated.
+ * Component the designer names and describes. Exported as custom.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "CustomNode".
@@ -1018,7 +1038,7 @@ export interface CustomNode {
   color?: ColorToken
   style?: LabelStyle
   spec: CustomSpec
-  sim: EmptySim
+  sim?: EmptySim
 }
 /**
  * label says what the component is, in the designer's words (for example: Search index); icon picks one of Cascade's generic icons.
@@ -1040,7 +1060,7 @@ export interface HttpEdge {
   source: NodeEndpoint
   target: NodeEndpoint
   spec: HttpEdgeSpec
-  sim: EdgeSim
+  sim?: EdgeSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1077,7 +1097,7 @@ export interface PublishEdge {
   source: NodeEndpoint
   target: ChannelEndpoint
   spec: EmptySpec
-  sim: EdgeSim
+  sim?: EdgeSim
 }
 /**
  * A channel on a broker node.
@@ -1099,7 +1119,7 @@ export interface ConsumeEdge {
   source: ChannelEndpoint
   target: NodeEndpoint
   spec: ConsumeEdgeSpec
-  sim: EdgeSim
+  sim?: EdgeSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1121,7 +1141,7 @@ export interface PersistenceEdge {
   source: NodeEndpoint
   target: NodeEndpoint
   spec: EmptySpec
-  sim: EdgeSim
+  sim?: EdgeSim
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1133,10 +1153,10 @@ export interface CacheEdge {
   source: NodeEndpoint
   target: NodeEndpoint
   spec: EmptySpec
-  sim: EdgeSim
+  sim?: EdgeSim
 }
 /**
- * A connection whose meaning has not been chosen. It carries no simulation parameters, is not simulated or generated, and is never reported as a verified relationship.
+ * A connection whose meaning has not been chosen. It is never reported as a verified relationship.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "DraftEdge".
@@ -1158,7 +1178,7 @@ export interface DraftEdgeSpec {
   intent?: Statement
 }
 /**
- * A described relationship with a component Cascade does not simulate (a web app, CDN, custom component and so on). It is listed in the plan but never simulated.
+ * A described relationship with another component, in the designer's words. It is listed in the plan.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "UsesEdge".
@@ -1250,7 +1270,7 @@ export interface ContractField {
   required: boolean
 }
 /**
- * One view of the architecture. Pages share the document's single semantic model: an architecture page places a chosen subset of components (those in its layout); a cloud page places cloud services; a pipeline page places pipeline stages; a planning page holds only annotations. Pages are in display order.
+ * One canvas. Pages share the document's single semantic model: each places a chosen subset of its components, cloud services and pipeline stages (those in its layout), together with annotations. Pages are in display order.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Page".
@@ -1258,7 +1278,6 @@ export interface ContractField {
 export interface Page {
   id: Id
   name: DisplayName
-  kind: PageKind
   layout: Layout
   /**
    * @maxItems 200
@@ -1266,7 +1285,7 @@ export interface Page {
   annotations: Annotation[]
 }
 /**
- * Visual placement on one page only; never affects simulation or planning content. Every node, service and stage listed is shown on the page.
+ * Visual placement on one page only; never affects planning content. Every node, service and stage listed is shown on the page.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Layout".
@@ -1277,13 +1296,13 @@ export interface Layout {
    */
   nodes: NodePosition[]
   /**
-   * Cloud pages only: the services shown on the page.
+   * The cloud services shown on the page.
    *
    * @maxItems 100
    */
   services?: ServicePosition[]
   /**
-   * Pipeline pages only: the stages shown on the page.
+   * The pipeline stages shown on the page.
    *
    * @maxItems 30
    */
@@ -1292,6 +1311,10 @@ export interface Layout {
    * @maxItems 50
    */
   groups: GroupBounds[]
+  /**
+   * The page shows everything on it as one card. The places of the items stay as they are.
+   */
+  collapsed?: true
   viewport: Viewport
 }
 /**
@@ -1302,6 +1325,9 @@ export interface NodePosition {
   nodeId: Id
   x: Coordinate
   y: Coordinate
+  width?: ItemWidth
+  height?: ItemHeight
+  layer?: Layer
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1311,6 +1337,9 @@ export interface ServicePosition {
   serviceId: Id
   x: Coordinate
   y: Coordinate
+  width?: ItemWidth
+  height?: ItemHeight
+  layer?: Layer
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1320,6 +1349,9 @@ export interface StagePosition {
   stageId: Id
   x: Coordinate
   y: Coordinate
+  width?: ItemWidth
+  height?: ItemHeight
+  layer?: Layer
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1331,6 +1363,10 @@ export interface GroupBounds {
   y: Coordinate
   width: number
   height: number
+  /**
+   * The page shows the group as one card. The places of its members stay as they are.
+   */
+  collapsed?: true
 }
 /**
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
@@ -1342,7 +1378,7 @@ export interface Viewport {
   zoom: number
 }
 /**
- * A visual-only shape, text, sticky note or freeform arrow: never part of the semantic model. Boxes (every shape but arrow) use x, y, width and height; an arrow uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. linkPageId, on a note, links to another page.
+ * A shape, text, sticky note, arrow or pen stroke: never part of the semantic model. Boxes (every shape but arrow and draw) use x, y, width and height; an arrow or a pen stroke uses points instead. An arrow's start and end, when set, attach it to a component or box shape on the same page: the editor keeps the attached point on that target's outline as it moves, and the points always hold the drawn geometry. A note with includeInPlan is exported as an unverified designer note, quoted as data. On a rectangle, ellipse or diamond, includeInPlan records what the designer answered about a box with no type: true lists it in the plan as not decided, false leaves it out, and without a value it is still to be asked. linkPageId, on a note, links to another page. groupId names the group it is part of.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Annotation".
@@ -1355,7 +1391,9 @@ export interface Annotation {
   width?: number
   height?: number
   /**
-   * @maxItems 32
+   * The points of an arrow (at most 32, checked with the document's references) or of a pen stroke.
+   *
+   * @maxItems 256
    */
   points?: Point[]
   start?: ArrowEnd
@@ -1363,6 +1401,8 @@ export interface Annotation {
   text: AnnotationText
   color?: ColorToken
   style?: ShapeStyle
+  layer?: Layer
+  groupId?: Id
   includeInPlan?: boolean
   linkPageId?: Id
 }
@@ -1375,16 +1415,18 @@ export interface Point {
   y: Coordinate
 }
 /**
- * What one end of an arrow is attached to: a component, cloud service or pipeline stage shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
+ * What one end of an arrow is attached to: a component, cloud service, pipeline stage or group shown on the arrow's page, or a box shape (rectangle, ellipse, diamond, text or note) on that page. Visual only: an attached arrow is never a connection between components.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "ArrowEnd".
  */
 export interface ArrowEnd {
-  kind: 'component' | 'shape' | 'service' | 'stage'
+  kind: 'component' | 'shape' | 'service' | 'stage' | 'group'
   id: Id
 }
 /**
+ * Scenarios kept from documents made when Cascade had a simulation; nothing reads them.
+ *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Simulation".
  */
@@ -1658,7 +1700,7 @@ export interface ServiceMapping {
   mappingId: CatalogKey
 }
 /**
- * Semantic technical intent. Nothing here affects simulation or scaffold generation.
+ * Semantic technical intent.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Design".
@@ -1890,7 +1932,7 @@ export interface DesignNote {
   statement: Statement
 }
 /**
- * Cloud and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Nothing here affects simulation, and Cascade never deploys or runs it.
+ * Cloud and pipeline intent. target is present exactly when targetDecision is confirmed or proposed. Cascade never deploys or runs it.
  *
  * This interface was referenced by `CascadeDocument`'s JSON-Schema
  * via the `definition` "Delivery".
@@ -1947,6 +1989,8 @@ export interface CloudService {
   ingress?: 'external' | 'internal' | 'none'
   notes?: Description
   groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
   /**
    * @maxItems 8
    */
@@ -2047,6 +2091,8 @@ export interface PipelineStage {
   runsOn?: [PipelineTriggerKind, ...PipelineTriggerKind[]]
   runWhen?: 'failure' | 'always'
   groupId?: Id
+  color?: ColorToken
+  style?: LabelStyle
   /**
    * @maxItems 20
    */

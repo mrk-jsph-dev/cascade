@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Load and failures for one simulation run.</summary>
+/// <summary>Load and failures of one run of the former simulation, kept from older documents.</summary>
 public sealed record Scenario
 {
     /// <summary>Scenario id.</summary>

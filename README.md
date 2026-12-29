@@ -1,45 +1,45 @@
 # Cascade
 
-Cascade is a free tool for designing a software architecture, a cloud or a delivery pipeline in your browser,
-each on its own or together, and handing it to a coding agent as a technical plan. It is a static Nuxt 4 site
-with a .NET 10 WebAssembly engine, so there is no account and no backend, and your projects stay on your
-device until you export or share them.
+Cascade is a free, open source canvas for software systems. Draw as freely as on a whiteboard, say what
+things are and what they must do when you are ready, and leave with a technical plan for your coding agent.
+It is a static Nuxt 4 site with a .NET 10 WebAssembly engine, so there is no account and no backend, and your
+projects stay on your device until you export or share them.
 
-![The Cascade design studio showing the e-commerce example: clients, an API gateway, services, databases, a cache and a message broker, connected by labeled arrows](.github/assets/design-studio.png)
-
-| Cloud design | Pipeline design |
-|---|---|
-| ![A cloud page for Azure from the template "Containerized web app on Azure": a web app and a database in a virtual network, with a registry, Key Vault and Azure Monitor](.github/assets/cloud-design.png) | ![A pipeline page from the template "Tagged release": test, build image, deploy to staging, check, deploy to production, check, and roll back after a failure](.github/assets/pipeline-design.png) |
+![The Cascade canvas with a mixed drawing: four pipeline stages, a web app on Azure Container Apps with its registry and monitoring, and a plain box named Payments with a note that asks which provider to use](.github/assets/canvas.png)
 
 ## Features
 
-- **Architecture design:** place and connect gateways, services, workers, message brokers, databases, caches and
-  external APIs. Web and mobile apps, functions, CDNs, identity providers, object storage, AI components
-  and custom components can be placed too; the plan describes them, and the simulation does not model them.
-- **Cloud design:** a page of the services your system runs on, for Azure, AWS or Google Cloud, with
-  their connections and what differs per environment. Start from an architecture or from the cloud.
-- **Pipeline design:** a page of the stages that build, test and deploy your system, what each one waits
-  for and what starts them, with steps from a list of delivery practices or in your own words.
-- **Decisions:** record technologies, engineering patterns, quality requirements and architecture
-  decisions. What you leave open stays marked as open.
-- **Review:** each design, architecture, cloud or pipeline, has its own errors, warnings and open decisions,
-  many with a one-step fix.
-- **Plan package:** a ZIP for one design or for the whole project, with Markdown documents, a prompt for your
-  coding agent (`PLAN-PROMPT.md`), a JSON copy of the design and an SVG diagram for each architecture, cloud or
-  pipeline page that is not empty.
+- **One free-form canvas:** boxes, diamonds, ovals, arrows, lines, pen, text, notes and frames. A new project
+  is an empty canvas, and nothing asks you to choose a kind of design first. Everything on it can be moved,
+  resized, copied, grouped and layered in the same way. Hold the pen still at the end of a rough shape, and it
+  becomes a clean one. Where lines cross, one hops over the other, on the canvas and in the exported image.
+- **Meaning when you want it:** turn a box into a component, a cloud service or a pipeline stage, or add one from
+  the search. All of them can share a page, and an arrow gets its meaning from what it joins. A box can also
+  stay plain.
+- **Give a group room:** resize its frame, and it keeps that room when you move items in and out.
+- **Zoom out to the big picture:** show a group, or everything on a page, as one card such as "Payment service", and
+  open it again to see what is inside. One card can be connected to another, and arrows into a closed group stay
+  attached. The plan always covers what is inside.
+- **Requirements:** say how fast, reliable, secure or observable a component, a connection or the whole system must
+  be. Cascade never suggests a target number.
+- **Decisions:** record technologies, engineering patterns and architecture decisions. What you leave open
+  stays marked as open.
+- **Review:** errors, warnings and open decisions in one list, many with a one-step fix. It waits in the
+  sidebar and does not interrupt drawing.
+- **Plan package:** a ZIP for the whole project or one part of it, with Markdown documents, a prompt for your
+  coding agent (`PLAN-PROMPT.md`), a JSON copy of the design and an SVG diagram for each page the plan covers.
+  Before it is written, Cascade asks about boxes that have no type yet.
 - **Change plan:** after you edit a design, generate a plan of only what changed since an earlier plan or a
   version you named. The ZIP holds the whole updated plan, the list of changes (`CHANGES.md`) and a prompt that
   asks your agent to plan the change, not a rebuild.
-- **Deployment references (optional):** Terraform, Bicep and GitHub Actions files to adapt, when the cloud and
-  pipeline design supports them. Terraform covers core services of all three clouds and lists what it leaves
-  out; Bicep is for Azure only. The workflow does not run Terraform, and it stops with an error at a step
-  Cascade cannot write until you write it. Cascade never deploys or runs these files.
-- **Simulation (optional):** see how the parts interact under load and faults. Runs are deterministic and
-  replayable. They are models, not benchmarks.
+- **Deployment references (optional):** Terraform, Bicep and GitHub Actions files to adapt, when the cloud
+  services and pipeline stages support them. Terraform covers core services of Azure, AWS and Google Cloud and
+  lists what it leaves out; Bicep is for Azure only. The workflow does not run Terraform, and it stops with an
+  error at a step Cascade cannot write until you write it. Cascade never deploys or runs these files.
 - **Share links:** a link that contains the design itself. Whoever opens it sees a preview and can save
   their own copy. Cascade does not upload the design; very large designs need a file export instead.
-- **Templates:** seven architectures, three clouds and three pipelines. The guide of each cloud and pipeline template
-  names its sources and what differs from them.
+- **Templates:** six example designs to open and change, from a three-part starter to two whole systems joined by one
+  arrow. Their guides explain the choices and name the sources.
 - **Offline use:** the site works offline after its files are cached.
 
 Cascade does not write application code or call any AI service. You supply business requirements to your
@@ -49,9 +49,9 @@ coding agent separately.
 
 ```mermaid
 flowchart LR
-  UI["Nuxt 4 app<br/>canvas, review, simulation lab"] -->|messages| Worker["Web Worker"]
-  Worker --> Engine[".NET 10 WebAssembly engine<br/>validation, planning, simulation"]
-  UI --> DB[("IndexedDB<br/>projects, revisions, runs")]
+  UI["Nuxt 4 app<br/>canvas, review, plan export"] -->|messages| Worker["Web Worker"]
+  Worker --> Engine[".NET 10 WebAssembly engine<br/>validation, planning"]
+  UI --> DB[("IndexedDB<br/>projects, versions")]
   UI --> SW["Service worker<br/>offline cache"]
   CLI["Native CLI"] --> Core["Same engine code"]
 ```
@@ -61,7 +61,7 @@ flowchart LR
   engine has matching C# records.
 - The technology catalog in `catalog/` is compiled into the engine.
 - The native CLI runs the same engine code. Tests check that the browser and the CLI produce the same
-  simulation fingerprints and plan archives.
+  plan archives.
 
 ## Project structure
 
@@ -69,7 +69,7 @@ flowchart LR
 |---|---|
 | `apps/web/` | Nuxt app, service worker, build scripts, and unit, browser and visual tests |
 | `packages/model/` | Document schema, generated types and validator, migrations, import, templates and examples |
-| `engine/src/` | C# projects: Model, Validation, Simulation, Catalog, Planning, Packaging, Wasm (browser host) and Cli |
+| `engine/src/` | C# projects: Model, Validation, Catalog, Planning, Packaging, Wasm (browser host) and Cli |
 | `engine/tests/` | Engine tests |
 | `engine/scripts/` | `verify-delivery.sh` and `verify-terraform.sh`, which check the Bicep, workflow and Terraform references |
 | `catalog/` | Technologies, versions, advisories, deployment targets, cloud services and pipeline practices |
@@ -110,7 +110,7 @@ flowchart LR
    node apps/web/scripts/serve-static.mjs apps/web/.output/public
    ```
 
-4. Choose **Explore templates** on the home page to open an example.
+4. Choose **Open the canvas** on the home page and draw, or **Explore templates** to open an example.
 
 ### Test it
 
@@ -139,14 +139,11 @@ pnpm --filter @cascade/web test:e2e
 # Write a plan package, as a folder or a .zip
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/examples/ecommerce.cascade.json --out plan.zip
 
-# Write the plan of one design: architecture, cloud or pipeline
+# Write the plan of one part: architecture, cloud or pipeline
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/fixtures/readiness/delivery.cascade.json --design pipeline --out pipeline.zip
 
 # Write a change plan: the updated plan plus what changed since an earlier design
 dotnet run --project engine/src/Cascade.Cli -- plan packages/model/fixtures/compare/after.cascade.json --since packages/model/fixtures/compare/before.cascade.json --out change.zip
-
-# Simulate one scenario of a design
-dotnet run --project engine/src/Cascade.Cli -- simulate packages/model/examples/ecommerce.cascade.json --scenario s-steady
 ```
 
 ### Give the plan to a coding agent
@@ -213,13 +210,14 @@ The deployment token is the `production` environment secret `AZURE_STATIC_WEB_AP
 | Cloud connections per project | 300 |
 | Pipeline stages per project | 30 |
 | Steps per pipeline stage | 20 |
-| Simulation scenarios per project | 20 |
+| Pages per project | 20 |
+| Drawings per page | 200 |
 | Imported project file | 5 MB |
 
 ## Versioning
 
 Cascade follows [semantic versioning](https://semver.org/spec/v2.0.0.html). From 1.0.0, every
-later 1.x version opens projects, backups and share links made by 1.0.0 or later. Plan package file names and
+later version opens projects, backups and share links made by 1.0.0 or later. Plan package file names and
 references keep their meaning. [VERSIONING.md](VERSIONING.md) has the release steps.
 
 | Change | Version |

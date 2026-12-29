@@ -5,15 +5,18 @@ import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import DisabledReason from '~/components/common/DisabledReason.vue'
 import StatusBadge, { type StatusKind } from '~/components/common/StatusBadge.vue'
 import PlanSince from './PlanSince.vue'
+import UntypedBoxes from './UntypedBoxes.vue'
 import VersionChanges from './VersionChanges.vue'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '~/components/ui/dialog'
+import type { useCanvasCards } from '~/composables/useCanvasCards'
 import { loadProjectStorage, useVersions } from '~/composables/useProjectStorage'
+import { useStudioContext } from '~/composables/useStudio'
 import { storageErrorMessage } from '~/composables/useWorkspace'
 import { useEngineClient } from '~/engine/engineClient'
 import { artifactAvailable, NO_REFERENCES, type PlanPreview, type PlanReadinessLevel, type PlanReferences, type PlanSelection, type ReferenceArtifact } from '~/engine/plan'
-import { GENERATE_LABEL } from '~/studio/areaReview'
 import { AREA_LABEL, designAreas, type DesignArea } from '~/studio/designArea'
+import { isBox } from '~/studio/pageCommands'
 import { downloadBytes, downloadText } from '~/utils/download'
 
 /**
@@ -23,16 +26,16 @@ import { downloadBytes, downloadText } from '~/utils/download'
  * reference artifacts are shown with their own readiness. One the engine can emit for this design
  * is an opt-in checkbox, off by default; the others stay disabled with the engine's reason.
  *
- * A project can hold several designs. The one on screen is planned on its own; the whole project is
- * a choice.
+ * The plan covers everything in the project. One that holds several parts can also be planned one
+ * part at a time. Boxes nobody has given a type are asked about first.
  *
  * A change plan is the same package plus what changed since an earlier design. The design of every
  * generated package is remembered in this browser, so a later change plan can start from it.
  */
 const props = defineProps<{
   doc: CascadeDocument
-  /** The design on screen, which is the one planned unless the whole project is asked for. */
-  area: DesignArea
+  /** What a box can be turned into. */
+  board: ReturnType<typeof useCanvasCards>
   /**
    * Finishes pending saves. The package carries the document's save time, so it is built from the
    * document as saved: the project exported afterwards is then the same document.
@@ -40,13 +43,10 @@ const props = defineProps<{
   settle?: () => Promise<unknown>
   /** The project is open for editing in another tab, so nothing may be stored for it here. */
   lockedElsewhere?: boolean
-  /** Why the cloud design cannot be opened, if so. */
-  cloudReason?: string
-  /** Why the pipeline cannot be opened, if so. */
-  pipelineReason?: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ restoreFocus: [], openPage: [kind: 'cloud' | 'pipeline'] }>()
+const emit = defineEmits<{ restoreFocus: [] }>()
+const studio = useStudioContext()
 const engine = useEngineClient()
 const provenance = useVersions()
 
@@ -63,14 +63,20 @@ const references = ref<PlanReferences>({ ...NO_REFERENCES })
 const scope = ref<'all' | 'changes'>('all')
 const scopeName = useId()
 const coverageName = useId()
-/** The design planned on its own; null for the whole project. */
+/** The part planned on its own; null for the whole project. */
 const design = ref<DesignArea | null>(null)
 const areas = computed(() => designAreas(props.doc))
 const several = computed(() => areas.value.length > 1)
-/** What the dialog is about, for a project with one design too. */
+/** What the plan is about, for a project with one part too. */
 const planned = computed(() => design.value ?? (several.value ? null : areas.value[0]!))
 const leftOut = computed(() => areas.value.filter(area => area !== design.value).map(area => AREA_LABEL[area].toLowerCase()).join(' and '))
-const title = computed(() => planned.value ? GENERATE_LABEL[planned.value] : 'Generate project plan')
+/**
+ * The boxes still to ask about. The answer is stored with the project, so where it cannot be
+ * edited nothing is asked, and the plan leaves them out.
+ */
+const untyped = computed(() => (studio.editable.value
+  ? (studio.document.value?.pages ?? []).flatMap(page => page.annotations.filter(a => isBox(a) && a.includeInPlan === undefined).map(box => ({ page, box })))
+  : []))
 /** The design a change plan starts from; null until one is chosen. */
 const earlier = shallowRef<CascadeDocument | null>(null)
 /** Whether the exported design was remembered, or why not; null before an export. */
@@ -110,7 +116,12 @@ watch(open, async (value) => {
   remembered.value = null
   scope.value = 'all'
   earlier.value = null
-  design.value = several.value ? props.area : null
+  design.value = null
+  if (untyped.value.length === 0) await prepare()
+}, { immediate: true })
+
+/** The first preview, once every box has an answer and the answers are saved. */
+async function prepare(): Promise<void> {
   settling.value = true
   try {
     await props.settle?.()
@@ -121,9 +132,12 @@ watch(open, async (value) => {
     settling.value = false
   }
   if (!waitsForChoice.value) await refreshPreview()
-}, { immediate: true })
+}
+watch(() => untyped.value.length, (count) => {
+  if (open.value && count === 0) void prepare()
+})
 
-// Another design, scope or starting point is another package, so the earlier one is cleared at once.
+// Another part, scope or starting point is another package, so the earlier one is cleared at once.
 watch([design, scope, earlier], async () => {
   if (!open.value || settling.value) return
   previewRequest++
@@ -171,7 +185,6 @@ function setReference(artifact: ReferenceArtifact, value: boolean): void {
   void refreshPreview()
 }
 
-const DESIGN_NOUN: Record<DesignArea, string> = { architecture: 'architecture', cloud: 'cloud design', pipeline: 'pipeline' }
 const BADGE: Record<PlanReadinessLevel, { status: StatusKind, label: string }> = {
   'planning-ready': { status: 'healthy', label: 'Ready for planning' },
   'configured': { status: 'healthy', label: 'Ready for planning' },
@@ -237,19 +250,8 @@ function exportArchitecture(): void {
   downloadText(projectFile.value, serializeDocument(doc))
 }
 
-/**
- * The other designs where what an unavailable reference file misses is chosen. A workflow for a platform that
- * Cascade writes no file for misses nothing that a cloud could add.
- */
-const elsewhere = computed(() => {
-  const missing = (readiness.value?.artifacts ?? []).filter(artifact => !artifactAvailable(artifact)).map(artifact => artifact.id)
-  const needed: Array<'cloud' | 'pipeline'> = []
-  if (missing.some(id => id !== 'pipeline') || (missing.length > 0 && !props.doc.design.delivery.target && !props.doc.design.delivery.pipeline.customPlatform)) needed.push('cloud')
-  if (missing.includes('pipeline')) needed.push('pipeline')
-  return needed.filter(area => area !== props.area)
-})
-
 const generateReason = computed(() => {
+  if (untyped.value.length > 0) return 'Answer for each box first: a type, not decided, or leave out.'
   if (waitsForChoice.value) return 'Choose the earlier design first.'
   if (!preview.value) return previewError.value ? `The package could not be prepared: ${previewError.value}` : 'The package is still being prepared.'
   // The listed files would no longer match the archive the toggles ask for.
@@ -270,7 +272,7 @@ const generateReason = computed(() => {
           aria-hidden="true"
         />
         <DialogTitle class="text-xl">
-          {{ title }}
+          Generate plan
         </DialogTitle>
         <DialogDescription class="sr-only">
           A ZIP with a plan that a coding agent can work from.
@@ -278,346 +280,319 @@ const generateReason = computed(() => {
       </DialogHeader>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <fieldset
-          v-if="several"
-          class="mb-5"
-          data-testid="plan-coverage"
-        >
-          <legend class="text-sm font-semibold text-text">
-            What to include
-          </legend>
-          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
-            <label class="flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                class="size-4 accent-mint"
-                :name="coverageName"
-                :checked="design !== null"
-                @change="chooseDesign(props.area)"
-              > This {{ DESIGN_NOUN[props.area] }}
-            </label>
-            <label class="flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                class="size-4 accent-mint"
-                :name="coverageName"
-                :checked="design === null"
-                @change="chooseDesign(null)"
-              > Whole project
-            </label>
-          </div>
-          <p
-            v-if="design"
-            class="mt-2 text-xs text-text-muted"
-          >
-            Leaves out the {{ leftOut }}.
-          </p>
-        </fieldset>
-        <fieldset class="mb-5">
-          <legend class="text-sm font-semibold text-text">
-            Plan for
-          </legend>
-          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
-            <label class="flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                class="size-4 accent-mint"
-                :name="scopeName"
-                :checked="scope === 'all'"
-                @change="chooseScope('all')"
-              > Everything
-            </label>
-            <label class="flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                class="size-4 accent-mint"
-                :name="scopeName"
-                :checked="scope === 'changes'"
-                @change="chooseScope('changes')"
-              > Only what changed
-            </label>
-          </div>
-        </fieldset>
-        <PlanSince
-          v-if="scope === 'changes'"
-          v-model:earlier="earlier"
-          class="mb-5"
-          :project-id="props.doc.id"
+        <UntypedBoxes
+          v-if="untyped.length > 0"
+          :boxes="untyped"
+          :board="props.board"
         />
-        <p
-          v-if="loading"
-          role="status"
-          class="flex items-center gap-2 text-sm text-text-muted"
-        >
-          <LoaderCircle
-            class="size-4 animate-spin motion-reduce:animate-none"
-            aria-hidden="true"
-          /> Preparing the package…
-        </p>
-        <p
-          v-else-if="previewError && !preview"
-          role="alert"
-          class="text-sm text-failure"
-        >
-          The package could not be prepared: {{ previewError }}
-        </p>
-
-        <template v-if="preview && readiness && badge">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <StatusBadge
-              :status="badge.status"
-              :label="badge.label"
-              data-testid="plan-readiness"
-            />
-            <span
-              class="text-sm text-text-muted"
-              data-testid="plan-summary"
-            >{{ summary }}</span>
-          </div>
-
-          <section
-            v-if="changes"
-            class="mt-5"
-            aria-labelledby="plan-changes-title"
-            data-testid="plan-changes"
+        <template v-else>
+          <fieldset
+            v-if="several"
+            class="mb-5"
+            data-testid="plan-coverage"
           >
-            <h3
-              id="plan-changes-title"
-              class="text-sm font-semibold text-text"
-            >
-              What changed
-            </h3>
-            <p
-              v-if="nothingToPlan"
-              role="status"
-              class="mt-2 text-sm text-text"
-            >
-              {{ readiness.blockedReason }}
-            </p>
-            <template v-else>
-              <VersionChanges
-                class="mt-3"
-                :comparison="{ identical: false, areas: changes.toPlan, layout: NO_LAYOUT }"
-              />
-              <p
-                v-if="changes.notesNotCompared > 0"
-                class="mt-3 text-sm text-text"
+            <legend class="text-sm font-semibold text-text">
+              What to include
+            </legend>
+            <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
+              <label
+                v-for="option in [null, ...areas]"
+                :key="option ?? 'all'"
+                class="flex cursor-pointer items-center gap-2"
               >
-                {{ changes.notesNotCompared }} designer {{ changes.notesNotCompared === 1 ? 'note' : 'notes' }} in this plan may be new. The earlier design holds no notes to compare with.
-              </p>
-            </template>
-            <template v-if="hasOther">
-              <h4 class="mt-5 text-sm font-semibold text-text">
-                Nothing to build
-              </h4>
-              <p class="mt-1 mb-3 text-xs text-text-muted">
-                These differ too, but they are modeling settings or part of the drawing. The plan tells the agent not to plan work for them.
-              </p>
-              <VersionChanges :comparison="{ identical: false, areas: changes.notDecided, layout: changes.layout }" />
-            </template>
-          </section>
-
-          <div
-            v-if="!readiness.exportable && !nothingToPlan"
+                <input
+                  type="radio"
+                  class="size-4 accent-mint"
+                  :name="coverageName"
+                  :checked="design === option"
+                  @change="chooseDesign(option)"
+                > {{ option ? `Only the ${AREA_LABEL[option].toLowerCase()}` : 'Everything' }}
+              </label>
+            </div>
+            <p
+              v-if="design"
+              class="mt-2 text-xs text-text-muted"
+            >
+              Leaves out the {{ leftOut }}.
+            </p>
+          </fieldset>
+          <fieldset class="mb-5">
+            <legend class="text-sm font-semibold text-text">
+              Plan for
+            </legend>
+            <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-text">
+              <label class="flex cursor-pointer items-center gap-2">
+                <input
+                  type="radio"
+                  class="size-4 accent-mint"
+                  :name="scopeName"
+                  :checked="scope === 'all'"
+                  @change="chooseScope('all')"
+                > The whole design
+              </label>
+              <label class="flex cursor-pointer items-center gap-2">
+                <input
+                  type="radio"
+                  class="size-4 accent-mint"
+                  :name="scopeName"
+                  :checked="scope === 'changes'"
+                  @change="chooseScope('changes')"
+                > Only what changed
+              </label>
+            </div>
+          </fieldset>
+          <PlanSince
+            v-if="scope === 'changes'"
+            v-model:earlier="earlier"
+            class="mb-5"
+            :project-id="props.doc.id"
+          />
+          <p
+            v-if="loading"
+            role="status"
+            class="flex items-center gap-2 text-sm text-text-muted"
+          >
+            <LoaderCircle
+              class="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            /> Preparing the package…
+          </p>
+          <p
+            v-else-if="previewError && !preview"
             role="alert"
-            class="mt-4 rounded-lg border border-failure/40 bg-failure/5 p-4 text-sm text-text"
+            class="text-sm text-failure"
           >
-            <p>{{ readiness.blockedReason }}</p>
-            <p class="mt-2 text-text-muted">
-              You can still export the project itself as {{ projectFile }}.
-            </p>
-            <Button
-              class="mt-3"
-              variant="outline"
-              size="sm"
-              @click="exportArchitecture"
-            >
-              <FileJson aria-hidden="true" /> Export {{ projectFile }}
-            </Button>
-          </div>
+            The package could not be prepared: {{ previewError }}
+          </p>
 
-          <template v-else-if="readiness.exportable">
-            <p
-              class="mt-4 truncate rounded-lg border border-control-border bg-elevated/60 px-4 py-3 font-mono text-sm text-text"
-              data-testid="plan-file-name"
-              :title="preview.fileName"
-            >
-              {{ preview.fileName }}
-            </p>
+          <template v-if="preview && readiness && badge">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <StatusBadge
+                :status="badge.status"
+                :label="badge.label"
+                data-testid="plan-readiness"
+              />
+              <span
+                class="text-sm text-text-muted"
+                data-testid="plan-summary"
+              >{{ summary }}</span>
+            </div>
 
-            <div class="mt-5 grid gap-6 md:grid-cols-2">
-              <section
-                class="min-w-0"
-                aria-labelledby="plan-files-title"
+            <section
+              v-if="changes"
+              class="mt-5"
+              aria-labelledby="plan-changes-title"
+              data-testid="plan-changes"
+            >
+              <h3
+                id="plan-changes-title"
+                class="text-sm font-semibold text-text"
               >
-                <h3
-                  id="plan-files-title"
-                  class="text-sm font-semibold text-text"
+                What changed
+              </h3>
+              <p
+                v-if="nothingToPlan"
+                role="status"
+                class="mt-2 text-sm text-text"
+              >
+                {{ readiness.blockedReason }}
+              </p>
+              <template v-else>
+                <VersionChanges
+                  class="mt-3"
+                  :comparison="{ identical: false, areas: changes.toPlan, layout: NO_LAYOUT }"
+                />
+                <p
+                  v-if="changes.notesNotCompared > 0"
+                  class="mt-3 text-sm text-text"
                 >
-                  Files in the ZIP
-                </h3>
-                <ul
-                  class="mt-3 grid gap-2.5"
+                  {{ changes.notesNotCompared }} designer {{ changes.notesNotCompared === 1 ? 'note' : 'notes' }} in this plan may be new. The earlier design holds no notes to compare with.
+                </p>
+                <p
+                  v-if="changes.boxesNotCompared > 0"
+                  class="mt-3 text-sm text-text"
+                >
+                  {{ changes.boxesNotCompared }} {{ changes.boxesNotCompared === 1 ? 'box' : 'boxes' }} without a type in this plan may be new. The earlier design holds no drawings to compare with.
+                </p>
+              </template>
+              <template v-if="hasOther">
+                <h4 class="mt-5 text-sm font-semibold text-text">
+                  Nothing to build
+                </h4>
+                <p class="mt-1 mb-3 text-xs text-text-muted">
+                  These differ too, but they are modeling settings or part of the drawing. The plan tells the agent not to plan work for them.
+                </p>
+                <VersionChanges :comparison="{ identical: false, areas: changes.notDecided, layout: changes.layout }" />
+              </template>
+            </section>
+
+            <div
+              v-if="!readiness.exportable && !nothingToPlan"
+              role="alert"
+              class="mt-4 rounded-lg border border-failure/40 bg-failure/5 p-4 text-sm text-text"
+            >
+              <p>{{ readiness.blockedReason }}</p>
+              <p class="mt-2 text-text-muted">
+                You can still export the project itself as {{ projectFile }}.
+              </p>
+              <Button
+                class="mt-3"
+                variant="outline"
+                size="sm"
+                @click="exportArchitecture"
+              >
+                <FileJson aria-hidden="true" /> Export {{ projectFile }}
+              </Button>
+            </div>
+
+            <template v-else-if="readiness.exportable">
+              <p
+                class="mt-4 truncate rounded-lg border border-control-border bg-elevated/60 px-4 py-3 font-mono text-sm text-text"
+                data-testid="plan-file-name"
+                :title="preview.fileName"
+              >
+                {{ preview.fileName }}
+              </p>
+
+              <div class="mt-5 grid gap-6 md:grid-cols-2">
+                <section
+                  class="min-w-0"
                   aria-labelledby="plan-files-title"
                 >
-                  <li
-                    v-for="path in preview.files"
-                    :key="path"
-                    class="flex min-w-0 items-start gap-2.5 text-sm text-text"
+                  <h3
+                    id="plan-files-title"
+                    class="text-sm font-semibold text-text"
                   >
-                    <component
-                      :is="iconFor(path)"
-                      class="mt-0.5 size-4 shrink-0 text-mint"
-                      aria-hidden="true"
-                    /><span class="min-w-0 [overflow-wrap:anywhere]">{{ path }}</span>
-                  </li>
-                </ul>
-                <p class="mt-3 text-xs text-text-muted">
-                  Only files with content for this design are included.
-                </p>
-              </section>
+                    Files in the ZIP
+                  </h3>
+                  <ul
+                    class="mt-3 grid gap-2.5"
+                    aria-labelledby="plan-files-title"
+                  >
+                    <li
+                      v-for="path in preview.files"
+                      :key="path"
+                      class="flex min-w-0 items-start gap-2.5 text-sm text-text"
+                    >
+                      <component
+                        :is="iconFor(path)"
+                        class="mt-0.5 size-4 shrink-0 text-mint"
+                        aria-hidden="true"
+                      /><span class="min-w-0 [overflow-wrap:anywhere]">{{ path }}</span>
+                    </li>
+                  </ul>
+                  <p class="mt-3 text-xs text-text-muted">
+                    Only files with content for this design are included.
+                  </p>
+                </section>
 
-              <section
-                class="min-w-0"
-                :aria-labelledby="readiness.artifacts.length > 0 ? 'plan-artifacts-title' : 'plan-use-title'"
-              >
-                <h3
-                  v-if="readiness.artifacts.length > 0"
-                  id="plan-artifacts-title"
-                  class="text-sm font-semibold text-text"
+                <section
+                  class="min-w-0"
+                  :aria-labelledby="readiness.artifacts.length > 0 ? 'plan-artifacts-title' : 'plan-use-title'"
                 >
-                  Optional reference files
-                </h3>
-                <ul
-                  v-if="readiness.artifacts.length > 0"
-                  class="mt-3 grid divide-y divide-line"
-                >
-                  <li
-                    v-for="artifact in readiness.artifacts"
-                    :key="artifact.id"
-                    class="py-3 first:pt-0"
-                    :data-testid="`plan-artifact-${artifact.id}`"
+                  <h3
+                    v-if="readiness.artifacts.length > 0"
+                    id="plan-artifacts-title"
+                    class="text-sm font-semibold text-text"
                   >
-                    <label
-                      v-if="artifactAvailable(artifact)"
-                      class="flex min-w-0 cursor-pointer items-start gap-3 text-sm text-text-muted"
+                    Optional reference files
+                  </h3>
+                  <ul
+                    v-if="readiness.artifacts.length > 0"
+                    class="mt-3 grid divide-y divide-line"
+                  >
+                    <li
+                      v-for="artifact in readiness.artifacts"
+                      :key="artifact.id"
+                      class="py-3 first:pt-0"
+                      :data-testid="`plan-artifact-${artifact.id}`"
                     >
-                      <input
-                        type="checkbox"
-                        class="mt-0.5 size-4 shrink-0 rounded border-control-border accent-mint"
-                        :checked="references[artifact.id]"
-                        :aria-describedby="`plan-artifact-${artifact.id}-note`"
-                        @change="setReference(artifact, ($event.target as HTMLInputElement).checked)"
+                      <label
+                        v-if="artifactAvailable(artifact)"
+                        class="flex min-w-0 cursor-pointer items-start gap-3 text-sm text-text-muted"
                       >
-                      <span class="grid min-w-0 gap-0.5">
-                        <span class="font-medium text-text">{{ artifact.label }}</span>
-                        <span
-                          :id="`plan-artifact-${artifact.id}-note`"
-                          class="text-xs [overflow-wrap:anywhere]"
-                        >{{ artifact.reason }}</span>
-                      </span>
-                    </label>
-                    <DisabledReason
-                      v-else
-                      v-slot="{ describedBy }"
-                      :reason="artifact.reason ?? 'Not available.'"
-                    >
-                      <label class="flex min-w-0 items-start gap-3 text-sm text-text-muted">
                         <input
                           type="checkbox"
-                          class="mt-0.5 size-4 shrink-0 rounded border-control-border"
-                          disabled
-                          :aria-describedby="describedBy"
+                          class="mt-0.5 size-4 shrink-0 rounded border-control-border accent-mint"
+                          :checked="references[artifact.id]"
+                          :aria-describedby="`plan-artifact-${artifact.id}-note`"
+                          @change="setReference(artifact, ($event.target as HTMLInputElement).checked)"
                         >
                         <span class="grid min-w-0 gap-0.5">
                           <span class="font-medium text-text">{{ artifact.label }}</span>
-                          <!-- The reason is announced through describedBy; this copy is visual only. -->
                           <span
+                            :id="`plan-artifact-${artifact.id}-note`"
                             class="text-xs [overflow-wrap:anywhere]"
-                            aria-hidden="true"
                           >{{ artifact.reason }}</span>
                         </span>
                       </label>
-                    </DisabledReason>
-                  </li>
-                </ul>
-                <div
-                  v-if="elsewhere.length > 0"
-                  class="mt-1 flex flex-wrap gap-2"
-                >
-                  <DisabledReason
-                    v-if="elsewhere.includes('cloud')"
-                    v-slot="{ describedBy }"
-                    :reason="props.cloudReason"
-                  >
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      :disabled="!!props.cloudReason"
-                      :aria-describedby="describedBy"
-                      @click="emit('openPage', 'cloud')"
-                    >
-                      Open Cloud design
-                    </Button>
-                  </DisabledReason>
-                  <DisabledReason
-                    v-if="elsewhere.includes('pipeline')"
-                    v-slot="{ describedBy }"
-                    :reason="props.pipelineReason"
-                  >
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      :disabled="!!props.pipelineReason"
-                      :aria-describedby="describedBy"
-                      @click="emit('openPage', 'pipeline')"
-                    >
-                      Open pipeline
-                    </Button>
-                  </DisabledReason>
-                </div>
-                <div class="mt-4 flex gap-3 rounded-lg bg-mint/10 p-4 text-sm text-text">
-                  <Info
-                    class="mt-0.5 size-4 shrink-0 text-mint"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p
-                      id="plan-use-title"
-                      class="font-semibold"
-                    >
-                      Use with any coding agent
-                    </p>
-                    <p class="mt-1">
-                      Extract the ZIP. Give PLAN-PROMPT.md and your separate business requirements to the agent while it plans.
-                    </p>
+                      <DisabledReason
+                        v-else
+                        v-slot="{ describedBy }"
+                        :reason="artifact.reason ?? 'Not available.'"
+                      >
+                        <label class="flex min-w-0 items-start gap-3 text-sm text-text-muted">
+                          <input
+                            type="checkbox"
+                            class="mt-0.5 size-4 shrink-0 rounded border-control-border"
+                            disabled
+                            :aria-describedby="describedBy"
+                          >
+                          <span class="grid min-w-0 gap-0.5">
+                            <span class="font-medium text-text">{{ artifact.label }}</span>
+                            <!-- The reason is announced through describedBy; this copy is visual only. -->
+                            <span
+                              class="text-xs [overflow-wrap:anywhere]"
+                              aria-hidden="true"
+                            >{{ artifact.reason }}</span>
+                          </span>
+                        </label>
+                      </DisabledReason>
+                    </li>
+                  </ul>
+                  <div class="mt-4 flex gap-3 rounded-lg bg-mint/10 p-4 text-sm text-text">
+                    <Info
+                      class="mt-0.5 size-4 shrink-0 text-mint"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <p
+                        id="plan-use-title"
+                        class="font-semibold"
+                      >
+                        Use with any coding agent
+                      </p>
+                      <p class="mt-1">
+                        Extract the ZIP. Give PLAN-PROMPT.md and your separate business requirements to the agent while it plans.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              </section>
-            </div>
+                </section>
+              </div>
 
-            <p
-              v-if="sha256"
-              class="mt-5 break-all font-mono text-xs text-text-muted"
-              data-testid="plan-sha256"
-            >
-              SHA-256 {{ sha256 }}
-            </p>
-            <p
-              v-if="previewError"
-              role="alert"
-              class="mt-3 text-sm text-failure"
-              data-testid="plan-preview-error"
-            >
-              The file list could not be updated: {{ previewError }}
-            </p>
-            <p
-              v-if="error"
-              role="alert"
-              class="mt-3 text-sm text-failure"
-            >
-              The archive could not be built: {{ error }}
-            </p>
+              <p
+                v-if="sha256"
+                class="mt-5 break-all font-mono text-xs text-text-muted"
+                data-testid="plan-sha256"
+              >
+                SHA-256 {{ sha256 }}
+              </p>
+              <p
+                v-if="previewError"
+                role="alert"
+                class="mt-3 text-sm text-failure"
+                data-testid="plan-preview-error"
+              >
+                The file list could not be updated: {{ previewError }}
+              </p>
+              <p
+                v-if="error"
+                role="alert"
+                class="mt-3 text-sm text-failure"
+              >
+                The archive could not be built: {{ error }}
+              </p>
+            </template>
           </template>
         </template>
       </div>
@@ -625,7 +600,7 @@ const generateReason = computed(() => {
       <DialogFooter class="flex flex-row flex-wrap items-center gap-3 border-t border-line px-6 py-4 sm:justify-between">
         <!-- After an export the footer says whether its design was remembered: the list above can be long. -->
         <p
-          class="mr-auto min-w-0 text-sm text-text-muted sm:flex-1"
+          class="mr-auto w-full min-w-0 text-sm text-text-muted sm:w-auto sm:flex-1"
           role="status"
         >
           <span
@@ -648,7 +623,7 @@ const generateReason = computed(() => {
           :reason="generateReason"
         >
           <Button
-            :disabled="!preview || !readiness?.exportable || !!previewError"
+            :disabled="!!generateReason"
             :aria-describedby="describedBy"
             :aria-busy="building"
             @click="generate"

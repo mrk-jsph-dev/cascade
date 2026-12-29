@@ -14,7 +14,7 @@ public sealed class DesignComparisonTests
 
     // Which project wrote the document, when it was saved and how each page was last viewed.
     private static readonly string[] NotCompared =
-        ["document.id", "document.format", "document.schemaVersion", "document.createdAt", "document.updatedAt", "createdWith.app", "createdWith.engine", "viewport.x", "viewport.y", "viewport.zoom"];
+        ["document.id", "document.format", "document.schemaVersion", "document.createdAt", "document.updatedAt", "createdWith.app", "createdWith.engine", "viewport.x", "viewport.y", "viewport.zoom", "groups.collapsed", "layout.collapsed"];
 
     // Ids that are also ordinary words a designer's text or a label may use.
     private static readonly string[] PlainWords = ["overview", "baseline"];
@@ -155,6 +155,20 @@ public sealed class DesignComparisonTests
     }
 
     [Fact]
+    public void A_recolored_service_or_stage_is_layout_and_not_a_decision()
+    {
+        JsonObject before = Tree(Path.Combine(Root, "fixtures/delivery/pipeline-azure.cascade.json"));
+        JsonObject after = before.DeepClone().AsObject();
+        JsonNode delivery = after["design"]!["delivery"]!;
+        delivery["services"]![0]!["color"] = "pink";
+        delivery["pipeline"]!["stages"]![0]!["style"] = new JsonObject { ["italic"] = true };
+
+        DesignComparison comparison = DesignComparer.Compare(before, after, unlabelled: null);
+        Assert.Empty(comparison.Areas);
+        Assert.Equal(new LayoutComparison { Moved = 0, Restyled = 2, Reordered = 0 }, comparison.Layout);
+    }
+
+    [Fact]
     public void Lists_report_what_came_what_went_and_a_new_order()
     {
         JsonObject before = Tree(Path.Combine(Root, "fixtures/compare/before.cascade.json"));
@@ -229,7 +243,7 @@ public sealed class DesignComparisonTests
     }
 
     internal static IEnumerable<string> Files() =>
-        ((string[])["fixtures/compare", "fixtures/model", "fixtures/readiness", "fixtures/release", "fixtures/generated", "examples", "templates"])
+        ((string[])["fixtures/compare", "fixtures/model", "fixtures/readiness", "fixtures/release", "fixtures/generated", "fixtures/designs", "examples", "templates"])
             .SelectMany(folder => Directory.GetFiles(Path.Combine(Root, folder), "*.cascade.json").Order(StringComparer.Ordinal))
             .Append(Path.Combine(Root, "fixtures", "annotations.cascade.json"));
 

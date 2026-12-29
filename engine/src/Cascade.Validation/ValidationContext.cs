@@ -64,8 +64,6 @@ internal sealed class ValidationContext
 
     public static string EdgePath(int index) => string.Create(CultureInfo.InvariantCulture, $"/edges/{index}");
 
-    public int NodeIndexOf(string id) => _nodeIndex.TryGetValue(id, out int index) ? index : -1;
-
     public Node? FindNode(string id) => _nodeIndex.TryGetValue(id, out int index) ? Document.Nodes[index] : null;
 
     public Edge? FindEdge(string id) => _edgeIndex.TryGetValue(id, out int index) ? Document.Edges[index] : null;
@@ -86,13 +84,6 @@ internal sealed class ValidationContext
         ServiceNode service => service.Spec.Operations,
         WorkerNode worker => worker.Spec.Operations,
         _ => [],
-    };
-
-    public static ResiliencePolicy? ResilienceOf(Node node) => node switch
-    {
-        ServiceNode service => service.Spec.Resilience,
-        WorkerNode worker => worker.Spec.Resilience,
-        _ => null,
     };
 
     public static string SourceNodeId(Edge edge) => edge switch
@@ -171,14 +162,6 @@ internal sealed class ValidationContext
 
     public Channel? FindChannel(string nodeId, string channelId) =>
         FindNode(nodeId) is BrokerNode broker ? broker.Spec.Channels.FirstOrDefault(channel => channel.Id == channelId) : null;
-
-    /// <summary>
-    /// The timeout a caller applies to an http edge: the edge's own override, else the calling
-    /// node's resilience timeout. Gateways and traffic sources have no resilience policy, so their
-    /// calls have a timeout only when the edge sets one.
-    /// </summary>
-    public int? EffectiveTimeoutMs(HttpEdge edge) =>
-        edge.Spec.TimeoutMs ?? (FindNode(edge.Source.NodeId) is { } source ? ResilienceOf(source)?.TimeoutMs : null);
 
     /// <summary>
     /// The operations a call step invokes, resolved through its http edge. Null when the step's

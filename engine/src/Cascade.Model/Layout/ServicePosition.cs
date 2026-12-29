@@ -11,4 +11,13 @@ public sealed record ServicePosition
 
     /// <summary>Vertical position in canvas units.</summary>
     public required int Y { get; init; }
+
+    /// <summary>Card width, or null for the standard width.</summary>
+    public int? Width { get; init; }
+
+    /// <summary>Card height, or null for the standard height.</summary>
+    public int? Height { get; init; }
+
+    /// <summary>Drawing order: higher is nearer the front; null is 0.</summary>
+    public int? Layer { get; init; }
 }

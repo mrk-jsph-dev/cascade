@@ -7,25 +7,31 @@ import { useCommittedText } from '~/composables/useCommittedText'
 import { Button } from '~/components/ui/button'
 import { useCatalog } from '~/composables/useCatalog'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { annotationColor } from '~/studio/colors'
 import { targetBox } from '~/studio/arrowRouting'
 import { serviceName } from '~/studio/cloudServices'
-import { addAnnotation, deleteAnnotations, setAnnotationColor, setAnnotationText, setArrowEnd, setNoteInPlan, setNoteLink, type ArrowSide } from '~/studio/pageCommands'
+import { addAnnotation, setAnnotationText, isBox, type ArrowSide } from '~/studio/pageCommands'
 import { annotationLabel } from '~/studio/projection'
+import { setArrowEnd, setBoxInPlan, setNoteInPlan, setNoteLink } from '~/studio/drawingCommands'
 
 /**
- * Settings of one shape, arrow, text box or note on the page shown. Shapes are visual only. A note
- * can also be included in the plan, where it is quoted as an unverified designer note, and can
- * link to another page.
+ * Settings of one drawing on the page shown. A box can go into the plan as a part whose type is
+ * not decided. A note can be included too, where it is quoted as an unverified designer note, and
+ * can link to another page.
  */
 const props = defineProps<{ annotation: Annotation }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: [], delete: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
 const { catalog } = useCatalog()
 const disabled = computed(() => !studio.editable.value)
 const pageId = computed(() => studio.pageId.value!)
 const isNote = computed(() => props.annotation.shape === 'note')
+const box = computed(() => isBox(props.annotation))
+
+const ASK = 'ask'
+const PLAN_OPTIONS = [{ value: ASK, label: 'Ask when I generate the plan' }, { value: 'include', label: 'As a part, type not decided' }, { value: 'leave', label: 'Leave it out' }]
+const inPlan = computed(() => ({ undefined: ASK, true: 'include', false: 'leave' })[String(props.annotation.includeInPlan)] ?? ASK)
+const setInPlan = (value: string) => studio.execute(setBoxInPlan(pageId.value, [props.annotation.id], value === ASK ? undefined : value === 'include'))
 
 const NO_LINK = '__none__'
 const linkOptions = computed(() => [
@@ -42,7 +48,7 @@ function decode(value: string): ArrowEnd | undefined {
   const [kind, ...rest] = value.split(':')
   return { kind: kind as ArrowEnd['kind'], id: rest.join(':') }
 }
-/** Every card and box shape on the page except this annotation, by name. */
+/** Every card, group and box shape on the page except this annotation, by name. */
 const targets = computed(() => {
   const page = studio.page.value
   if (!page) return []
@@ -59,11 +65,15 @@ const targets = computed(() => {
     return stage ? [{ value: `stage:${stage.id}`, label: `Stage: ${stage.name}` }] : []
   })
   const shapes = page.annotations
-    .filter(a => a.shape !== 'arrow' && a.id !== props.annotation.id)
+    .filter(a => !a.points && a.id !== props.annotation.id)
     .map(a => ({ value: `shape:${a.id}`, label: annotationLabel(a) }))
-  // Shapes without text share a label ("Rectangle"); later ones are numbered so each is distinct.
+  const groups = page.layout.groups.flatMap(({ groupId }) => {
+    const group = doc.value.groups.find(g => g.id === groupId)
+    return group ? [{ value: `group:${group.id}`, label: `Group: ${group.name}` }] : []
+  })
+  // Shapes without text share a label ("Box"); later ones are numbered so each is distinct.
   const seen = new Map<string, number>()
-  return [...components, ...services, ...stages, ...shapes].map((option) => {
+  return [...components, ...services, ...stages, ...groups, ...shapes].map((option) => {
     const count = (seen.get(option.label) ?? 0) + 1
     seen.set(option.label, count)
     return count === 1 ? option : { ...option, label: `${option.label} (${count})` }
@@ -96,27 +106,32 @@ const textId = useId()
 const text = useCommittedText(() => props.annotation.text, {
   onCommit: value => studio.execute(setAnnotationText(pageId.value, props.annotation.id, value)),
 })
-
-function remove(): void {
-  if (studio.execute(deleteAnnotations(pageId.value, [props.annotation.id]))) emit('close')
-}
 </script>
 
 <template>
   <SidePanel
     :title="annotationLabel(annotation).split(':')[0]!"
     :icon="StickyNote"
-    closable
-    @close="emit('close')"
   >
-    <div class="grid gap-4">
-      <InspectorSection title="Shape">
+    <div class="grid gap-5 pt-1">
+      <InspectorSection :title="annotation.points ? 'Line' : isNote ? 'Note' : 'Shape'">
         <p class="text-xs text-text-muted">
           {{ isNote
-            ? 'A note on this page. It is not part of the architecture unless you include it in the plan.'
-            : 'Visual only: not part of the architecture, the review, the simulation or the plan documents. It is drawn in the page diagram.' }}
+            ? 'Not in the plan unless you include it below.'
+            : box ? 'A drawing until you say what it is. Press / with it selected to choose a type.' : 'A drawing. The plan shows it in the page diagram only.' }}
         </p>
-        <div class="grid gap-1.5">
+        <SelectField
+          v-if="box"
+          label="In the plan"
+          :value="inPlan"
+          :options="PLAN_OPTIONS"
+          :disabled="disabled"
+          @commit="setInPlan"
+        />
+        <div
+          v-if="annotation.shape !== 'draw'"
+          class="grid gap-1.5"
+        >
           <Label :for="textId">{{ annotation.shape === 'arrow' ? 'Label' : 'Text' }}</Label>
           <textarea
             :id="textId"
@@ -128,13 +143,6 @@ function remove(): void {
             @change="text.onChange"
           />
         </div>
-        <ColorField
-          label="Color"
-          :value="annotation.color"
-          :fallback="annotationColor(annotation.shape, undefined)"
-          :disabled="disabled"
-          @commit="v => studio.execute(setAnnotationColor(pageId, annotation.id, v))"
-        />
       </InspectorSection>
       <InspectorSection
         v-if="annotation.shape === 'arrow'"
@@ -157,7 +165,7 @@ function remove(): void {
         />
       </InspectorSection>
       <InspectorSection
-        v-else-if="targets.length > 0"
+        v-else-if="!annotation.points && targets.length > 0"
         title="Connect"
       >
         <SelectField
@@ -171,7 +179,7 @@ function remove(): void {
       </InspectorSection>
       <InspectorSection
         v-if="isNote"
-        title="Note"
+        title="In the plan"
       >
         <SwitchField
           label="Include in plan"
@@ -196,14 +204,14 @@ function remove(): void {
           :reason="disabled ? 'Editing is unavailable here.' : undefined"
         >
           <Button
-            variant="destructive"
+            variant="danger"
             size="sm"
             class="justify-self-start"
             :disabled="disabled"
             :aria-describedby="describedBy"
-            @click="remove"
+            @click="emit('delete')"
           >
-            <Trash2 aria-hidden="true" /> Delete {{ isNote ? 'note' : 'shape' }}
+            <Trash2 aria-hidden="true" /> Delete {{ isNote ? 'note' : 'drawing' }}
           </Button>
         </DisabledReason>
       </InspectorSection>

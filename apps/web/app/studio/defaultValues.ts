@@ -2,14 +2,9 @@
 // inspector can label it "Default". Defaults come from createNode itself, so the label can never
 // disagree with what adding a component actually produces. Nothing here changes a document.
 import type { Node, NodeKind } from '@cascade/model'
-import { createNode, DEFAULT_RATE_LIMIT } from '~/studio/nodeDefaults'
+import { createNode } from '~/studio/nodeDefaults'
 
 const IDENTITY = { id: 'default', name: 'Default', slug: 'default', channelId: 'default-channel' }
-
-/** Settings that are absent from a new component but get a default when switched on. */
-const ENABLED_DEFAULTS: Partial<Record<NodeKind, Record<string, unknown>>> = {
-  gateway: { spec: { rateLimit: DEFAULT_RATE_LIMIT } },
-}
 
 const templates = new Map<NodeKind, Node>()
 
@@ -42,11 +37,9 @@ export function sameValue(a: unknown, b: unknown): boolean {
     && keysA.every(key => sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]))
 }
 
-/** The default of the setting at `path` (e.g. "spec.replicas") for a component of `kind`. */
+/** The default of the setting at `path` (e.g. "spec.authentication") for a component of `kind`. */
 export function defaultValue(kind: NodeKind, path: string): unknown {
-  const keys = path.split('.')
-  const value = read(template(kind), keys)
-  return value !== undefined ? value : read(ENABLED_DEFAULTS[kind], keys)
+  return read(template(kind), path.split('.'))
 }
 
 /** True when `node`'s setting at `path` equals its kind's default. */

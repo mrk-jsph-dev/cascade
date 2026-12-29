@@ -1,14 +1,15 @@
 import type { CascadeDocument, DesignScope } from '@cascade/model'
 import { describe, expect, it } from 'vitest'
+import { deleteItems } from '~/studio/cards'
 import catalogJson from '../../../../../catalog/catalog.json'
 import providersJson from '../../../../../catalog/providers.json'
 import type { CatalogBundle } from '~/engine/catalog'
-import { addNode, connectAsDraft, deleteElements, type Command } from '~/studio/commands'
+import { addNode, connectAsDraft, type Command } from '~/studio/commands'
 import {
   addQualityRequirement, applicationOf, removeQualityRequirement, setApplicationStructure, setPattern, setTechnology, updateQualityRequirement,
   type RequirementInput,
 } from '~/studio/designCommands'
-import { deriveOverlay } from '~/studio/overlays'
+import { requirementChips, reviewChips, shortened } from '~/studio/overlays'
 import { assessReadiness } from '~/studio/readiness'
 import { patternApplies, patternOffered } from '~/studio/designOptions'
 import { capabilitiesFor, choiceLabel } from '~/studio/technologyOptions'
@@ -53,7 +54,7 @@ describe('setTechnology', () => {
 
   it('is removed with its component', () => {
     const chosen = setTechnology(orders, 'hosting', { choice: 'local' }).apply(example('ecommerce'))
-    const deleted = deleteElements({ nodeIds: ['n-orders'], edgeIds: [] }).apply(chosen)
+    const deleted = deleteItems({ nodeIds: ['n-orders'], edgeIds: [] }).apply(chosen)
     expect(deleted.design.technologies).toEqual([])
     expectLoadable(deleted)
   })
@@ -164,33 +165,47 @@ describe('capabilitiesFor', () => {
   })
 })
 
-describe('deriveOverlay', () => {
-  it('places requirements and patterns on their targets and leaves the document alone', () => {
-    let doc = bareExample('ecommerce')
-    doc = addQualityRequirement(orders, 'reliability', requirement({ requirement: 'Recover from payment outages' }), ids('q-1')).command.apply(doc)
-    doc = addQualityRequirement({ level: 'system' }, 'reliability', requirement({ requirement: 'Define an RTO', decision: 'unresolved', verification: ['Restore drill'] }), ids('q-2')).command.apply(doc)
-    doc = setPattern(orders, 'retry', { purpose: '', verification: ['Restore drill', 'Inject transient faults'], decision: 'delegated' }, ids('p-1')).apply(doc)
+describe('requirementChips', () => {
+  it('puts each requirement on what it is about, counts the rest and leaves the document alone', () => {
+    let doc = connectAsDraft('n-orders', 'n-payments', { newId: () => 'e-draft' }).command.apply(bareExample('ecommerce'))
+    doc = addQualityRequirement(orders, 'reliability', requirement({ requirement: 'Survive payment outages' }), ids('q-1')).command.apply(doc)
+    doc = addQualityRequirement({ level: 'system' }, 'reliability', requirement({ requirement: 'Define an RTO', decision: 'unresolved' }), ids('q-2')).command.apply(doc)
+    doc = addQualityRequirement({ level: 'connection', targetId: 'e-draft' }, 'security', requirement({ requirement: 'Mutual TLS', decision: 'delegated' }), ids('q-3')).command.apply(doc)
     const frozen = JSON.stringify(doc)
-
-    const view = deriveOverlay(doc, 'reliability')
-    expect(view.items.map(i => [i.kind, i.scopeName, i.tone])).toEqual([['requirement', 'Order Service', 'set'], ['requirement', 'System', 'open'], ['pattern', 'Order Service', 'delegated']])
-    expect(view.nodeChips.get('n-orders')?.map(c => c.label)).toEqual(['Recover from payment outages', 'Retry · delegated'])
-    expect(view.verification).toEqual(['Restore drill', 'Inject transient faults'])
-    expect(view.boundaries).toEqual([])
-    expect(deriveOverlay(doc, 'scalability').items).toEqual([])
+    const chips = requirementChips(doc)
+    expect([...chips.nodes]).toEqual([['n-orders', [{ key: 'q-1', label: 'Reliability: Survive payment outages', tone: 'set' }]]])
+    expect([...chips.edges]).toEqual([['e-draft', [{ key: 'q-3', label: 'Security: Mutual TLS ·\u00a0left\u00a0to\u00a0the\u00a0agent', tone: 'delegated' }]]])
+    expect(chips.elsewhere).toBe(1)
     expect(JSON.stringify(doc)).toBe(frozen)
   })
+})
 
-  it('draws applications as boundaries only in the security overlay', () => {
-    const doc = setApplicationStructure('n-orders', { organization: 'layered', modules: [], dependencyRules: [], conventions: [] }, ids('app-1')).apply(example('ecommerce'))
-    expect(deriveOverlay(doc, 'security').boundaries).toEqual([{ id: 'app-1', name: 'Order Service', nodeIds: ['n-orders'] }])
-    expect(deriveOverlay(doc, 'observability').boundaries).toEqual([])
+describe('shortened', () => {
+  it('cuts between words and never inside one', () => {
+    expect(shortened('How reliable the API must be', 40)).toBe('How reliable the API must be')
+    expect(shortened('How reliable the API must be', 20)).toBe('How reliable the…')
+    expect(shortened('Reliable, fast, and secure', 16)).toBe('Reliable, fast…')
+    expect(shortened('Donaudampfschifffahrtsgesellschaft', 10)).toBe('Donaudamp…')
+  })
+})
+
+describe('reviewChips', () => {
+  const item = (topic: string, target: object = { nodeId: 'n-1' }) => ({ key: topic, label: `${topic}: a long sentence · API`, topic, state: 'unresolved' as const, target })
+  const labels = (chips: ReturnType<typeof reviewChips>) => [...chips.nodes, ...chips.edges].map(([id, all]) => [id, all.map(c => c.label)])
+
+  it('puts one mark on each item, which names what is open without its sentence', () => {
+    expect(labels(reviewChips([item('Hosting'), item('Reliability'), item('Reliability'), item('Security', { edgeId: 'e-1' })])))
+      .toEqual([['n-1', ['Hosting, Reliability · undecided']], ['e-1', ['Security · undecided']]])
   })
 
-  it('puts connection-scoped items on the edge', () => {
-    let doc = connectAsDraft('n-orders', 'n-payments', { newId: () => 'e-draft' }).command.apply(example('ecommerce'))
-    doc = addQualityRequirement({ level: 'connection', targetId: 'e-draft' }, 'security', requirement({ requirement: 'Mutual TLS' }), ids('q-1')).command.apply(doc)
-    expect(deriveOverlay(doc, 'security').edgeChips.get('e-draft')?.map(c => c.label)).toEqual(['Mutual TLS'])
+  it('counts the topics when their names do not fit on the line', () => {
+    const [[, [label]]] = labels(reviewChips([item('Language and framework'), item('Data access'), item('Hosting'), item('Security')])) as [[string, [string]]]
+    expect(label).toBe('4 undecided')
+  })
+
+  it('marks services and stages, and leaves out drafts and what is on no item', () => {
+    const open = [{ key: 's', label: 'x', state: 'unconfirmed' as const, target: { serviceId: 'a' } }, { key: 't', label: 'x', state: 'unresolved' as const, target: { stageId: 'b' } }, { ...item('Draft'), state: 'draft' as const }, { key: 'style', label: 'Architecture style', state: 'unresolved' as const }]
+    expect(labels(reviewChips(open))).toEqual([['service:a', ['Not confirmed']], ['stage:b', ['Undecided']]])
   })
 })
 
@@ -198,7 +213,7 @@ describe('readiness of scoped design items', () => {
   it('names the capability and scope and points at the component', () => {
     const doc = setTechnology(orders, 'hosting', 'unresolved', ids('t-1')).apply(example('ecommerce'))
     const item = assessReadiness(doc, []).open.find(i => i.key === 'technology:t-1')
-    expect(item).toEqual({ key: 'technology:t-1', label: 'Hosting · Order Service', state: 'unresolved', target: { nodeId: 'n-orders' } })
+    expect(item).toEqual({ key: 'technology:t-1', label: 'Hosting · Order Service', topic: 'Hosting', state: 'unresolved', target: { nodeId: 'n-orders' } })
   })
 })
 
@@ -215,7 +230,7 @@ describe('structurePreview', () => {
 })
 
 describe('canvas annotations', () => {
-  it('put chips on cards and edges, draw boundaries and keep edges focusable', async () => {
+  it('put chips on cards and edges and keep edges focusable', async () => {
     const { projectEdges, projectNodes } = await import('~/studio/projection')
     const doc = example('ecommerce')
     const edgeId = doc.edges[0]!.id
@@ -229,12 +244,9 @@ describe('canvas annotations', () => {
       annotations: {
         nodes: new Map([['n-orders', [{ key: 'k', label: 'Retry · undecided', tone: 'open' as const }]]]),
         edges: new Map([[edgeId, [{ key: 'e', label: 'Mutual TLS', tone: 'set' as const }]]]),
-        boundaries: [{ id: 'app-1', name: 'Orders', nodeIds: ['n-orders'] }],
       },
     }
     const nodes = projectNodes(input)
-    const boundary = nodes.find(n => n.id === 'boundary:app-1')!
-    expect(boundary).toMatchObject({ type: 'archBoundary', selectable: false, focusable: false, draggable: false })
     const orders = nodes.find(n => n.id === 'n-orders')!
     expect(orders.data).toMatchObject({ chips: [{ label: 'Retry · undecided' }] })
     expect(orders.ariaLabel).toMatch(/Retry · undecided$/)

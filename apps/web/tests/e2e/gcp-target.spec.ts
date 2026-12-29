@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from './test'
-import { card, chooseCloud, fromMore, importDocument, openCloud, planWholeProject, settleToasts } from './helpers'
+import { chooseCloud, fromMore, importDocument, serviceCard, openSidebar, planReady, settleToasts, showParts } from './helpers'
 
 // Moving a design to Google Cloud, and exporting its plan, against the static build with the real engine.
 const REPO = resolve(import.meta.dirname, '../../../..')
@@ -20,29 +20,27 @@ async function expectAccessible(page: Page): Promise<void> {
 test('Azure, AWS and Google Cloud can follow each other, and undo steps back through them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await importDocument(page, read('delivery'))
-  await openCloud(page)
+  await showParts(page, 'service')
   await chooseCloud(page, 'AWS')
-  await expect(card(page, 'Message Broker')).toContainText('Proposed: Amazon MQ for RabbitMQ')
+  await expect(serviceCard(page, 'Message Broker')).toContainText('Proposed: Amazon MQ for RabbitMQ')
   const details = await chooseCloud(page, 'Google Cloud')
   await expect(page.getByText('Suggested Google Cloud matches for 6 services.')).toBeVisible()
-  await card(page, 'Message Broker').click()
+  await serviceCard(page, 'Message Broker').click()
   await expect(details).toContainText('check that your message client supports it')
   await expect(details.getByRole('link', { name: /Source, checked 2026-12-/ })).toHaveAttribute('href', /^https:\/\/(docs\.)?cloud\.google\.com\//)
   const undo = page.getByRole('button', { name: /^Undo/ }).first()
   await undo.click()
-  await expect(card(page, 'Message Broker')).toContainText('Proposed: Amazon MQ for RabbitMQ')
+  await expect(serviceCard(page, 'Message Broker')).toContainText('Proposed: Amazon MQ for RabbitMQ')
   await undo.click()
-  await expect(card(page, 'Message Broker')).toContainText('Service Bus')
+  await expect(serviceCard(page, 'Message Broker')).toContainText('Service Bus')
 })
 
-test('the cloud review warns about a RabbitMQ client on Pub/Sub', async ({ page }) => {
+test('the review warns about a RabbitMQ client on Pub/Sub', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const doc = read('gcp-services')
   for (const t of doc.design.technologies) if (t.choice === 'google-cloud-pubsub-js') t.choice = 'amqplib'
   await importDocument(page, doc)
-  await openCloud(page)
-  await page.getByRole('button', { name: /^Cloud review/ }).first().click()
-  await expect(page.getByRole('complementary', { name: 'Cloud review' })).toContainText('amqplib 2 (RabbitMQ) does not work with Pub/Sub, which hosts Message Broker.', { timeout: 60_000 })
+  await expect(await openSidebar(page, 'Review')).toContainText('amqplib 2 (RabbitMQ) does not work with Pub/Sub, which hosts Message Broker.', { timeout: 60_000 })
 })
 
 test('the plan offers only the workflow for Google Cloud and equals the CLI archive', async ({ page }) => {
@@ -59,8 +57,8 @@ test('the plan offers only the workflow for Google Cloud and equals the CLI arch
   await (await exported).saveAs(documentPath)
 
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
-  await planWholeProject(page)
+  const plan = page.getByRole('dialog', { name: /^Generate plan$/ })
+  await planReady(page)
   await expect(plan.getByRole('checkbox', { name: 'Infrastructure template' })).toBeDisabled()
   await expect(plan).toContainText('The infrastructure template covers Azure only.')
   await plan.getByRole('checkbox', { name: 'Pipeline workflow' }).check()
@@ -82,7 +80,6 @@ for (const width of [1440, 850, 320]) {
     doc.design.delivery.services = []
     doc.design.delivery.target = 'azure'
     await importDocument(page, doc)
-    await openCloud(page)
     const details = await chooseCloud(page, 'Google Cloud')
     await details.getByTestId('suggest-services').click()
     await expect(page.getByText('No Google Cloud match for Mobile App.')).toBeVisible()

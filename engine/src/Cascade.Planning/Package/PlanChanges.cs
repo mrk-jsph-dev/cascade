@@ -16,7 +16,7 @@ public sealed record PlanChanges
     /// <summary>Changes of the design itself, by area. Empty when there is nothing to plan.</summary>
     public required IReadOnlyList<ComparisonArea> ToPlan { get; init; }
 
-    /// <summary>Pages, simulation and modeling settings that differ. The plan does not treat them as decisions.</summary>
+    /// <summary>Pages and settings that differ. The plan does not treat them as decisions.</summary>
     public required IReadOnlyList<ComparisonArea> NotDecided { get; init; }
 
     /// <summary>Differences in how the design is drawn.</summary>
@@ -28,8 +28,11 @@ public sealed record PlanChanges
     /// </summary>
     public required int NotesNotCompared { get; init; }
 
+    /// <summary>How many boxes without a type could not be compared, for the same reason.</summary>
+    public required int BoxesNotCompared { get; init; }
+
     /// <summary>Whether there is something to plan.</summary>
-    internal bool HasWork => ToPlan.Count > 0 || NotesNotCompared > 0;
+    internal bool HasWork => ToPlan.Count > 0 || NotesNotCompared > 0 || BoxesNotCompared > 0;
 
     /// <summary>Whether anything differs at all.</summary>
     internal bool HasDifferences => HasWork || NotDecided.Count > 0 || Layout is not { Moved: 0, Restyled: 0, Reordered: 0 };
@@ -67,6 +70,12 @@ public sealed record PlanChanges
             toPlan.Add(new ComparisonArea { Title = "Designer notes", Items = changed });
         }
 
+        Box[] boxes = Boxes(document);
+        if (comparable && Compare(Boxes(earlier), boxes) is { Length: > 0 } asked)
+        {
+            toPlan.Add(new ComparisonArea { Title = "Boxes without a type", Items = asked });
+        }
+
         return new PlanChanges
         {
             Since = earlier.UpdatedAt,
@@ -74,6 +83,7 @@ public sealed record PlanChanges
             NotDecided = notDecided,
             Layout = comparison.Layout,
             NotesNotCompared = comparable ? 0 : notes.Length,
+            BoxesNotCompared = comparable ? 0 : boxes.Length,
         };
     }
 
@@ -115,5 +125,52 @@ public sealed record PlanChanges
 
         items.AddRange(earlier.Where(e => !current.Any(c => Same(c, e))).Select(e => Item(ChangeKind.Removed, e.Page, e.Note.Text, null)));
         return [.. items];
+    }
+
+    // A box the plan lists as an open question, with everything the question says about it.
+    private sealed record Box(string PageId, string Page, string Id, string Text, string To, string From);
+
+    private static Box[] Boxes(CascadeDocument document) =>
+        [.. document.Pages.Select(PageContent.ForPlan).SelectMany(page => page.Annotations.Where(PageContent.IsUndecided).Select(box => new Box(
+            page.Id,
+            page.Name,
+            box.Id,
+            box.Text,
+            Ends(document, page, arrow => arrow.Start, arrow => arrow.End, box.Id),
+            Ends(document, page, arrow => arrow.End, arrow => arrow.Start, box.Id))))];
+
+    // The names of what the arrows at one side of a box lead to.
+    private static string Ends(CascadeDocument document, Page page, Func<Annotation, ArrowEnd?> near, Func<Annotation, ArrowEnd?> far, string id) =>
+        string.Join(", ", page.Annotations
+            .Where(a => a.Shape == AnnotationShape.Arrow && near(a) is { Kind: ArrowTargetKind.Shape } end && end.Id == id)
+            .Select(a => PageContent.NameOf(document, page, far(a)))
+            .OfType<string>()
+            .Distinct());
+
+    private static ComparisonItem[] Compare(Box[] earlier, Box[] current)
+    {
+        static ComparisonItem Item(ChangeKind change, Box box, Box? before, Box? after) => new()
+        {
+            Change = change,
+            Type = "Box on page",
+            Name = box.Page,
+            Values =
+            [
+                .. new (string Label, Func<Box, string> Of)[] { ("Text", b => b.Text), ("Arrows to", b => b.To), ("Arrows from", b => b.From) }
+                    .Select(v => (v.Label, Before: before is null ? null : v.Of(before), After: after is null ? null : v.Of(after)))
+                    .Where(v => v.Before != v.After && (before is not null && after is not null || !string.IsNullOrEmpty(v.Before ?? v.After)))
+                    .Select(v => new ValueChange { Label = v.Label, Change = change, Before = v.Before, After = v.After }),
+            ],
+        };
+        static bool Same(Box a, Box b) => a.PageId == b.PageId && a.Id == b.Id;
+
+        // A renamed page is a change of its own, so only what the box says itself is compared.
+        return
+        [
+            .. current.Select(now => (Now: now, Was: earlier.FirstOrDefault(e => Same(e, now))))
+                .Where(b => b.Was is null || b.Was with { Page = b.Now.Page } != b.Now)
+                .Select(b => Item(b.Was is null ? ChangeKind.Added : ChangeKind.Changed, b.Now, b.Was, b.Now)),
+            .. earlier.Where(e => !current.Any(c => Same(c, e))).Select(e => Item(ChangeKind.Removed, e, e, null)),
+        ];
     }
 }

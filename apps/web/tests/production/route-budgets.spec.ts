@@ -17,7 +17,8 @@ async function measureColdRoute(page: Page, path: string, heading: string | RegE
   await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
   if (typeof interact === 'function') await interact()
   else if (interact) {
-    await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
+    await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+    await page.getByRole('tab', { name: /^Review/ }).click()
     await expect(page.getByRole('region', { name: 'Issues', exact: true }).getByText('No issues found')).toBeVisible()
   }
   await page.waitForLoadState('networkidle')
@@ -31,29 +32,23 @@ async function measureColdRoute(page: Page, path: string, heading: string | RegE
 }
 
 test('cold landing fits the production JavaScript budget', async ({ page }) => {
-  // Measured with the example diagram live and after its first drag, so loading the example's
-  // code later than the page cannot move it out of the measurement.
+  // Measured after the last step of the example, so code it loads later is counted too.
   const bytes = await measureColdRoute(page, '/', /Map it before/, async () => {
-    await page.locator('[data-demo-ready]').waitFor()
-    const node = page.locator('[data-node-id="n-gateway"]')
-    const box = (await node.boundingBox())!
-    await page.mouse.move(box.x + 20, box.y + 20)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 80, box.y + 60, { steps: 4 })
-    await page.mouse.up()
-    await expect(node).not.toHaveCSS('left', '0px')
+    await page.locator('[data-ready]').waitFor()
+    await page.getByRole('button', { name: 'Add what they must do' }).click()
   })
   expect(bytes).toBeLessThanOrEqual(150_000)
 })
 
 // The Design route may use 425,000 gzip bytes. The test holds it to 415,000, so at least 10 KB stays
 // free for the next feature; a change that needs more has to load something else on demand first.
-// The route loads document validation, the page tabs and the drawing tools; the inspector and the other
-// panels, dialogs, shapes and notes, the component picker and the PNG rasterizer load on first use and
-// are not counted, except Design review, which the measurement opens.
+// The route loads document validation and the drawing tools; the page menu, which shows from the second
+// page on, the inspector and the other panels, dialogs, shapes and notes, the animations of edits, the
+// component picker and the PNG rasterizer load on first use and
+// are not counted, except the overview of the sidebar and Review, which the measurement opens.
 test('opening a saved Design project fits the production JavaScript budget', async ({ page, context }) => {
   await page.goto('/templates')
-  const name = 'Digital Wallet'
+  const name = 'Support Assistant'
   await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
   const path = new URL(page.url()).pathname
@@ -74,8 +69,8 @@ test('cold template gallery fits the production JavaScript budget', async ({ pag
 
 test('the populated project list fits the production JavaScript budget', async ({ page, context }) => {
   await page.goto('/templates')
-  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await page.getByRole('article', { name: 'Support Assistant' }).getByRole('button', { name: 'Open as copy' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Support Assistant' })).toBeVisible()
   await page.close()
   const list = await context.newPage()
   const bytes = await measureColdRoute(list, '/app', 'Projects', async () => {

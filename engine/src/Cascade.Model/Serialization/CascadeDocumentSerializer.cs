@@ -22,7 +22,7 @@ public static class CascadeDocumentSerializer
     public const string Format = "cascade.architecture";
 
     /// <summary>The only schema version this engine reads.</summary>
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 8;
 
     private static readonly JsonTypeInfo<CascadeDocument> TypeInfo = CreateTypeInfo();
 
@@ -167,7 +167,6 @@ public static class CascadeDocumentSerializer
         options.Converters.Add(new JsonStringEnumConverter<QualityDimension>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<ScopeLevel>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<TargetComparator>(namingPolicy: null, allowIntegerValues: false));
-        options.Converters.Add(new JsonStringEnumConverter<PageKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<AnnotationShape>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<ArrowTargetKind>(namingPolicy: null, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<FontFamily>(namingPolicy: null, allowIntegerValues: false));

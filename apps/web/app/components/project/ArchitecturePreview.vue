@@ -3,12 +3,11 @@ import type { CascadeDocument } from '@cascade/model'
 import { useIntersectionObserver } from '@vueuse/core'
 import { computed, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import type { ComponentTone } from '~/components/common/ComponentTile.vue'
-import { designAreas, type DesignArea } from '~/studio/designArea'
 import { plural } from '~/utils/designCounts'
-import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/utils/architecturePreview'
+import { nameLines, previewGeometry } from '~/utils/architecturePreview'
 
 /**
- * Static, non-interactive drawing of one design of a document, its cards and connections at their
+ * Static, non-interactive drawing of one page of a document, its cards, boxes and lines at their
  * saved positions: one SVG, never a live canvas, so a list of many projects stays light. It is drawn
  * only once it scrolls into view. Exposed to assistive technology as one image whose name
  * summarizes the content; names are drawn as SVG text nodes, never as markup.
@@ -16,10 +15,10 @@ import { PREVIEW_NODE_HEIGHT, PREVIEW_NODE_WIDTH, previewGeometry } from '~/util
 const props = withDefaults(defineProps<{
   /** The document to draw, or a loader that is called once the preview first scrolls into view. */
   document: CascadeDocument | (() => Promise<CascadeDocument | null>)
-  /** Draw component names; long names are shortened so a thumbnail stays legible. */
+  /** Draw component names; long names take two lines and are then cut off. */
   labels?: boolean
-  /** The design to draw; by default the project's first. */
-  area?: DesignArea
+  /** The page to draw; by default the first that shows something. */
+  pageId?: string
 }>(), { labels: true })
 
 const loaded = shallowRef<CascadeDocument | null>(typeof props.document === 'function' ? null : props.document)
@@ -40,17 +39,13 @@ const { stop } = useIntersectionObserver(root, ([entry]) => {
   }
 }, { rootMargin: '200px' })
 
-const geometry = computed(() => (loaded.value ? previewGeometry(loaded.value, props.area) : null))
+const geometry = computed(() => (loaded.value ? previewGeometry(loaded.value, props.pageId === undefined ? undefined : loaded.value.pages.find(p => p.id === props.pageId)) : null))
 const arrowId = `${useId()}-arrow`
 const description = computed(() => {
   if (!loaded.value || !geometry.value) return 'Diagram'
   const { nodes, edges } = geometry.value
-  const area = props.area ?? designAreas(loaded.value)[0]!
-  const [title, card, line] = { architecture: ['Architecture', 'component', 'connection'], cloud: ['Cloud', 'service', 'connection'], pipeline: ['Pipeline', 'stage', 'arrow'] }[area] as [string, string, string]
-  return `${title} diagram: ${plural(nodes.length, card)}, ${plural(edges.length, line)}`
+  return `Diagram: ${plural(nodes.length, 'item')}, ${plural(edges.length, 'line')}`
 })
-// About eight bold characters fit the label area of a node box at this font size.
-const short = (name: string) => (name.length > 8 ? `${name.slice(0, 7)}…` : name)
 
 const STROKE: Record<ComponentTone, string> = {
   compute: 'stroke-mint/60',
@@ -107,7 +102,7 @@ const FILL: Record<ComponentTone, string> = {
           :d="edge.path"
           :class="edge.dashed ? 'stroke-messaging/70' : 'stroke-text-muted/60'"
           :stroke-dasharray="edge.dashed ? '14 10' : undefined"
-          :marker-end="`url(#${arrowId})`"
+          :marker-end="edge.plain ? undefined : `url(#${arrowId})`"
         />
       </g>
       <g
@@ -115,17 +110,35 @@ const FILL: Record<ComponentTone, string> = {
         :key="node.id"
         :transform="`translate(${node.x} ${node.y})`"
       >
-        <rect
-          :width="PREVIEW_NODE_WIDTH"
-          :height="PREVIEW_NODE_HEIGHT"
-          rx="10"
+        <ellipse
+          v-if="node.drawn === 'ellipse'"
+          :cx="node.width / 2"
+          :cy="node.height / 2"
+          :rx="node.width / 2"
+          :ry="node.height / 2"
+          class="fill-node"
+          :class="STROKE[node.tone]"
+          stroke-width="4"
+        />
+        <path
+          v-else-if="node.drawn === 'diamond'"
+          :d="`M${node.width / 2} 0 ${node.width} ${node.height / 2} ${node.width / 2} ${node.height} 0 ${node.height / 2}z`"
           class="fill-node"
           :class="STROKE[node.tone]"
           stroke-width="4"
         />
         <rect
+          v-else-if="node.drawn !== 'text'"
+          :width="node.width"
+          :height="node.height"
+          rx="10"
+          :class="[node.drawn === 'note' ? 'fill-decision-soft' : 'fill-node', STROKE[node.tone]]"
+          stroke-width="4"
+        />
+        <rect
+          v-if="!node.drawn"
           x="14"
-          y="16"
+          :y="node.height / 2 - 16"
           width="32"
           height="32"
           rx="8"
@@ -134,12 +147,16 @@ const FILL: Record<ComponentTone, string> = {
         />
         <text
           v-if="props.labels"
-          x="58"
-          y="42"
+          :text-anchor="node.drawn ? 'middle' : undefined"
           class="fill-text"
-          font-size="26"
+          font-size="22"
           font-weight="600"
-        >{{ short(node.name) }}</text>
+        ><tspan
+          v-for="(line, index) in nameLines(node.name, node.width - (node.drawn ? 16 : 66))"
+          :key="index"
+          :x="node.drawn ? node.width / 2 : 58"
+          :y="node.height / 2 + 8 + (index - (nameLines(node.name, node.width - (node.drawn ? 16 : 66)).length - 1) / 2) * 25"
+        >{{ line }}</tspan></text>
       </g>
     </svg>
   </div>

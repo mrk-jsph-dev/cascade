@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Mobile client app. Described in the plan; not simulated.</summary>
+/// <summary>Mobile client app.</summary>
 public sealed record MobileAppNode : DescriptiveNode
 {
     /// <summary>Settings; none.</summary>

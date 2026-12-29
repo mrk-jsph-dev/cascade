@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { Blocks, Check, ChevronDown, Cloud, Copy, Download, FilePlus2, FolderOpen, GitBranch, History, Link, Pencil } from '@lucide/vue'
-import { nextTick, ref, useId, useTemplateRef, type Component } from 'vue'
-import NewProjectItems from '~/components/project/NewProjectItems.vue'
+import { ChevronDown, Copy, Download, FilePlus2, FolderOpen, History, Link, Pencil } from '@lucide/vue'
+import { nextTick, ref, useId, useTemplateRef } from 'vue'
 import { Button } from '~/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
-import { AREA_LABEL, type DesignArea } from '~/studio/designArea'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu'
 import { displayName } from '~/studio/fieldRules'
 
 /**
@@ -23,12 +21,8 @@ const props = defineProps<{
   copyReason?: string
   /** Why Version history is unavailable, if it is. */
   historyReason?: string
-  /** The designs a project can hold: whether this one has each, which is on screen, and why one cannot be opened. */
-  designs: ReadonlyArray<{ area: DesignArea, added: boolean, shown: boolean, reason?: string }>
 }>()
-const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], design: [area: DesignArea], history: [] }>()
-
-const DESIGN_ICON: Record<DesignArea, Component> = { architecture: Blocks, cloud: Cloud, pipeline: GitBranch }
+const emit = defineEmits<{ rename: [name: string], projects: [], duplicate: [], export: [], share: [], history: [] }>()
 
 const hintId = useId()
 const errorId = useId()
@@ -185,6 +179,8 @@ function onCloseAutoFocus(event: Event): void {
             class="block text-2xs text-text-muted"
           >{{ props.copyReason }}</span></span>
         </DropdownMenuItem>
+        <!-- What the project gets more of, such as a page. -->
+        <slot name="edit" />
         <DropdownMenuItem
           :disabled="!!props.historyReason"
           @select="emit('history')"
@@ -201,34 +197,8 @@ function onCloseAutoFocus(event: Event): void {
         <DropdownMenuItem @select="emit('export')">
           <Download aria-hidden="true" /> Export project
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
-            Designs in this project
-          </DropdownMenuLabel>
-          <DropdownMenuItem
-            v-for="design in props.designs"
-            :key="design.area"
-            :disabled="!!design.reason"
-            :aria-current="design.shown ? 'page' : undefined"
-            :data-testid="`menu-${design.area}`"
-            @select="emit('design', design.area)"
-          >
-            <component
-              :is="DESIGN_ICON[design.area]"
-              aria-hidden="true"
-            />
-            <span class="min-w-0 flex-1">{{ design.added ? AREA_LABEL[design.area] : `Add ${AREA_LABEL[design.area].toLowerCase()}` }}<span
-              v-if="design.reason"
-              class="block text-2xs text-text-muted"
-            >{{ design.reason }}</span></span>
-            <Check
-              v-if="design.shown"
-              class="ml-auto text-mint"
-              aria-hidden="true"
-            />
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        <!-- Other ways to take a page out, such as a picture. -->
+        <slot name="export" />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           v-if="props.copyReason"
@@ -237,12 +207,14 @@ function onCloseAutoFocus(event: Event): void {
           <FilePlus2 aria-hidden="true" />
           <span>New project<span class="block text-2xs text-text-muted">{{ props.copyReason }}</span></span>
         </DropdownMenuItem>
-        <DropdownMenuGroup v-else>
-          <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
-            New project
-          </DropdownMenuLabel>
-          <NewProjectItems compact />
-        </DropdownMenuGroup>
+        <DropdownMenuItem
+          v-else
+          as-child
+        >
+          <NuxtLink to="/app/sketch">
+            <FilePlus2 aria-hidden="true" /> New project
+          </NuxtLink>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel class="px-2.5 text-xs font-medium text-text-muted">
           App

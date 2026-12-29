@@ -1,4 +1,4 @@
-import { createBlankDocument, createId, createPage, loadDocumentSchemaValidator, timestamp, type CascadeDocument, type Page, type PageKind } from '@cascade/model'
+import { createBlankDocument, loadDocumentSchemaValidator, timestamp, type ArrowEnd, type CascadeDocument, type Page } from '@cascade/model'
 import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { computed, inject, onBeforeUnmount, provide, shallowRef, watch, type ComputedRef, type InjectionKey } from 'vue'
 import { toast } from 'vue-sonner'
@@ -7,8 +7,9 @@ import type { ProjectRecord } from '~/persistence/db'
 import { clearRecoveryCopy, readRecoveryCopy, writeRecoveryCopy, type RecoveryResult } from '~/persistence/recovery'
 import type { Command } from '~/studio/commands'
 import { DocumentStore, sameContent } from '~/studio/documentStore'
+import { boxOfItem } from '~/studio/cards'
 import { pageOf } from '~/studio/documentEdits'
-import { restoreVersion as restoreInto, type RestoreOutcome } from '~/studio/versionHistory'
+import type { RestoreOutcome } from '~/studio/versionHistory'
 import { registerSession, releaseSession, retainSession, type StudioSession } from '~/studio/sessions'
 import { loadProjectStorage, useVersions } from './useProjectStorage'
 import { useLayoutTier } from './useLayoutTier'
@@ -19,30 +20,37 @@ export interface StudioSelection {
   nodeIds: readonly string[]
   edgeIds: readonly string[]
   groupId?: string
-  /** Annotations selected on the open page. */
+  /** Drawings selected on the open page. */
   annotationIds?: readonly string[]
   /**
-   * Cloud services and their connections, on a cloud page. Kept apart from `nodeIds` and `edgeIds`,
-   * because a service can have the id of the component it runs.
+   * Cloud services and their connections. Kept apart from `nodeIds` and `edgeIds`, because a
+   * service can have the id of the component it runs.
    */
   serviceIds?: readonly string[]
   connectionIds?: readonly string[]
-  /** Pipeline stages and the arrows between them, on a pipeline page. See `waitId` for the arrows' ids. */
+  /** "Runs on" lines between a component and a service. See `runId` for their ids. */
+  runIds?: readonly string[]
+  /** Pipeline stages and the arrows between them. See `waitId` for the arrows' ids. */
   stageIds?: readonly string[]
   waitIds?: readonly string[]
 }
 
-/** What a new project opens with. */
-export type StartPage = Exclude<PageKind, 'planning'>
-
 export const EMPTY_SELECTION: StudioSelection = { nodeIds: [], edgeIds: [] }
 
-/** A request for the canvas to bring something into view; `seq` makes repeated requests distinct. */
-export interface RevealRequest {
+/** Something to select and show, as findings and open decisions name it. */
+export interface FocusTarget {
   nodeId?: string
   edgeId?: string
   serviceId?: string
+  cloudConnectionId?: string
   stageId?: string
+  annotationId?: string
+}
+
+/** A request for the canvas to bring something into view; `seq` makes repeated requests distinct. */
+export interface RevealRequest {
+  /** Cards and drawings to show. */
+  items: ReadonlyArray<ArrowEnd>
   seq: number
 }
 
@@ -52,7 +60,7 @@ export interface RevealRequest {
  * descendants (see useStudioContext). `hasOtherCopy` tells that the user already exported the open
  * document, so leaving with a failed save needs no question.
  */
-export function useStudio(projectId: string, options: { sketch?: boolean, startPage?: StartPage, compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
+export function useStudio(projectId: string, options: { sketch?: boolean, compactEditing?: boolean, hasOtherCopy?: () => boolean } = {}) {
   const versions = useVersions()
   const open = useOpenProject(projectId)
   const tier = useLayoutTier()
@@ -77,19 +85,20 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   const selection = shallowRef<StudioSelection>(EMPTY_SELECTION)
   /**
    * The page shown on the canvas. Kept per tab (not in the document): it falls back to the first
-   * architecture page when unset or when its page is deleted.
+   * page when unset or when its page is deleted.
    */
   const requestedPageId = shallowRef<string | undefined>()
   const page = computed(() => (document.value ? pageOf(document.value, requestedPageId.value) : undefined))
   const pageId = computed(() => page.value?.id)
   const reveal = shallowRef<RevealRequest | null>(null)
   /** Counts the edits that ask the canvas to show the whole page, such as many cards added at once. */
-  const fitRequests = ref(0)
+  const fitRequests = shallowRef(0)
+  /** The document the last undo or redo led to; the open one is another as soon as anything is edited. */
+  const travelledTo = shallowRef<CascadeDocument | null>(null)
   /** Component whose connect dialog is open (keyboard alternative to dragging a connection). */
-  const connectFrom = shallowRef<string | null>(null)
+  const connectFrom = shallowRef<ArrowEnd | null>(null)
   const reconnectEnd = shallowRef<{ edgeId: string, end: 'source' | 'target' } | null>(null)
-  /** Connection whose popover is open, with the element it is anchored to and returns focus to. */
-  /** The connection popover's connection and anchor; `focusIntent` opens a draft at its purpose field. */
+  /** Connection whose popover is open, with the element it is anchored to and returns focus to; `focusIntent` opens a draft at its purpose field. */
   const connectionEditor = shallowRef<{ edgeId: string, anchor: HTMLElement, focusIntent?: boolean } | null>(null)
 
   /** The Design workspace supports compact editing. Other modes still use wide editing controls. */
@@ -101,13 +110,6 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   watch(editable, (value) => {
     if (store.value) store.value.readOnly.value = !value
   })
-
-  /** A new project: an empty page of the kind it starts with. */
-  function blankDocument(): CascadeDocument {
-    const blank = createBlankDocument({ id: projectId, name: 'Untitled', style: null, provenance: versions })
-    if (options.startPage === undefined || options.startPage === 'architecture') return blank
-    return { ...blank, pages: [createPage(createId(), options.startPage === 'cloud' ? 'Cloud' : 'Pipeline', options.startPage)] }
-  }
 
   async function load(): Promise<void> {
     if (session.value) {
@@ -138,7 +140,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
 
     const opened = state.status === 'ready'
       ? state.document
-      : blankDocument()
+      : createBlankDocument({ id: projectId, name: 'Untitled', pageName: 'Page 1', style: null, provenance: versions })
     const initial = recovery.action === 'apply' ? recovery.document : opened
     let project: ProjectRecord | undefined = state.status === 'ready' ? state.project : undefined
     const status = localStatus
@@ -256,6 +258,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   function travel(direction: 'undo' | 'redo'): boolean {
     const result = direction === 'undo' ? store.value?.undo() : store.value?.redo()
     if (!result) return false
+    travelledTo.value = document.value ?? null
     if (result.pageId && result.pageId !== pageId.value && document.value?.pages.some(p => p.id === result.pageId)) showPage(result.pageId)
     return true
   }
@@ -265,43 +268,37 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   }
 
   /**
-   * Selects a component, connection, cloud service or pipeline stage and asks the canvas to bring it into view. When the page
-   * shown does not show it, the first page that does is opened first (findings and overlays cover
-   * the whole model, not one page).
+   * Selects an item and asks the canvas to bring it into view. When the page shown does not show
+   * it, the first page that does is opened first, because findings and requirements cover the
+   * whole project, not one page.
    */
-  function focus(target: { nodeId?: string, edgeId?: string, serviceId?: string, stageId?: string, cloudConnectionId?: string }): void {
+  function focus(target: FocusTarget): void {
     const current = document.value
-    const { serviceId, stageId, cloudConnectionId } = target
+    const { nodeId, edgeId, serviceId, stageId, cloudConnectionId, annotationId } = target
+    const edge = edgeId ? current?.edges.find(e => e.id === edgeId) : undefined
     const connection = cloudConnectionId ? current?.design.delivery.connections.find(c => c.id === cloudConnectionId) : undefined
-    if (connection) {
-      const shown = ({ layout }: Page) => [connection.from, connection.to].every(id => layout.services?.some(s => s.serviceId === id))
-      const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)
+    const items: ArrowEnd[] = connection
+      ? [connection.from, connection.to].map(id => ({ kind: 'service', id }))
+      : serviceId
+        ? [{ kind: 'service', id: serviceId }]
+        : stageId
+          ? [{ kind: 'stage', id: stageId }]
+          : annotationId
+            ? [{ kind: 'shape', id: annotationId }]
+            : nodeId
+              ? [{ kind: 'component', id: nodeId }]
+              : edge ? [edge.source.nodeId, edge.target.nodeId].map(id => ({ kind: 'component', id })) : []
+    const shows = (p: Page) => items.every(item => (item.kind === 'shape' ? p.annotations.some(a => a.id === item.id) : boxOfItem(p, item) !== undefined))
+    if (items.length > 0 && page.value && !shows(page.value)) {
+      const other = current?.pages.find(shows)
       if (other) showPage(other.id)
-      selection.value = { nodeIds: [], edgeIds: [], connectionIds: [connection.id] }
-      reveal.value = { serviceId: connection.from, seq: (reveal.value?.seq ?? 0) + 1 }
-      return
     }
-    if (serviceId || stageId) {
-      const shown = ({ layout }: Page) => !!(serviceId ? layout.services?.some(s => s.serviceId === serviceId) : layout.stages?.some(s => s.stageId === stageId))
-      const other = page.value && shown(page.value) ? undefined : current?.pages.find(shown)
-      if (other) showPage(other.id)
-      selection.value = { nodeIds: [], edgeIds: [], ...(serviceId ? { serviceIds: [serviceId] } : { stageIds: [stageId!] }) }
-      reveal.value = { serviceId, stageId, seq: (reveal.value?.seq ?? 0) + 1 }
-      return
+    selection.value = {
+      nodeIds: nodeId && !serviceId && !stageId ? [nodeId] : [],
+      edgeIds: edgeId && !nodeId ? [edgeId] : [],
+      ...(connection ? { connectionIds: [connection.id] } : serviceId ? { serviceIds: [serviceId] } : stageId ? { stageIds: [stageId] } : annotationId ? { annotationIds: [annotationId] } : {}),
     }
-    if (current) {
-      const edge = target.edgeId ? current.edges.find(e => e.id === target.edgeId) : undefined
-      const ends = target.nodeId ? [target.nodeId] : edge ? [edge.source.nodeId, edge.target.nodeId] : []
-      const shows = (pageLayout: { nodes: ReadonlyArray<{ nodeId: string }> }) => ends.every(id => pageLayout.nodes.some(p => p.nodeId === id))
-      if (ends.length > 0 && page.value && !shows(page.value.layout)) {
-        const other = current.pages.find(p => shows(p.layout))
-        if (other) showPage(other.id)
-      }
-    }
-    selection.value = target.nodeId
-      ? { nodeIds: [target.nodeId], edgeIds: [] }
-      : target.edgeId ? { nodeIds: [], edgeIds: [target.edgeId] } : EMPTY_SELECTION
-    reveal.value = { ...target, seq: (reveal.value?.seq ?? 0) + 1 }
+    reveal.value = { items, seq: (reveal.value?.seq ?? 0) + 1 }
   }
 
   async function flush(): Promise<boolean> {
@@ -321,6 +318,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
   async function restoreVersion(version: CascadeDocument, name: string): Promise<RestoreOutcome> {
     if (!store.value) return { ok: false, reason: 'The project is not open.' }
     const { repository } = await loadProjectStorage(versions)
+    const { restoreVersion: restoreInto } = await import('~/studio/versionHistory')
     const outcome = await restoreInto(version, name, { store: store.value, repository, flush })
     if (outcome.ok && outcome.changed) {
       selection.value = EMPTY_SELECTION
@@ -378,6 +376,7 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
     selection,
     reveal,
     fitRequests,
+    travelledTo,
     connectFrom,
     reconnectEnd,
     connectionEditor,
@@ -386,7 +385,6 @@ export function useStudio(projectId: string, options: { sketch?: boolean, startP
     showPage,
     travel,
     lockedElsewhere,
-    narrow,
     editable,
     execute,
     select,

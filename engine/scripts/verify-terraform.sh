@@ -62,8 +62,8 @@ designs() {
   echo "$fixtures/delivery/terraform-names-$1.cascade.json"
   case $1 in
     aws) printf '%s\n' "$fixtures/readiness/aws-services.cascade.json" "$templates/web-app-aws.cascade.json" ;;
-    gcp) printf '%s\n' "$fixtures/readiness/gcp-services.cascade.json" "$templates/web-app-google-cloud.cascade.json" ;;
-    azure) printf '%s\n' "$templates/web-app-azure.cascade.json" "$fixtures/readiness/cloud-azure.cascade.json" "$fixtures/delivery/topics.cascade.json" "$fixtures/delivery/edge-names.cascade.json" ;;
+    gcp) printf '%s\n' "$fixtures/readiness/gcp-services.cascade.json" "$fixtures/designs/web-app-google-cloud.cascade.json" ;;
+    azure) printf '%s\n' "$fixtures/designs/web-app-azure.cascade.json" "$fixtures/readiness/cloud-azure.cascade.json" "$fixtures/delivery/topics.cascade.json" "$fixtures/delivery/edge-names.cascade.json" ;;
   esac
 }
 

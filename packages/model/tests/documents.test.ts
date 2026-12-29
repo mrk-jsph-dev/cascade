@@ -59,9 +59,8 @@ describe('shipped documents', () => {
       'webApp Help Center', 'agent Support Agent', 'custom Conversation Store', 'modelProvider Model Provider', 'vectorIndex Article Index',
       'toolServer Ticket Tools', 'function Article Indexer', 'objectStorage Help Articles', 'custom Ticketing System',
     ])
-    // Only described kinds, whose settings and simulation assumptions are empty, so no number is suggested.
-    expect(doc.nodes.map(n => n.sim)).toEqual(doc.nodes.map(() => ({})))
-    expect(doc.simulation.scenarios).toEqual([])
+    // Only described kinds, which have no settings, so no number is suggested.
+    expect(doc.nodes.map(n => ({ ...n.spec, label: undefined, icon: undefined }))).toEqual(doc.nodes.map(() => ({})))
     expect(doc.style).toBeNull()
     expect(doc.design.technologies).toEqual([])
     expect(doc.design.patterns.map(p => [p.pattern, p.decision])).toEqual(
@@ -75,14 +74,12 @@ describe('shipped documents', () => {
     ])
   })
 
-  it('the extraction template has no agent, names no product and leaves how documents are read open', () => {
-    const doc = readDocument('templates/document-extraction.cascade.json')
+  it('the extraction design has no agent, names no product and leaves how documents are read open', () => {
+    const doc = readDocument('fixtures/designs/document-extraction.cascade.json')
     expect(doc.nodes.map(n => `${n.kind} ${n.name}`)).toEqual([
       'webApp Document Portal', 'function Documents API', 'objectStorage Uploaded Documents', 'custom Extracted Data',
       'function Extractor', 'modelProvider Model Provider',
     ])
-    expect(doc.nodes.map(n => n.sim)).toEqual(doc.nodes.map(() => ({})))
-    expect(doc.simulation.scenarios).toEqual([])
     expect(doc.style).toBeNull()
     expect(doc.design.technologies).toEqual([])
     expect(doc.design.patterns.map(p => [p.pattern, p.decision])).toEqual([['guardrails', { status: 'proposed', source: 'default' }]])
@@ -93,13 +90,14 @@ describe('shipped documents', () => {
     ])
   })
 
-  it('examples include operations, contracts and at least two scenarios each', () => {
+  it('examples include operations and contracts, and place every component', () => {
     for (const path of CURRENT_DOCUMENTS.filter(p => p.startsWith('examples/'))) {
       const doc = readDocument(path)
       const operations = doc.nodes.flatMap(node => (node.kind === 'service' || node.kind === 'worker' ? node.spec.operations : []))
       expect(operations.length, path).toBeGreaterThan(0)
       expect(doc.contracts.length, path).toBeGreaterThan(0)
-      expect(doc.simulation.scenarios.length, path).toBeGreaterThanOrEqual(2)
+      // Nothing the editor cannot show: no leftovers of the former simulation.
+      expect(JSON.stringify(doc), path).not.toMatch(/"(sim|simulation|replicas|resilience|timeoutMs)"|trafficSource/)
       expect(doc.pages.flatMap(page => page.layout.nodes).map(p => p.nodeId).sort(), path).toEqual(doc.nodes.map(n => n.id).sort())
     }
   })
@@ -120,12 +118,13 @@ describe('shipped documents', () => {
 })
 
 describe('createBlankDocument', () => {
-  it('produces a valid document with one baseline scenario', async () => {
+  it('produces a valid document with one empty page', async () => {
     const doc = createBlankDocument({ name: 'Shop', style: 'microservices', provenance, now: new Date('2026-12-15T10:00:00Z') })
     expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
     expect(checkIntegrity(doc)).toEqual([])
     expect(doc.createdAt).toBe('2026-12-15T10:00:00.000Z')
-    expect(doc.simulation.activeScenarioId).toBe(doc.simulation.scenarios[0]!.id)
+    expect(doc.pages.map(p => [p.layout.nodes, p.annotations])).toEqual([[[], []]])
+    expect(doc.simulation).toBeUndefined()
   })
 })
 
@@ -156,7 +155,7 @@ describe('exportFileName', () => {
 describe('summarizeDocument', () => {
   it('counts nodes by kind', () => {
     const summary = summarizeDocument(readDocument('examples/ecommerce.cascade.json'))
-    expect(summary).toMatchObject({ nodes: 13, edges: 13, scenarios: 2 })
-    expect(summary.byKind).toMatchObject({ service: 3, database: 3, broker: 1, trafficSource: 1, webApp: 1, mobileApp: 1 })
+    expect(summary).toMatchObject({ nodes: 12, edges: 12 })
+    expect(summary.byKind).toMatchObject({ service: 3, database: 3, broker: 1, webApp: 1, mobileApp: 1 })
   })
 })

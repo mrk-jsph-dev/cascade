@@ -17,7 +17,6 @@
     <IsTrimmable>false</IsTrimmable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Cascade.Simulation/Cascade.Simulation.csproj" />
     <ProjectReference Include="../Cascade.Catalog/Cascade.Catalog.csproj" />
     <ProjectReference Include="../Cascade.Validation/Cascade.Validation.csproj" />
     <ProjectReference Include="../Cascade.Planning/Cascade.Planning.csproj" />

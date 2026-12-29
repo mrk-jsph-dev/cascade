@@ -1,3 +1,4 @@
+import { place } from './helpers'
 import { expect, test, type Page } from './test'
 
 // A phone and a small tablet, as a finger uses them: coarse pointer and touch events.
@@ -62,7 +63,7 @@ test.describe('touch', () => {
 
     // Two rectangles, drawn with the mouse for speed.
     for (const [x, label] of [[200, 'One'], [500, 'Two']] as const) {
-      await page.keyboard.press('r')
+      await page.keyboard.press('b')
       await page.mouse.move(x, 400)
       await page.mouse.down()
       await page.mouse.move(x + 160, 500, { steps: 4 })
@@ -105,8 +106,7 @@ test.describe('touch', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     }
 
-    await page.keyboard.press('2')
-    await page.mouse.click(450, 500)
+    await place(page, 'Service', { at: { x: 450, y: 500 } })
     const card = page.locator('.vue-flow__node-arch')
     await expect(card).toHaveCount(1)
     await page.getByTestId('selection-panel').getByRole('button', { name: 'Group' }).click()
@@ -117,8 +117,8 @@ test.describe('touch', () => {
     const position = () => card.evaluate(el => (el as HTMLElement).style.transform)
     const pan = () => page.locator('.vue-flow__viewport').evaluate(el => (el as HTMLElement).style.transform)
     const frame = (await group.boundingBox())!
-    // The frame's bottom-left corner: inside the frame, clear of the card and its connection points.
-    const inside = { x: frame.x + 10, y: frame.y + frame.height - 6 }
+    // Inside the frame, clear of its resize corners and of the card and its connection points.
+    const inside = { x: frame.x + 40, y: frame.y + frame.height - 8 }
     expect(await page.evaluate(p => !!document.elementFromPoint(p.x, p.y)?.closest('.vue-flow__node-arch'), inside)).toBe(false)
 
     const placed = await position()
@@ -141,7 +141,7 @@ test.describe('touch', () => {
     const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Array<{ x: number, y: number }>) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ ...p, id })) })
     const draw = async (tool: RegExp, from: { x: number, y: number }, to: { x: number, y: number }) => {
-      await page.getByRole('button', { name: 'Sketch tools' }).tap()
+      await page.getByRole('button', { name: 'Draw' }).tap()
       await page.getByRole('menuitem', { name: tool }).tap()
       await expect(page.getByRole('menu')).toHaveCount(0)
       await touch('touchStart', [from])
@@ -158,7 +158,7 @@ test.describe('touch', () => {
     }).sort((a, b) => a[1]! - b[1]!))
 
     for (const [index, y] of [220, 400].entries()) {
-      await draw(/^Rectangle/, { x: 120, y }, { x: 260, y: y + 70 })
+      await draw(/^Box/, { x: 120, y }, { x: 260, y: y + 70 })
       await expect(shapes).toHaveCount(index + 1)
       await expect(shapes.locator('textarea')).toBeFocused()
       await page.keyboard.insertText(`Box ${y}`)

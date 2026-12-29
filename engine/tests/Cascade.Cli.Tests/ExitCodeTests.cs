@@ -11,7 +11,6 @@ public sealed class ExitCodeTests : IDisposable
 
     [Theory]
     [InlineData("validate", "{missing}")]
-    [InlineData("simulate", "{missing}")]
     [InlineData("plan", "{missing}", "--out", "{folder}/plan.zip")]
     [InlineData("compare", "{missing}", "{missing}")]
     [InlineData("images", "{missing}", "--out", "{folder}/pages.zip")]

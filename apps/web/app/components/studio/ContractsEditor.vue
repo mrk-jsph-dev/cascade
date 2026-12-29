@@ -4,9 +4,9 @@ import { Plus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 import { Button } from '~/components/ui/button'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { addContract, contractUsages, deleteContract, updateContract } from '~/studio/commands'
 import { uniqueName } from '~/studio/documentEdits'
 import { identifier, unique } from '~/studio/fieldRules'
+import { addContract, contractUsages, deleteContract, updateContract } from '~/studio/behaviorCommands'
 
 /** Data shapes exchanged between components: requests, responses, messages and entities. */
 const studio = useStudioContext()
@@ -65,7 +65,7 @@ const fieldRule = (contract: Contract, index: number) => unique(identifier, () =
     <article
       v-for="contract in doc.contracts"
       :key="contract.id"
-      class="grid gap-1 rounded-lg border border-line p-3"
+      class="grid gap-3.5 rounded-lg border border-line p-3"
       :aria-label="`Contract ${contract.name}`"
     >
       <div class="flex items-center justify-between gap-2">
@@ -104,14 +104,14 @@ const fieldRule = (contract: Contract, index: number) => unique(identifier, () =
         help="Increase it when the shape changes in a way existing consumers cannot read."
         @commit="v => patch(contract, 'Change version', 'version', c => ({ ...c, version: v }))"
       />
-      <h5 class="mt-2 text-xs font-semibold text-text-muted uppercase">
+      <h5 class="text-sm font-medium text-text">
         Fields
       </h5>
       <ul class="grid gap-2">
         <li
           v-for="(f, index) in contract.fields"
           :key="index"
-          class="grid gap-1 rounded-md bg-elevated/50 p-2"
+          class="grid gap-2.5 rounded-md bg-elevated/50 p-2.5"
         >
           <div class="flex items-center justify-between">
             <span class="font-mono text-xs text-text">{{ f.name }}</span>

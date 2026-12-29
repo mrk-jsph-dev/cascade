@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "release-modular-monolith",
   "name": "Clinic Booking",
   "description": "One deployable application with booking, billing and patient modules, a shared database and a cache.",
@@ -13,22 +13,11 @@
   },
   "nodes": [
     {
-      "kind": "trafficSource",
-      "id": "n-users",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {
-        "operationId": "op-1"
-      },
-      "sim": {}
-    },
-    {
       "kind": "webApp",
       "id": "n-web",
       "name": "Web App",
       "slug": "web-app",
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "service",
@@ -36,9 +25,6 @@
       "name": "Service",
       "slug": "service",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-1",
@@ -51,42 +37,16 @@
             "steps": [
               {
                 "type": "cacheGet",
-                "edgeId": "e-4"
+                "edgeId": "e-3"
               },
               {
                 "type": "query",
-                "edgeId": "e-3",
+                "edgeId": "e-2",
                 "mode": "read"
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -95,20 +55,7 @@
       "name": "Database",
       "slug": "database",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -117,41 +64,14 @@
       "name": "Cache",
       "slug": "cache",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 300000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.85
+        "family": "redis-compatible"
       }
     }
   ],
   "edges": [
     {
-      "kind": "http",
-      "id": "e-1",
-      "source": {
-        "nodeId": "n-users"
-      },
-      "target": {
-        "nodeId": "n-app"
-      },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
-    },
-    {
       "kind": "uses",
-      "id": "e-2",
+      "id": "e-1",
       "source": {
         "nodeId": "n-web"
       },
@@ -162,27 +82,25 @@
     },
     {
       "kind": "persistence",
-      "id": "e-3",
+      "id": "e-2",
       "source": {
         "nodeId": "n-app"
       },
       "target": {
         "nodeId": "n-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "cache",
-      "id": "e-4",
+      "id": "e-3",
       "source": {
         "nodeId": "n-app"
       },
       "target": {
         "nodeId": "n-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "groups": [],
@@ -191,14 +109,8 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
-          {
-            "nodeId": "n-users",
-            "x": 0,
-            "y": 0
-          },
           {
             "nodeId": "n-web",
             "x": 0,
@@ -230,28 +142,6 @@
       "annotations": []
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [
-          {
-            "id": "n-users",
-            "sourceNodeId": "n-users",
-            "pattern": {
-              "type": "constant",
-              "rps": 100
-            }
-          }
-        ],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {

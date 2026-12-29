@@ -138,7 +138,7 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
             {
                 values.Add(new ValueChange { Label = label, Change = ChangeKind.Added, After = after.Of(table, Json.Text(placed, idProperty)) });
             }
-            else if (!JsonNode.DeepEquals(previous, placed))
+            else if (!SamePlace(previous, placed))
             {
                 Moved++;
             }
@@ -147,6 +147,12 @@ internal sealed class ValueComparer(DocumentNames before, DocumentNames after, I
         values.AddRange(matched.Removed.Select(p => new ValueChange { Label = label, Change = ChangeKind.Removed, Before = before.Of(table, Json.Text(p, idProperty)) }));
         Reordered += matched.SameOrder ? 0 : 1;
     }
+
+    // Whether a page shows a group as one card is how it was last viewed, not a change of the design.
+    private static bool SamePlace(JsonObject old, JsonObject current) =>
+        Places(old).Count() == Places(current).Count() && Places(old).All(p => JsonNode.DeepEquals(p.Value, current[p.Key]));
+
+    private static IEnumerable<KeyValuePair<string, JsonNode?>> Places(JsonObject item) => item.Where(p => p.Key != "collapsed");
 
     /// <summary>Records that a list without a meaningful order was reordered.</summary>
     public void CountReordered() => Reordered++;

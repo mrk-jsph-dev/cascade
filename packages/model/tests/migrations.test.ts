@@ -1,8 +1,31 @@
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CURRENT_SCHEMA_VERSION, MIGRATIONS, migrateDocument, serializeDocument, UnsupportedVersionError, type CascadeDocument } from '../src'
+import {
+  checkIntegrity, CURRENT_SCHEMA_VERSION, MIGRATIONS, migrateDocument, serializeDocument, UnsupportedVersionError, validateDocumentSchema, type CascadeDocument,
+} from '../src'
 import { readDocument, readText } from './helpers'
 
 describe('migrateDocument', () => {
+  it.each(readdirSync(new URL('../fixtures/released', import.meta.url)))('opens %s, saved by a released version, with every part in its place', async (file) => {
+    const saved = JSON.parse(readText(`fixtures/released/${file}`)) as CascadeDocument
+    const result = migrateDocument(structuredClone(saved))
+    const doc = result.document as CascadeDocument
+    expect(result.toVersion).toBe(CURRENT_SCHEMA_VERSION)
+    expect(await validateDocumentSchema(doc)).toMatchObject({ valid: true })
+    expect(checkIntegrity(doc)).toEqual([])
+    expect(doc.nodes.map(n => n.name)).toEqual(saved.nodes.map(n => n.name))
+    expect(doc.pages.map(p => p.name)).toEqual(saved.pages.map(p => p.name))
+    expect(doc.pages.map(p => p.layout.nodes)).toEqual(saved.pages.map(p => p.layout.nodes))
+  })
+
+  it('adds no empty settings to a connection that had none', () => {
+    const v7 = JSON.parse(readText('fixtures/full.v7.cascade.json')) as { edges: Array<Record<string, unknown>>, nodes: Array<{ id: string, kind: string }> }
+    const gateway = v7.nodes.find(n => n.kind === 'gateway')!.id
+    v7.edges = [{ id: 'e', kind: 'http', source: { nodeId: gateway }, target: { nodeId: v7.nodes[0]!.id } }]
+    const doc = migrateDocument(v7).document as CascadeDocument
+    expect(Object.hasOwn(doc.edges[0]!, 'spec')).toBe(false)
+  })
+
   it('has one migration per schema version', () => {
     expect(MIGRATIONS).toHaveLength(CURRENT_SCHEMA_VERSION)
   })
@@ -136,9 +159,57 @@ describe('migrateDocument', () => {
 
   it('upgrades version 6 by changing the version number and nothing else', () => {
     const text = readText('fixtures/full.v6.cascade.json')
-    const result = migrateDocument(JSON.parse(text))
+    const result = migrateDocument(JSON.parse(text), MIGRATIONS.slice(0, 7))
     expect(result).toMatchObject({ fromVersion: 6, toVersion: 7 })
     expect(serializeDocument(result.document as CascadeDocument)).toBe(text.replace('"schemaVersion": 6,', '"schemaVersion": 7,'))
+  })
+
+  it('upgrades version 7 by removing page kinds and the simulation values nobody chose', () => {
+    const v7 = {
+      schemaVersion: 7,
+      nodes: [
+        { kind: 'gateway', id: 'n-gw', spec: {}, sim: { latency: { type: 'lognormal', p50Us: 500, p99Us: 3000 } } },
+        { kind: 'cache', id: 'n-cache', spec: { ttlMs: 300_000 }, sim: { latency: { type: 'uniform', maxUs: 900, minUs: 200 }, hitProbability: 0.85 } },
+        { kind: 'database', id: 'n-db', spec: { family: 'postgresql', poolSize: 40 }, sim: { readLatency: { type: 'constant', us: 5 }, writeLatency: { type: 'constant', us: 9 } } },
+        { kind: 'broker', id: 'n-broker', spec: { channels: [{ id: 'c', name: 'c', capacity: 10_000, overflow: 'dropOldest', maxDeliveries: 5 }] }, sim: { deliveryLatency: { type: 'lognormal', p50Us: 2000, p99Us: 15_000 } } },
+        { kind: 'custom', id: 'n-x', spec: {}, sim: {} },
+      ],
+      edges: [
+        { kind: 'http', id: 'e-1', source: { nodeId: 'n-gw' }, target: { nodeId: 'n-x' }, spec: { timeoutMs: 3000 }, sim: { networkLatency: { type: 'uniform', minUs: 300, maxUs: 1200 } } },
+        { kind: 'http', id: 'e-2', source: { nodeId: 'n-x' }, target: { nodeId: 'n-gw' }, spec: { timeoutMs: 3000 }, sim: {} },
+      ],
+      pages: [{ id: 'p', name: 'Cloud', kind: 'cloud', layout: { nodes: [], services: [] }, annotations: [] }],
+      simulation: { scenarios: [{ id: 'baseline', traffic: [], faults: [] }], activeScenarioId: 'baseline' },
+      design: {},
+    }
+    const before = structuredClone(v7)
+    expect(JSON.stringify(migrateDocument(v7).document)).toBe(JSON.stringify({
+      schemaVersion: 8,
+      nodes: [
+        { kind: 'gateway', id: 'n-gw', spec: {} },
+        { kind: 'cache', id: 'n-cache', spec: {} },
+        { ...before.nodes[2]! },
+        { kind: 'broker', id: 'n-broker', spec: { channels: [{ id: 'c', name: 'c', overflow: 'dropOldest', maxDeliveries: 5 }] } },
+        { kind: 'custom', id: 'n-x', spec: {} },
+      ],
+      edges: [
+        { kind: 'http', id: 'e-1', source: { nodeId: 'n-gw' }, target: { nodeId: 'n-x' }, spec: {} },
+        // A timeout on a connection that no gateway starts was typed by someone, so it stays.
+        { kind: 'http', id: 'e-2', source: { nodeId: 'n-x' }, target: { nodeId: 'n-gw' }, spec: { timeoutMs: 3000 } },
+      ],
+      pages: [{ id: 'p', name: 'Cloud', layout: { nodes: [], services: [] }, annotations: [] }],
+      design: {},
+    }))
+    expect(v7).toEqual(before)
+    // Scenarios somebody set up stay in the file.
+    const used = { schemaVersion: 7, simulation: { scenarios: [{ id: 's', traffic: [{}], faults: [] }] } }
+    expect(migrateDocument(used).document).toEqual({ ...used, schemaVersion: 8 })
+  })
+
+  it('upgrades the version 7 fixture to the current one', () => {
+    const result = migrateDocument(JSON.parse(readText('fixtures/full.v7.cascade.json')))
+    expect(result).toMatchObject({ fromVersion: 7, toVersion: 8 })
+    expect(serializeDocument(result.document as CascadeDocument)).toBe(readText('fixtures/full.cascade.json'))
   })
 
   it('upgrades the version 5 fixture to the current one', () => {

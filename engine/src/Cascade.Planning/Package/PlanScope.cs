@@ -49,7 +49,7 @@ internal static class PlanScope
                 Decisions = [.. document.Design.Decisions.Select(d => d with { RelatedIds = [.. d.RelatedIds.Where(id => !removed.Contains(id))] })],
                 Delivery = NoDelivery,
             },
-        }, [.. document.Pages.Where(p => p.Kind is not (PageKind.Cloud or PageKind.Pipeline))]);
+        }, Pages(document, PageParts.Components, "Architecture", layout => layout));
     }
 
     private static CascadeDocument Cloud(CascadeDocument document)
@@ -59,7 +59,7 @@ internal static class PlanScope
             document,
             delivery with { Pipeline = NoPipeline },
             [.. delivery.Services.SelectMany(s => s.NodeIds)],
-            PageKind.Cloud,
+            PageParts.Services,
             "Cloud",
             layout => layout with
             {
@@ -75,36 +75,22 @@ internal static class PlanScope
             document,
             NoDelivery with { Environments = delivery.Environments, Pipeline = delivery.Pipeline },
             [.. stages.SelectMany(s => s.Steps).Select(s => s.NodeId).OfType<string>()],
-            PageKind.Pipeline,
+            PageParts.Stages,
             "Pipeline",
             layout => layout with { Stages = StagesInOrder(stages) });
     }
 
     // Everything of an architecture is left out except the components themselves. Constraints and
     // assumptions hold for the whole system, so every plan carries them.
-    private static CascadeDocument Standalone(CascadeDocument document, Delivery delivery, HashSet<string> nodeIds, PageKind kind, string pageName, Func<Layout, Layout> placed)
+    private static CascadeDocument Standalone(CascadeDocument document, Delivery delivery, HashSet<string> nodeIds, PageParts kind, string pageName, Func<Layout, Layout> placed)
     {
-        // Notes on planning pages are about the project, so those pages stay.
-        Page[] pages = [.. document.Pages.Where(p => p.Kind == kind || p.Kind == PageKind.Planning).Select(p => p with { Layout = p.Layout with { Nodes = [] } })];
-        if (!pages.Any(p => p.Kind == kind))
-        {
-            string id = "design";
-            while (pages.Any(p => p.Id == id))
-            {
-                id += "-1";
-            }
-
-            var empty = new Layout { Nodes = [], Groups = [], Viewport = new Viewport { X = 0, Y = 0, Zoom = 1 } };
-            pages = [new Page { Id = id, Name = pageName, Kind = kind, Annotations = [], Layout = placed(empty) }, .. pages];
-        }
-
         return Finish(document with
         {
             Style = null,
             Nodes = [.. document.Nodes.Where(n => nodeIds.Contains(n.Id)).Select(WithoutBehavior)],
             Edges = [],
             Contracts = [],
-            Simulation = new SimulationSettings { Scenarios = [] },
+            Simulation = null,
             Implementation = document.Implementation with { Overrides = [], Deployment = document.Implementation.Deployment with { Mapping = [] } },
             Design = new Design
             {
@@ -119,7 +105,48 @@ internal static class PlanScope
                 Assumptions = document.Design.Assumptions,
                 Delivery = delivery,
             },
-        }, pages);
+        }, Pages(document, kind, pageName, placed));
+    }
+
+    // The pages of one design: those that hold its parts, without the parts of the others, and those
+    // that hold only drawings, because notes there are about the whole project. A design that is on no
+    // page gets one.
+    private static Page[] Pages(CascadeDocument document, PageParts kind, string pageName, Func<Layout, Layout> placed)
+    {
+        Page[] pages = [.. document.Pages.Where(p => PageContent.Of(p) is var holds && (holds == PageParts.None || holds.HasFlag(kind))).Select(Only)];
+        if (pages.Any(p => PageContent.Of(p) != PageParts.None) || (kind == PageParts.Components && pages.Length > 0))
+        {
+            return pages;
+        }
+
+        string id = "design";
+        while (pages.Any(p => p.Id == id))
+        {
+            id += "-1";
+        }
+
+        var empty = new Layout { Nodes = [], Groups = [], Viewport = new Viewport { X = 0, Y = 0, Zoom = 1 } };
+        return [new Page { Id = id, Name = pageName, Annotations = [], Layout = placed(empty) }, .. pages];
+
+        // An arrow end attached to a part that is left out stays where it is, attached to nothing.
+        Page Only(Page page) => page with
+        {
+            Layout = page.Layout with
+            {
+                Nodes = kind == PageParts.Components ? page.Layout.Nodes : [],
+                Services = kind == PageParts.Services ? page.Layout.Services : null,
+                Stages = kind == PageParts.Stages ? page.Layout.Stages : null,
+            },
+            Annotations = [.. page.Annotations.Select(a => Stays(a.Start) && Stays(a.End) ? a : a with { Start = Stays(a.Start) ? a.Start : null, End = Stays(a.End) ? a.End : null })],
+        };
+
+        bool Stays(ArrowEnd? end) => end is null || end.Kind switch
+        {
+            ArrowTargetKind.Component => kind == PageParts.Components,
+            ArrowTargetKind.Service => kind == PageParts.Services,
+            ArrowTargetKind.Stage => kind == PageParts.Stages,
+            _ => true,
+        };
     }
 
     // Operations name connections and contracts, which only the architecture has.
@@ -139,6 +166,7 @@ internal static class PlanScope
         var used = new HashSet<string>(
             [
                 .. pages.SelectMany(p => p.Layout.Groups.Select(g => g.GroupId)),
+                .. pages.SelectMany(p => p.Annotations.Select(a => a.GroupId)).OfType<string>(),
                 .. delivery.Services.Select(s => s.GroupId).OfType<string>(),
                 .. delivery.Pipeline.Stages.Select(s => s.GroupId).OfType<string>(),
                 .. components ? document.Nodes.Select(n => n.GroupId).OfType<string>() : [],

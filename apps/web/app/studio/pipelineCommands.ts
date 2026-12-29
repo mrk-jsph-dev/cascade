@@ -1,20 +1,20 @@
-// Commands for the pipeline design: its stages, the arrows between them, their steps, what starts
-// the pipeline and the platform it runs on. Stages are shared by every pipeline page, as components
-// are by architecture pages. An arrow from one stage to another means that the second waits for the
-// first. The code loads with the first pipeline page.
+// Commands for the pipeline: its stages, the arrows between them, their steps, what starts
+// the pipeline and the platform it runs on. An arrow from one stage to another means that the
+// second waits for the first. How stages are moved, grouped and deleted is the same for every card
+// (cards.ts).
 import { createId, MAX_STAGES, MAX_STEPS } from '@cascade/model'
-import type { CascadeDocument, Decision, DeliveryEnvironment, PipelineDesign, PipelineStage, PipelineStep, PipelineTrigger } from '@cascade/model'
+import type { CascadeDocument, Decision, DeliveryEnvironment, PipelineDesign, PipelineStage, PipelineStep, PipelineTrigger, StagePosition } from '@cascade/model'
 import type { CatalogBundle } from '~/engine/catalog'
-import { cardCommands } from './cardCommands'
+import { belowPage, canonicalStage, placeCards } from './cards'
 import { chosenCloud } from './cloudServices'
 import { CommandError, type Command, type IdSource } from './commands'
 import { CODE_KINDS } from './componentLanguage'
-import { changeTool, dependencyCandidates, needsTool, pipelineLanguages, presetSteps, removeStage, suggestedTool } from './deliveryCommands'
+import { changeTool, dependencyCandidates, needsTool, pipelineLanguages, presetSteps, suggestedTool } from './deliveryCommands'
 import { STAGE_KIND_LABEL, TRIGGER_KINDS, TRIGGER_LABEL, type PipelineTool } from './deliveryLabels'
-import { pruneDangling, replacePage, uniqueName } from './documentEdits'
-import { placeAllStages, ROW_STEP } from './pipelineLayout'
+import { pageOf, uniqueName } from './documentEdits'
+import { placeAllStages } from './pipelineLayout'
 import { findPractice, findStage } from './pipelineStages'
-import { waitId } from './selectionState'
+import { waitId } from './waitIds'
 
 type StageKind = PipelineStage['kind']
 export type TriggerKind = PipelineTrigger['kind']
@@ -32,15 +32,6 @@ export const COMMAND_TO_REPLACE = 'echo "Replace this command." && exit 1'
 const OTHER_NAME = 'Other step'
 
 const NAME_LENGTH = 80
-
-export const canonicalStage = ({ id, name, kind, dependsOn, environmentId, runsOn, runWhen, groupId, steps }: PipelineStage): PipelineStage => ({
-  id, name, kind, dependsOn,
-  ...(environmentId === undefined ? {} : { environmentId }),
-  ...(runsOn === undefined ? {} : { runsOn }),
-  ...(runWhen === undefined ? {} : { runWhen }),
-  ...(groupId === undefined ? {} : { groupId }),
-  steps,
-})
 
 const canonicalStep = ({ id, action, tool, nodeId, name, command, notes }: PipelineStep): PipelineStep => ({
   id, action,
@@ -87,26 +78,8 @@ function replaceStage(doc: CascadeDocument, id: string, update: (stage: Pipeline
   return withPipeline(doc, { stages: stagesOf(doc).map(s => (s === current ? next : s)) })
 }
 
-const cards = cardCommands<PipelineStage>({
-  pageKind: 'pipeline',
-  noun: 'stage',
-  wrongPage: 'Pipeline stages go on a pipeline page.',
-  items: stagesOf,
-  withItems: (doc, stages) => withPipeline(doc, { stages }),
-  canonical: canonicalStage,
-  places: page => page.layout.stages?.map(({ stageId, x, y }) => ({ id: stageId, x, y })) ?? [],
-  withPlaces: (page, places) => ({ ...page, layout: { ...page.layout, stages: places.map(({ id, x, y }) => ({ stageId: id, x, y })) } }),
-})
-
-export const showStage = cards.show
-export const hideStages = cards.hide
-export const moveStages = cards.move
-export const dragStages = cards.drag
-export const groupStages = cards.group
-export const frameStages = cards.frame
-export const ungroupStages = cards.ungroup
-export const stageCards = cards
-export const moveStageGroup = cards.moveGroup
+const placeStages = (doc: CascadeDocument, pageId: string, places: readonly StagePosition[]) =>
+  placeCards(doc, pageId, places.map(({ stageId, x, y }) => ({ kind: 'stage', id: stageId, x, y })))
 
 /** The same ids each time a command is applied, however many it needs. */
 function repeatableIds(newId: IdSource): () => IdSource {
@@ -273,14 +246,15 @@ export function addStage(choice: StageChoice, at: { x: number, y: number }, cata
         const stages = stagesOf(doc)
         expectRoom(stages)
         const stage = buildStage(doc, stageId, choice, catalog, ids())
-        return cards.place(withPipeline(doc, { stages: [...stages, stage] }), pageId, [{ id: stageId, ...at }])
+        return placeCards(withPipeline(doc, { stages: [...stages, stage] }), pageId, [{ kind: 'stage', id: stageId, ...at }])
       },
     },
   }
 }
 
 /**
- * Build, then Test and Scan side by side, then one Deploy stage after another for each environment.
+ * Build, then Test and Scan side by side, then one Deploy stage after another for each environment,
+ * below everything the page already shows.
  * `language` is for a design without components that would say what is built.
  */
 export function suggestStages(catalog: CatalogBundle, pageId: string, language?: string, newId: IdSource = createId): Command {
@@ -302,7 +276,7 @@ export function suggestStages(catalog: CatalogBundle, pageId: string, language?:
       const { environments } = doc.design.delivery
       for (const environment of environments) before = [add(`Deploy to ${environment.name}`, 'deploy', before, environment.id)]
       if (environments.length === 0) add('Deploy', 'deploy', before)
-      return cards.place(withPipeline(doc, { stages }), pageId, placeAllStages(stages).map(({ stageId, x, y }) => ({ id: stageId, x, y })))
+      return placeStages(withPipeline(doc, { stages }), pageId, belowPage(pageOf(doc, pageId), placeAllStages(stages)))
     },
   }
 }
@@ -312,8 +286,12 @@ export function arrangeStages(pageId: string): Command {
   return {
     label: 'Arrange stages',
     apply(doc) {
-      const shown = new Set(cards.expectPage(doc, pageId).layout.stages?.map(p => p.stageId))
-      return cards.place(doc, pageId, placeAllStages(stagesOf(doc).filter(s => shown.has(s.id))).map(({ stageId, x, y }) => ({ id: stageId, x, y })))
+      const shown = pageOf(doc, pageId).layout.stages ?? []
+      if (shown.length === 0) return doc
+      // The block keeps its top left corner, so it stays clear of the page's other cards.
+      const left = Math.min(...shown.map(p => p.x))
+      const top = Math.min(...shown.map(p => p.y))
+      return placeStages(doc, pageId, placeAllStages(stagesOf(doc).filter(s => shown.some(p => p.stageId === s.id))).map(p => ({ ...p, x: p.x + left, y: p.y + top })))
     },
   }
 }
@@ -324,16 +302,11 @@ export function hiddenStages(doc: CascadeDocument, pageId: string): PipelineStag
   return stagesOf(doc).filter(s => !shown.has(s.id))
 }
 
-/** Puts every stage the page leaves out below the ones it shows, in columns by what they wait for. */
+/** Puts every stage the page leaves out below what it shows, in columns by what they wait for. */
 export function showHiddenStages(pageId: string): Command {
   return {
     label: 'Show stages on page',
-    apply(doc) {
-      const shown = cards.expectPage(doc, pageId).layout.stages ?? []
-      const left = shown.length > 0 ? Math.min(...shown.map(p => p.x)) : 0
-      const top = shown.length > 0 ? Math.max(...shown.map(p => p.y)) + ROW_STEP : 0
-      return cards.place(doc, pageId, placeAllStages(hiddenStages(doc, pageId)).map(({ stageId, x, y }) => ({ id: stageId, x: left + x, y: top + y })))
-    },
+    apply: doc => placeStages(doc, pageId, belowPage(pageOf(doc, pageId), placeAllStages(hiddenStages(doc, pageId)))),
   }
 }
 
@@ -373,55 +346,6 @@ export function setStageTriggers(stageId: string, kinds: readonly TriggerKind[])
       if (known.length === 0) throw new CommandError('A stage runs for at least one trigger.')
       const all = known.length === doc.design.delivery.pipeline.triggers!.length
       return replaceStage(doc, stageId, stage => ({ ...stage, runsOn: all ? undefined : known as PipelineStage['runsOn'] }))
-    },
-  }
-}
-
-/** Deletes stages (from every page), arrows between stages and this page's shapes, as one step. */
-export function deleteFromPipeline(selection: { stageIds: readonly string[], waitIds: readonly string[], annotationIds: readonly string[] }, pageId: string): Command {
-  const count = selection.stageIds.length + selection.waitIds.length + selection.annotationIds.length
-  const single = selection.stageIds.length === 1 ? 'Delete stage' : selection.waitIds.length === 1 ? 'Delete arrow' : 'Delete shape'
-  return {
-    label: count === 1 ? single : `Delete ${count} items`,
-    apply(doc) {
-      let stages = stagesOf(doc).map((stage) => {
-        const dependsOn = stage.dependsOn.filter(from => !selection.waitIds.includes(waitId(from, stage.id)))
-        return dependsOn.length === stage.dependsOn.length ? stage : { ...stage, dependsOn }
-      })
-      for (const id of selection.stageIds) stages = removeStage(stages, id)
-      const next = withPipeline(doc, { stages })
-      return pruneDangling(selection.annotationIds.length === 0
-        ? next
-        : replacePage(next, pageId, page => ({ ...page, annotations: page.annotations.filter(a => !selection.annotationIds.includes(a.id)) })))
-    },
-  }
-}
-
-/** Copies stages beside the originals. A copy waits for the copies of what its original waited for, or else for the same stages. */
-export function duplicateStages(stageIds: readonly string[], pageId: string, newId: IdSource = createId): { command: Command, stageIds: string[] } {
-  const copies = new Map(stageIds.map(id => [id, newId()]))
-  const ids = repeatableIds(newId)
-  return {
-    stageIds: [...copies.values()],
-    command: {
-      label: stageIds.length === 1 ? 'Duplicate stage' : `Duplicate ${stageIds.length} stages`,
-      apply(doc) {
-        const next = ids()
-        const stages = [...stagesOf(doc)]
-        expectRoom(stages, copies.size)
-        for (const stage of stagesOf(doc).filter(s => copies.has(s.id))) {
-          const { groupId: _group, ...rest } = stage
-          stages.push(canonicalStage({
-            ...rest,
-            id: copies.get(stage.id)!,
-            name: uniqueName(`${stage.name.slice(0, NAME_LENGTH - 8)} copy`, stages.map(s => s.name)),
-            dependsOn: stage.dependsOn.map(id => copies.get(id) ?? id),
-            steps: stage.steps.map(step => ({ ...step, id: next() })),
-          }))
-        }
-        const placed = (cards.expectPage(doc, pageId).layout.stages ?? []).filter(p => copies.has(p.stageId))
-        return cards.place(withPipeline(doc, { stages }), pageId, placed.map(p => ({ id: copies.get(p.stageId)!, x: p.x + 40, y: p.y + 40 })))
-      },
     },
   }
 }

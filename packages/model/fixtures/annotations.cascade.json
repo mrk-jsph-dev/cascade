@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "fixture-full",
   "name": "Annotated design",
   "description": "Every annotation shape, with an arrow attached to a component and a shape.",
@@ -22,8 +22,7 @@
         "fontFamily": "serif",
         "italic": true
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "trafficSource",
@@ -32,8 +31,7 @@
       "slug": "load-two",
       "spec": {
         "operationId": "op-create"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "gateway",
@@ -204,9 +202,6 @@
       "name": "Internal callee",
       "slug": "callee",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-ext",
@@ -218,25 +213,7 @@
             },
             "steps": []
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
+        ]
       },
       "sim": {
         "processingTime": {
@@ -267,25 +244,7 @@
             },
             "steps": []
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
+        ]
       },
       "sim": {
         "processingTime": {
@@ -319,19 +278,10 @@
             "id": "ch-t",
             "name": "a.b-c",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -342,18 +292,6 @@
       "spec": {
         "family": "postgresql",
         "poolSize": 1
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
       }
     },
     {
@@ -364,18 +302,6 @@
       "spec": {
         "family": "sqlserver",
         "poolSize": 1000
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
       }
     },
     {
@@ -441,14 +367,7 @@
       "target": {
         "nodeId": "n-svc"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -480,14 +399,7 @@
       "target": {
         "nodeId": "n-ext"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -500,13 +412,6 @@
       },
       "spec": {
         "timeoutMs": 1
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
       }
     },
     {
@@ -518,8 +423,7 @@
       "target": {
         "nodeId": "n-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -549,8 +453,7 @@
       "target": {
         "nodeId": "n-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -579,8 +482,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "consume",
@@ -594,8 +496,7 @@
       },
       "spec": {
         "idempotency": "none"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "draft",
@@ -739,7 +640,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
@@ -800,7 +700,10 @@
           {
             "nodeId": "n-third",
             "x": 1200,
-            "y": 0
+            "y": 0,
+            "width": 320,
+            "height": 120,
+            "layer": -2
           }
         ],
         "groups": [
@@ -809,7 +712,8 @@
             "x": 560,
             "y": -40,
             "width": 300,
-            "height": 1
+            "height": 1,
+            "collapsed": true
           }
         ],
         "viewport": {
@@ -837,7 +741,8 @@
             "align": "left",
             "stroke": "dashed",
             "strokeWidth": "thick"
-          }
+          },
+          "layer": 2
         },
         {
           "id": "a-ellipse",
@@ -846,7 +751,8 @@
           "y": 200,
           "width": 160,
           "height": 100,
-          "text": ""
+          "text": "",
+          "groupId": "g-1"
         },
         {
           "id": "a-diamond",
@@ -945,6 +851,50 @@
             "id": "a-box"
           },
           "text": ""
+        },
+        {
+          "id": "a-pen",
+          "shape": "draw",
+          "points": [
+            {
+              "x": 0,
+              "y": 420
+            },
+            {
+              "x": 40,
+              "y": 440
+            },
+            {
+              "x": 90,
+              "y": 410
+            }
+          ],
+          "text": "",
+          "color": "teal",
+          "layer": 3
+        },
+        {
+          "id": "a-group",
+          "shape": "arrow",
+          "points": [
+            {
+              "x": 900,
+              "y": 36
+            },
+            {
+              "x": 860,
+              "y": 36
+            }
+          ],
+          "start": {
+            "kind": "component",
+            "id": "n-db"
+          },
+          "end": {
+            "kind": "group",
+            "id": "g-1"
+          },
+          "text": "feeds"
         }
       ]
     }

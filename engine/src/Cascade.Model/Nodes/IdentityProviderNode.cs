@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Service that signs users in and issues tokens. Described in the plan; not simulated.</summary>
+/// <summary>Service that signs users in and issues tokens.</summary>
 public sealed record IdentityProviderNode : DescriptiveNode
 {
     /// <summary>Settings; none.</summary>

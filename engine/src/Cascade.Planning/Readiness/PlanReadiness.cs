@@ -68,6 +68,23 @@ public static class PlanReadiness
             Visit(delivery.Pipeline.PlatformDecision, "delivery:pipeline", null);
         }
 
+        // Boxes the user drew and chose to list without a type belong to no design. They count with
+        // the pages the plan is made from.
+        PageParts parts = area switch
+        {
+            DesignArea.Architecture => PageParts.Components,
+            DesignArea.Cloud => PageParts.Services,
+            DesignArea.Pipeline => PageParts.Stages,
+            _ => PageParts.None,
+        };
+        foreach (Page page in document.Pages.Where(p => area is null || PageContent.Of(p) is var holds && (holds == PageParts.None || holds.HasFlag(parts))))
+        {
+            foreach (Annotation shape in page.Annotations.Where(PageContent.IsUndecided))
+            {
+                open.Add(new OpenItem { Key = $"shape:{page.Id}:{shape.Id}", State = OpenItemState.Unresolved, Target = new OpenItemTarget { AnnotationId = shape.Id } });
+            }
+        }
+
         int contradictions = report.Issues.Count(i => i.Severity == IssueSeverity.Error && i.Scope == RuleScope.Model && (area is null || i.Area == area));
         bool started = area switch
         {
@@ -152,7 +169,7 @@ public static class PlanReadiness
             BlockedReason = exportable ? null
                 : !held ? $"This project has no {name!.ToLowerInvariant()} design."
                 : name is null ? "The design has blocking errors. Fix them in the review before generating a plan."
-                : $"The {name.ToLowerInvariant()} design has blocking errors. Fix them in {name} review before generating a plan.",
+                : $"The {name.ToLowerInvariant()} design has blocking errors. Fix them in the review before generating a plan.",
             Artifacts = new References.ReferenceArtifacts(document).Rows(exportable ? options : PlanOptions.Default, area, exportable),
         };
     }

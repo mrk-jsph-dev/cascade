@@ -17,7 +17,6 @@ internal sealed class DuplicateIdRule() : ValidationRule(
         Check(report, doc.Edges, e => e.Id, "/edges", "connection");
         Check(report, doc.Groups, g => g.Id, "/groups", "group");
         Check(report, doc.Contracts, c => c.Id, "/contracts", "contract");
-        Check(report, doc.Simulation.Scenarios, s => s.Id, "/simulation/scenarios", "scenario");
         for (int n = 0; n < doc.Nodes.Count; n++)
         {
             Node node = doc.Nodes[n];
@@ -27,13 +26,6 @@ internal sealed class DuplicateIdRule() : ValidationRule(
             }
 
             Check(report, ValidationContext.OperationsOf(node), o => o.Id, Invariant($"/nodes/{n}/spec/operations"), "operation", node.Id);
-        }
-
-        for (int s = 0; s < doc.Simulation.Scenarios.Count; s++)
-        {
-            Scenario scenario = doc.Simulation.Scenarios[s];
-            Check(report, scenario.Traffic, t => t.Id, Invariant($"/simulation/scenarios/{s}/traffic"), "traffic profile");
-            Check(report, scenario.Faults, f => f.Id, Invariant($"/simulation/scenarios/{s}/faults"), "fault");
         }
 
         Delivery delivery = doc.Design.Delivery;
@@ -74,7 +66,7 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
     "Missing reference",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Every reference must resolve to an existing entity of the right kind, or simulation and the plan package cannot interpret it.",
+    "Every reference must resolve to an existing entity of the right kind, or the plan package cannot interpret it.",
     null)
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
@@ -167,7 +159,6 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
         }
 
         CheckLayout(context, report, groupIds);
-        CheckSimulation(context, report);
         CheckImplementation(context, report);
         CheckDelivery(context, report, groupIds);
     }
@@ -217,6 +208,14 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
                 }
             }
 
+            for (int i = 0; i < page.Annotations.Count; i++)
+            {
+                if (page.Annotations[i].GroupId is { } group && !groupIds.Contains(group))
+                {
+                    report.AddForNode($"A drawing on page {page.Name} is in group \"{group}\", which does not exist.", null, Invariant($"/pages/{p}/annotations/{i}/groupId"));
+                }
+            }
+
             for (int i = 0; i < (layout.Services?.Count ?? 0); i++)
             {
                 if (!serviceIds.Contains(layout.Services![i].ServiceId))
@@ -230,44 +229,6 @@ internal sealed class DanglingReferenceRule() : ValidationRule(
                 if (!stageIds.Contains(layout.Stages![i].StageId))
                 {
                     report.AddForNode($"Page {page.Name} positions pipeline stage \"{layout.Stages[i].StageId}\", which does not exist.", null, Invariant($"/pages/{p}/layout/stages/{i}/stageId"));
-                }
-            }
-        }
-    }
-
-    private static void CheckSimulation(ValidationContext context, RuleReport report)
-    {
-        SimulationSettings simulation = context.Document.Simulation;
-        if (simulation.ActiveScenarioId is { } active && !simulation.Scenarios.Any(s => s.Id == active))
-        {
-            report.AddForNode($"The active scenario \"{active}\" does not exist.", null, "/simulation/activeScenarioId");
-        }
-
-        for (int s = 0; s < simulation.Scenarios.Count; s++)
-        {
-            Scenario scenario = simulation.Scenarios[s];
-            for (int t = 0; t < scenario.Traffic.Count; t++)
-            {
-                string sourceId = scenario.Traffic[t].SourceNodeId;
-                if (context.FindNode(sourceId) is not TrafficSourceNode)
-                {
-                    report.AddForNode($"Scenario {scenario.Name} sends traffic from \"{sourceId}\", which is not a traffic source.", null, Invariant($"/simulation/scenarios/{s}/traffic/{t}/sourceNodeId"));
-                }
-            }
-
-            for (int f = 0; f < scenario.Faults.Count; f++)
-            {
-                Fault fault = scenario.Faults[f];
-                string path = Invariant($"/simulation/scenarios/{s}/faults/{f}");
-                (string? nodeId, string? edgeId) = FaultTargets.Of(fault);
-                if (nodeId is not null && context.FindNode(nodeId) is null)
-                {
-                    report.AddForNode($"Fault \"{fault.Id}\" in {scenario.Name} targets component \"{nodeId}\", which does not exist.", null, path);
-                }
-
-                if (edgeId is not null && context.FindEdge(edgeId) is null)
-                {
-                    report.AddForNode($"Fault \"{fault.Id}\" in {scenario.Name} targets connection \"{edgeId}\", which does not exist.", null, path);
                 }
             }
         }
@@ -695,80 +656,12 @@ internal sealed class CallTargetRule() : ValidationRule(
     }
 }
 
-internal sealed class TrafficTargetRule() : ValidationRule(
-    "CAS-E011",
-    "Traffic source cannot reach its operation",
-    RuleScope.Model,
-    IssueSeverity.Error,
-    "Simulated requests travel from the traffic source over its HTTP connection, through any gateways, to an operation that answers HTTP requests. If that path does not exist, the traffic goes nowhere.")
-{
-    public override void Evaluate(ValidationContext context, RuleReport report)
-    {
-        for (int n = 0; n < context.Document.Nodes.Count; n++)
-        {
-            if (context.Document.Nodes[n] is not TrafficSourceNode { Spec.OperationId: { } operationId } source)
-            {
-                continue;
-            }
-
-            OperationRef? reached = Reachable(context, source.Id).FirstOrDefault(o => o.Operation.Id == operationId);
-            string path = Invariant($"/nodes/{n}/spec/operationId");
-            if (reached is null)
-            {
-                if (context.Operations.Any(o => o.Operation.Id == operationId))
-                {
-                    report.AddForNode($"{source.Name} targets an operation on a component it is not connected to.", source.Id, path);
-                }
-            }
-            else if (reached.Operation.Trigger is not HttpTrigger)
-            {
-                report.AddForNode($"{source.Name} targets {reached.DisplayName}, which is triggered by messages, not HTTP.", source.Id, path);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Operations reachable from a node over HTTP. Gateways forward every request to their HTTP
-    /// targets, so the search passes through them and stops at the first service on each path.
-    /// </summary>
-    internal static IEnumerable<OperationRef> Reachable(ValidationContext context, string fromNodeId)
-    {
-        var visited = new HashSet<string>(StringComparer.Ordinal) { fromNodeId };
-        var queue = new Queue<string>();
-        queue.Enqueue(fromNodeId);
-        while (queue.Count > 0)
-        {
-            string from = queue.Dequeue();
-            foreach (int e in context.OutgoingEdges(from))
-            {
-                if (context.Document.Edges[e] is not HttpEdge http || !visited.Add(http.Target.NodeId))
-                {
-                    continue;
-                }
-
-                Node? target = context.FindNode(http.Target.NodeId);
-                if (target is GatewayNode)
-                {
-                    queue.Enqueue(target.Id);
-                }
-                else if (target is not null)
-                {
-                    foreach (OperationRef op in context.Operations.Where(o => o.Node.Id == target.Id))
-                    {
-                        yield return op;
-                    }
-                }
-            }
-        }
-    }
-}
-
 internal sealed class LimitsRule() : ValidationRule(
     "CAS-E012",
     "Document too large",
     RuleScope.Model,
     IssueSeverity.Error,
-    "Size limits keep simulation and drawing the canvas fast enough to run in a browser tab without running out of memory.",
+    "Size limits keep drawing the canvas and writing the plan fast enough to run in a browser tab without running out of memory.",
     null)
 {
     public const int MaxNodes = 100;
@@ -875,58 +768,12 @@ internal sealed class ChannelWithoutConsumerRule() : ValidationRule(
         ChannelUsage.Report(context, report, consumedWithoutPublisher: false);
 }
 
-internal sealed class NoOperationsRule() : ValidationRule(
-    "CAS-W004",
-    "Component has no operations",
-    RuleScope.Model,
-    IssueSeverity.Warning,
-    "Services and workers do their work in operations; without one, a component neither handles requests nor processes messages.")
-{
-    public override void Evaluate(ValidationContext context, RuleReport report)
-    {
-        for (int n = 0; n < context.Document.Nodes.Count; n++)
-        {
-            Node node = context.Document.Nodes[n];
-            if (node is ServiceNode or WorkerNode && ValidationContext.OperationsOf(node).Count == 0)
-            {
-                report.AddForNode($"{node.Name} has no operations.", node.Id, Invariant($"/nodes/{n}/spec/operations"));
-            }
-        }
-    }
-}
-
-internal sealed class UnusedConnectionRule() : ValidationRule(
-    "CAS-W005",
-    "Connection not used by any operation",
-    RuleScope.Model,
-    IssueSeverity.Warning,
-    "Components send traffic only from the steps of their operations. A connection no step uses carries nothing in the simulation and has no described use in the plan.")
-{
-    public override void Evaluate(ValidationContext context, RuleReport report)
-    {
-        for (int e = 0; e < context.Document.Edges.Count; e++)
-        {
-            Edge edge = context.Document.Edges[e];
-            if (edge is ConsumeEdge or DraftEdge || context.FindNode(ValidationContext.SourceNodeId(edge)) is not ServiceNode and not WorkerNode)
-            {
-                continue;
-            }
-
-            bool used = context.Operations.Any(o => o.Node.Id == ValidationContext.SourceNodeId(edge) && o.Operation.Steps.Any(s => s.EdgeId == edge.Id));
-            if (!used)
-            {
-                report.AddForEdge($"No operation of {context.FindNode(ValidationContext.SourceNodeId(edge))!.Name} uses {context.EdgeLabel(edge)}.", edge.Id, ValidationContext.EdgePath(e));
-            }
-        }
-    }
-}
-
 internal sealed class UnconnectedComponentRule() : ValidationRule(
     "CAS-W006",
     "Unconnected component",
     RuleScope.Model,
     IssueSeverity.Warning,
-    "A component with no connections takes no part in the simulated system.")
+    "A component with no connections has no described relation to the rest of the system, so the plan cannot say how it is used.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {
@@ -966,34 +813,6 @@ internal sealed class GatewayWithoutRoutesRule() : ValidationRule(
     }
 }
 
-internal sealed class TrafficSourceTargetRule() : ValidationRule(
-    "CAS-W008",
-    "Traffic source has no target operation",
-    RuleScope.Model,
-    IssueSeverity.Warning,
-    "A traffic source sends its simulated requests to one operation; until it names one, it generates no load.")
-{
-    public override void Evaluate(ValidationContext context, RuleReport report)
-    {
-        for (int n = 0; n < context.Document.Nodes.Count; n++)
-        {
-            if (context.Document.Nodes[n] is not TrafficSourceNode source)
-            {
-                continue;
-            }
-
-            if (!context.OutgoingEdges(source.Id).Any(e => context.Document.Edges[e] is HttpEdge))
-            {
-                report.AddForNode($"{source.Name} is not connected to a gateway or service.", source.Id, ValidationContext.NodePath(n));
-            }
-            else if (source.Spec.OperationId is null)
-            {
-                report.AddForNode($"{source.Name} does not name the operation its requests call.", source.Id, Invariant($"/nodes/{n}/spec"));
-            }
-        }
-    }
-}
-
 /// <summary>Publisher and consumer counts per broker channel.</summary>
 internal static class ChannelUsage
 {
@@ -1026,38 +845,12 @@ internal static class ChannelUsage
     }
 }
 
-/// <summary>The node and edge a fault refers to, whichever form the fault type uses.</summary>
-internal static class FaultTargets
-{
-    public static (string? NodeId, string? EdgeId) Of(Fault fault) => fault switch
-    {
-        CrashFault crash => (crash.NodeId, null),
-        LatencyFault latency => (latency.Target.NodeId, latency.Target.EdgeId),
-        ErrorRateFault errorRate => (errorRate.Target.NodeId, errorRate.Target.EdgeId),
-        PartitionFault partition => (null, partition.EdgeId),
-        BrokerDelayFault delay => (delay.NodeId, null),
-        DatabaseSlowdownFault slowdown => (slowdown.NodeId, null),
-        _ => throw new ArgumentOutOfRangeException(nameof(fault), fault.GetType().Name, "Unknown fault type."),
-    };
-
-    public static (int StartMs, int DurationMs) Window(Fault fault) => fault switch
-    {
-        CrashFault f => (f.StartMs, f.DurationMs),
-        LatencyFault f => (f.StartMs, f.DurationMs),
-        ErrorRateFault f => (f.StartMs, f.DurationMs),
-        PartitionFault f => (f.StartMs, f.DurationMs),
-        BrokerDelayFault f => (f.StartMs, f.DurationMs),
-        DatabaseSlowdownFault f => (f.StartMs, f.DurationMs),
-        _ => throw new ArgumentOutOfRangeException(nameof(fault), fault.GetType().Name, "Unknown fault type."),
-    };
-}
-
 internal sealed class DraftConnectionRule() : ValidationRule(
     "CAS-I001",
     "Draft connection",
     RuleScope.Model,
     IssueSeverity.Info,
-    "A draft connection records that two components are related before deciding how. It is kept out of simulation and verified relationships until its meaning is chosen.")
+    "A draft connection records that two components are related before deciding how. It is kept out of verified relationships until its meaning is chosen.")
 {
     public override void Evaluate(ValidationContext context, RuleReport report)
     {

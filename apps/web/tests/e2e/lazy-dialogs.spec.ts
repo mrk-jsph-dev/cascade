@@ -1,14 +1,12 @@
 import { expect, test, type Page } from './test'
-import { tools } from './helpers'
+import { addButton, openDesign } from './helpers'
 
 // The service worker keeps every chunk, so it is blocked here: the test needs the downloads to fail.
 test.use({ serviceWorkers: 'block' })
 
 /** Opens an example in Design, then makes every script that is not loaded yet fail to download. */
 async function openWithBrokenDownloads(page: Page): Promise<() => Promise<void>> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+  await openDesign(page, 'Digital Wallet')
   await page.waitForLoadState('networkidle')
   const pattern = /\/_nuxt\/.*\.js/
   await page.route(pattern, route => route.abort())
@@ -17,7 +15,7 @@ async function openWithBrokenDownloads(page: Page): Promise<() => Promise<void>>
 
 test('a dialog that cannot be downloaded says so, and can be closed and retried', async ({ page }) => {
   const restore = await openWithBrokenDownloads(page)
-  const opener = page.getByRole('button', { name: /^Generate \w+ plan$/ })
+  const opener = page.getByRole('button', { name: /^Generate plan$/ })
   const failure = page.getByRole('dialog', { name: 'The plan dialog did not load' })
 
   await opener.click()
@@ -32,13 +30,13 @@ test('a dialog that cannot be downloaded says so, and can be closed and retried'
 
   await restore()
   await failure.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.getByRole('dialog', { name: /^Generate \w+ plan$/ })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /^Generate plan$/ })).toBeVisible()
   await expect(failure).toBeHidden()
 })
 
 test('after a failed retry, Reload saves the project and recovers', async ({ page }) => {
   const restore = await openWithBrokenDownloads(page)
-  await page.getByRole('button', { name: /^Generate \w+ plan$/ }).click()
+  await page.getByRole('button', { name: /^Generate plan$/ }).click()
   const failure = page.getByRole('dialog', { name: 'The plan dialog did not load' })
   await expect(failure.getByRole('button', { name: 'Reload page' })).toBeHidden()
   await failure.getByRole('button', { name: 'Try again' }).click()
@@ -48,17 +46,17 @@ test('after a failed retry, Reload saves the project and recovers', async ({ pag
   await failure.getByRole('button', { name: 'Reload page' }).click()
   await expect(failure).toBeHidden()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
-  await page.getByRole('button', { name: /^Generate \w+ plan$/ }).click()
-  await expect(page.getByRole('dialog', { name: /^Generate \w+ plan$/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Generate plan$/ }).click()
+  await expect(page.getByRole('dialog', { name: /^Generate plan$/ })).toBeVisible()
 })
 
 test('a popover and the shortcut list say when they cannot be downloaded, and load on a retry', async ({ page }) => {
   const restore = await openWithBrokenDownloads(page)
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-  const picker = page.getByRole('dialog', { name: 'Add component' })
-  await tools(page).getByRole('button', { name: 'Add component' }).click()
+  const search = page.getByRole('combobox', { name: 'Search everything you can add' })
+  await addButton(page).click()
   await expect(page.getByText('That did not load. Check your connection, then open it again.')).toBeVisible()
-  await expect(tools(page).getByRole('button', { name: 'Add component' })).toHaveAttribute('aria-expanded', 'false')
+  await expect(addButton(page)).toHaveAttribute('aria-expanded', 'false')
 
   // The sheet itself loads; its catalog, a second download, does not.
   await restore()
@@ -73,8 +71,8 @@ test('a popover and the shortcut list say when they cannot be downloaded, and lo
   await expect(sheet.getByRole('heading', { level: 3 }).first()).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await tools(page).getByRole('button', { name: 'Add component' }).click()
-  await expect(picker.getByRole('searchbox')).toBeVisible()
+  await addButton(page).click()
+  await expect(search).toBeVisible()
 })
 
 test('the shortcut sheet downloads when it is asked for, and says when that failed', async ({ page }) => {

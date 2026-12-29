@@ -13,6 +13,12 @@ internal static class ConnectionRoute
     /// <summary>A label to place: its connection, its text and the line it belongs to.</summary>
     public sealed record Label(string Id, string Text, IReadOnlyList<Point> Vertices);
 
+    /// <summary>A straight vertical piece of a line.</summary>
+    public readonly record struct Upright(double X, double Top, double Bottom);
+
+    /// <summary>A stretch of a horizontal piece that passes over what it crosses, from its left end to its right end.</summary>
+    public readonly record struct Hop(double From, double To, double Height);
+
     private readonly record struct Run(bool Horizontal, Point From, Point To)
     {
         public double Length => Math.Abs(To.X - From.X) + Math.Abs(To.Y - From.Y);
@@ -27,19 +33,25 @@ internal static class ConnectionRoute
     private const double Gap = 20;
     private const double CornerRadius = 10;
 
+    // The height of a hop, the least room worth one, and what stays free next to a card.
+    private const double HopHeight = 6;
+    private const double LeastHop = 2;
+    private const double HopFreeEnd = 8;
+
     // A horizontal run shorter than this is too short to carry a label.
     private const double MinLabelRun = 32;
 
+    // Runs closer in length than this are a tie, as on the canvas, whose measured cards are a little off.
+    private const double SameLength = 0.5;
+
     /// <summary>The corners of the line between two cards, from the side that faces the target to the side that faces the source.</summary>
-    /// <param name="from">Top left corner of the source card.</param>
-    /// <param name="to">Top left corner of the target card.</param>
-    /// <param name="width">Card width.</param>
-    /// <param name="height">Card height.</param>
-    public static List<Point> Between((int X, int Y) from, (int X, int Y) to, int width, int height)
+    public static List<Point> Between(CardBox from, CardBox to)
     {
-        long dx = (long)to.X - from.X;
-        long dy = (long)to.Y - from.Y;
-        bool sideways = Math.Abs(dx) * height >= Math.Abs(dy) * width;
+        // Twice the distance between the centers, so that odd sizes need no fractions; the canvas
+        // compares the same numbers.
+        long dx = (2L * to.X) + to.Width - (2L * from.X) - from.Width;
+        long dy = (2L * to.Y) + to.Height - (2L * from.Y) - from.Height;
+        bool sideways = Math.Abs(dx) * (from.Height + to.Height) >= Math.Abs(dy) * (from.Width + to.Width);
         int direction = (sideways ? dx : dy) >= 0 ? 1 : -1;
         Point source = Side(from, sideways, direction);
         Point target = Side(to, sideways, -direction);
@@ -73,9 +85,9 @@ internal static class ConnectionRoute
 
         return points;
 
-        Point Side((int X, int Y) card, bool horizontal, int facing) => horizontal
-            ? new(facing > 0 ? (double)card.X + width : card.X, card.Y + (height / 2.0))
-            : new(card.X + (width / 2.0), facing > 0 ? (double)card.Y + height : card.Y);
+        static Point Side(CardBox card, bool horizontal, int facing) => horizontal
+            ? new(facing > 0 ? card.Right : card.X, card.Y + (card.Height / 2.0))
+            : new(card.X + (card.Width / 2.0), facing > 0 ? card.Bottom : card.Y);
     }
 
     private static bool OnTheWay(Point a, Point b, Point c) =>
@@ -99,6 +111,55 @@ internal static class ConnectionRoute
 
         points.Add(corners[^1]);
         return points;
+    }
+
+    /// <summary>The vertical pieces of a line that <see cref="Rounded"/> made, for the lines that cross it.</summary>
+    public static IEnumerable<Upright> Uprights(IReadOnlyList<Point> rounded)
+    {
+        for (int i = 0; i + 1 < rounded.Count; i += 3)
+        {
+            (Point from, Point to) = (rounded[i], rounded[i + 1]);
+            if (Math.Abs(from.X - to.X) < 0.5 && Math.Abs(from.Y - to.Y) >= 0.5)
+            {
+                yield return new Upright(to.X, Math.Min(from.Y, to.Y), Math.Max(from.Y, to.Y));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Where the straight piece from <c>rounded[index]</c> to the next point hops over the lines it
+    /// crosses, from left to right. Only a horizontal piece hops, so of two lines that cross one does. A
+    /// hop is as high as there is room around the crossing, and lines close together share one.
+    /// </summary>
+    public static List<Hop> Hops(IReadOnlyList<Point> rounded, int index, IReadOnlyList<Upright> others)
+    {
+        (Point from, Point to) = (rounded[index], rounded[index + 1]);
+        var hops = new List<Hop>();
+        if (Math.Abs(from.Y - to.Y) >= 0.5)
+        {
+            return hops;
+        }
+
+        bool right = to.X > from.X;
+        (bool first, bool last) = (index == 0, index + 2 == rounded.Count);
+        double start = Math.Min(from.X, to.X) + ((right ? first : last) ? HopFreeEnd : 0);
+        double end = Math.Max(from.X, to.X) - ((right ? last : first) ? HopFreeEnd : 0);
+        foreach ((double x, double height) in others
+            .Select(u => (u.X, Height: Math.Min(HopHeight, Math.Min(Math.Min(u.X - start, end - u.X), Math.Min(to.Y - u.Top, u.Bottom - to.Y)))))
+            .Where(hop => hop.Height >= LeastHop)
+            .OrderBy(hop => hop.X).ThenBy(hop => hop.Height))
+        {
+            if (hops.Count > 0 && x - height <= hops[^1].To)
+            {
+                hops[^1] = new Hop(hops[^1].From, Math.Max(hops[^1].To, x + height), Math.Max(hops[^1].Height, height));
+            }
+            else
+            {
+                hops.Add(new Hop(x - height, x + height, height));
+            }
+        }
+
+        return hops;
     }
 
     private static double Distance(Point a, Point b) => Math.Sqrt(((b.X - a.X) * (b.X - a.X)) + ((b.Y - a.Y) * (b.Y - a.Y)));
@@ -166,7 +227,7 @@ internal static class ConnectionRoute
             Run? longest = null;
             foreach (Run run in runs.Where(r => r.Horizontal == horizontal))
             {
-                if (longest is null || run.Length >= longest.Value.Length)
+                if (longest is null || run.Length > longest.Value.Length - SameLength)
                 {
                     longest = run;
                 }

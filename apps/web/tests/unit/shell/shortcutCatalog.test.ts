@@ -23,10 +23,10 @@ describe('shortcut catalog', () => {
 
   it('groups the reference by scope and merges alternative bindings', () => {
     const reference = shortcutReference()
-    expect(reference.map(section => section.scope)).toEqual(['Every page', 'Design', 'Simulate'])
+    expect(reference.map(section => section.scope)).toEqual(['Every page', 'Design'])
     const design = reference.find(section => section.scope === 'Design')!
     expect(design.rows.find(row => row.description === 'Redo')?.keys).toEqual(['shift+mod+z', 'mod+y'])
-    expect(design.rows.find(row => row.description === 'Delete selection')?.keys).toEqual(['delete', 'backspace'])
+    expect(design.rows.find(row => row.description === 'Delete the selection')?.keys).toEqual(['delete', 'backspace'])
     const listed = reference.flatMap(section => section.rows.flatMap(row => row.keys))
     expect(listed).toHaveLength(Object.keys(SHORTCUTS).length)
   })
@@ -39,11 +39,20 @@ describe('shortcut catalog', () => {
       for (const match of text.matchAll(/useShortcut\(\{\s*(\S+)/g)) {
         if (!match[1]!.startsWith('...shortcut(')) offenders.push(relative(APP, path))
       }
-      for (const match of text.matchAll(/\.\.\.shortcut\('([^']+)'\)/g)) registered.add(match[1]!)
+      if (path.endsWith('shortcutCatalog.ts') || path.endsWith('globalShortcuts.ts') || !text.includes('...shortcut(')) continue
+      // A page also binds shortcuts in a loop over their ids, or over the drawing tools.
+      for (const id of Object.keys(SHORTCUTS)) if (text.includes(`'${id}'`)) registered.add(id)
+      for (const tool of /DRAW_KEYS[^=]*= \[([^\]]+)\]/.exec(text)?.[1]?.match(/\w+/g) ?? []) registered.add(`studio.tool-${tool}`)
     }
     expect(offenders).toEqual([])
     // Every catalog entry is bound somewhere, so the reference lists no dead shortcut.
     expect([...registered].sort()).toEqual(Object.keys(SHORTCUTS).sort())
+  })
+
+  it('gives every single-letter key the first letter of what it does', () => {
+    const letters = Object.values(SHORTCUTS).filter(entry => /^[a-z]$/.test(entry.keys))
+    expect(letters.length).toBeGreaterThanOrEqual(16)
+    for (const entry of letters) expect(entry.keys, entry.description).toBe(entry.description[0]!.toLowerCase())
   })
 
   it('has no two bindings with the same keys in one scope', () => {

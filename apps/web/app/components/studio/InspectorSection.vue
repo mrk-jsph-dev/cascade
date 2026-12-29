@@ -19,7 +19,7 @@ const startsOpen = props.open
   <details
     v-if="props.summary !== undefined"
     :open="startsOpen"
-    class="group border-t border-line pt-4 first:border-t-0 first:pt-0"
+    class="group border-t border-line pt-5 first:border-t-0 first:pt-0"
   >
     <summary class="flex cursor-pointer list-none items-start gap-2 rounded-sm [&::-webkit-details-marker]:hidden">
       <span class="min-w-0 flex-1">
@@ -31,15 +31,15 @@ const startsOpen = props.open
         aria-hidden="true"
       />
     </summary>
-    <div class="mt-2 grid gap-1">
+    <div class="mt-3 grid gap-3.5">
       <slot />
     </div>
   </details>
   <section
     v-else
-    class="grid gap-1 border-t border-line pt-4 first:border-t-0 first:pt-0"
+    class="grid gap-3.5 border-t border-line pt-5 first:border-t-0 first:pt-0"
   >
-    <h3 class="mb-1 text-base font-semibold text-text">
+    <h3 class="text-base font-semibold text-text">
       {{ props.title }}
     </h3>
     <slot />

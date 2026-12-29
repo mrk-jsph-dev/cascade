@@ -3,7 +3,7 @@
     <p>
       An agent answers customers from your help articles. It can also open a support
       ticket, once the customer confirms. The template describes this design for
-      the plan package. Cascade does not simulate it and has no figures for its latency, cost or
+      the plan package. Cascade has no figures for its latency, cost or
       answer quality. Every pattern and decision in it is a proposal for you to review.
     </p>
 

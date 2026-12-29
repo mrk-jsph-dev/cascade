@@ -44,8 +44,8 @@ export type DrawnConnectionCheck
     | { ok: false, reason: string }
 
 /**
- * The edge kind for a connection from `source` to `target`, or why none is allowed. A component
- * Cascade does not simulate relates to any other by "uses" only, in either direction.
+ * The edge kind for a connection from `source` to `target`, or why none is allowed. A kind
+ * without protocols relates to any other by "uses" only, in either direction.
  */
 export function drawnKindFor(source: NodeKind, target: NodeKind): DrawnConnectionCheck {
   if (isDescribedKind(source) || isDescribedKind(target)) return { ok: true, kind: 'uses' }
@@ -75,14 +75,6 @@ export function isAllowedEdge(kind: ConnectionKind, source: NodeKind, target: No
  */
 export function checkDraftConnection(source: Node, target: Node): { ok: true } | { ok: false, reason: string } {
   return source.id === target.id ? { ok: false, reason: 'A component cannot connect to itself.' } : { ok: true }
-}
-
-export function canBeSource(kind: NodeKind): boolean {
-  return isDescribedKind(kind) || MATRIX[kind] !== undefined
-}
-
-export function canBeTarget(kind: NodeKind): boolean {
-  return isDescribedKind(kind) || Object.values(MATRIX).some(targets => targets[kind] !== undefined)
 }
 
 /**

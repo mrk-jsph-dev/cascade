@@ -6,7 +6,7 @@ import { chosenCloud } from '~/studio/cloudServices'
 import { arrangeStages, suggestStages } from '~/studio/pipelineCommands'
 import { exportedPractices } from '~/studio/pipelineStages'
 
-/** What the pipeline page's panels, palette and welcome share. */
+/** What the panels about the pipeline share. */
 export function usePipelineDesign() {
   const studio = useStudioContext()
   const doc = useStudioDocument()

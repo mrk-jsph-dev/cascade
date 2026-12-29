@@ -1,22 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import rules from '~/docs/rules.json'
 import type { IssueSeverity, RuleDescriptor, RuleScope } from '~/engine/protocol'
-import { blocksPlan, blocksSimulation, indexRules } from '~/validation/issueRules'
+import { blocksPlan, indexRules } from '~/validation/issueRules'
 
 const SET = rules as { validation: RuleDescriptor[] }
 
 describe('blocking', () => {
-  it.each<[IssueSeverity, RuleScope, boolean, boolean]>([
-    ['error', 'model', true, true],
-    ['error', 'simulation', false, true],
-    ['error', 'practice', false, false],
-    ['warning', 'model', false, false],
-    ['warning', 'simulation', false, false],
-    ['warning', 'practice', false, false],
-    ['info', 'model', false, false],
-  ])('%s in %s scope → plan %s, simulation %s', (severity, scope, plan, simulation) => {
+  it.each<[IssueSeverity, RuleScope, boolean]>([
+    ['error', 'model', true],
+    ['error', 'practice', false],
+    ['warning', 'model', false],
+    ['warning', 'practice', false],
+    ['info', 'model', false],
+  ])('%s in %s scope → blocks the plan: %s', (severity, scope, plan) => {
     expect(blocksPlan({ severity, scope })).toBe(plan)
-    expect(blocksSimulation({ severity, scope })).toBe(simulation)
   })
 })
 
@@ -37,7 +34,7 @@ describe('rule reference', () => {
   it('has no codes of the retired scaffold checks (CAS-x2xx generation, CAS-x3xx compatibility)', () => {
     for (const rule of SET.validation) {
       expect(rule.code).not.toMatch(/^CAS-[EWI][23]\d\d$/)
-      expect(['model', 'simulation', 'practice']).toContain(rule.scope)
+      expect(['model', 'practice']).toContain(rule.scope)
     }
   })
 })

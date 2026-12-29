@@ -7,9 +7,9 @@ namespace Cascade.Model;
 /// </summary>
 public sealed record ArrowEnd
 {
-    /// <summary>Whether <see cref="Id"/> names a component or a shape.</summary>
+    /// <summary>What <see cref="Id"/> names.</summary>
     public required ArrowTargetKind Kind { get; init; }
 
-    /// <summary>Id of the component or shape.</summary>
+    /// <summary>Id of the target.</summary>
     public required string Id { get; init; }
 }

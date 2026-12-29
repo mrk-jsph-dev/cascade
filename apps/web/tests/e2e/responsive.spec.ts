@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test'
 import { DOCS_PAGES } from '../../app/docs/pages'
-import { openLibrary } from './helpers'
+import { fromMore, openDesign, openPage, place } from './helpers'
 
 // Every screen at the release widths (320, 390, 850, 1024 and 1440 px) and in phone landscape:
 // no page-level horizontal scrolling, no text cut off by its own box without an ellipsis, and no
@@ -51,7 +51,7 @@ async function layoutProblems(page: Page): Promise<Problems> {
         return el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis'
       })
       .map(describe)
-    // Floating canvas controls: each island, the build rail, the flow's attribution and the hints
+    // Floating canvas controls: each island, the toolbar, the flow's attribution and the hints
     // of an empty canvas, pairwise.
     const floats = [...document.querySelectorAll('.canvas-chrome .island, .canvas-chrome [role="toolbar"], .vue-flow__attribution, .welcome-note')]
       .filter(el => visible(el) && !el.parentElement?.closest('.island, [role="toolbar"]'))
@@ -129,44 +129,26 @@ for (const viewport of VIEWPORTS) {
       }
     })
 
-    test('a template project in Design and Simulate', async ({ page }) => {
-      await page.goto('/templates')
-      await page.getByRole('article', { name: 'Digital Wallet' }).getByRole('button', { name: 'Open as copy' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
+    test('a template project', async ({ page }) => {
+      await openDesign(page, 'Digital Wallet')
       await expect(page.locator('.vue-flow__node-arch').first()).toBeVisible()
-      await test.step('Design', () => expectClean(page))
-      await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
-      await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet · Simulation' })).toBeVisible()
-      await test.step('Simulate', () => expectClean(page))
+      await expectClean(page)
     })
 
-    test('a sketch with open issues and three pages', async ({ page }) => {
-      // A Service and a Database, unconnected: the review reports issues, so it shows a count.
+    test('a new project with two parts and three pages', async ({ page }) => {
       await page.goto('/app/sketch')
-      await expect(page.getByRole('heading', { name: 'Start your architecture' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Draw your system' })).toBeVisible()
       await test.step('empty', () => expectClean(page))
-      // The library is a side panel on wide screens and a drawer below; its Add buttons place
-      // at a free spot in the view either way.
-      await openLibrary(page)
       for (const kind of ['Service', 'Database']) {
-        await page.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
+        await place(page, kind)
         await expect(page.locator('.vue-flow__node-arch', { hasText: kind })).toHaveCount(1)
       }
       await page.keyboard.press('Escape')
-      await page.keyboard.press('Escape')
-      await expect(page.getByTestId('canvas-status')).toContainText(/\d/, { timeout: 30_000 })
-      for (const kind of ['architecture', 'planning'] as const) {
-        const addPage = page.getByRole('button', { name: 'Add page' })
-        if (await addPage.count()) {
-          const item = page.getByRole('menuitem', { name: kind === 'architecture' ? 'Architecture page' : 'Planning page' })
-          await addPage.click()
-          await item.click()
-        }
-        else {
-          await page.getByRole('button', { name: /^Page: .*\. Change page$/ }).click()
-          await page.getByRole('menuitem', { name: kind === 'architecture' ? 'Add page' : 'Add planning page' }).click()
-        }
+      for (let count = 2; count <= 3; count++) {
+        await fromMore(page, 'Add page')
+        await expect(page.getByTestId('page-menu')).toHaveAccessibleName(`Page: Page ${count}. Change page`)
       }
+      await openPage(page, 'Page 1')
       await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('INPUT')
       await test.step('three pages', () => expectClean(page))
     })
@@ -189,4 +171,25 @@ test('on a phone the zoom steps are in View options, and the menu stays open bet
   await expect(menu).toHaveCount(0)
   await page.getByRole('button', { name: 'View options', exact: true }).click()
   await expect(page.getByRole('menu').getByText('Zoom 100%')).toBeVisible()
+})
+
+test('on a phone a box says that giving it a type is optional, and so does the plan', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/app/sketch')
+  await expect(page.getByTestId('canvas-empty')).toBeVisible()
+  await page.keyboard.press('b')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Orders')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('what-is-this').getByText('Optional')).toBeVisible()
+  await page.getByRole('button', { name: 'Generate plan' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Generate plan' })
+  await expect(dialog.getByText('A type is optional.')).toBeVisible()
+  // Read in one go: the dialog may still be moving into place.
+  const tops = await dialog.getByRole('button', { name: /^(Cancel|Generate ZIP)$/ }).evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().y))
+  expect(tops).toHaveLength(2)
+  expect(tops[0]).toBe(tops[1])
+  // Nothing has to have a type: listed as not decided, the box is in the plan.
+  await dialog.getByRole('button', { name: 'Not decided' }).click()
+  await expect(dialog.getByRole('button', { name: 'Generate ZIP' })).toBeEnabled()
 })

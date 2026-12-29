@@ -12,6 +12,6 @@ public sealed record PersistenceEdge : Edge
     /// <summary>Connection settings.</summary>
     public required EmptySpec Spec { get; init; }
 
-    /// <summary>Simulation-only parameters.</summary>
-    public required EdgeSim Sim { get; init; }
+    /// <summary>Parameters of the former simulation, kept from older documents.</summary>
+    public EdgeSim? Sim { get; init; }
 }

@@ -35,7 +35,7 @@ describe('IssueExplanation', () => {
   })
 
   it('is collapsed until asked, and the toggle states its state', async () => {
-    const wrapper = await mountExplanation({ code: 'CAS-P007', severity: 'warning', scope: 'practice' })
+    const wrapper = await mountExplanation({ code: 'CAS-P001', severity: 'warning', scope: 'practice' })
     const toggle = wrapper.get('button')
     const panel = wrapper.get(`#${toggle.attributes('aria-controls')}`)
 
@@ -46,18 +46,16 @@ describe('IssueExplanation', () => {
 
     expect(toggle.attributes('aria-expanded')).toBe('true')
     expect(panel.attributes('style') ?? '').not.toContain('display: none')
-    expect(panel.text()).toContain('Third-party APIs fail outside your control.')
+    expect(panel.text()).toContain(rules.validation.find(r => r.code === 'CAS-P001')!.rationale)
   })
 
-  it.each<[string, IssueSeverity, RuleScope, string, string]>([
-    ['CAS-E001', 'error', 'model', 'Yes', 'Yes'],
-    ['CAS-P007', 'warning', 'practice', 'No', 'No'],
-    ['CAS-E101', 'error', 'simulation', 'No', 'Yes'],
-  ])('states what %s (%s, %s scope) blocks', async (code, severity, scope, plan, simulation) => {
+  it.each<[string, IssueSeverity, RuleScope, string]>([
+    ['CAS-E001', 'error', 'model', 'Yes'],
+    ['CAS-P001', 'warning', 'practice', 'No'],
+  ])('states whether %s (%s, %s scope) blocks the plan', async (code, severity, scope, plan) => {
     const wrapper = await mountExplanation({ code, severity, scope })
 
     expect(flag(wrapper, 'the plan package')).toBe(plan)
-    expect(flag(wrapper, 'simulation runs')).toBe(simulation)
   })
 
   it('falls back to a notice, keeping the blocking status, when the engine cannot supply the rule', async () => {
@@ -78,8 +76,8 @@ describe('IssueExplanation', () => {
   it('asks the engine for the rules once however many rows are on screen', async () => {
     await Promise.all([
       mountExplanation({ code: 'CAS-E001', severity: 'error', scope: 'model' }),
-      mountExplanation({ code: 'CAS-P007', severity: 'warning', scope: 'practice' }),
-      mountExplanation({ code: 'CAS-E101', severity: 'error', scope: 'simulation' }),
+      mountExplanation({ code: 'CAS-P001', severity: 'warning', scope: 'practice' }),
+      mountExplanation({ code: 'CAS-E002', severity: 'error', scope: 'model' }),
     ])
 
     expect(catalog).toHaveBeenCalledTimes(1)

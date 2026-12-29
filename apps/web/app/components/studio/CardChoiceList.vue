@@ -1,26 +1,13 @@
 <script setup lang="ts">
 import { Search } from '@lucide/vue'
-import { nextTick, onMounted, ref, useId, useTemplateRef, watch, type Component } from 'vue'
+import { nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue'
+import type { CardChoice } from '~/studio/addList'
 import { MAX_OWN_WORDS } from '~/studio/cardText'
 
-/** One thing to place: a palette value, or by its id a card the design already has. */
-export interface CardChoice {
-  key: string
-  label: string
-  detail?: string
-  icon: Component
-  /** The heading above it, on the first option of each section. */
-  heading?: string
-  value?: string
-  existingId?: string
-  /** What a drag of it carries: data by type. */
-  drag?: Readonly<Record<string, string>>
-}
-
 /**
- * A searchable list of what a page can hold (a combobox over a listbox). The page kind says what is
- * listed for the query, which it reads through `v-model:query`. `tall` is the library, which shows
- * the whole list; in a popover the list scrolls.
+ * A searchable list of what can be added (a combobox over a listbox). The parent says what is
+ * listed for the query, which it reads through `v-model:query`. A line with `expanded` opens or
+ * closes a set in place and keeps the choice on that line.
  */
 const props = defineProps<{
   options: readonly CardChoice[]
@@ -29,10 +16,9 @@ const props = defineProps<{
   placeholder: string
   /** Why nothing can be chosen, if so. */
   disabledNote?: string
-  tall?: boolean
 }>()
 const query = defineModel<string>('query', { required: true })
-const emit = defineEmits<{ choose: [option: CardChoice], close: [], ready: [] }>()
+const emit = defineEmits<{ choose: [option: CardChoice], close: [] }>()
 const id = useId()
 const active = ref(0)
 const input = useTemplateRef<HTMLInputElement>('input')
@@ -44,11 +30,7 @@ watch(query, () => {
 watch(active, () => {
   list.value?.querySelector(`[id="${CSS.escape(`${id}-${active.value}`)}"]`)?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
-// In a popover the search takes the focus as it opens; the library's page decides where its focus goes.
-onMounted(() => {
-  emit('ready')
-  if (!props.tall) void nextTick(() => input.value?.focus())
-})
+onMounted(() => void nextTick(() => input.value?.focus()))
 
 function choose(option: CardChoice | undefined): void {
   if (option && !props.disabledNote) emit('choose', option)
@@ -118,8 +100,7 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
       ref="list"
       role="listbox"
       :aria-label="props.listLabel"
-      class="grid auto-rows-max grid-cols-[minmax(0,1fr)] gap-0.5"
-      :class="props.tall ? '' : 'max-h-[min(20rem,50vh)] overflow-y-auto'"
+      class="grid max-h-[min(24rem,50vh)] auto-rows-max grid-cols-[minmax(0,1fr)] gap-0.5 overflow-y-auto"
     >
       <template
         v-for="(option, index) in props.options"
@@ -128,7 +109,7 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
         <li
           v-if="option.heading"
           role="presentation"
-          class="px-2 pt-2 pb-1 text-2xs font-semibold tracking-wide text-text-muted uppercase first:pt-0"
+          class="px-2 pt-2 pb-1 text-2xs font-semibold tracking-wide text-text-muted uppercase first:pt-1"
         >
           {{ option.heading }}
         </li>
@@ -139,7 +120,7 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
           :aria-selected="index === active"
           :aria-disabled="props.disabledNote ? true : undefined"
           :draggable="!!option.drag && !props.disabledNote"
-          :data-choice="option.value"
+          :data-choice="option.value ?? option.opens"
           class="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-60 pointer-coarse:min-h-11"
           :class="index === active ? 'bg-mint-soft' : 'hover:bg-elevated'"
           @pointermove="active = index"
@@ -152,6 +133,10 @@ function onDragStart(event: DragEvent, option: CardChoice): void {
             aria-hidden="true"
           />
           <span class="min-w-0">
+            <span
+              v-if="option.expanded !== undefined"
+              class="sr-only"
+            >{{ option.expanded ? 'Hide' : 'Show' }} </span>
             <span class="block font-semibold text-text [overflow-wrap:anywhere]">{{ option.label }}</span>
             <span
               v-if="option.detail"

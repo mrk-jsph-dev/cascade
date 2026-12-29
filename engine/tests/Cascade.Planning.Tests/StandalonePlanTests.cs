@@ -101,7 +101,7 @@ public sealed class StandalonePlanTests
     {
         CascadeDocument document = Fixtures.Mutate("cloud-azure", json => Delivery(json)["pipeline"]!["stages"]![0]!["dependsOn"] = new JsonArray("no-such-stage"));
 
-        Assert.Equal("The pipeline design has blocking errors. Fix them in Pipeline review before generating a plan.", Plan(document, DesignArea.Pipeline).Readiness.BlockedReason);
+        Assert.Equal("The pipeline design has blocking errors. Fix them in the review before generating a plan.", Plan(document, DesignArea.Pipeline).Readiness.BlockedReason);
         Assert.False(Plan(document, null).Readiness.Exportable);
         Assert.True(Plan(document, DesignArea.Cloud).Readiness.Exportable);
         Assert.True(Plan(document, DesignArea.Architecture).Readiness.Exportable);
@@ -112,7 +112,7 @@ public sealed class StandalonePlanTests
     {
         CascadeDocument document = Fixtures.Mutate("cloud-azure", json => Delivery(json)["services"]![0]!["nodeIds"] = new JsonArray("no-such-component"));
 
-        Assert.Equal("The cloud design has blocking errors. Fix them in Cloud review before generating a plan.", Plan(document, DesignArea.Cloud).Readiness.BlockedReason);
+        Assert.Equal("The cloud design has blocking errors. Fix them in the review before generating a plan.", Plan(document, DesignArea.Cloud).Readiness.BlockedReason);
         Assert.False(Plan(document, null).Readiness.Exportable);
         Assert.True(Plan(document, DesignArea.Pipeline).Readiness.Exportable);
         Assert.True(Plan(document, DesignArea.Architecture).Readiness.Exportable);
@@ -146,7 +146,6 @@ public sealed class StandalonePlanTests
         Assert.Contains("pipeline.svg", package.Files.Select(f => f.Path));
         CascadeDocument copy = CascadeDocumentSerializer.Deserialize(Text(package, "design.json"));
         Page page = Assert.Single(copy.Pages);
-        Assert.Equal(PageKind.Pipeline, page.Kind);
         Assert.Equal(copy.Design.Delivery.Pipeline.Stages.Count, page.Layout.Stages!.Select(s => (s.X, s.Y)).Distinct().Count());
         // Every stage is to the right of the ones it waits for.
         Assert.All(copy.Design.Delivery.Pipeline.Stages, s => Assert.All(s.DependsOn, d =>

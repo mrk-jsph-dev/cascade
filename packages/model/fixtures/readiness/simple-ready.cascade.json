@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "example-ecommerce",
   "name": "E-commerce Platform",
   "description": "Event-driven e-commerce with order processing, payment and inventory. Orders are written and published atomically through a transactional outbox; consumers deduplicate redelivered messages with an inbox.",
@@ -19,8 +19,7 @@
       "slug": "shoppers",
       "spec": {
         "operationId": "op-place-order"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "gateway",
@@ -48,8 +47,6 @@
       "slug": "order-service",
       "spec": {
         "replicas": 3,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-place-order",
@@ -100,33 +97,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -135,20 +106,7 @@
       "name": "Orders DB",
       "slug": "orders-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -157,16 +115,7 @@
       "name": "Order Cache",
       "slug": "order-cache",
       "spec": {
-        "family": "redis-compatible",
-        "ttlMs": 300000
-      },
-      "sim": {
-        "latency": {
-          "type": "uniform",
-          "minUs": 200,
-          "maxUs": 900
-        },
-        "hitProbability": 0.85
+        "family": "redis-compatible"
       }
     },
     {
@@ -182,8 +131,6 @@
             "id": "ch-order-placed",
             "name": "orders.placed",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           },
@@ -191,19 +138,10 @@
             "id": "ch-payment-completed",
             "name": "payments.completed",
             "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
             "maxDeliveries": 5,
             "deadLetter": true
           }
         ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
@@ -213,9 +151,6 @@
       "slug": "payment-service",
       "groupId": "g-payments",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-handle-order-placed",
@@ -243,33 +178,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -279,20 +188,7 @@
       "slug": "payments-db",
       "groupId": "g-payments",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     },
     {
@@ -303,14 +199,6 @@
       "groupId": "g-payments",
       "spec": {
         "baseUrlEnvVar": "PAYMENT_PROVIDER_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
       }
     },
     {
@@ -319,9 +207,6 @@
       "name": "Inventory Service",
       "slug": "inventory-service",
       "spec": {
-        "replicas": 2,
-        "concurrency": 16,
-        "queueCapacity": 200,
         "operations": [
           {
             "id": "op-reserve-stock",
@@ -339,33 +224,7 @@
               }
             ]
           }
-        ],
-        "resilience": {
-          "timeoutMs": 2000,
-          "retry": {
-            "enabled": true,
-            "maxAttempts": 3,
-            "backoff": "exponential",
-            "initialMs": 100,
-            "maxMs": 2000,
-            "jitter": true
-          },
-          "circuitBreaker": {
-            "enabled": true,
-            "failureRatio": 0.5,
-            "minThroughput": 20,
-            "windowMs": 10000,
-            "breakMs": 30000
-          }
-        }
-      },
-      "sim": {
-        "processingTime": {
-          "type": "lognormal",
-          "p50Us": 8000,
-          "p99Us": 60000
-        },
-        "errorProbability": 0.005
+        ]
       }
     },
     {
@@ -374,20 +233,7 @@
       "name": "Inventory DB",
       "slug": "inventory-db",
       "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
+        "family": "postgresql"
       }
     }
   ],
@@ -401,14 +247,7 @@
       "target": {
         "nodeId": "n-gateway"
       },
-      "spec": {},
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "http",
@@ -419,16 +258,7 @@
       "target": {
         "nodeId": "n-orders"
       },
-      "spec": {
-        "timeoutMs": 3000
-      },
-      "sim": {
-        "networkLatency": {
-          "type": "uniform",
-          "minUs": 300,
-          "maxUs": 1200
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -439,8 +269,7 @@
       "target": {
         "nodeId": "n-orders-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "cache",
@@ -451,8 +280,7 @@
       "target": {
         "nodeId": "n-orders-cache"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -464,8 +292,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-order-placed"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "consume",
@@ -479,8 +306,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "consume",
@@ -494,8 +320,7 @@
       },
       "spec": {
         "idempotency": "inbox"
-      },
-      "sim": {}
+      }
     },
     {
       "kind": "http",
@@ -526,8 +351,7 @@
       "target": {
         "nodeId": "n-payments-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "publish",
@@ -539,8 +363,7 @@
         "nodeId": "n-broker",
         "channelId": "ch-payment-completed"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     },
     {
       "kind": "persistence",
@@ -551,8 +374,7 @@
       "target": {
         "nodeId": "n-inventory-db"
       },
-      "spec": {},
-      "sim": {}
+      "spec": {}
     }
   ],
   "groups": [
@@ -731,7 +553,6 @@
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {

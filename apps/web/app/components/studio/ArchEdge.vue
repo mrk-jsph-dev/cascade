@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, type EdgeProps } from '@xyflow/vue'
 import { SlidersHorizontal } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useStudioContext } from '~/composables/useStudio'
+import { canvasIdsOf } from '~/studio/cardIds'
+import { SHIFTS } from '~/studio/shifts'
 import { clearOfChips, type ArchEdgeData, type FlowEdge } from '~/studio/projection'
 import { useEdgeLabel } from '~/composables/useEdgeLabelLayout'
+import { useLineHops } from '~/composables/useLineHops'
 import { labelCandidates, pathVertices } from '~/utils/edgeLabel'
 
 /**
@@ -24,7 +27,7 @@ const props = defineProps<EdgeProps<FlowEdge>>()
 const studio = useStudioContext()
 
 // The Edit action sits in the edge-label layer, which the flow paints below its nodes; the z-index
-// lifts it above a selected node (the flow raises those to 1000) so it stays clickable.
+// lifts it above a card that lies in front so it stays clickable.
 function editConnection(event: MouseEvent): void {
   if (event.currentTarget instanceof HTMLElement) studio.connectionEditor.value = { edgeId: props.id, anchor: event.currentTarget }
 }
@@ -32,20 +35,30 @@ function editConnection(event: MouseEvent): void {
 // Every projected edge carries data; the flow's edge type marks it optional.
 const data = computed<ArchEdgeData>(() => props.data ?? { kind: 'http', label: '', problem: null })
 
-/** Connections between services and between stages are edited in the Details panel, not a popover. */
-const inDetails = computed(() => data.value.kind === 'cloud' || data.value.kind === 'wait')
+/** A connection between services is edited in the Details panel, not a popover; the other lines have nothing to edit. */
+const inDetails = computed(() => data.value.kind === 'cloud')
+/** Whether the line can be edited here: it is the only thing selected, and it has something to edit. */
+const editable = computed(() => {
+  const { nodes, lines } = canvasIdsOf(studio.selection.value)
+  return data.value.kind !== 'wait' && data.value.kind !== 'runs' && nodes.length + lines.length === 1
+})
 
+const shifts = inject(SHIFTS, undefined)
+const from = computed(() => shifts?.value.get(props.source))
+const to = computed(() => shifts?.value.get(props.target))
 const geometry = computed(() => getSmoothStepPath({
-  sourceX: props.sourceX,
-  sourceY: props.sourceY,
+  sourceX: props.sourceX + (from.value?.x ?? 0),
+  sourceY: props.sourceY + (from.value?.y ?? 0),
   sourcePosition: props.sourcePosition,
-  targetX: props.targetX,
-  targetY: props.targetY,
+  targetX: props.targetX + (to.value?.x ?? 0),
+  targetY: props.targetY + (to.value?.y ?? 0),
   targetPosition: props.targetPosition,
   borderRadius: 10,
 }))
 
-// The label, its Edit action and its chips stay clear of the cards' overlay chips, and the canvas
+const line = useLineHops(() => geometry.value[0])
+
+// The label, its Edit action and its chips stay clear of the cards' chips, and the canvas
 // keeps it clear of every other connection's label.
 const label = useEdgeLabel(
   () => props.id,
@@ -59,15 +72,17 @@ const stroke = computed(() => props.selected
   : data.value.problem === 'error' ? 'var(--color-failure)' : 'var(--color-line-strong)')
 
 const ASYNC_KINDS: ReadonlySet<ArchEdgeData['kind']> = new Set(['publish', 'consume'])
+/** Messages run along their line for a moment when one of its cards is chosen, to show which way they go. */
+const flows = computed(() => ASYNC_KINDS.has(data.value.kind) && !!studio.selection.value.nodeIds?.some(id => id === props.source || id === props.target))
 const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.has(data.value.kind) ? '6 4' : undefined)
 </script>
 
 <template>
   <BaseEdge
     :id="props.id"
-    :path="geometry[0]"
+    :path="line!"
     :marker-end="props.markerEnd"
-    :style="{ stroke, strokeWidth: props.selected ? 2 : 1.5, strokeDasharray: dash }"
+    :style="{ stroke, strokeWidth: props.selected ? 2 : 1.5, strokeDasharray: dash, animation: flows ? 'message-flow 0.7s linear 6' : undefined }"
     :interaction-width="16"
   />
   <EdgeLabelRenderer>
@@ -77,6 +92,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
       :class="[data.kind === 'draft' ? 'border-dashed italic' : '', props.selected ? 'border-mint' : data.problem === 'error' ? 'border-failure' : data.problem === 'warning' ? 'border-messaging' : 'border-control-border']"
       :style="{ transform: `translate(-50%, -50%) translate(${labelPoint.x}px, ${labelPoint.y}px)` }"
       data-edge-label
+      :data-line="props.id"
     >
       {{ data.label }}<span
         v-if="data.problem"
@@ -85,7 +101,7 @@ const dash = computed(() => data.value.kind === 'draft' ? '2 4' : ASYNC_KINDS.ha
       >· {{ data.problem }}</span>
     </div>
     <button
-      v-if="props.selected"
+      v-if="props.selected && editable"
       type="button"
       class="nodrag nopan pointer-events-auto absolute z-[1001] flex min-h-6 items-center gap-1 rounded-md border border-control-border bg-panel px-2 text-2xs font-medium text-text shadow-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-focus"
       :style="{ transform: `translate(-50%, -100%) translate(${labelPoint.x}px, ${labelPoint.y - 14}px)` }"

@@ -3,9 +3,9 @@ namespace Cascade.Model;
 /// <summary>Background processor driven by messages.</summary>
 public sealed record WorkerNode : Node
 {
-    /// <summary>Generated and simulated settings.</summary>
+    /// <summary>Settings.</summary>
     public required WorkerSpec Spec { get; init; }
 
-    /// <summary>Simulation-only parameters.</summary>
-    public required ProcessingSim Sim { get; init; }
+    /// <summary>Parameters of the former simulation, kept from older documents.</summary>
+    public ProcessingSim? Sim { get; init; }
 }

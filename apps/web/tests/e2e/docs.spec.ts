@@ -32,7 +32,7 @@ test('the docs index links to every page, and the sidebar marks the current page
   await page.getByRole('main').getByRole('link', { name: startsWith(first.title) }).click()
   await expect(page.getByRole('heading', { level: 1, name: first.title })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Documentation' }).getByRole('link', { name: first.title })).toHaveAttribute('aria-current', 'page')
-  await expect(page).toHaveTitle(`${first.title} · Cascade docs`)
+  await expect(page).toHaveTitle(`${first.seo?.title ?? first.title} · Cascade docs`)
 })
 
 test('the header marks Docs on the index and on every docs page, and no other link', async ({ page }) => {
@@ -157,8 +157,7 @@ test('the rule reference lists every code with its severity and what it blocks',
   const html = await (await request.get('/docs/rules')).text()
   const rules = JSON.parse(readFileSync(new URL('../../app/docs/rules.json', import.meta.url), 'utf8')) as { validation: Array<{ code: string }> }
   for (const rule of rules.validation) expect(html, rule.code).toContain(`id="${rule.code}"`)
-  expect(html).toContain('Error · Blocks the plan package and simulation runs.')
-  expect(html).toContain('Error · Blocks simulation runs.')
+  expect(html).toContain('Error · Blocks the plan package.')
   expect(html).toContain('Warning · Blocks nothing.')
   // Codes of the retired code scaffold are reserved and no longer listed.
   expect(html).not.toMatch(/id="CAS-(?:E20[1-7]|W201|[EWI]3\d\d)"/)

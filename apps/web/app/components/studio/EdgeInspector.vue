@@ -1,18 +1,25 @@
 <script setup lang="ts">
-import type { Edge, EdgeSim } from '@cascade/model'
+import type { DesignScope, Edge } from '@cascade/model'
 import { Cable, Trash2 } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useStudioContext, useStudioDocument } from '~/composables/useStudio'
-import { deleteElements, refineDraft, setDraftIntent, setUsesDescription, setEdgeChannel, updateEdge } from '~/studio/commands'
+import { updateEdge } from '~/studio/commands'
+import { deleteItems } from '~/studio/cards'
 import { checkConnection, EDGE_KIND_LABEL, edgeChannelId } from '~/studio/connectionRules'
+import { scopeName } from '~/studio/designLabels'
 import { findNode, operationsOf } from '~/studio/documentEdits'
 import { statement } from '~/studio/fieldRules'
+import { refineDraft, setDraftIntent, setUsesDescription, setEdgeChannel } from '~/studio/connectionCommands'
 
-/** Settings of one connection: endpoints and protocol settings, and simulation parameters. */
+/** Settings of one connection: its ends and what it means, and its requirements. */
 const props = defineProps<{ edge: Edge }>()
+const tab = defineModel<string>('tab', { default: 'general' })
+watch(tab, (value) => {
+  if (value !== 'requirements') tab.value = 'general'
+}, { immediate: true })
 const emit = defineEmits<{ close: [] }>()
 const studio = useStudioContext()
 const doc = useStudioDocument()
@@ -20,6 +27,7 @@ const disabled = computed(() => !studio.editable.value)
 
 const source = computed(() => findNode(doc.value, props.edge.source.nodeId))
 const target = computed(() => findNode(doc.value, props.edge.target.nodeId))
+const scope = computed<DesignScope>(() => ({ level: 'connection', targetId: props.edge.id }))
 const title = computed(() => `${source.value?.name ?? '?'} → ${target.value?.name ?? '?'}`)
 
 const broker = computed(() => {
@@ -33,8 +41,8 @@ const usedBy = computed(() => doc.value.nodes.flatMap(node => operationsOf(node)
   .filter(op => op.steps.some(s => s.edgeId === props.edge.id) || (op.trigger.type === 'message' && op.trigger.edgeId === props.edge.id))
   .map(op => `${node.name}.${op.name}`)))
 
-/** The edge when it has simulation parameters; drafts and uses relationships have none to edit. */
-const typed = computed(() => props.edge.kind === 'draft' || props.edge.kind === 'uses' ? undefined : props.edge)
+/** Drafts and uses relationships take no part in an operation. */
+const typed = computed(() => props.edge.kind !== 'draft' && props.edge.kind !== 'uses')
 
 /** What refining the draft would produce, or why it cannot be refined. */
 const refinement = computed(() => {
@@ -42,25 +50,8 @@ const refinement = computed(() => {
   return checkConnection(source.value, target.value, doc.value.edges.filter(e => e.id !== props.edge.id))
 })
 
-function patchSim(label: string, key: string, update: (sim: EdgeSim) => EdgeSim): void {
-  studio.execute(updateEdge(props.edge.id, label, e => (e.kind === 'draft' || e.kind === 'uses' ? e : { ...e, sim: update(e.sim) }) as Edge, `sim.${key}`))
-}
-
-function withoutLatency({ dropProbability }: EdgeSim): EdgeSim {
-  return dropProbability === undefined ? {} : { dropProbability }
-}
-
-function withoutDrop({ networkLatency }: EdgeSim): EdgeSim {
-  return networkLatency === undefined ? {} : { networkLatency }
-}
-
-const callerTimeout = computed(() => {
-  const node = source.value
-  return node && (node.kind === 'service' || node.kind === 'worker') ? node.spec.resilience.timeoutMs : undefined
-})
-
 function remove(): void {
-  if (studio.execute(deleteElements({ nodeIds: [], edgeIds: [props.edge.id] }))) emit('close')
+  if (studio.execute(deleteItems({ edgeIds: [props.edge.id] }))) emit('close')
 }
 </script>
 
@@ -68,32 +59,24 @@ function remove(): void {
   <SidePanel
     :title="title"
     :icon="Cable"
-    closable
-    @close="emit('close')"
   >
     <template #badge>
       <Badge>{{ EDGE_KIND_LABEL[props.edge.kind] }}</Badge>
     </template>
     <Tabs
       :key="props.edge.id"
-      default-value="connection"
+      v-model="tab"
     >
       <TabsList class="inspector-tabs">
-        <TabsTrigger value="connection">
+        <TabsTrigger value="general">
           Connection
         </TabsTrigger>
-        <TabsTrigger
-          v-if="typed"
-          value="simulation"
-        >
-          Simulation
-        </TabsTrigger>
-        <TabsTrigger value="advanced">
-          Advanced
+        <TabsTrigger value="requirements">
+          Requirements
         </TabsTrigger>
       </TabsList>
       <TabsContent
-        value="connection"
+        value="general"
         class="grid gap-4 pt-4"
       >
         <InspectorSection title="Endpoints">
@@ -150,7 +133,7 @@ function remove(): void {
           title="Relationship"
         >
           <p class="text-xs text-text-muted">
-            A "uses" relationship connects a component that is described but not simulated. It appears in the plan with your description; it carries no simulated traffic.
+            A "uses" relationship says that one part needs the other. It appears in the plan with your description.
           </p>
           <TextField
             label="What it means"
@@ -166,7 +149,7 @@ function remove(): void {
           title="Draft"
         >
           <p class="text-xs text-text-muted">
-            A draft records that these components are related without saying how. It is not simulated or reported as a verified relationship until you choose its kind, and the plan is marked as a draft.
+            A draft records that these components are related without saying how. The plan lists it as an open question until you choose its kind.
           </p>
           <TextField
             label="What it means"
@@ -200,10 +183,8 @@ function remove(): void {
             label="Own timeout"
             :value="props.edge.spec.timeoutMs !== undefined"
             :disabled="disabled"
-            :help="callerTimeout !== undefined
-              ? `Without one, calls use ${source?.name}'s timeout of ${callerTimeout} ms.`
-              : 'Gateways have no timeout of their own; set one here so slow services cannot hold requests indefinitely.'"
-            @commit="v => studio.execute(updateEdge(props.edge.id, v ? 'Set connection timeout' : 'Remove connection timeout', e => (e.kind === 'http' ? { ...e, spec: v ? { timeoutMs: callerTimeout ?? 3000 } : {} } : e)))"
+            help="How long the caller waits for an answer before it gives up."
+            @commit="v => studio.execute(updateEdge(props.edge.id, v ? 'Set connection timeout' : 'Remove connection timeout', e => (e.kind === 'http' ? { ...e, spec: v ? { timeoutMs: 3000 } : {} } : e)))"
           />
           <NumberField
             v-if="props.edge.spec.timeoutMs !== undefined"
@@ -249,68 +230,33 @@ function remove(): void {
             v-else
             class="text-xs text-text-muted"
           >
-            {{ props.edge.kind === 'consume' ? 'No operation handles these messages yet.' : props.edge.kind === 'http' && (source?.kind === 'gateway' || source?.kind === 'trafficSource') ? 'Requests are routed over this connection.' : 'No operation step uses this connection yet.' }}
+            {{ props.edge.kind === 'consume' ? 'No operation handles these messages yet.' : props.edge.kind === 'http' && (source?.kind === 'gateway') ? 'Requests are routed over this connection.' : 'No operation step uses this connection yet.' }}
           </p>
         </InspectorSection>
-      </TabsContent>
-      <TabsContent
-        v-if="typed"
-        value="simulation"
-        class="grid gap-4 pt-4"
-      >
-        <InspectorSection title="Network">
-          <SwitchField
-            label="Network latency"
-            :value="typed.sim.networkLatency !== undefined"
+        <DisabledReason
+          v-slot="{ describedBy }"
+          :reason="disabled ? 'Editing is unavailable here.' : undefined"
+        >
+          <Button
+            variant="danger"
+            size="sm"
+            class="justify-self-start"
             :disabled="disabled"
-            @commit="v => patchSim(v ? 'Add network latency' : 'Remove network latency', 'latency.on', s => v ? { ...s, networkLatency: { type: 'uniform', minUs: 300, maxUs: 1200 } } : withoutLatency(s))"
-          />
-          <DistributionField
-            v-if="typed.sim.networkLatency"
-            label="Latency"
-            :value="typed.sim.networkLatency"
-            :disabled="disabled"
-            @commit="v => patchSim('Change network latency', 'latency', s => ({ networkLatency: v, ...(s.dropProbability !== undefined ? { dropProbability: s.dropProbability } : {}) }))"
-          />
-          <PercentField
-            label="Drop probability"
-            :value="typed.sim.dropProbability ?? 0"
-            :disabled="disabled"
-            help="Chance a request or message is lost in transit."
-            @commit="v => patchSim('Change drop probability', 'drop', s => (v === 0 ? withoutDrop(s) : { ...s, dropProbability: v }))"
-          />
-        </InspectorSection>
-      </TabsContent>
-      <TabsContent
-        value="advanced"
-        class="grid gap-4 pt-4"
-      >
-        <InspectorSection title="Identity">
-          <FieldRow label="Id">
-            <template #default="{ id }">
-              <output
-                :id="id"
-                class="block truncate font-mono text-xs text-text-muted"
-              >{{ props.edge.id }}</output>
-            </template>
-          </FieldRow>
-        </InspectorSection>
-        <InspectorSection title="Danger zone">
-          <DisabledReason
-            v-slot="{ describedBy }"
-            :reason="disabled ? 'Editing is unavailable here.' : undefined"
+            :aria-describedby="describedBy"
+            @click="remove"
           >
-            <Button
-              variant="destructive"
-              size="sm"
-              :disabled="disabled"
-              :aria-describedby="describedBy"
-              @click="remove"
-            >
-              <Trash2 aria-hidden="true" /> Delete connection
-            </Button>
-          </DisabledReason>
-        </InspectorSection>
+            <Trash2 aria-hidden="true" /> Delete connection
+          </Button>
+        </DisabledReason>
+      </TabsContent>
+      <TabsContent
+        value="requirements"
+        class="pt-4"
+      >
+        <RequirementsEditor
+          :scope="scope"
+          :scope-label="scopeName(doc, scope)"
+        />
       </TabsContent>
     </Tabs>
   </SidePanel>

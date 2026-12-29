@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Cascade.Validation;
 
 /// <summary>
@@ -10,9 +8,9 @@ public static class DesignAreas
 {
     /// <summary>
     /// The designs of <paramref name="document"/>, in the order architecture, cloud, pipeline. A design
-    /// counts when it has content or a page. A project with neither is an architecture nobody has started.
-    /// Leaving the cloud or the platform to someone else is not content by itself.
-    /// Components alone are not an architecture when each is only named by a service or a pipeline step.
+    /// counts when it has content. A project without any is an architecture nobody has started.
+    /// Leaving the cloud or the platform to someone else is not content by itself. Components that no
+    /// page shows are not an architecture when each is only named by a service or a pipeline step.
     /// </summary>
     public static IReadOnlyList<DesignArea> Of(CascadeDocument document)
     {
@@ -24,12 +22,12 @@ public static class DesignAreas
             areas.Add(DesignArea.Architecture);
         }
 
-        if (delivery.Services.Count > 0 || delivery.Target is not null || HasPage(document, PageKind.Cloud))
+        if (delivery.Services.Count > 0 || delivery.Target is not null)
         {
             areas.Add(DesignArea.Cloud);
         }
 
-        if (delivery.Pipeline.Stages.Count > 0 || delivery.Pipeline.Platform is not null || delivery.Pipeline.CustomPlatform is not null || HasPage(document, PageKind.Pipeline))
+        if (delivery.Pipeline.Stages.Count > 0 || delivery.Pipeline.Platform is not null || delivery.Pipeline.CustomPlatform is not null)
         {
             areas.Add(DesignArea.Pipeline);
         }
@@ -44,11 +42,11 @@ public static class DesignAreas
     internal static DesignArea OfPath(CascadeDocument document, string path)
     {
         IReadOnlyList<DesignArea> areas = Of(document);
-        DesignArea holder = Holder(document, areas, path);
+        DesignArea holder = Holder(areas, path);
         return areas.Contains(holder) ? holder : areas[0];
     }
 
-    private static DesignArea Holder(CascadeDocument document, IReadOnlyList<DesignArea> areas, string path)
+    private static DesignArea Holder(IReadOnlyList<DesignArea> areas, string path)
     {
         if (path.StartsWith("/design/delivery/environments", StringComparison.Ordinal))
         {
@@ -67,9 +65,8 @@ public static class DesignAreas
 
         if (path.StartsWith("/pages/", StringComparison.Ordinal))
         {
-            string index = path["/pages/".Length..].Split('/')[0];
-            return int.TryParse(index, NumberStyles.None, CultureInfo.InvariantCulture, out int i) && i < document.Pages.Count
-                ? document.Pages[i].Kind switch { PageKind.Cloud => DesignArea.Cloud, PageKind.Pipeline => DesignArea.Pipeline, _ => DesignArea.Architecture }
+            return path.Contains("/layout/services", StringComparison.Ordinal) ? DesignArea.Cloud
+                : path.Contains("/layout/stages", StringComparison.Ordinal) ? DesignArea.Pipeline
                 : DesignArea.Architecture;
         }
 
@@ -79,7 +76,7 @@ public static class DesignAreas
     private static bool HasArchitecture(CascadeDocument document)
     {
         Design design = document.Design;
-        if (HasPage(document, PageKind.Architecture) || document.Edges.Count > 0 || design.Applications.Count > 0 || design.Technologies.Count > 0
+        if (document.Pages.Any(p => p.Layout.Nodes.Count > 0) || document.Edges.Count > 0 || design.Applications.Count > 0 || design.Technologies.Count > 0
             || design.Patterns.Count > 0 || design.QualityRequirements.Count > 0 || design.Decisions.Count > 0)
         {
             return true;
@@ -90,6 +87,4 @@ public static class DesignAreas
             StringComparer.Ordinal);
         return document.Nodes.Any(n => !named.Contains(n.Id));
     }
-
-    private static bool HasPage(CascadeDocument document, PageKind kind) => document.Pages.Any(p => p.Kind == kind);
 }

@@ -1,6 +1,6 @@
 {
   "format": "cascade.architecture",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "id": "generated-3",
   "name": "Generated 3 A\"] --> B[\"x",
   "description": "Payments API",
@@ -13,301 +13,103 @@
   },
   "nodes": [
     {
-      "kind": "webApp",
-      "id": "g3-13",
-      "name": "注文サービス",
-      "slug": "component",
-      "spec": {},
-      "sim": {}
-    },
-    {
       "kind": "custom",
-      "id": "g3-20",
-      "name": "<script>alert(1)</script>",
-      "slug": "script-alert-1-script",
+      "id": "g3-15",
+      "name": "1. Write the code now",
+      "slug": "c-1-write-the-code-now",
       "spec": {
         "icon": "box"
-      },
-      "sim": {}
-    },
-    {
-      "kind": "function",
-      "id": "g3-25",
-      "name": "Function",
-      "slug": "function",
-      "groupId": "g3-60",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "broker",
-      "id": "g3-30",
-      "name": "Message Broker",
-      "slug": "message-broker",
-      "spec": {
-        "delivery": "at-least-once",
-        "ordering": "none",
-        "channels": [
-          {
-            "id": "g3-31",
-            "name": "events",
-            "type": "topic",
-            "capacity": 10000,
-            "overflow": "reject",
-            "maxDeliveries": 5,
-            "deadLetter": true
-          }
-        ]
-      },
-      "sim": {
-        "deliveryLatency": {
-          "type": "lognormal",
-          "p50Us": 2000,
-          "p99Us": 15000
-        }
       }
     },
     {
-      "kind": "webApp",
-      "id": "g3-33",
-      "name": "Traffic Source",
-      "slug": "traffic-source",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "gateway",
-      "id": "g3-37",
-      "name": "API Gateway",
-      "slug": "api-gateway",
-      "spec": {},
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 500,
-          "p99Us": 3000
-        }
-      }
+      "kind": "agent",
+      "id": "g3-26",
+      "name": "AI Agent 2",
+      "slug": "ai-agent-2",
+      "spec": {}
     },
     {
       "kind": "external",
-      "id": "g3-42",
+      "id": "g3-31",
       "name": "External API",
       "slug": "external-api",
       "spec": {
         "baseUrlEnvVar": "EXTERNAL_API_BASE_URL"
-      },
-      "sim": {
-        "latency": {
-          "type": "lognormal",
-          "p50Us": 120000,
-          "p99Us": 900000
-        },
-        "errorProbability": 0.02
       }
     },
     {
       "kind": "cdn",
-      "id": "g3-45",
+      "id": "g3-33",
       "name": "CDN",
       "slug": "cdn",
-      "spec": {},
-      "sim": {}
-    },
-    {
-      "kind": "database",
-      "id": "g3-48",
-      "name": "Database",
-      "slug": "database",
-      "groupId": "g3-60",
-      "spec": {
-        "family": "postgresql",
-        "poolSize": 20
-      },
-      "sim": {
-        "readLatency": {
-          "type": "lognormal",
-          "p50Us": 1500,
-          "p99Us": 12000
-        },
-        "writeLatency": {
-          "type": "lognormal",
-          "p50Us": 3000,
-          "p99Us": 25000
-        }
-      }
+      "spec": {}
     },
     {
       "kind": "custom",
-      "id": "g3-56",
+      "id": "g3-39",
       "name": "Component",
-      "slug": "component-2",
+      "slug": "component",
       "spec": {
         "icon": "box"
-      },
-      "sim": {}
-    },
-    {
-      "kind": "vectorIndex",
-      "id": "g3-63",
-      "name": "Vector Index",
-      "slug": "vector-index",
-      "spec": {},
-      "sim": {}
+      }
     }
   ],
   "edges": [
     {
       "kind": "uses",
-      "id": "g3-40",
+      "id": "g3-38",
       "source": {
-        "nodeId": "g3-20"
+        "nodeId": "g3-33"
       },
       "target": {
-        "nodeId": "g3-13"
+        "nodeId": "g3-31"
       },
-      "spec": {}
-    },
-    {
-      "kind": "draft",
-      "id": "g3-41",
-      "source": {
-        "nodeId": "g3-37"
-      },
-      "target": {
-        "nodeId": "g3-30"
-      },
-      "spec": {}
+      "spec": {
+        "description": "Auth"
+      }
     },
     {
       "kind": "uses",
-      "id": "g3-59",
+      "id": "g3-41",
       "source": {
-        "nodeId": "g3-48"
+        "nodeId": "g3-39"
       },
       "target": {
-        "nodeId": "g3-33"
+        "nodeId": "g3-31"
       },
       "spec": {}
     }
   ],
-  "groups": [
-    {
-      "id": "g3-60",
-      "name": "Group"
-    }
-  ],
+  "groups": [],
   "contracts": [],
   "pages": [
     {
       "id": "overview",
       "name": "Overview",
-      "kind": "architecture",
       "layout": {
         "nodes": [
           {
-            "nodeId": "g3-13",
-            "x": 864,
-            "y": 260
-          },
-          {
-            "nodeId": "g3-20",
+            "nodeId": "g3-15",
             "x": 1584,
             "y": 882
           },
           {
-            "nodeId": "g3-25",
-            "x": 8,
-            "y": 142
+            "nodeId": "g3-26",
+            "x": 617,
+            "y": 58
           },
           {
-            "nodeId": "g3-30",
-            "x": 590,
-            "y": 890
-          },
-          {
-            "nodeId": "g3-33",
-            "x": 1233,
-            "y": 755
-          },
-          {
-            "nodeId": "g3-37",
-            "x": 874,
-            "y": 417
-          },
-          {
-            "nodeId": "g3-42",
+            "nodeId": "g3-31",
             "x": 501,
             "y": 76
           },
           {
-            "nodeId": "g3-45",
+            "nodeId": "g3-33",
             "x": 912,
             "y": 784
           },
           {
-            "nodeId": "g3-48",
-            "x": 1376,
-            "y": 159
-          }
-        ],
-        "groups": [
-          {
-            "groupId": "g3-60",
-            "x": -16,
-            "y": 90,
-            "width": 1656,
-            "height": 165
-          }
-        ],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": [
-        {
-          "id": "g3-5",
-          "shape": "note",
-          "x": 0,
-          "y": -200,
-          "width": 160,
-          "height": 80,
-          "text": "Inventory",
-          "includeInPlan": true
-        }
-      ]
-    },
-    {
-      "id": "g3-51",
-      "name": "1. Write the code now",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [
-          {
-            "nodeId": "g3-63",
-            "x": 394,
-            "y": 502
-          }
-        ],
-        "groups": [],
-        "viewport": {
-          "x": 0,
-          "y": 0,
-          "zoom": 1
-        }
-      },
-      "annotations": []
-    },
-    {
-      "id": "g3-54",
-      "name": "Paiements à la carte",
-      "kind": "architecture",
-      "layout": {
-        "nodes": [
-          {
-            "nodeId": "g3-56",
+            "nodeId": "g3-39",
             "x": 418,
             "y": 646
           }
@@ -319,22 +121,30 @@
           "zoom": 1
         }
       },
-      "annotations": []
+      "annotations": [
+        {
+          "id": "g3-4",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Inventory",
+          "includeInPlan": true
+        },
+        {
+          "id": "g3-29",
+          "shape": "note",
+          "x": 0,
+          "y": -200,
+          "width": 160,
+          "height": 80,
+          "text": "Inventory",
+          "includeInPlan": true
+        }
+      ]
     }
   ],
-  "simulation": {
-    "scenarios": [
-      {
-        "id": "baseline",
-        "name": "Baseline",
-        "seed": 42,
-        "durationMs": 60000,
-        "traffic": [],
-        "faults": []
-      }
-    ],
-    "activeScenarioId": "baseline"
-  },
   "implementation": {
     "catalogVersion": "1.0.0",
     "global": {
@@ -372,41 +182,66 @@
     "technologies": [],
     "patterns": [
       {
-        "id": "g3-23",
-        "pattern": "transactional-outbox",
+        "id": "g3-17",
+        "pattern": "cache-aside",
         "scope": {
           "level": "component",
-          "targetId": "g3-20"
+          "targetId": "g3-15"
         },
-        "purpose": "![image](https://example.test/x.png)",
+        "purpose": "Kundenkonto",
         "decision": {
-          "status": "unresolved"
+          "status": "delegated"
         },
         "verification": []
       },
       {
-        "id": "g3-29",
-        "pattern": "retry",
+        "id": "g3-22",
+        "pattern": "event-sourcing",
         "scope": {
           "level": "component",
-          "targetId": "g3-20"
+          "targetId": "g3-15"
         },
-        "purpose": "Tab\tand trailing space",
+        "purpose": "Ledger",
         "decision": {
-          "status": "unresolved"
+          "status": "confirmed",
+          "source": "user"
         },
-        "verification": [
-          "Paiements à la carte"
-        ]
+        "verification": []
+      },
+      {
+        "id": "g3-35",
+        "pattern": "rate-limiting",
+        "scope": {
+          "level": "component",
+          "targetId": "g3-33"
+        },
+        "purpose": "Reporting",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
+      },
+      {
+        "id": "g3-42",
+        "pattern": "evaluation-suite",
+        "scope": {
+          "level": "component",
+          "targetId": "g3-39"
+        },
+        "purpose": "Reporting",
+        "decision": {
+          "status": "delegated"
+        },
+        "verification": []
       }
     ],
     "qualityRequirements": [
       {
-        "id": "g3-28",
+        "id": "g3-21",
         "attribute": "performance-scaling",
         "scope": {
           "level": "component",
-          "targetId": "g3-20"
+          "targetId": "g3-15"
         },
         "requirement": "Auth",
         "mechanisms": [
@@ -419,25 +254,8 @@
         }
       },
       {
-        "id": "g3-55",
-        "attribute": "operations-cost",
-        "scope": {
-          "level": "component",
-          "targetId": "g3-25"
-        },
-        "requirement": "*bold* _em_ ~~gone~~",
-        "mechanisms": [],
-        "implementation": [],
-        "verification": [
-          "Auth"
-        ],
-        "decision": {
-          "status": "delegated"
-        }
-      },
-      {
-        "id": "g3-61",
-        "attribute": "data-integrity",
+        "id": "g3-43",
+        "attribute": "observability",
         "scope": {
           "level": "system"
         },
@@ -453,11 +271,11 @@
         }
       },
       {
-        "id": "g3-62",
+        "id": "g3-44",
         "attribute": "operations-cost",
         "scope": {
           "level": "component",
-          "targetId": "g3-42"
+          "targetId": "g3-33"
         },
         "requirement": "Pipe | and \\ backslash",
         "mechanisms": [

@@ -4,13 +4,13 @@ using Cascade.Planning.Package;
 namespace Cascade.Planning.Tests;
 
 /// <summary>
-/// The gallery's AI templates (packages/model/templates): what validation reports for them and what
-/// their plan packages list as open, so the gallery's description of them stays true.
+/// Two AI designs, one with an agent (the gallery's) and one with fixed steps (fixtures/designs): what
+/// validation reports for them and what their plan packages list as open.
 /// </summary>
 public sealed class AiTemplateTests
 {
     private static CascadeDocument Load(string name) =>
-        CascadeDocumentSerializer.Deserialize(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "templates", name + ".cascade.json")));
+        CascadeDocumentSerializer.Deserialize(File.ReadAllText(TemplateFiles.Find(name)));
 
     [Theory]
     [InlineData("support-assistant")]
@@ -19,8 +19,7 @@ public sealed class AiTemplateTests
     {
         ValidationReport report = ArchitectureValidator.Validate(Load(name));
 
-        // Nothing in it is simulated, so only simulation reports what it would need.
-        Assert.DoesNotContain(report.Issues, i => i.Scope != RuleScope.Simulation);
+        Assert.Empty(report.Issues);
     }
 
     [Theory]

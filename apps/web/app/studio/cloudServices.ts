@@ -6,7 +6,7 @@ import { DELIVERY_TARGET_LABEL } from './deliveryLabels'
 import { givenServiceName, UNNAMED_SERVICE } from './serviceName'
 
 export const SERVICE_CATEGORY_LABEL: Record<CloudServiceCategory, string> = {
-  compute: 'Compute',
+  compute: 'Compute and containers',
   data: 'Data and storage',
   messaging: 'Messaging',
   network: 'Network',
@@ -14,9 +14,6 @@ export const SERVICE_CATEGORY_LABEL: Record<CloudServiceCategory, string> = {
   ai: 'AI',
   monitoring: 'Monitoring',
 }
-
-/** The palette's order. */
-export const SERVICE_CATEGORIES = Object.keys(SERVICE_CATEGORY_LABEL) as CloudServiceCategory[]
 
 export function findService(doc: CascadeDocument, id: string): CloudService | undefined {
   return doc.design.delivery.services.find(s => s.id === id)
@@ -81,8 +78,9 @@ export function categoryColor(category: CloudServiceCategory | undefined): Color
   return (category && CATEGORY_COLOR[category]) ?? 'slate'
 }
 
+/** The color a service is drawn in: its own, or its category's. */
 export function serviceColor(service: CloudService, catalog: CatalogBundle | null): ColorToken {
-  return categoryColor(serviceEntry(catalog, service.mappingId)?.category)
+  return service.color ?? categoryColor(serviceEntry(catalog, service.mappingId)?.category)
 }
 
 /** Whether the service runs containers, so copies and access apply. */

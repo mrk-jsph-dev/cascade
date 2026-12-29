@@ -22,7 +22,7 @@ public sealed partial class GeneratedDesignTests
     public static TheoryData<string> Documents()
     {
         var data = new TheoryData<string>();
-        foreach (string folder in new[] { "fixtures/generated", "fixtures/release", "fixtures/readiness", "examples", "templates" })
+        foreach (string folder in new[] { "fixtures/generated", "fixtures/release", "fixtures/readiness", "fixtures/designs", "examples", "templates" })
         {
             foreach (string file in Directory.GetFiles(Path.Combine(Root, folder), "*.cascade.json").Order(StringComparer.Ordinal))
             {
@@ -241,7 +241,7 @@ public sealed partial class GeneratedDesignTests
         }
 
         Assert.Equal(paths.Count(p => p.EndsWith(".svg", StringComparison.Ordinal)), charts);
-        IEnumerable<string> services = document.Pages.Any(p => p.Kind == PageKind.Cloud) ? document.Design.Delivery.Services.Select((_, i) => $"S{i + 1}") : [];
+        IEnumerable<string> services = document.Pages.Any(p => p.Layout.Services is { Count: > 0 }) ? document.Design.Delivery.Services.Select((_, i) => $"S{i + 1}") : [];
         Assert.Equal((architecture ? document.Nodes.Select((_, i) => $"C{i + 1}") : []).Concat(services).Order(StringComparer.Ordinal), charted.Order(StringComparer.Ordinal));
     }
 
@@ -255,6 +255,6 @@ public sealed partial class GeneratedDesignTests
     [GeneratedRegex(@"^  ([CS]\d+)\[")]
     private static partial Regex ChartedComponent();
 
-    [GeneratedRegex(@"^(flowchart LR|  [CS]\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+|  S\d+ -->(\|""[^""`<>%]*""\|)? S\d+|  stage\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  stage\d+ --> stage\d+)$")]
+    [GeneratedRegex(@"^(flowchart LR|  [CS]\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  C\d+ (-->|-\.->)\|""[^""`<>%]*""\| C\d+|  C\d+ -->\|""Runs on""\| S\d+|  S\d+ -->(\|""[^""`<>%]*""\|)? S\d+|  stage\d+\[""[^""`<>%]*<br/>[^""`<>%]*""\]|  stage\d+ --> stage\d+)$")]
     private static partial Regex ChartLine();
 }

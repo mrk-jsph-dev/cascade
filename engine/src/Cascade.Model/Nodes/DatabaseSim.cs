@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>Simulation parameters of a database.</summary>
+/// <summary>Former simulation parameters, kept from older documents, of a database.</summary>
 public sealed record DatabaseSim
 {
     /// <summary>Latency of reads.</summary>

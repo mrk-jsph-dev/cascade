@@ -18,7 +18,7 @@ public sealed class PlanLanguageTests
     public static TheoryData<string> Documents()
     {
         var data = new TheoryData<string>();
-        foreach (string folder in new[] { "templates", "examples", Path.Combine("fixtures", "readiness"), Path.Combine("fixtures", "delivery"), Path.Combine("fixtures", "generated") })
+        foreach (string folder in new[] { "templates", "examples", Path.Combine("fixtures", "readiness"), Path.Combine("fixtures", "delivery"), Path.Combine("fixtures", "designs"), Path.Combine("fixtures", "generated") })
         {
             foreach (string file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, folder), "*.cascade.json").Order(StringComparer.Ordinal))
             {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from './test'
-import { fromMore, importDocument, openLibrary, openSidebar, settleToasts, showView } from './helpers'
+import { addButton, fromMore, importDocument, openPage, openSidebar, pageAction, place, settleToasts, showView } from './helpers'
 
 // Designs with AI components, the recorded-decision editor, files from other schema versions, and
 // the dialogs of the Design page that load the first time they are used, against the static build.
@@ -25,6 +25,13 @@ async function expectAccessible(page: Page, selector: string): Promise<void> {
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
+/** The sidebar's More details, about the selected item or, with none, the project. */
+async function openMoreDetails(page: Page): Promise<Locator> {
+  const details = await openSidebar(page, 'Details')
+  await details.getByRole('tab', { name: 'More details' }).click()
+  return details
+}
+
 async function openAssistant(page: Page, width = 1440): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
   await importDocument(page, fixture('readiness/ai-assistant.cascade.json'))
@@ -38,28 +45,23 @@ async function exportedDesign(page: Page): Promise<{ decisions: Array<Record<str
   return (JSON.parse(readFileSync(path, 'utf8')) as { design: { decisions: Array<Record<string, unknown>> } }).design
 }
 
-test('the library offers the AI kinds, and each is added as a component that is not simulated', async ({ page }) => {
+test('the Add list finds the AI kinds by the words people use, and each is added as a component', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/app/sketch')
   await expect(page.getByRole('heading', { name: 'Untitled', exact: true })).toBeVisible()
-  await openLibrary(page)
-  const library = page.getByRole('complementary', { name: 'Components' })
-  const search = library.getByRole('searchbox', { name: 'Search components' })
+  await addButton(page).click()
+  const search = page.getByTestId('add-list').getByRole('combobox')
   for (const [word, kind] of [['llm', 'Model provider'], ['rag', 'Vector index'], ['mcp', 'Tool server']] as const) {
     await search.fill(word)
-    await expect(library.getByRole('button', { name: new RegExp(`^Add ${kind} `) })).toBeVisible()
+    await expect(page.getByRole('option').first()).toContainText(kind)
   }
-  await search.fill('')
-  for (const kind of AI_KINDS) await library.getByRole('button', { name: new RegExp(`^Add ${kind} `) }).click()
-  await expect(cards(page)).toHaveCount(AI_KINDS.length)
-  await search.focus()
   await page.keyboard.press('Escape')
+  for (const kind of AI_KINDS) await place(page, kind)
+  await expect(cards(page)).toHaveCount(AI_KINDS.length)
 
-  const details = await openSidebar(page, 'Details')
-  await expect(details.getByText('Not simulated').first()).toBeVisible()
   await showView(page, 'Outline')
   const outline = page.getByRole('list', { name: 'Components', exact: true })
-  for (const kind of AI_KINDS) await expect(outline.getByRole('listitem').filter({ hasText: `${kind} ·` })).toContainText('· not simulated')
+  for (const kind of AI_KINDS) await expect(outline.getByRole('listitem').filter({ hasText: kind })).toHaveCount(1)
 })
 
 test('AI patterns are offered in a design with AI components and not in one without', async ({ page }) => {
@@ -82,7 +84,7 @@ test('AI patterns are offered in a design with AI components and not in one with
 test('decisions are added, linked, edited, superseded, undone and deleted by keyboard, and reach the plan', async ({ page }) => {
   test.setTimeout(240_000)
   await openAssistant(page)
-  const details = await openSidebar(page, 'Details')
+  const details = await openMoreDetails(page)
   const opener = details.getByRole('button', { name: 'Edit decisions' })
   await expect(details.getByText('One decision recorded.')).toBeVisible()
   await opener.focus()
@@ -133,7 +135,7 @@ test('decisions are added, linked, edited, superseded, undone and deleted by key
   ])
 
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+  const plan = page.getByRole('dialog', { name: /^Generate plan$/ })
   await expect(plan.getByText('decisions/0002-answer-only-from-the-articles.md')).toBeVisible({ timeout: 60_000 })
   await page.keyboard.press('Escape')
 
@@ -157,7 +159,7 @@ test('an imported decision whose id is "new" is edited in place, not added again
   design.decisions[0]!.id = 'new'
   await page.setViewportSize({ width: 1440, height: 900 })
   await importDocument(page, doc)
-  const details = await openSidebar(page, 'Details')
+  const details = await openMoreDetails(page)
   await details.getByRole('button', { name: 'Edit decisions' }).click()
   const record = decisions(page).getByRole('button', { name: /^Call models only/ })
   await record.click()
@@ -177,7 +179,7 @@ test('an imported decision whose id is "new" is edited in place, not added again
 
 test('leaving the decision form with unsaved text asks first, and unchanged forms close at once', async ({ page }) => {
   await openAssistant(page)
-  const details = await openSidebar(page, 'Details')
+  const details = await openMoreDetails(page)
   const opener = details.getByRole('button', { name: 'Edit decisions' })
   await opener.click()
   const record = decisions(page).getByRole('button', { name: /^Call models only/ })
@@ -215,7 +217,7 @@ test('leaving the decision form with unsaved text asks first, and unchanged form
 
 test('the decision editor fits a 320 px screen', async ({ page }) => {
   await openAssistant(page, 320)
-  await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+  await openMoreDetails(page)
   await page.getByRole('button', { name: 'Edit decisions' }).click()
   await decisions(page).getByRole('button', { name: /^Call models only/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit decision' })
@@ -237,7 +239,7 @@ test('a project file from schema version 1 opens, and one from a future version 
   await page.locator('input[type="file"]').setInputFiles({ name: 'future.cascade.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(future)) })
   await expect(page.getByRole('alert').filter({ hasText: 'future.cascade.json' })).toContainText('newer version of Cascade')
   await expect(page).toHaveURL(/\/app$/)
-  await expect(page.getByText('No projects yet')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing here yet' })).toBeVisible()
 
   const old = fixture('full.v1.cascade.json')
   expect(old.schemaVersion).toBe(1)
@@ -246,24 +248,22 @@ test('a project file from schema version 1 opens, and one from a future version 
   const download = page.waitForEvent('download')
   await fromMore(page, 'Export project')
   const saved = JSON.parse(readFileSync(await (await download).path(), 'utf8')) as { schemaVersion: number }
-  expect(saved.schemaVersion).toBe(7)
+  expect(saved.schemaVersion).toBe(8)
 })
 
 for (const { name, count, record, guide } of [
   { name: 'Support Assistant', count: 9, record: '0001-use-an-agent-instead-of-a-fixed-pipeline', guide: '/docs/pattern-support-assistant' },
-  { name: 'Document Extraction', count: 6, record: '0001-use-fixed-steps-instead-of-an-agent', guide: '/docs/pattern-document-extraction' },
 ]) {
   test(`the ${name} template opens as a copy whose plan can be generated`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/templates')
     const card = page.getByRole('article', { name })
-    await expect(card).toContainText('Not simulated')
     await expect(card.getByRole('link')).toHaveAttribute('href', guide)
     await card.getByRole('button', { name: 'Open as copy' }).click()
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
     await expect(cards(page)).toHaveCount(count)
     await page.getByTestId('generate-plan').click()
-    const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+    const plan = page.getByRole('dialog', { name: /^Generate plan$/ })
     await expect(plan.getByText(`decisions/${record}.md`)).toBeVisible({ timeout: 60_000 })
     await expect(plan.getByRole('button', { name: 'Generate ZIP' })).toBeEnabled()
   })
@@ -276,7 +276,7 @@ test('changing a service to an AI agent and undoing it keeps the component and i
   const service = cards(page).filter({ hasText: 'Order Service' })
   await service.click()
   const details = await openSidebar(page, 'Details')
-  const kind = details.getByRole('combobox', { name: 'Kind' })
+  const kind = details.getByRole('combobox', { name: 'Type', exact: true })
   await kind.click()
   await page.getByRole('option', { name: 'AI agent', exact: true }).click()
   await details.getByRole('button', { name: 'Change to AI agent' }).click()
@@ -292,15 +292,15 @@ test.describe('dialogs that load on first use keep the keyboard inside them', ()
   test('renaming a page on a phone focuses the name', async ({ page }) => {
     await openAssistant(page, 320)
     await settleToasts(page)
-    await page.getByRole('button', { name: /^Page: / }).click()
-    await page.getByRole('menuitem', { name: /^Rename/ }).click()
+    await fromMore(page, 'Add page')
+    await pageAction(page, 'Rename page…')
     const dialog = page.getByRole('dialog', { name: 'Rename page' })
     await expect(dialog.getByRole('textbox', { name: 'Page name' })).toBeFocused()
     await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('Assistant')
     await page.keyboard.press('Enter')
     await expect(dialog).toBeHidden()
-    await expect(page.getByRole('button', { name: /Assistant/ }).first()).toBeVisible()
+    await expect(page.getByTestId('page-menu')).toHaveAccessibleName('Page: Assistant. Change page')
   })
 
   test('deleting a component that is on two pages asks; Escape changes nothing and confirming deletes it', async ({ page }) => {
@@ -323,7 +323,7 @@ test.describe('dialogs that load on first use keep the keyboard inside them', ()
     await dialog.getByRole('button', { name: 'Delete from project' }).click()
     await expect(dialog).toBeHidden()
     await expect(cards(page)).toHaveCount(6)
-    await page.getByRole('tab', { name: 'Second' }).click()
+    await openPage(page, 'Second')
     await expect(cards(page)).toHaveCount(6)
     await page.getByRole('button', { name: 'Undo' }).click()
     await expect(cards(page)).toHaveCount(7)

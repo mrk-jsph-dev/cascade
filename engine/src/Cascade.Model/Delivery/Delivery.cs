@@ -1,7 +1,7 @@
 namespace Cascade.Model;
 
 /// <summary>Deployment and pipeline intent.</summary>
-/// <remarks>Nothing here affects simulation, and Cascade never deploys or runs it.</remarks>
+/// <remarks>Cascade never deploys or runs it.</remarks>
 public sealed record Delivery
 {
     /// <summary>The deployment target; present exactly when <see cref="TargetDecision"/> is confirmed or proposed.</summary>

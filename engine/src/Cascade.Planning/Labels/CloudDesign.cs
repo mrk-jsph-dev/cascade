@@ -13,11 +13,11 @@ internal static class CloudDesign
     public const string Unnamed = "Service not chosen";
 
     /// <summary>
-    /// Whether the design says more than where each component runs: it has a cloud page, a connection,
+    /// Whether the design says more than where each component runs: it draws a service on a page, has a connection,
     /// or a service that is more than the host of one component. Plans without any of it stay as they were.
     /// </summary>
     public static bool InUse(CascadeDocument document) =>
-        document.Pages.Any(p => p.Kind == PageKind.Cloud)
+        document.Pages.Any(p => p.Layout.Services is { Count: > 0 })
         || document.Design.Delivery.Connections.Count > 0
         || document.Design.Delivery.Services.Any(s => s.NodeIds.Count != 1 || s.Name is not null || s.CustomService is not null
             || s.Notes is not null || s.GroupId is not null || s.Environments.Count > 0);
@@ -62,7 +62,7 @@ internal static class CloudDesign
 
     private static string Category(string id) => id switch
     {
-        "compute" => "Compute",
+        "compute" => "Compute and containers",
         "data" => "Data and storage",
         "messaging" => "Messaging",
         "network" => "Network",

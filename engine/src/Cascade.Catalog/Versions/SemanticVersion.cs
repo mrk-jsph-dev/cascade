@@ -94,13 +94,6 @@ public sealed record SemanticVersion : IComparable<SemanticVersion>
     public static SemanticVersion Parse(string text) =>
         TryParse(text, out SemanticVersion? version) ? version : throw new FormatException($"'{text}' is not a version.");
 
-    /// <summary>Whether both versions share major and minor components.</summary>
-    public bool SameMinor(SemanticVersion other)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        return Major == other.Major && Minor == other.Minor;
-    }
-
     /// <inheritdoc/>
     public int CompareTo(SemanticVersion? other)
     {

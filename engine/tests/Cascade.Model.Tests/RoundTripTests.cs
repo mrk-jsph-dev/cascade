@@ -74,16 +74,16 @@ public sealed class RoundTripTests
         var service = Assert.IsType<ServiceNode>(document.Nodes.Single(node => node.Id == "n-svc"));
         Type[] stepTypes = [.. service.Spec.Operations.SelectMany(operation => operation.Steps).Select(step => step.GetType()).Distinct()];
         Assert.Equal([typeof(CallStep), typeof(QueryStep), typeof(CacheGetStep), typeof(CacheSetStep), typeof(PublishStep)], stepTypes);
-        Assert.IsType<LogNormalDistribution>(service.Sim.ProcessingTime);
+        Assert.IsType<LogNormalDistribution>(service.Sim!.ProcessingTime);
 
-        Scenario scenario = document.Simulation.Scenarios[0];
+        Scenario scenario = document.Simulation!.Scenarios[0];
         Assert.Equal(uint.MaxValue, scenario.Seed);
         Assert.Equal(5, scenario.Traffic.Select(traffic => traffic.Pattern.GetType()).Distinct().Count());
         Assert.Equal(6, scenario.Faults.Select(fault => fault.GetType()).Distinct().Count());
         Assert.Equal(3_600_000_000L, Assert.IsType<LatencyFault>(scenario.Faults[1]).AddedUs);
 
         var publish = Assert.IsType<PublishEdge>(document.Edges.Single(edge => edge.Id == "e-svc-pub"));
-        Assert.Equal(1e-7, publish.Sim.DropProbability);
+        Assert.Equal(1e-7, publish.Sim!.DropProbability);
         Assert.Equal("ch-q", publish.Target.ChannelId);
         Assert.Null(document.Edges.OfType<HttpEdge>().First().Spec.TimeoutMs);
         Assert.Equal(DeploymentTarget.Local, document.Implementation.Deployment.Target);

@@ -1,6 +1,6 @@
 namespace Cascade.Model;
 
-/// <summary>How a component's name is drawn. Visual only; a null property keeps the default look.</summary>
+/// <summary>How the name of a component, service or stage is drawn. Visual only; a null property keeps the default look.</summary>
 public sealed record LabelStyle
 {
     /// <summary>Text size in canvas pixels, 8 to 96.</summary>

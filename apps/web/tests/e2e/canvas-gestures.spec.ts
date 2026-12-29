@@ -1,26 +1,22 @@
 import { expect, test, type Locator, type Page } from './test'
-import { openLibrary } from './helpers'
+import { startDesign, viewSettled } from './helpers'
 
 /** A blank design with two Services placed side by side, shown on the canvas with nothing selected. */
 async function twoCards(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/app/sketch')
-  await openLibrary(page)
-  const library = page.getByRole('complementary', { name: 'Components' })
-  for (let index = 0; index < 2; index++) await library.getByRole('button', { name: /^Add Service / }).click()
-  await library.getByRole('button', { name: 'Close panel' }).click()
+  await startDesign(page, ['Service', 'Service'])
   await page.keyboard.press('Escape')
   await expect(selected(page)).toHaveCount(0)
+  await viewSettled(page)
 }
 
 const cards = (page: Page): Locator => page.locator('.vue-flow__node-arch')
 const selected = (page: Page): Locator => page.locator('.vue-flow__node-arch.selected')
 const transform = (page: Page): Promise<string> => page.locator('.vue-flow__viewport').evaluate(el => (el as HTMLElement).style.transform)
 
-/** A point on empty canvas, left of every card and right of the build rail (76 px wide with its inset). */
+/** A point on empty canvas, left of every card and right of the toolbar. */
 async function emptyPoint(page: Page): Promise<{ x: number, y: number }> {
   const pane = (await page.locator('.vue-flow').boundingBox())!
-  return { x: pane.x + 110, y: pane.y + pane.height / 2 }
+  return { x: pane.x + 170, y: pane.y + pane.height / 2 }
 }
 
 /** Corners just outside both cards' combined box. */
@@ -95,7 +91,7 @@ test.describe('canvas gestures', () => {
 
   test('the Pan tool makes a plain drag pan', async ({ page }) => {
     await twoCards(page)
-    await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Pan' }).click()
+    await page.getByRole('toolbar', { name: 'Canvas tools' }).getByRole('button', { name: 'Hand' }).click()
     const before = await transform(page)
     const start = await emptyPoint(page)
     await drag(page, start, { x: start.x + 120, y: start.y + 60 })
@@ -103,15 +99,34 @@ test.describe('canvas gestures', () => {
     await expect(selected(page)).toHaveCount(0)
   })
 
-  test('the wheel still zooms, and double-clicking empty canvas does not', async ({ page }) => {
+  test('scrolling moves the canvas, with ⌘ or Ctrl it zooms, and double-clicking empty canvas does neither', async ({ page }) => {
     await twoCards(page)
     const start = await emptyPoint(page)
     const before = await transform(page)
     await page.mouse.dblclick(start.x, start.y)
     expect(await transform(page)).toBe(before)
+    // It wrote text there instead; an empty one is gone again when its editor closes.
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.vue-flow__node-annotation')).toHaveCount(0)
     await page.mouse.move(start.x, start.y)
-    await page.mouse.wheel(0, -300)
-    await expect.poll(() => transform(page)).not.toBe(before)
+    const view = async () => {
+      const [, x, y, zoom] = (await transform(page)).match(/translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/)!
+      return { x: Math.round(Number(x)), y: Math.round(Number(y)), zoom: Number(zoom) }
+    }
+    const from = await view()
+    await page.mouse.wheel(40, 120)
+    await expect.poll(view).toEqual({ x: from.x - 40, y: from.y - 120, zoom: from.zoom })
+    // Over a card it is the same.
+    await cards(page).first().hover()
+    await page.mouse.wheel(0, -120)
+    await expect.poll(view).toEqual({ x: from.x - 40, y: from.y, zoom: from.zoom })
+    // Ctrl works everywhere: a pinch on a Mac arrives as scrolling with Ctrl held.
+    await page.keyboard.down('Control')
+    await expect.poll(async () => {
+      await page.mouse.wheel(0, 40)
+      return (await view()).zoom
+    }).toBeLessThan(from.zoom)
+    await page.keyboard.up('Control')
   })
 
   for (const modifier of ['Shift', 'ControlOrMeta'] as const) {

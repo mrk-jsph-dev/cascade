@@ -4,7 +4,7 @@
 import { decodeShareLink, type CascadeDocument, type ShareLinkErrorCode } from '@cascade/model'
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { Button } from '~/components/ui/button'
-import { AREA_LABEL, designAreas } from '~/studio/designArea'
+import { placesOn } from '~/studio/cards'
 import { designCounts } from '~/utils/designCounts'
 
 const route = useRoute()
@@ -52,13 +52,8 @@ const FAILURES: Record<ShareLinkErrorCode, { title: string, description: string 
 }
 
 const counts = computed(() => document.value ? designCounts(document.value) : '')
-const drawn = computed(() => {
-  const shared = document.value
-  if (!shared) return []
-  const { services, pipeline } = shared.design.delivery
-  const cards = { architecture: shared.nodes.length, cloud: services.length, pipeline: pipeline.stages.length }
-  return designAreas(shared).filter(area => cards[area] > 0)
-})
+/** The pages that show something. */
+const drawn = computed(() => document.value?.pages.filter(page => placesOn(page).length + page.annotations.length > 0) ?? [])
 
 const saveReason = computed(() => {
   if (workspace.status.value === 'unavailable') return 'Browser storage is unavailable.'
@@ -144,27 +139,27 @@ async function save(): Promise<void> {
           Nothing is drawn in this design yet.
         </p>
         <section
-          v-for="area in drawn"
-          :key="area"
+          v-for="page in drawn"
+          :key="page.id"
           class="grid min-w-0 grid-cols-1 gap-2"
-          :aria-label="`${AREA_LABEL[area]} preview`"
+          :aria-label="`${page.name} preview`"
         >
           <h2
             v-if="drawn.length > 1"
             class="text-lg font-semibold text-text"
           >
-            {{ AREA_LABEL[area] }}
+            {{ page.name }}
           </h2>
           <div class="aspect-[2/1] rounded-md border border-line bg-panel p-4">
             <ArchitecturePreview
               :document="document"
-              :area="area"
+              :page-id="page.id"
             />
           </div>
         </section>
         <p class="text-sm text-text-muted">
-          The preview shows cards and connections only. Save a copy to see every page and note
-          and to edit the design. The copy is yours: changes do not reach whoever sent the link.
+          The preview shows where everything is, without its colors and details. Save a copy to see
+          and edit the whole design. The copy is yours: changes do not reach whoever sent the link.
         </p>
         <p
           v-if="workspace.status.value === 'unavailable'"

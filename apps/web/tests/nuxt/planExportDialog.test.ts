@@ -1,10 +1,14 @@
 import { flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBlankDocument, createId, createPage, type CascadeDocument } from '@cascade/model'
+import delivery from '../../../../packages/model/fixtures/readiness/delivery.cascade.json'
+import { createBlankDocument, createId, type CascadeDocument } from '@cascade/model'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, shallowRef } from 'vue'
+import { defineComponent, h, ref, shallowRef, type ShallowRef } from 'vue'
 import { TooltipProvider } from '~/components/ui/tooltip'
-import type { DesignArea } from '~/studio/designArea'
+import { useCanvasCards } from '~/composables/useCanvasCards'
+import { provideStudio, type Studio } from '~/composables/useStudio'
+import type { Command } from '~/studio/commands'
+import { addAnnotation } from '~/studio/pageCommands'
 import type { ArchiveBytes, PlanPreview, PlanSelection } from '~/engine/plan'
 
 // The engine is replaced so the preview can fail on demand; the dialog must say why and keep
@@ -30,14 +34,26 @@ const PREVIEW: PlanPreview = {
   files: ['README.md', 'PLAN-PROMPT.md'],
 }
 
-async function mountDialog(doc: CascadeDocument = DOC, area: DesignArea = 'architecture') {
+/** The dialog in a page that holds `doc`, with as much of the studio as the dialog reads. */
+async function mountDialog(doc: CascadeDocument | ShallowRef<CascadeDocument> = DOC, settle?: () => Promise<unknown>) {
   const { default: PlanExportDialog } = await import('~/components/studio/PlanExportDialog.vue')
-  // DisabledReason renders a tooltip, which needs the provider the app layout supplies.
-  const Host = defineComponent(() => () => h(TooltipProvider, null, () => h(PlanExportDialog, { doc, area, open: true })))
-  const wrapper = await mountSuspended(Host, { attachTo: document.body })
+  const document = 'format' in doc ? shallowRef(doc) : doc
+  const Host = defineComponent(() => {
+    const execute = (command: Command) => {
+      document.value = command.apply(document.value)
+      return true
+    }
+    provideStudio({ editable: ref(true), document, execute } as unknown as Studio)
+    const board = useCanvasCards(ref(document.value.pages[0]), ref(null))
+    // DisabledReason renders a tooltip, which needs the provider the app layout supplies.
+    return () => h(TooltipProvider, null, () => h(PlanExportDialog, { doc: document.value, board, settle, open: true }))
+  })
+  const wrapper = await mountSuspended(Host, { attachTo: globalThis.document.body })
   await flushPromises()
   return wrapper
 }
+
+const buttonNamed = (name: string) => [...document.body.querySelectorAll('button')].find(b => b.textContent?.trim() === name)
 
 function generateButton(): HTMLButtonElement {
   const button = [...document.body.querySelectorAll('button')].find(b => b.textContent?.includes('Generate ZIP'))
@@ -72,16 +88,12 @@ describe('PlanExportDialog preview failures', () => {
       order.push(`preview ${doc.updatedAt}`)
       return PREVIEW
     })
-    const { default: PlanExportDialog } = await import('~/components/studio/PlanExportDialog.vue')
     const doc = shallowRef({ ...DOC, updatedAt: 'before' })
-    const settle = async () => {
+    const wrapper = await mountDialog(doc, async () => {
       await Promise.resolve()
       order.push('saved')
       doc.value = { ...doc.value, updatedAt: 'after' }
-    }
-    const Host = defineComponent(() => () => h(TooltipProvider, null, () => h(PlanExportDialog, { doc: doc.value, area: 'architecture', settle, open: true })))
-    const wrapper = await mountSuspended(Host, { attachTo: document.body })
-    await flushPromises()
+    })
     expect(order).toEqual(['saved', 'preview after'])
     wrapper.unmount()
   })
@@ -140,28 +152,67 @@ describe('PlanExportDialog preview failures', () => {
     wrapper.unmount()
   })
 
-  it('plans the design on screen, and the whole project on request', async () => {
+  it('covers the whole project, or one part of it on request', async () => {
     planPreview.mockResolvedValue(PREVIEW)
-    const doc = { ...DOC, pages: [...DOC.pages, createPage(createId(), 'Pipeline', 'pipeline')] }
-    const wrapper = await mountDialog(doc, 'pipeline')
-    expect(planPreview.mock.lastCall![1]).toMatchObject({ design: 'pipeline' })
-    expect(document.body.querySelector('h2')?.textContent).toContain('Generate pipeline plan')
-    const coverage = document.body.querySelector('[data-testid="plan-coverage"]')!
-    expect(coverage.textContent).toContain('Leaves out the architecture.')
-
-    coverage.querySelectorAll<HTMLInputElement>('input')[1]!.click()
-    await flushPromises()
+    const wrapper = await mountDialog(delivery as unknown as CascadeDocument)
     expect(planPreview.mock.lastCall![1]).not.toHaveProperty('design')
-    expect(document.body.querySelector('h2')?.textContent).toContain('Generate project plan')
+    const coverage = document.body.querySelector('[data-testid="plan-coverage"]')!
+    expect(coverage.textContent).toContain('Everything')
+
+    coverage.querySelectorAll<HTMLInputElement>('input')[3]!.click()
+    await flushPromises()
+    expect(planPreview.mock.lastCall![1]).toMatchObject({ design: 'pipeline' })
+    expect(coverage.textContent).toContain('Leaves out the architecture and cloud.')
     wrapper.unmount()
   })
 
-  it('offers no choice for a project with one design', async () => {
+  it('offers no choice for a project with one part', async () => {
     planPreview.mockResolvedValue(PREVIEW)
-    const wrapper = await mountDialog({ ...DOC, pages: [createPage(createId(), 'Cloud', 'cloud')] }, 'cloud')
+    const wrapper = await mountDialog()
     expect(document.body.querySelector('[data-testid="plan-coverage"]')).toBeNull()
-    expect(document.body.querySelector('h2')?.textContent).toContain('Generate cloud plan')
     expect(planPreview.mock.lastCall![1]).not.toHaveProperty('design')
+    wrapper.unmount()
+  })
+})
+
+describe('boxes without a type', () => {
+  beforeEach(() => planPreview.mockReset().mockResolvedValue(PREVIEW))
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  const box = (doc: CascadeDocument, id: string, text: string) => addAnnotation(doc.pages[0]!.id, { shape: 'rectangle', x: 0, y: 0, width: 160, height: 80, text }, () => id).command.apply(doc)
+
+  it('are asked about before the package is prepared, once each', async () => {
+    const doc = shallowRef(box(box(DOC, 'a', 'Checkout'), 'b', ''))
+    const wrapper = await mountDialog(doc)
+    expect(document.body.textContent).toContain('What are these 2 boxes?')
+    expect(document.body.textContent).toContain('Box without text')
+    expect(planPreview).not.toHaveBeenCalled()
+    expect(generateButton().disabled).toBe(true)
+
+    buttonNamed('Not decided')!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('What is this box?')
+    expect(document.body.textContent).toContain('A type is optional.')
+    expect(planPreview).not.toHaveBeenCalled()
+
+    buttonNamed('Leave out')!.click()
+    await flushPromises()
+    expect(doc.value.pages[0]!.annotations.map(a => a.includeInPlan)).toEqual([true, false])
+    expect(planPreview).toHaveBeenCalledTimes(1)
+    expect(planPreview.mock.lastCall![0]).toEqual(doc.value)
+    expect(generateButton().disabled).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('can all be answered at once', async () => {
+    const doc = shallowRef(box(box(DOC, 'a', 'Checkout'), 'b', 'Orders'))
+    const wrapper = await mountDialog(doc)
+    buttonNamed('All not decided')!.click()
+    await flushPromises()
+    expect(doc.value.pages[0]!.annotations.every(a => a.includeInPlan)).toBe(true)
+    expect(planPreview).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 })

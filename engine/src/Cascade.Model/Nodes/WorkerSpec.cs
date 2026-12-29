@@ -1,17 +1,17 @@
 namespace Cascade.Model;
 
-/// <summary>Settings of a worker.</summary>
+/// <summary>Settings of a worker. Only <see cref="Operations"/> is used; the other values are kept from older documents.</summary>
 public sealed record WorkerSpec
 {
     /// <summary>Number of instances.</summary>
-    public required int Replicas { get; init; }
+    public int? Replicas { get; init; }
 
     /// <summary>Messages processed at once per replica.</summary>
-    public required int Concurrency { get; init; }
+    public int? Concurrency { get; init; }
 
     /// <summary>Message-triggered operations.</summary>
     public required IReadOnlyList<Operation> Operations { get; init; }
 
     /// <summary>Policies for outbound calls.</summary>
-    public required ResiliencePolicy Resilience { get; init; }
+    public ResiliencePolicy? Resilience { get; init; }
 }

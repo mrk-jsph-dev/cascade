@@ -35,7 +35,7 @@ public static class DesignComparer
 
         public DesignComparison Build()
         {
-            Area("Components", [.. Components(), .. Listed("groups", "groups", _ => "Boundary")]);
+            Area("Components", [.. Components(), .. Listed("groups", "groups", _ => "Group")]);
             Area("Connections", Listed("edges", "edges", e => $"{ComparisonLabels.EdgeKind(Json.Text(e, "kind"))} connection", (names, e) => names.Of("edge", Json.Text(e, "id")), Scoped("connection")));
             Area("System and applications", [.. SystemItem(), .. Listed("design.applications", "applications", _ => "Application", null, Scoped("application"))]);
             Area("Decisions, constraints and assumptions", [
@@ -151,7 +151,7 @@ public static class DesignComparer
         private void PageLayout(JsonObject was, JsonObject now, List<ValueChange> values)
         {
             _values.Placements("node", "nodeId", was["layout"]?["nodes"], now["layout"]?["nodes"], InBoth("nodes"), "Component shown", values);
-            _values.Placements("group", "groupId", was["layout"]?["groups"], now["layout"]?["groups"], InBoth("groups"), "Boundary shown", values);
+            _values.Placements("group", "groupId", was["layout"]?["groups"], now["layout"]?["groups"], InBoth("groups"), "Group shown", values);
             _values.Placements("service", "serviceId", was["layout"]?["services"], now["layout"]?["services"], InBoth("design.delivery.services"), "Cloud service shown", values);
             _values.Placements("stage", "stageId", was["layout"]?["stages"], now["layout"]?["stages"], InBoth("design.delivery.pipeline.stages"), "Pipeline stage shown", values);
             _values.Object("layout", was["layout"] as JsonObject, now["layout"] as JsonObject, string.Empty, values, "nodes", "groups", "services", "stages");

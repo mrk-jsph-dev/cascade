@@ -99,11 +99,6 @@ export function changeTool(steps: readonly PipelineStep[], stepId: string, tool:
   return steps.map(s => (s.id === stepId || (sameLanguage && s.tool === old) ? { ...s, tool } : s))
 }
 
-/** Removes a stage and every reference to it from the stages that waited for it. */
-export function removeStage(stages: PipelineStage[], id: string): PipelineStage[] {
-  return stages.filter(s => s.id !== id).map(s => (s.dependsOn.includes(id) ? { ...s, dependsOn: s.dependsOn.filter(d => d !== id) } : s))
-}
-
 /** Stages `stageId` may wait for: every other stage that does not already wait for it, directly or not. */
 export function dependencyCandidates(stages: readonly PipelineStage[], stageId: string): PipelineStage[] {
   const waitsFor = new Map(stages.map(s => [s.id, s.dependsOn]))

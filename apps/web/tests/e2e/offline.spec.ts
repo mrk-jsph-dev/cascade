@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from './test'
-import { settled } from './helpers'
+import { openDesign, openSidebar, settled } from './helpers'
 
 // Offline use after the first visit, served by the service worker against the static build.
 
@@ -13,12 +13,6 @@ async function waitForServiceWorker(page: Page): Promise<void> {
   })
 }
 
-async function openTemplate(page: Page, name: string): Promise<void> {
-  await page.goto('/templates')
-  await page.getByRole('article', { name }).getByRole('button', { name: 'Open as copy' }).click()
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
-}
-
 test('the site works offline after one visit, including the engine', async ({ page, context }) => {
   const foreign: string[] = []
   page.on('request', (request) => {
@@ -29,8 +23,8 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await page.goto('/')
   await waitForServiceWorker(page)
   // Opening a project starts the engine, whose runtime files the worker caches on first use.
-  await openTemplate(page, 'Digital Wallet')
-  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
+  await openDesign(page, 'Digital Wallet')
+  await openSidebar(page, 'Review')
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
   const projectUrl = page.url()
 
@@ -38,12 +32,12 @@ test('the site works offline after one visit, including the engine', async ({ pa
 
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Digital Wallet' })).toBeVisible()
-  await page.getByRole('button', { name: /^(Architecture|Cloud|Pipeline) review/ }).click()
+  await openSidebar(page, 'Review')
   await expect(page.getByText(/No issues found|\d+ errors?, \d+ warnings?/)).toBeVisible({ timeout: 30_000 })
 
   // A plan and a change plan are made from what the browser already has.
   await page.getByTestId('generate-plan').click()
-  const plan = page.getByRole('dialog', { name: /^Generate \w+ plan$/ })
+  const plan = page.getByRole('dialog', { name: /^Generate plan$/ })
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   await expect(plan.getByTestId('plan-remembered')).toHaveText(/This design is remembered/, { timeout: 30_000 })
   await plan.getByRole('radio', { name: 'Only what changed' }).check()
@@ -60,13 +54,6 @@ test('the site works offline after one visit, including the engine', async ({ pa
   await plan.getByRole('button', { name: 'Generate ZIP' }).click()
   expect(readFileSync((await (await zip).path())!).subarray(0, 2).toString()).toBe('PK')
   await page.keyboard.press('Escape')
-
-  await page.getByRole('navigation', { name: /Mode|Project views/ }).getByRole('link', { name: 'Simulate' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Offline Wallet · Simulation' })).toBeVisible()
-  const runButton = page.getByRole('button', { name: 'Run simulation' }).first()
-  await expect(runButton).toBeEnabled({ timeout: 30_000 })
-  await runButton.click()
-  await expect(page.getByTestId('run-status')).toContainText('Simulation completed', { timeout: 60_000 })
 
   for (const [path, heading] of [['/', /Map it before/], ['/docs/glossary', 'Glossary'], ['/app', 'Projects'], ['/app/settings', 'Settings']] as const) {
     await page.goto(path)
